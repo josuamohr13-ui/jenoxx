@@ -40,20 +40,8 @@ else
     done
   fi
   [ -n "$sub" ] || fail "Keine workers.dev-Adresse. Bei Cloudflare einmal \"Workers & Pages\" oeffnen und dort eine Subdomain waehlen."
-  # Gewuenschte Subdomain (Adresse https://client.jenoxx-client.workers.dev). Ist sie belegt, bleibt die bisherige.
-  want="${WORKERS_SUBDOMAIN:-jenoxx-client}"
-  if [ "$sub" != "$want" ]; then
-    resp=$(api "/accounts/$acc/workers/subdomain" -X PUT --data "{\"subdomain\":\"$want\"}")
-    new=$(echo "$resp" | jq -r '.result.subdomain // empty')
-    if [ "$new" = "$want" ]; then
-      echo "workers.dev-Subdomain geaendert: $sub -> $want"
-      sub="$want"
-    else
-      echo "Cloudflare: $(echo "$resp" | jq -c '.errors // empty')"
-      echo "::warning::Subdomain \"$want\" nicht verfuegbar - Adresse bleibt bei $sub.workers.dev"
-      printf '### Hinweis\n\nDie Subdomain "%s" ist nicht verfuegbar, die Adresse bleibt %s.workers.dev.\n' "$want" "$sub" >> "$GITHUB_STEP_SUMMARY"
-    fi
-  fi
+  # Die Subdomain (Teil vor .workers.dev) laesst sich nur im Cloudflare-Dashboard aendern:
+  # Workers & Pages -> rechts "Subdomain" -> Change. Die Adresse wird hier automatisch uebernommen.
   worker=$(grep -E '^name *= *"' friend-server/wrangler.toml | head -n1 | sed -E 's/^name *= *"([^"]+)".*/\1/')
   site="https://${worker:-client}.$sub.workers.dev"
 fi
