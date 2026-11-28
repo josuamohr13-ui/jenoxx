@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 
 /** Haengt die JenoXx-Cosmetics an den Spieler-Renderer (die eigentliche Arbeit macht Cosmetics). 1.21/1.21.1: direkt am Entity. */
 public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -27,6 +28,25 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
 		Cosmetics.render(p.getId(), pose, (ps, geo) -> geo.draw(ps.last(), vc), null, m.head, m.body, m.rightArm, m.leftArm,
-				ageInTicks, limbSwingAmount, light);
+				ageInTicks, limbSwingAmount, capeMotion(p, partialTick), light);
+	}
+
+	/** Umhang-Physik wie im Minecraft-CapeLayer von 1.21/1.21.1. */
+	private static Cosmetics.CapeMotion capeMotion(AbstractClientPlayer p, float pt) {
+		double dx = Mth.lerp(pt, p.xCloakO, p.xCloak) - Mth.lerp(pt, p.xo, p.getX());
+		double dy = Mth.lerp(pt, p.yCloakO, p.yCloak) - Mth.lerp(pt, p.yo, p.getY());
+		double dz = Mth.lerp(pt, p.zCloakO, p.zCloak) - Mth.lerp(pt, p.zo, p.getZ());
+		float body = Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot);
+		double sin = Mth.sin(body * ((float) Math.PI / 180F));
+		double cos = -Mth.cos(body * ((float) Math.PI / 180F));
+		float flap = Mth.clamp((float) dy * 10.0F, -6.0F, 32.0F);
+		float lean = Mth.clamp((float) (dx * sin + dz * cos) * 100.0F, 0.0F, 150.0F);
+		float lean2 = Mth.clamp((float) (dx * cos - dz * sin) * 100.0F, -20.0F, 20.0F);
+		float bob = Mth.lerp(pt, p.oBob, p.bob);
+		flap += Mth.sin(Mth.lerp(pt, p.walkDistO, p.walkDist) * 6.0F) * 32.0F * bob;
+		if (p.isCrouching()) {
+			flap += 25.0F;
+		}
+		return new Cosmetics.CapeMotion(lean, flap, lean2);
 	}
 }

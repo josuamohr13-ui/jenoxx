@@ -26,7 +26,8 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 		PlayerModel m = getParentModel();
 		RenderType type = RenderTypes.entityTranslucent(WHITE);
 		Cosmetics.render(st.id, pose, (ps, geo) -> collector.submitCustomGeometry(ps, type, geo::draw), m.root(), m.head, m.body,
-				m.rightArm, m.leftArm, st.ageInTicks, st.walkAnimationSpeed, light);
+				m.rightArm, m.leftArm, st.ageInTicks, st.walkAnimationSpeed,
+				new Cosmetics.CapeMotion(st.capeLean, st.capeFlap, st.capeLean2), light);
 	}
 }
 

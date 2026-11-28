@@ -45,6 +45,8 @@ public final class Settings {
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
 	public static final Setting DIR_C_ACCENT = DIRECTION.color("compass_accent", "Marker & North colour", 0xFF5555)
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
+	public static final Setting DIR_C_WAYPOINTS = DIRECTION.toggle("compass_waypoints", "Show waypoints on the compass", true)
+			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
 	public static final Setting DIR_DEGREES = DIRECTION.toggle("degrees", "Show degrees", false)
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 1);
 	public static final Setting DIR_AXIS = DIRECTION.toggle("axis", "Show axis (+X / -Z)", false)

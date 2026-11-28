@@ -25,7 +25,16 @@ public final class CompassHud {
 		int w = Settings.DIR_C_WIDTH.get();
 		int top = degrees ? 10 : 0;     // Platz fuer die Gradzahl
 		int barY = top + 4;             // darueber der Pfeil (4 Zeilen)
-		int total = barY + BAR_H;
+		java.util.List<Waypoints.Waypoint> wps = new java.util.ArrayList<>();
+		if (Settings.DIR_C_WAYPOINTS.bool() && mc.level != null) {
+			Waypoints.ensureLoaded();
+			for (Waypoints.Waypoint wp : Waypoints.inDim(Waypoints.currentDim(mc))) {
+				if (wp.visible) {
+					wps.add(wp);
+				}
+			}
+		}
+		int total = barY + BAR_H + (wps.isEmpty() ? 0 : 10);
 
 		// Minecraft: Yaw 0 = Sueden -> Kompass: 0 = Norden, im Uhrzeigersinn
 		float heading = Mth.positiveModulo(p.getViewYRot(partialTick) + 180f, 360f);
@@ -57,6 +66,28 @@ public final class CompassHud {
 				g.drawString(font, label, x - font.width(label) / 2 + 1,barY + 3, c, shadow);
 			} else {
 				g.fill(x, barY + BAR_H - 6, x + 1, barY + BAR_H - 2, withAlpha(text, a * 2 / 3));
+			}
+		}
+
+		// Waypoints: farbige Markierung in der Leiste, Kuerzel darunter; ausserhalb des Ausschnitts am Rand (blasser)
+		for (Waypoints.Waypoint wp : wps) {
+			double dx = wp.x + 0.5 - p.getX();
+			double dz = wp.z + 0.5 - p.getZ();
+			if (dx * dx + dz * dz < 1) {
+				continue;
+			}
+			float bearing = (float) Math.toDegrees(Math.atan2(dx, -dz));
+			float rel = Mth.wrapDegrees(bearing - heading);
+			boolean outside = Math.abs(rel) > SPAN / 2 - 4;
+			float clamped = Mth.clamp(rel, -(SPAN / 2 - 4), SPAN / 2 - 4);
+			int x = Math.round(w / 2f + clamped * pxPerDeg);
+			int col = 0xFF000000 | (wp.color & 0xFFFFFF);
+			int a = outside ? 140 : 255;
+			g.fill(x - 2, barY + BAR_H - 5, x + 3, barY + BAR_H - 1, withAlpha(0xFF000000, a / 2));
+			g.fill(x - 1, barY + BAR_H - 4, x + 2, barY + BAR_H - 2, withAlpha(col, a));
+			String ab = Waypoints.abbrOf(wp);
+			if (!ab.isEmpty()) {
+				g.drawString(font, ab, x - font.width(ab) / 2 + 1, barY + BAR_H + 2, withAlpha(col, a), shadow);
 			}
 		}
 

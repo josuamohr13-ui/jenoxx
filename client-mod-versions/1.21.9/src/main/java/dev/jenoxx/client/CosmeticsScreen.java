@@ -285,7 +285,7 @@ public final class CosmeticsScreen extends Screen {
 	private void renderEmotes(GuiGraphics g, int mx, int my) {
 		var f = font;
 		String key = Settings.CL_EMOTE_KEY.isKeyBound() ? Settings.CL_EMOTE_KEY.display() : "-";
-		Ui.text(g, f, Ui.fit(f, "Click = play, star = on the wheel (" + Emotes.wheel().size() + "/8)", contentW()),
+		Ui.text(g, f, Ui.fit(f, "Click = play, star = favourite (" + Emotes.wheel().size() + "/8, wheel page 1)", contentW()),
 				contentX(), contentY() + 2, Ui.DIM);
 		List<Emotes.Emote> all = Emotes.ALL;
 		Emotes.Emote cur = Emotes.current();

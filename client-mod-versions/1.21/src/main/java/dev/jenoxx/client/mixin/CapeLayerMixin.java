@@ -50,4 +50,13 @@ public abstract class CapeLayerMixin {
 			model.renderCloak(pose, vc, light, overlay);
 		}
 	}
+
+	/** JenoXx-Umhang (Cosmetics) ersetzt den normalen Umhang. */
+	@org.spongepowered.asm.mixin.injection.Inject(method = RENDER, at = @org.spongepowered.asm.mixin.injection.At("HEAD"), cancellable = true, require = 0)
+	private void jenoxx$customCape(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers,
+			int light, net.minecraft.client.player.AbstractClientPlayer player, float a, float b, float c, float d, float e, float g, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if (dev.jenoxx.client.Cosmetics.hidesVanillaCape(player.getId())) {
+			ci.cancel();
+		}
+	}
 }
