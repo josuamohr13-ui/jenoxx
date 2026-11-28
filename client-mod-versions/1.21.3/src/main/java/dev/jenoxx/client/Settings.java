@@ -1,0 +1,961 @@
+package dev.jenoxx.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.loader.api.FabricLoader;
+import org.lwjgl.glfw.GLFW;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Properties;
+
+/** Alle Module mit ihren Einstellungen. Gespeichert in config/jenoxxclient.properties. */
+public final class Settings {
+
+	// ===================== HUD: Coordinates =====================
+	public static final ClientModule COORDINATES = new ClientModule(
+			"coordinates", "Coordinates", "Shows your current coordinates.", true, ClientModule.none());
+	public static final Setting COORD_DECIMALS = COORDINATES.slider(
+			"decimals", "Decimal places", 0, 3, 1, 1, v -> String.valueOf(v));
+	public static final Setting COORD_LAYOUT = COORDINATES.choice(
+			"layout", "Layout", 0, "Single line", "Three lines");
+	public static final Setting COORD_BIOME = COORDINATES.toggle("biome", "Show biome", false);
+	public static final HudSettings COORD_HUD = HudSettings.attach(
+			COORDINATES, HudSettings.TOP_LEFT, 4, 22, true);
+
+	// ===================== HUD: FPS =====================
+	public static final ClientModule FPS = new ClientModule(
+			"fps", "FPS", "Shows your current frames per second.", true, ClientModule.none());
+	public static final Setting FPS_STYLE = FPS.choice("style", "Text style", 0, "120 FPS", "FPS: 120");
+	public static final Setting FPS_COLOR = FPS.toggle("color_by_fps", "Color by performance", false);
+	public static final Setting FPS_FRAMETIME = FPS.toggle("frametime", "Show frame time (ms)", false);
+	public static final HudSettings FPS_HUD = HudSettings.attach(FPS, HudSettings.TOP_LEFT, 4, 4, true);
+
+	// ===================== HUD: Direction =====================
+	public static final ClientModule DIRECTION = new ClientModule(
+			"direction", "Direction", "Shows the direction you are facing.", true, ClientModule.none());
+	public static final Setting DIR_DEGREES = DIRECTION.toggle("degrees", "Show degrees", false);
+	public static final Setting DIR_AXIS = DIRECTION.toggle("axis", "Show axis (+X / -Z)", false);
+	public static final HudSettings DIR_HUD = HudSettings.attach(DIRECTION, HudSettings.TOP_LEFT, 4, 40, true);
+
+	// ===================== HUD: Clock =====================
+	public static final ClientModule CLOCK = new ClientModule(
+			"clock", "Clock", "Shows the real time of your computer.", false, ClientModule.none());
+	public static final Setting CLOCK_FORMAT = CLOCK.choice("format", "Time format", 0, "24-hour", "12-hour");
+	public static final Setting CLOCK_SECONDS = CLOCK.toggle("seconds", "Show seconds", false);
+	public static final Setting CLOCK_DATE = CLOCK.toggle("date", "Show date", false);
+	public static final Setting CLOCK_DATE_FORMAT = CLOCK.choice(
+			"date_format", "Date format", 0, "DD.MM.YYYY", "MM/DD/YYYY", "YYYY-MM-DD")
+			.visibleIf(() -> CLOCK_DATE.bool());
+	public static final Setting CLOCK_GAME = CLOCK.toggle("game_time", "Also show in-game time", false);
+	public static final HudSettings CLOCK_HUD = HudSettings.attach(CLOCK, HudSettings.TOP_RIGHT, 4, 4, true);
+
+	// ===================== HUD: Timer =====================
+	public static final ClientModule TIMER = new ClientModule(
+			"timer", "Timer", "Countdown HUD with start / pause / reset hotkeys.",
+			false, ClientModule.none());
+	public static final Setting TIMER_HOURS = TIMER.slider("hours", "Hours", 0, 23, 1, 0, v -> v + " h");
+	public static final Setting TIMER_MINUTES = TIMER.slider("minutes", "Minutes", 0, 59, 1, 5, v -> v + " min");
+	public static final Setting TIMER_SECONDS = TIMER.slider("seconds", "Seconds", 0, 59, 5, 0, v -> v + " s");
+	public static final Setting TIMER_LABEL = TIMER.toggle("label", "Show label", true);
+	public static final Setting TIMER_DONE = TIMER.choice("when_done", "When finished", 0,
+			"Sound + message", "Message only", "Nothing");
+	public static final Setting TIMER_FLASH = TIMER.toggle("flash", "Flash when finished", true);
+	public static final Setting TIMER_REPEAT = TIMER.toggle("repeat", "Restart automatically", false);
+	public static final Setting TIMER_CLICK = TIMER.toggle("click", "Click HUD to control (chat / inventory open)", true);
+	public static final Setting TIMER_HEADER = TIMER.header("Timer hotkeys (work in game)");
+	public static final Setting TIMER_KEY_START = TIMER.keyBind("key_start", "Start / Pause", TimerHud::toggle);
+	public static final Setting TIMER_KEY_RESET = TIMER.keyBind("key_reset", "Reset", TimerHud::reset);
+	public static final HudSettings TIMER_HUD = HudSettings.attach(TIMER, HudSettings.TOP_RIGHT, 4, 40, true);
+
+	// ===================== HUD: Stopwatch =====================
+	public static final ClientModule STOPWATCH = new ClientModule(
+			"stopwatch", "Stopwatch", "Stopwatch HUD with start / pause / lap / reset.",
+			false, ClientModule.none());
+	public static final Setting SW_PRECISION = STOPWATCH.choice("precision", "Precision", 1,
+			"Seconds", "Tenths", "Hundredths");
+	public static final Setting SW_LABEL = STOPWATCH.toggle("label", "Show label", true);
+	public static final Setting SW_LAPS = STOPWATCH.slider("laps", "Lap times shown", 0, 6, 1, 3, v -> v == 0 ? "Off" : String.valueOf(v));
+	public static final Setting SW_CLICK = STOPWATCH.toggle("click", "Click HUD to control (chat / inventory open)", true);
+	public static final Setting SW_HEADER = STOPWATCH.header("Stopwatch hotkeys (work in game)");
+	public static final Setting SW_KEY_START = STOPWATCH.keyBind("key_start", "Start / Pause", StopwatchHud::toggle);
+	public static final Setting SW_KEY_LAP = STOPWATCH.keyBind("key_lap", "Lap", StopwatchHud::lap);
+	public static final Setting SW_KEY_RESET = STOPWATCH.keyBind("key_reset", "Reset", StopwatchHud::reset);
+	public static final HudSettings SW_HUD = HudSettings.attach(STOPWATCH, HudSettings.TOP_RIGHT, 4, 60, true);
+
+	// ===================== HUD: Potion Status =====================
+	public static final ClientModule POTION = new ClientModule(
+			"potion_status", "Potion Status", "Shows your active effects with icon, name and timer.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.effects, "join a world");
+	public static final Setting POTION_HIDE_VANILLA = POTION.toggle(
+			"hide_vanilla", "Hide vanilla effect display", true);
+	public static final Setting POTION_NAME = POTION.toggle("show_name", "Show effect name", true);
+	public static final Setting POTION_LEVEL = POTION.toggle("show_level", "Show level (II, III...)", true)
+			.visibleIf(() -> POTION_NAME.bool());
+	public static final Setting POTION_TIMER = POTION.toggle("show_timer", "Show timer", true);
+	public static final Setting POTION_TYPE_COLOR = POTION.toggle(
+			"type_color", "Color by good / bad effect", true);
+	public static final Setting POTION_SORT = POTION.choice(
+			"sort", "Sort", 0, "Default", "Longest first", "Shortest first");
+	public static final Setting POTION_BLINK = POTION.toggle("blink", "Blink when running out", true);
+	public static final Setting POTION_BLINK_SEC = POTION.slider(
+			"blink_seconds", "Blink below", 1, 30, 1, 10, v -> v + "s")
+			.visibleIf(() -> POTION_BLINK.bool());
+	public static final HudSettings POTION_HUD = HudSettings.attach(
+			POTION, HudSettings.TOP_RIGHT, 4, 24, true);
+
+	// ===================== Keystrokes =====================
+	public static final ClientModule KEYSTROKES = new ClientModule(
+			"keystrokes", "Keystrokes", "Visualize your keyboard and mouse inputs.", false, ClientModule.none());
+	public static final Setting KS_MOUSE = KEYSTROKES.toggle("mouse", "Show mouse buttons", true);
+	public static final Setting KS_CPS = KEYSTROKES.toggle("cps", "Show CPS", true)
+			.visibleIf(() -> KS_MOUSE.bool());
+	public static final Setting KS_SPACE = KEYSTROKES.toggle("space", "Show spacebar", true);
+	public static final Setting KS_PRESSED = KEYSTROKES.color("pressed_colour", "Pressed colour", 0xFFFFFF);
+	public static final HudSettings KS_HUD = HudSettings.attach(
+			KEYSTROKES, HudSettings.TOP_LEFT, 8, 70, false);
+
+	// ===================== HUD: Armor Status =====================
+	public static final ClientModule ARMOR_STATUS = new ClientModule(
+			"armor_status", "Armor Status", "Shows your armor pieces with their durability.",
+			false, ClientModule.none());
+	public static final Setting ARMOR_STATUS_LAYOUT = ARMOR_STATUS.choice(
+			"layout", "Layout", 0, "Vertical", "Horizontal");
+	public static final Setting ARMOR_STATUS_DURABILITY = ARMOR_STATUS.choice(
+			"durability", "Durability", 3, "Off", "Bar", "Number", "Percent");
+	public static final Setting ARMOR_STATUS_COLOR = ARMOR_STATUS.toggle(
+			"color_by_durability", "Color text by durability", true);
+	public static final Setting ARMOR_STATUS_HELD = ARMOR_STATUS.toggle("held", "Also show item in hand", false);
+	public static final Setting ARMOR_STATUS_EMPTY = ARMOR_STATUS.toggle("empty", "Show empty slots", false);
+	public static final HudSettings ARMOR_STATUS_HUD = HudSettings.attach(
+			ARMOR_STATUS, HudSettings.BOTTOM_RIGHT, 4, 4, true);
+
+	// ===================== HUD: Server IP =====================
+	public static final ClientModule SERVER_IP = new ClientModule(
+			"server_ip", "Server IP", "Shows the address of the server you are playing on.",
+			false, ClientModule.none());
+	public static final Setting SERVER_DISPLAY = SERVER_IP.choice("display", "Show", 0, "Address", "Server name");
+	public static final Setting SERVER_LABEL = SERVER_IP.toggle("label", "Show \"Server:\" label", true);
+	public static final Setting SERVER_PING = SERVER_IP.toggle("ping", "Show ping", true);
+	public static final Setting SERVER_HIDE_SP = SERVER_IP.toggle("hide_singleplayer", "Hide in singleplayer", true);
+	public static final HudSettings SERVER_HUD = HudSettings.attach(
+			SERVER_IP, HudSettings.BOTTOM_LEFT, 4, 4, true);
+
+	// ===================== HUD: Music Overlay =====================
+	public static final ClientModule MUSIC = new ClientModule(
+			"music_overlay", "Music Overlay",
+			"Shows the current song and lets you control it.",
+			false, ClientModule.none())
+			.withStatus(MusicHud::statusLine);
+	public static final Setting MUSIC_SOURCE = MUSIC.choice("source", "Music source", 0,
+			"Auto (any app)", "Spotify", "Browser (YouTube etc.)", "Amazon Music", "Apple Music", "Other (keyword)");
+	public static final Setting MUSIC_KEYWORD = MUSIC.text("keyword", "App keyword", "")
+			.visibleIf(() -> MUSIC_SOURCE.get() == 5);
+	public static final Setting MUSIC_COVER = MUSIC.toggle("cover", "Show cover", true);
+	public static final Setting MUSIC_ONLINE = MUSIC.toggle("cover_online", "Find the cover online if the app has none", true)
+			.visibleIf(() -> MUSIC_COVER.bool());
+	public static final Setting MUSIC_ARTIST = MUSIC.toggle("artist", "Show artist", true);
+	public static final Setting MUSIC_TIME = MUSIC.toggle("time", "Show time", true);
+	public static final Setting MUSIC_CONTROLS = MUSIC.toggle("controls", "Show buttons (back / pause / next)", true);
+	public static final Setting MUSIC_SCROLL = MUSIC.toggle("scroll", "Scroll long titles", true);
+	public static final Setting MUSIC_HIDE_IDLE = MUSIC.toggle("hide_idle", "Hide when nothing is playing", true);
+	public static final Setting MUSIC_WIDTH = MUSIC.slider("width", "Width", 150, 320, 5, 210, Setting.PX);
+	public static final Setting MUSIC_BAR_COLOR = MUSIC.color("bar_colour", "Bar colour", 0x55FFFF);
+	public static final Setting MUSIC_HEADER = MUSIC.header("Music hotkeys (work in game)");
+	public static final Setting MUSIC_KEY_PLAY = MUSIC.keyBind("key_play", "Play / Pause", () -> MediaBridge.send("toggle"));
+	public static final Setting MUSIC_KEY_NEXT = MUSIC.keyBind("key_next", "Next song", () -> MediaBridge.send("next"));
+	public static final Setting MUSIC_KEY_PREV = MUSIC.keyBind("key_prev", "Previous song", () -> MediaBridge.send("prev"));
+	public static final HudSettings MUSIC_HUD = HudSettings.attach(
+			MUSIC, HudSettings.BOTTOM_LEFT, 4, 22, true);
+
+	// ===================== Zoom =====================
+	public static final ClientModule ZOOM = new ClientModule(
+			"zoom", "Zoom", "Zooms your view in with a hotkey.", true,
+			ClientModule.keyboard(GLFW.GLFW_KEY_C))
+			.needsHook(() -> Hooks.fov, "join a world");
+	public static final Setting ZOOM_MODE = ZOOM.holdMode(true);
+	public static final Setting ZOOM_FACTOR = ZOOM.slider(
+			"factor", "Zoom factor", 15, 100, 5, 40, v -> String.format(Locale.ROOT, "%.1fx", v / 10.0));
+	public static final Setting ZOOM_SMOOTH = ZOOM.toggle("smooth", "Smooth zoom", true);
+	public static final Setting ZOOM_SPEED = ZOOM.slider("speed", "Smooth speed", 1, 10, 1, 5, v -> String.valueOf(v))
+			.visibleIf(() -> ZOOM_SMOOTH.bool());
+	public static final Setting ZOOM_CINEMATIC = ZOOM.toggle("cinematic", "Cinematic camera while zooming", false);
+	public static final Setting ZOOM_SCROLL = ZOOM.toggle("scroll", "Scroll to zoom (mouse wheel while zooming)", true);
+	public static final Setting ZOOM_SCROLL_STEP = ZOOM.slider("scroll_step", "Scroll step", 1, 10, 1, 5,
+			v -> String.format(Locale.ROOT, "%.1fx", v / 10.0)).visibleIf(() -> ZOOM_SCROLL.bool());
+	public static final Setting ZOOM_MAX = ZOOM.slider("max_zoom", "Max zoom (scrolling)", 20, 300, 10, 100,
+			v -> String.format(Locale.ROOT, "%.0fx", v / 10.0)).visibleIf(() -> ZOOM_SCROLL.bool());
+
+	// ===================== Freelook =====================
+	public static final ClientModule FREELOOK = new ClientModule(
+			"freelook", "Freelook", "Look around freely while your character stays put.",
+			false, ClientModule.keyboard(GLFW.GLFW_KEY_LEFT_ALT))
+			.needsHook(() -> Hooks.freelook, "move the mouse in a world once");
+	public static final Setting FREELOOK_MODE = FREELOOK.holdMode(true);
+	public static final Setting FREELOOK_THIRD = FREELOOK.toggle("third_person", "Switch to 3rd person while active", true);
+	public static final Setting FREELOOK_SPEED = FREELOOK.slider("speed", "Camera speed", 20, 200, 5, 100, Setting.PCT);
+	public static final Setting FREELOOK_INVERT = FREELOOK.toggle("invert", "Invert vertical movement", false);
+
+	// ===================== Fullbright =====================
+	public static final ClientModule FULLBRIGHT = new ClientModule(
+			"fullbright", "Fullbright", "Removes darkness and improves visibility.", false,
+			ClientModule.keyboard(GLFW.GLFW_KEY_G));
+
+	// ===================== Time Changer =====================
+	public static final ClientModule TIME = new ClientModule(
+			"time_changer", "Time Changer", "Changes the time of day - only visually, only for you.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.dayTime, "join a world");
+	private static final int[] TIME_PRESETS = {0, 23000, 1000, 6000, 12000, 13000, 18000};
+	public static final Setting TIME_PRESET = TIME.choice(
+			"preset", "Preset", 3, "Custom", "Sunrise", "Day", "Noon", "Sunset", "Night", "Midnight");
+	public static final Setting TIME_VALUE = TIME.slider("time", "Time", 0, 23900, 100, 6000, Settings::formatDayTime)
+			.visibleIf(() -> TIME_PRESET.get() == 0);
+	public static final Setting TIME_FREEZE = TIME.toggle("freeze", "Freeze time", true);
+	public static final Setting TIME_SPEED = TIME.slider(
+			"speed", "Time speed", 1, 100, 1, 10, v -> String.format(Locale.ROOT, "%.1fx", v / 10.0))
+			.visibleIf(() -> !TIME_FREEZE.bool());
+
+	// ===================== Weather Changer =====================
+	public static final ClientModule WEATHER = new ClientModule(
+			"weather_changer", "Weather Changer", "Changes the weather - only visually, only for you.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.rain, "join a world");
+	public static final Setting WEATHER_TYPE = WEATHER.choice(
+			"type", "Weather", 0, "Clear", "Rain", "Thunderstorm");
+	public static final Setting WEATHER_INTENSITY = WEATHER.slider(
+			"intensity", "Intensity", 10, 100, 5, 100, Setting.PCT)
+			.visibleIf(() -> WEATHER_TYPE.get() != 0);
+
+	// ===================== TNT Timer =====================
+	public static final ClientModule TNT_TIMER = new ClientModule(
+			"tnt_timer", "TNT Timer", "Shows the fuse time above primed TNT.", false, ClientModule.none());
+	public static final Setting TNT_RANGE = TNT_TIMER.slider("range", "Max distance", 8, 128, 4, 64, v -> v + " blocks");
+	public static final Setting TNT_DECIMALS = TNT_TIMER.toggle("decimals", "Show tenths of a second", true);
+	public static final Setting TNT_COLOR_MODE = TNT_TIMER.choice("color_mode", "Color", 0, "By time left", "White");
+	public static final Setting TNT_SCALE = TNT_TIMER.slider("scale", "Size", 50, 250, 5, 100, Setting.PCT);
+	public static final Setting TNT_BG = TNT_TIMER.toggle("background", "Background", true);
+	public static final Setting TNT_SHADOW = TNT_TIMER.toggle("shadow", "Text shadow", true);
+
+	// ===================== Low Fire =====================
+	public static final ClientModule LOW_FIRE = new ClientModule(
+			"low_fire", "Low Fire", "Lowers the fire overlay on your screen.", false, ClientModule.none())
+			.needsHook(() -> Hooks.fire, "set yourself on fire once");
+	public static final Setting LOW_FIRE_HEIGHT = LOW_FIRE.slider(
+			"height", "Fire height (0 = hidden, 100 = vanilla)", 0, 100, 5, 40,
+			v -> v == 0 ? "Hidden" : v == 100 ? "Normal" : v + "%");
+
+	// ===================== Low Shield =====================
+	public static final ClientModule LOW_SHIELD = new ClientModule(
+			"low_shield", "Low Shield", "Makes your shield smaller and lower in first person.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.shield, "hold a shield in first person");
+	public static final Setting SHIELD_SIZE = LOW_SHIELD.slider(
+			"size", "Shield size", 20, 100, 5, 60, v -> v == 100 ? "Normal" : v + "%");
+	public static final Setting SHIELD_LOWER = LOW_SHIELD.slider(
+			"lower", "Move down", 0, 60, 1, 15, v -> v == 0 ? "Off" : v + "%");
+	public static final Setting SHIELD_SIDE = LOW_SHIELD.slider(
+			"side", "Move to the side", -30, 60, 1, 0, v -> v == 0 ? "Off" : (v > 0 ? "out " : "in ") + Math.abs(v) + "%");
+
+	// ===================== Nametags =====================
+	public static final ClientModule NAMETAGS = new ClientModule(
+			"nametags", "Nametags", "Makes the normal nametags smaller and cleaner.", false, ClientModule.none())
+			.needsHook(() -> Hooks.nametag, "look at a player or named mob");
+	public static final Setting NAME_SIZE = NAMETAGS.slider("size", "Size", 40, 150, 5, 75, Setting.PCT);
+	public static final Setting NAME_BG = NAMETAGS.slider("background", "Background", 0, 100, 5, 25, Setting.PCT);
+	public static final Setting NAME_ICON = NAMETAGS.choice("icon", "JenoXx icon before the name", 2, "Off", "Only me", "All players");
+	public static final Setting NAME_OWN = NAMETAGS.toggle("own", "Show own nametag in 3rd person", false);
+
+	// ===================== Hide Armor =====================
+	public static final ClientModule HIDE_ARMOR = new ClientModule(
+			"hide_armor", "Hide Armor", "Hides your armor visually while you still wear it.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.armor, "look at a player in 3rd person (F5)");
+	public static final Setting ARMOR_TARGET = HIDE_ARMOR.choice(
+			"target", "Apply to", 0, "Only me", "Only others", "Everyone");
+	public static final Setting ARMOR_TRANSPARENCY = HIDE_ARMOR.slider(
+			"transparency", "Transparency", 0, 100, 5, 100, Setting.PCT);
+	public static final Setting ARMOR_HEADER = HIDE_ARMOR.header("Armor pieces");
+	public static final Setting ARMOR_HELMET = HIDE_ARMOR.toggle("helmet", "Helmet", true);
+	public static final Setting ARMOR_CHEST = HIDE_ARMOR.toggle("chestplate", "Chestplate", true);
+	public static final Setting ARMOR_LEGS = HIDE_ARMOR.toggle("leggings", "Leggings", true);
+	public static final Setting ARMOR_BOOTS = HIDE_ARMOR.toggle("boots", "Boots", true);
+
+	// ===================== HUD: Item Counter =====================
+	public static final ClientModule ITEM_COUNTER = new ClientModule(
+			"item_counter", "Item Counter", "Shows an item and how many of it you carry.", false, ClientModule.none());
+	public static final Setting IC_MODE = ITEM_COUNTER.choice("mode", "Which item", 0, "Item in my hand", "Chosen item");
+	public static final Setting IC_ITEM = ITEM_COUNTER.text("item", "Chosen item (e.g. diamond)", "minecraft:diamond")
+			.visibleIf(() -> IC_MODE.get() == 1);
+	public static final Setting IC_OFFHAND = ITEM_COUNTER.toggle("offhand", "Count offhand slot", true);
+	public static final Setting IC_ARMOR = ITEM_COUNTER.toggle("armor", "Count armor slots", false);
+	public static final Setting IC_FORMAT = ITEM_COUNTER.choice("format", "Number format", 0, "64", "x64", "2 stacks + 5");
+	public static final Setting IC_NAME = ITEM_COUNTER.toggle("name", "Show item name", false);
+	public static final Setting IC_HIDE_ZERO = ITEM_COUNTER.toggle("hide_zero", "Hide when you have none", false);
+	public static final Setting IC_LOW = ITEM_COUNTER.toggle("low_warning", "Turn red when running low", true);
+	public static final Setting IC_LOW_AT = ITEM_COUNTER.slider("low_at", "Low at", 1, 64, 1, 8, v -> v + " or less")
+			.visibleIf(() -> IC_LOW.bool());
+	public static final HudSettings IC_HUD = HudSettings.attach(
+			ITEM_COUNTER, HudSettings.BOTTOM_RIGHT, 4, 4, true);
+
+	// ===================== HUD: Day Counter =====================
+	public static final ClientModule DAY_COUNTER = new ClientModule(
+			"day_counter", "Day Counter", "Shows how many days you have spent in this world.",
+			false, ClientModule.none());
+	public static final Setting DC_MODE = DAY_COUNTER.choice("mode", "Count", 0, "Days played", "World clock day");
+	public static final Setting DC_FORMAT = DAY_COUNTER.choice("format", "Format", 0, "Day 12", "12 days", "Day: 12");
+	public static final Setting DC_TIME = DAY_COUNTER.toggle("time", "Also show time of day", false);
+	public static final Setting DC_PHASE = DAY_COUNTER.toggle("phase", "Show Day / Night", false);
+	public static final HudSettings DC_HUD = HudSettings.attach(
+			DAY_COUNTER, HudSettings.TOP_CENTER, 0, 4, true);
+
+	// ===================== Toggle Sneak / Sprint =====================
+	public static final ClientModule TOGGLE_SNEAK = new ClientModule(
+			"toggle_sneak", "Toggle Sneak / Sprint",
+			"Press once to sneak or sprint - no need to hold the key.", false, ClientModule.none());
+	public static final Setting TS_SNEAK = TOGGLE_SNEAK.toggle("toggle_sneak", "Toggle sneak", true);
+	public static final Setting TS_SPRINT = TOGGLE_SNEAK.toggle("toggle_sprint", "Toggle sprint", true);
+	public static final Setting TS_SPRINT_MODE = TOGGLE_SNEAK.choice("sprint_mode", "Sprint mode", 0,
+			"Toggle with sprint key", "Always sprint while moving forward")
+			.visibleIf(() -> TS_SPRINT.bool());
+	public static final Setting TS_STATUS = TOGGLE_SNEAK.toggle("status", "Show status on screen", true);
+	public static final Setting TS_STYLE = TOGGLE_SNEAK.choice("status_style", "Status style", 0,
+			"Sneaking (Toggled)", "[Sneaking]", "Icon letters (S / R)")
+			.visibleIf(() -> TS_STATUS.bool());
+	public static final HudSettings TS_HUD = HudSettings.attach(
+			TOGGLE_SNEAK, HudSettings.BOTTOM_LEFT, 4, 44, true);
+
+	// ===================== Motion Blur =====================
+	public static final ClientModule MOTION_BLUR = new ClientModule(
+			"motion_blur", "Motion Blur", "Smooth motion trails when you move or turn.", false, ClientModule.none())
+			.needsHook(() -> Hooks.motionBlur, "join a world");
+	public static final Setting MB_STRENGTH = MOTION_BLUR.slider(
+			"strength", "Strength", 5, 90, 5, 40, Setting.PCT);
+	public static final Setting MB_TURN_ONLY = MOTION_BLUR.toggle(
+			"turn_only", "Only blur while turning the camera", false);
+	public static final Setting MB_MIN_FPS = MOTION_BLUR.slider(
+			"min_fps", "Pause below FPS", 0, 60, 5, 20, v -> v == 0 ? "Never" : v + " FPS");
+	public static final Setting MB_ZOOM = MOTION_BLUR.toggle("not_zoom", "Pause while zooming", false);
+
+	// ===================== Item Physics =====================
+	public static final ClientModule ITEM_PHYSICS = new ClientModule(
+			"item_physics", "Item Physics", "Items lie flat on the ground and tumble when dropped.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.itemPhysics, "look at a dropped item");
+	public static final Setting IP_FLAT = ITEM_PHYSICS.toggle("flat", "Items lie flat on the ground", true);
+	public static final Setting IP_BLOCKS = ITEM_PHYSICS.toggle("blocks_sit", "Blocks sit on the ground (no hovering)", true);
+	public static final Setting IP_TUMBLE = ITEM_PHYSICS.toggle("tumble", "Tumble while falling / flying", true);
+	public static final Setting IP_TUMBLE_SPEED = ITEM_PHYSICS.slider(
+			"tumble_speed", "Tumble speed", 20, 300, 10, 100, Setting.PCT).visibleIf(() -> IP_TUMBLE.bool());
+	public static final Setting IP_RANDOM = ITEM_PHYSICS.toggle("random_angle", "Random angle on the ground", true);
+	public static final Setting IP_WATER = ITEM_PHYSICS.toggle("water_flat", "Items float flat in water", true);
+
+	// ===================== Hitbox =====================
+	public static final ClientModule HITBOX = new ClientModule(
+			"hitbox", "Hitbox", "Shows entity hitboxes - like F3+B, but configurable.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.hitbox, "join a world");
+	public static final Setting HB_HEADER_WHO = HITBOX.header("Which entities");
+	public static final Setting HB_PLAYERS = HITBOX.toggle("players", "Players", true);
+	public static final Setting HB_HOSTILE = HITBOX.toggle("hostile", "Hostile mobs", true);
+	public static final Setting HB_PASSIVE = HITBOX.toggle("passive", "Passive mobs / animals", true);
+	public static final Setting HB_ITEMS = HITBOX.toggle("items", "Items and XP orbs", false);
+	public static final Setting HB_PROJECTILES = HITBOX.toggle("projectiles", "Projectiles", true);
+	public static final Setting HB_OTHER = HITBOX.toggle("other", "Everything else (boats, armor stands...)", false);
+	public static final Setting HB_SELF = HITBOX.toggle("self", "My own hitbox (3rd person)", false);
+	public static final Setting HB_RANGE = HITBOX.slider("range_v2", "Max distance", 0, 512, 16, 0, v -> v == 0 ? "Unlimited" : v + " blocks");
+	public static final Setting HB_HIDE_VANILLA = HITBOX.toggle("hide_vanilla", "Replace the vanilla hitboxes (F3+B)", true);
+	public static final Setting HB_HEADER_LOOK = HITBOX.header("Look");
+	public static final Setting HB_STYLE = HITBOX.choice("style", "Style", 0, "Outline", "Filled", "Outline + filled");
+	public static final Setting HB_COLOR_MODE = HITBOX.choice("color_mode", "Colors", 0, "By entity type", "One color");
+	public static final Setting HB_COLOR = HITBOX.color("colour", "Colour", 0x5599FF)
+			.visibleIf(() -> HB_COLOR_MODE.get() == 1);
+	public static final Setting HB_ALPHA = HITBOX.slider("opacity", "Opacity", 20, 100, 5, 90, Setting.PCT);
+	public static final Setting HB_FILL_ALPHA = HITBOX.slider("fill_opacity", "Fill opacity", 5, 60, 5, 20, Setting.PCT)
+			.visibleIf(() -> HB_STYLE.get() != 0);
+	public static final Setting HB_TARGET = HITBOX.toggle("highlight", "Highlight the entity you aim at", true);
+	public static final Setting HB_TARGET_COLOR = HITBOX.color("highlight_colour", "Highlight colour", 0xFFFFFF)
+			.visibleIf(() -> HB_TARGET.bool());
+	public static final Setting HB_EYE = HITBOX.toggle("eye_line", "Eye height line", false);
+	public static final Setting HB_LOOK = HITBOX.toggle("look_line", "Look direction line", false);
+
+	// ===================== Light Overlay =====================
+	public static final ClientModule LIGHT_OVERLAY = new ClientModule(
+			"light_overlay", "Light Overlay",
+			"Green: no monster spawn. Red: monsters can spawn.", false,
+			ClientModule.keyboard(GLFW.GLFW_KEY_F7))
+			.needsHook(() -> LightOverlay.ran, "join a world");
+	public static final Setting LO_RADIUS = LIGHT_OVERLAY.slider("radius", "Radius", 3, 16, 1, 8, v -> v + " blocks");
+	public static final Setting LO_HEIGHT = LIGHT_OVERLAY.slider("height", "Height range", 1, 6, 1, 3, v -> "+/- " + v);
+	public static final Setting LO_STYLE = LIGHT_OVERLAY.choice("style", "Style", 0, "Cross (X)", "Filled", "Cross + filled");
+	public static final Setting LO_ALPHA = LIGHT_OVERLAY.slider("opacity", "Opacity", 20, 100, 5, 70, Setting.PCT);
+	public static final Setting LO_NIGHT = LIGHT_OVERLAY.toggle("night", "Yellow: spawn possible at night", true);
+	public static final Setting LO_COLORS = LIGHT_OVERLAY.choice("colors", "Colors", 0,
+			"Green / red", "Blue / orange (colorblind friendly)");
+	public static final Setting LO_UPDATE = LIGHT_OVERLAY.slider("update", "Update every", 2, 20, 1, 5, v -> v + " ticks");
+
+	// ===================== No Hurtcam =====================
+	public static final ClientModule NO_HURTCAM = new ClientModule(
+			"no_hurtcam", "No Hurtcam", "Reduces or removes the camera shake when you take damage.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.hurtcam, "take damage once");
+	public static final Setting NH_STRENGTH = NO_HURTCAM.slider("strength", "Shake strength", 0, 100, 5, 0,
+			v -> v == 0 ? "None" : v + "%");
+	public static final Setting NH_DEATH = NO_HURTCAM.toggle("death_tilt", "Remove the tilt when you die", false);
+
+	// ===================== Saturation =====================
+	public static final ClientModule SATURATION = new ClientModule(
+			"saturation", "Saturation", "Shows your saturation as a golden outline on the hunger bar.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.saturation, "join a world");
+	public static final Setting SAT_STYLE = SATURATION.choice("style_v2", "Style", 0, "Golden outline", "Thin bar");
+	public static final Setting SAT_COLOR = SATURATION.color("colour_v2", "Colour", 0xFFC433);
+	public static final Setting SAT_OPACITY = SATURATION.slider("opacity_v2", "Opacity", 20, 100, 5, 100, Setting.PCT);
+	public static final Setting SAT_PREVIEW = SATURATION.toggle("preview", "Preview when holding food", true);
+	public static final Setting SAT_VALUE = SATURATION.toggle("value", "Show the number next to the bar", false);
+	public static final Setting SAT_HIDE_ZERO = SATURATION.toggle("hide_empty", "Hide when saturation is 0", true);
+
+	// ===================== Block Overlay =====================
+	public static final ClientModule BLOCK_OVERLAY = new ClientModule(
+			"block_overlay", "Block Overlay", "Customizes the outline and overlay of the block you look at.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.blockOverlay, "look at a block");
+	public static final Setting BO_H_OUTLINE = BLOCK_OVERLAY.header("Outline");
+	public static final Setting BO_OUTLINE = BLOCK_OVERLAY.toggle("outline", "Show outline", true);
+	public static final Setting BO_OUTLINE_COLOR = BLOCK_OVERLAY.color("outline_colour", "Outline colour", 0xFFFFFF)
+			.visibleIf(() -> BO_OUTLINE.bool());
+	public static final Setting BO_OUTLINE_ALPHA = BLOCK_OVERLAY.slider("outline_opacity", "Outline opacity", 10, 100, 5, 90, Setting.PCT)
+			.visibleIf(() -> BO_OUTLINE.bool());
+	public static final Setting BO_WIDTH = BLOCK_OVERLAY.slider("outline_width", "Outline thickness", 1, 10, 1, 2, Setting.PX)
+			.visibleIf(() -> BO_OUTLINE.bool());
+	public static final Setting BO_H_FILL = BLOCK_OVERLAY.header("Overlay");
+	public static final Setting BO_FILL = BLOCK_OVERLAY.toggle("fill", "Show overlay", true);
+	public static final Setting BO_FILL_COLOR = BLOCK_OVERLAY.color("overlay_colour", "Overlay colour", 0x5AB4FF)
+			.visibleIf(() -> BO_FILL.bool());
+	public static final Setting BO_FILL_ALPHA = BLOCK_OVERLAY.slider("overlay_opacity", "Overlay opacity", 5, 80, 5, 25, Setting.PCT)
+			.visibleIf(() -> BO_FILL.bool());
+	public static final Setting BO_FACE = BLOCK_OVERLAY.toggle("face_only", "Only the side you look at", false)
+			.visibleIf(() -> BO_FILL.bool());
+	public static final Setting BO_PULSE = BLOCK_OVERLAY.toggle("pulse", "Pulse animation", false)
+			.visibleIf(() -> BO_FILL.bool());
+
+
+	// ===================== Scoreboard =====================
+	public static final ClientModule SCOREBOARD = new ClientModule(
+			"scoreboard", "Scoreboard", "Move and restyle the sidebar scoreboard.", false, ClientModule.none())
+			.needsHook(() -> Hooks.scoreboard, "join a world with a scoreboard");
+	public static final Setting SB_NUMBERS = SCOREBOARD.toggle("numbers", "Show the red numbers", true);
+	public static final Setting SB_TITLE = SCOREBOARD.toggle("title", "Show the title", true);
+	public static final Setting SB_TITLE_BG = SCOREBOARD.toggle("title_bg", "Darker title row", true)
+			.visibleIf(() -> SB_TITLE.bool());
+	public static final Setting SB_SHADOW = SCOREBOARD.toggle("text_shadow", "Text shadow", false);
+	public static final Setting SB_HIDE = SCOREBOARD.toggle("hide", "Hide the scoreboard completely", false);
+	public static final HudSettings SB_HUD = HudSettings.attach(SCOREBOARD, HudSettings.TOP_RIGHT, 2, 90, false);
+
+	// ===================== CPS =====================
+	public static final ClientModule CPS = new ClientModule(
+			"cps", "CPS", "Shows your clicks per second.", false, ClientModule.none())
+			.needsHook(() -> Hooks.clicks, "click once in a world");
+	public static final Setting CPS_MODE = CPS.choice("show", "Show", 0, "Left | Right", "Left", "Right", "Both added");
+	public static final Setting CPS_LABEL = CPS.toggle("label", "Show \"CPS\"", true);
+	public static final HudSettings CPS_HUD = HudSettings.attach(CPS, HudSettings.TOP_LEFT, 4, 58, true);
+
+	// ===================== No Fog =====================
+	public static final ClientModule NO_FOG = new ClientModule(
+			"no_fog", "No Fog", "Removes the fog for a clear view.", false, ClientModule.none())
+			.needsHook(() -> Hooks.fog, "join a world");
+	public static final Setting NF_AMOUNT = NO_FOG.slider("amount", "Distance fog", 0, 100, 5, 0,
+			v -> v == 0 ? "None" : v == 100 ? "Normal" : v + "%");
+	public static final Setting NF_SKY = NO_FOG.toggle("sky", "Also remove the sky fog", false);
+	public static final Setting NF_WATER = NO_FOG.toggle("water", "Under water", false);
+	public static final Setting NF_LAVA = NO_FOG.toggle("lava", "In lava", false);
+	public static final Setting NF_SNOW = NO_FOG.toggle("snow", "In powder snow", false);
+	public static final Setting NF_EFFECTS = NO_FOG.toggle("effects", "Blindness / Darkness", false);
+
+	// ===================== Crosshair =====================
+	public static final ClientModule CROSSHAIR = new ClientModule(
+			"crosshair", "Crosshair", "Your own crosshair: presets or draw one yourself.", false, ClientModule.none())
+			.needsHook(() -> Hooks.crosshair, "join a world in first person");
+	public static final Setting CH_PRESET = CROSSHAIR.choice("preset", "Style", 0,
+			"Cross", "Cross + dot", "Dot", "Circle", "Circle + dot", "T-shape", "Square", "Arrow", "Custom (drawn)");
+	public static final Setting CH_EDIT = CROSSHAIR.button("Custom crosshair", "Draw...", CrosshairEditorScreen::open);
+	public static final Setting CH_COLOR = CROSSHAIR.color("colour", "Colour", 0xFFFFFF);
+	public static final Setting CH_SIZE = CROSSHAIR.slider("size", "Size", 1, 12, 1, 5, Setting.PX)
+			.visibleIf(() -> CH_PRESET.get() != 8 && CH_PRESET.get() != 2);
+	public static final Setting CH_GAP = CROSSHAIR.slider("gap", "Gap", 0, 8, 1, 2, Setting.PX)
+			.visibleIf(() -> CH_PRESET.get() <= 1 || CH_PRESET.get() == 5);
+	public static final Setting CH_THICK = CROSSHAIR.slider("thickness", "Thickness", 1, 4, 1, 1, Setting.PX)
+			.visibleIf(() -> CH_PRESET.get() != 8);
+	public static final Setting CH_OUTLINE = CROSSHAIR.toggle("outline", "Dark outline", true);
+	public static final Setting CH_INVERT = CROSSHAIR.toggle("invert", "Invert colours (like vanilla)", false);
+	public static final Setting CH_SCALE = CROSSHAIR.slider("scale", "Scale", 50, 300, 10, 100, Setting.PCT);
+	public static final Setting CH_H_IND = CROSSHAIR.header("Indicator");
+	public static final Setting CH_IND = CROSSHAIR.toggle("indicator", "Change colour when a player can be hit", true);
+	public static final Setting CH_IND_COLOR = CROSSHAIR.color("indicator_colour", "Indicator colour", 0xFF4040)
+			.visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_IND_MOBS = CROSSHAIR.toggle("indicator_mobs", "Also for mobs", false)
+			.visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_H_MORE = CROSSHAIR.header("More");
+	public static final Setting CH_THIRD = CROSSHAIR.toggle("third_person", "Show in third person", false);
+	public static final Setting CH_ATTACK = CROSSHAIR.toggle("attack_indicator", "Keep the attack cooldown indicator", true);
+	public static final Setting CH_DATA = CROSSHAIR.data("pattern", "");
+
+	// ===================== Glint Colorizer =====================
+	public static final ClientModule GLINT = new ClientModule(
+			"glint", "Glint Colorizer", "Colour, strength and speed of the enchantment glint.", false, ClientModule.none())
+			.needsHook(() -> Hooks.glint, "look at an enchanted item");
+	public static final Setting GL_COLOR = GLINT.color("item_colour", "Glint colour", 0x9B5CFF);
+	public static final Setting GL_SAME = GLINT.toggle("same", "Armor uses the same colour", true);
+	public static final Setting GL_ARMOR = GLINT.color("armor_colour", "Armor glint colour", 0x9B5CFF)
+			.visibleIf(() -> !GL_SAME.bool());
+	public static final Setting GL_STRENGTH = GLINT.slider("strength", "Strength", 0, 100, 5, 75, Setting.PCT);
+	public static final Setting GL_SPEED = GLINT.slider("speed", "Speed", 0, 400, 10, 100, v -> v == 0 ? "Stopped" : v + "%");
+	public static final Setting GL_SCALE = GLINT.slider("pattern", "Pattern size", 25, 400, 25, 100, Setting.PCT);
+	public static final Setting GL_ARMOR_BOOST = GLINT.slider("armor_boost", "Strength on worn armor", 100, 500, 25, 300, Setting.PCT);
+
+	// ===================== Particles =====================
+	public static final ClientModule PARTICLES = new ClientModule(
+			"particles", "Particles", "Every particle: on / off, amount and size.", false, ClientModule.none())
+			.needsHook(() -> Hooks.particles, "see a particle");
+	public static final Setting PT_AMOUNT = PARTICLES.slider("amount", "Amount (all particles)", 0, 500, 10, 100,
+			v -> v == 0 ? "None" : v + "%");
+	public static final Setting PT_SIZE = PARTICLES.slider("size", "Size (all particles)", 25, 300, 5, 100, Setting.PCT);
+	public static final Setting PT_EDIT = PARTICLES.button("Every particle type", "Edit list...", ParticlesScreen::open);
+	public static final Setting PT_H_HIT = PARTICLES.header("Hit effects");
+	public static final Setting PT_CRIT = PARTICLES.toggle("always_crit", "Critical particles on every hit", false);
+	public static final Setting PT_SHARP = PARTICLES.toggle("always_sharp", "Enchanted-hit particles on every hit", false);
+	public static final Setting PT_HIT_MULT = PARTICLES.slider("hit_multiplier", "Hit particles", 1, 10, 1, 1, v -> v + "x");
+	public static final Setting PT_H_MORE = PARTICLES.header("More");
+	public static final Setting PT_OWN_POTION = PARTICLES.toggle("hide_own_potion", "Hide your own potion swirls (1st person)", false);
+	public static final Setting PT_DATA = PARTICLES.data("types", "");
+
+	// ===================== Shulker Preview =====================
+	public static final ClientModule SHULKER = new ClientModule(
+			"shulker_tooltip", "Shulker Preview", "Look into shulker boxes while they are in your inventory.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.shulker, "hover a shulker box in your inventory");
+	public static final Setting SH_MODE = SHULKER.choice("mode", "Show", 0, "Always", "While holding Shift");
+	public static final Setting SH_COLOR = SHULKER.toggle("colour", "Box colour as background", true);
+	public static final Setting SH_COMPACT = SHULKER.toggle("compact", "Group the same items", false);
+	public static final Setting SH_HIDE_TEXT = SHULKER.toggle("hide_text_v2", "Hide the vanilla text list", true);
+
+	// ===================== Wavy Capes =====================
+	public static final ClientModule WAVY_CAPES = new ClientModule(
+			"wavy_capes", "Wavy Capes", "Capes wave in the wind instead of being stiff.", false, ClientModule.none())
+			.needsHook(() -> Hooks.cape, "look at a player with a cape (F5)");
+	public static final Setting WC_STRENGTH = WAVY_CAPES.slider("strength", "Wave strength", 0, 200, 10, 100, Setting.PCT);
+	public static final Setting WC_SPEED = WAVY_CAPES.slider("speed", "Wave speed", 20, 300, 10, 100, Setting.PCT);
+	public static final Setting WC_WIND = WAVY_CAPES.toggle("wind", "Gentle wind while standing still", true);
+	public static final Setting WC_PARTS = WAVY_CAPES.slider("segments", "Smoothness", 4, 16, 1, 16, v -> v + " parts");
+
+	// ===================== 3D Skin Layers =====================
+	public static final ClientModule SKIN_LAYERS = new ClientModule(
+			"skin_layers", "3D Skin Layers", "The outer skin layer (hat, jacket, sleeves) becomes real 3D.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.skinLayers, "look at a player (F5)");
+	public static final Setting SL_RANGE = SKIN_LAYERS.slider("range", "Max distance", 4, 64, 4, 16, v -> v + " blocks");
+	public static final Setting SL_DEPTH = SKIN_LAYERS.slider("thickness", "Thickness", 50, 150, 10, 100, Setting.PCT);
+	public static final Setting SL_H_PARTS = SKIN_LAYERS.header("Parts");
+	public static final Setting SL_HEAD = SKIN_LAYERS.toggle("head", "Hat", true);
+	public static final Setting SL_BODY = SKIN_LAYERS.toggle("body", "Jacket", true);
+	public static final Setting SL_ARMS = SKIN_LAYERS.toggle("arms", "Sleeves", true);
+	public static final Setting SL_LEGS = SKIN_LAYERS.toggle("legs", "Pants", true);
+
+	// ===================== Inventory =====================
+	public static final ClientModule INVENTORY = new ClientModule(
+			"inventory", "Inventory", "Search in inventories, an inventory HUD and locked slots.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.inventory, "open your inventory");
+	public static final Setting INV_H_SEARCH = INVENTORY.header("Search");
+	public static final Setting INV_SEARCH = INVENTORY.toggle("search", "Search bar under inventories and chests", true);
+	public static final Setting INV_KEEP = INVENTORY.toggle("keep", "Keep the search text", false)
+			.visibleIf(() -> INV_SEARCH.bool());
+	public static final Setting INV_DIM = INVENTORY.slider("dim", "Darken other items", 30, 95, 5, 75, Setting.PCT)
+			.visibleIf(() -> INV_SEARCH.bool());
+	public static final Setting INV_H_LOCK = INVENTORY.header("Lock slots");
+	public static final Setting INV_LOCK = INVENTORY.toggle("lock", "Lock slots (no dropping or moving)", true);
+	public static final Setting INV_LOCK_KEY = INVENTORY.keyBind("lock_key", "Lock key (press over a slot)", null)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_L)).visibleIf(() -> INV_LOCK.bool());
+	public static final Setting INV_LOCK_CLEAR = INVENTORY.button("Locked slots", "Unlock all", InventoryTools::unlockAll)
+			.visibleIf(() -> INV_LOCK.bool());
+	public static final Setting INV_LOCKED = INVENTORY.data("locked", "");
+	public static final Setting INV_H_HUD = INVENTORY.header("Inventory HUD");
+	public static final Setting INV_HUD = INVENTORY.toggle("hud", "Show your inventory on screen", false);
+	public static final Setting INV_HUD_HOTBAR = INVENTORY.toggle("hud_hotbar", "Include the hotbar", false)
+			.visibleIf(() -> INV_HUD.bool());
+	public static final HudSettings INV_HUD_SET = HudSettings.attach(INVENTORY, HudSettings.BOTTOM_LEFT, 4, 70, false);
+
+
+	// ===================== Clear Background =====================
+	public static final ClientModule CLEAR_BG = new ClientModule(
+			"clear_background", "Clear Background", "No dark or blurry background behind inventories and menus.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.clearBg, "open your inventory");
+	public static final Setting CB_DIM = CLEAR_BG.slider("dim", "Darkness in inventories", 0, 100, 5, 0,
+			v -> v == 0 ? "None" : v + "%");
+	public static final Setting CB_BLUR = CLEAR_BG.toggle("no_blur", "Remove the blur in other menus", true);
+	public static final Setting CB_MENU_DIM = CLEAR_BG.slider("menu_dim", "Darkness in other menus", 0, 100, 5, 20,
+			v -> v == 0 ? "None" : v + "%");
+
+	// ===================== Item Model =====================
+	public static final ClientModule ITEM_MODEL = new ClientModule(
+			"item_model", "Item Model", "Position, size and rotation of the item in your hand.", false, ClientModule.none())
+			.needsHook(() -> Hooks.itemModel, "look at your hand in first person");
+	private static final java.util.function.IntFunction<String> OFF = v -> String.format(java.util.Locale.ROOT, "%+.2f", v / 100.0);
+	private static final java.util.function.IntFunction<String> DEG = v -> v + "\u00b0";
+	public static final Setting IM_H_POS = ITEM_MODEL.header("Position");
+	public static final Setting IM_X = ITEM_MODEL.slider("x", "Left / right", -60, 60, 2, 0, OFF);
+	public static final Setting IM_Y = ITEM_MODEL.slider("y", "Up / down", -60, 60, 2, 0, OFF);
+	public static final Setting IM_Z = ITEM_MODEL.slider("z", "Forward / back", -60, 60, 2, 0, OFF);
+	public static final Setting IM_SCALE = ITEM_MODEL.slider("scale", "Size", 25, 200, 5, 100, Setting.PCT);
+	public static final Setting IM_H_ROT = ITEM_MODEL.header("Rotation");
+	public static final Setting IM_RX = ITEM_MODEL.slider("rot_x", "Tilt", -180, 180, 5, 0, DEG);
+	public static final Setting IM_RY = ITEM_MODEL.slider("rot_y", "Turn", -180, 180, 5, 0, DEG);
+	public static final Setting IM_RZ = ITEM_MODEL.slider("rot_z", "Roll", -180, 180, 5, 0, DEG);
+	public static final Setting IM_H_MORE = ITEM_MODEL.header("More");
+	public static final Setting IM_OFFHAND = ITEM_MODEL.toggle("offhand", "Also for the off hand (mirrored)", true);
+	public static final Setting IM_NO_EQUIP = ITEM_MODEL.toggle("no_equip", "No dip when switching items", false);
+	public static final Setting IM_RESET = ITEM_MODEL.button("Everything", "Reset", () -> {
+		for (Setting x : new Setting[]{IM_X, IM_Y, IM_Z, IM_RX, IM_RY, IM_RZ}) {
+			x.set(0);
+		}
+		IM_SCALE.set(100);
+		Settings.save();
+	});
+
+	// ===================== Ping =====================
+	public static final ClientModule PING = new ClientModule(
+			"ping", "Ping", "Shows your ping to the server.", false, ClientModule.none());
+	public static final Setting PING_FORMAT = PING.choice("format", "Format", 0, "42 ms", "Ping: 42", "42");
+	public static final Setting PING_COLOR = PING.toggle("colour_by_ping", "Green / yellow / red by ping", true);
+	public static final HudSettings PING_HUD = HudSettings.attach(PING, HudSettings.TOP_LEFT, 4, 72, true);
+
+	// ===================== Uptime =====================
+	public static final ClientModule UPTIME = new ClientModule(
+			"uptime", "Uptime", "How long you have been playing since the game started.", false, ClientModule.none());
+	public static final Setting UP_MODE = UPTIME.choice("mode", "Count", 0, "Since game start", "Since joining the world");
+	public static final Setting UP_LABEL = UPTIME.toggle("label", "Show \"Online\"", true);
+	public static final HudSettings UP_HUD = HudSettings.attach(UPTIME, HudSettings.TOP_LEFT, 4, 86, true);
+
+	// ===================== Lyrics =====================
+	public static final ClientModule LYRICS = new ClientModule(
+			"lyrics", "Lyrics", "The lyrics of the song you are listening to (when timed lyrics exist).",
+			false, ClientModule.none())
+			.withStatus(LyricsHud::status);
+	public static final Setting LY_LINES = LYRICS.choice("lines", "Lines", 1, "Current", "Current + next", "Before + current + next");
+	public static final Setting LY_ALIGN = LYRICS.choice("align", "Align", 1, "Left", "Center", "Right");
+	public static final Setting LY_WIDTH = LYRICS.slider("width", "Max width", 120, 400, 10, 260, Setting.PX);
+	public static final Setting LY_OFFSET = LYRICS.slider("offset", "Timing", -3000, 3000, 100, 0,
+			v -> String.format(java.util.Locale.ROOT, "%+.1f s", v / 1000.0));
+	public static final HudSettings LY_HUD = HudSettings.attach(LYRICS, HudSettings.BOTTOM_CENTER, 0, 72, true);
+
+	// ===================== Tab Editor =====================
+	public static final ClientModule TAB = new ClientModule(
+			"tab_editor", "Tab Editor", "Your own tab list: ping as number, highlight yourself and friends.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.tab, "hold Tab");
+	public static final Setting TB_PING = TAB.choice("ping", "Ping", 0, "Number", "Bars", "Hidden");
+	public static final Setting TB_PING_COLOR = TAB.toggle("ping_colour", "Colour the ping number", true)
+			.visibleIf(() -> TB_PING.get() == 0);
+	public static final Setting TB_HEADS = TAB.toggle("heads", "Player heads", true);
+	public static final Setting TB_HEADER = TAB.toggle("header", "Show header and footer", true);
+	public static final Setting TB_SORT = TAB.choice("sort", "Sort", 0, "Server", "Name", "Ping");
+	public static final Setting TB_ROWS = TAB.slider("rows", "Players per column", 5, 30, 1, 20, v -> String.valueOf(v));
+	public static final Setting TB_BG = TAB.slider("opacity", "Background", 0, 100, 5, 70, Setting.PCT);
+	public static final Setting TB_SPECTATORS = TAB.toggle("spectators", "Grey out spectators", true);
+	public static final Setting TB_H_HIGHLIGHT = TAB.header("Highlight");
+	public static final Setting TB_SELF = TAB.toggle("self", "Highlight yourself", true);
+	public static final Setting TB_SELF_COLOR = TAB.color("self_colour", "Your colour", 0x3D8BFF)
+			.visibleIf(() -> TB_SELF.bool());
+	public static final Setting TB_FRIENDS = TAB.text("friends", "Friends (names with commas)", "").maxLength(400);
+	public static final Setting TB_FRIEND_COLOR = TAB.color("friend_colour", "Friend colour", 0x2FBF71);
+
+	// ===================== Vanilla Potion Status =====================
+	public static final ClientModule VANILLA_POTIONS = new ClientModule(
+			"vanilla_potions", "Vanilla Potion Status", "Adds the level and the time left to the normal effect icons.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.vanillaEffects, "get a potion effect");
+	public static final Setting VP_LEVEL = VANILLA_POTIONS.toggle("level", "Level (roman number)", true);
+	public static final Setting VP_LEVEL_ONE = VANILLA_POTIONS.toggle("level_one", "Also show level I", false)
+			.visibleIf(() -> VP_LEVEL.bool());
+	public static final Setting VP_TIME = VANILLA_POTIONS.toggle("time", "Time left", true);
+	public static final Setting VP_COLOR = VANILLA_POTIONS.color("colour", "Text colour", 0xFFFFFF);
+
+	// ===================== Nick Name =====================
+	public static final ClientModule NICK = new ClientModule(
+			"nick", "Nick Name", "Other names for yourself and other players (only you see them).",
+			false, ClientModule.none());
+	public static final Setting NK_SELF = NICK.text("self", "Your nick", "").maxLength(32);
+	public static final Setting NK_OTHERS = NICK.text("others", "Others: Name=Nick, Name2=Nick2", "").maxLength(600);
+	public static final Setting NK_H_WHERE = NICK.header("Where");
+	public static final Setting NK_TAGS = NICK.toggle("nametags", "Nametags", true);
+	public static final Setting NK_TAB = NICK.toggle("tab", "Tab list", true);
+	public static final Setting NK_CHAT = NICK.toggle("chat", "Chat", true);
+	public static final Setting NK_SCOREBOARD = NICK.toggle("scoreboard", "Scoreboard", true);
+
+
+	// ===================== Client-Einstellungen (Seite "Settings") =====================
+	public static final ClientModule CLIENT = new ClientModule(
+			"client", "Settings", "General settings of JenoXx Client.", true, ClientModule.none())
+			.settingsPage();
+	public static final Setting CL_H_GENERAL = CLIENT.header("General");
+	public static final Setting CL_MENU_KEY = CLIENT.keyBind("menu_key", "Key to open the menu", null)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
+	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
+	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
+	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
+	public static final Setting CL_H_FRIENDS = CLIENT.header("Friends");
+	public static final Setting FR_ON = CLIENT.toggle("friends", "Use friends and groups", true);
+	public static final Setting FR_SERVER = CLIENT.text("friend_server", "Friend server (auto = JenoXx server)", "auto").maxLength(100)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_SHOW_SERVER = CLIENT.toggle("share_server", "Friends can see where I play", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_INVITES = CLIENT.toggle("allow_invites", "Friends can invite me to worlds", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_MESSAGES = CLIENT.toggle("allow_messages", "Friends can write to me", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_REQUESTS = CLIENT.toggle("allow_requests", "Anyone can send me friend requests", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_GROUPS = CLIENT.toggle("allow_groups", "Friends can invite me to groups", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_INVISIBLE = CLIENT.toggle("appear_offline", "Appear offline", false)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_CHAT = CLIENT.toggle("notify_chat", "New messages in the game chat", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for new messages", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting CL_H_HOST = CLIENT.header("World hosting");
+	public static final Setting HO_UPNP = CLIENT.toggle("upnp", "Open the port on the router automatically (UPnP)", true);
+	public static final Setting HO_RELAY = CLIENT.toggle("relay", "JenoXx friends can join without an open port (relay)", true);
+	public static final Setting HO_PORT = CLIENT.text("host_port", "Port", "25565").maxLength(5);
+
+	// ===================== To-Do =====================
+	public static final ClientModule TODO = new ClientModule(
+			"todo", "To-Do List", "Up to 10 tasks on your screen. Edit them on the To-Do page.", false, ClientModule.none());
+	public static final Setting TD_TITLE = TODO.toggle("title", "Show the title", true);
+	public static final Setting TD_HIDE_DONE = TODO.toggle("hide_done", "Hide done tasks", false);
+	public static final Setting TD_STRIKE = TODO.toggle("strike", "Cross out done tasks", true);
+	public static final Setting TD_DATA = TODO.data("items", "");
+	public static final HudSettings TD_HUD = HudSettings.attach(TODO, HudSettings.TOP_RIGHT, 4, 40, true);
+
+	// ===================== Better F3 =====================
+	public static final ClientModule BETTER_F3 = new ClientModule(
+			"better_f3", "Better F3", "Hide, move and restyle the lines of the F3 screen.", false, ClientModule.none())
+			.needsHook(() -> Hooks.f3, "press F3 in a world");
+	public static final Setting BF_EDIT = BETTER_F3.button("Lines and order", "Edit...", F3EditorScreen::open);
+	public static final Setting BF_BG = BETTER_F3.slider("background", "Background", 0, 100, 5, 35, Setting.PCT);
+	public static final Setting BF_COLOR = BETTER_F3.color("text_colour", "Text colour", 0xE0E0E0);
+	public static final Setting BF_SHADOW = BETTER_F3.toggle("shadow", "Text shadow", true);
+	public static final Setting BF_ROUND = BETTER_F3.toggle("rounded", "Rounded line backgrounds", true);
+	public static final Setting BF_BLANK = BETTER_F3.toggle("blank_lines", "Keep empty lines between blocks", true);
+	public static final Setting BF_DATA = BETTER_F3.data("layout", "");
+
+	// ===================== Speed =====================
+	public static final ClientModule SPEED = new ClientModule(
+			"speed", "Speed", "Shows how fast you are moving.", false, ClientModule.none());
+	public static final Setting SP_UNIT = SPEED.choice("unit", "Unit", 0, "Blocks/s", "km/h");
+	public static final Setting SP_VERTICAL = SPEED.toggle("vertical", "Count up / down too", false);
+	public static final Setting SP_DECIMALS = SPEED.slider("decimals", "Decimals", 0, 2, 1, 1, v -> String.valueOf(v));
+	public static final HudSettings SP_HUD = HudSettings.attach(SPEED, HudSettings.TOP_LEFT, 4, 100, true);
+
+	// ===================== FOV Changer =====================
+	public static final ClientModule FOV_CHANGER = new ClientModule(
+			"fov_changer", "FOV Changer", "Field of view and how much speed and sprinting change it.", false, ClientModule.none());
+	public static final Setting FV_BASE = FOV_CHANGER.slider("fov", "Field of view", 30, 130, 1, 90, v -> v + "\u00b0");
+	public static final Setting FV_EFFECTS = FOV_CHANGER.slider("effects", "Speed / sprint effect", 0, 200, 10, 100,
+			v -> v == 0 ? "Off" : v + "%");
+
+	// ===================== Drop Stack =====================
+	public static final ClientModule DROP_STACK = new ClientModule(
+			"drop_stack", "Drop Stack", "One key drops the whole stack (hotbar and inventories).", false, ClientModule.none());
+	public static final Setting DS_KEY = DROP_STACK.keyBind("key", "Drop key", DropStack::inGame)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_Z));
+	public static final Setting DS_INV = DROP_STACK.toggle("inventory", "Also in inventories (over a slot)", true);
+
+	// ===================== Borderless Fullscreen =====================
+	public static final ClientModule BORDERLESS = new ClientModule(
+			"borderless", "Borderless Fullscreen", "Fullscreen without a border: tabbing out keeps the game visible.",
+			false, ClientModule.none());
+	public static final Setting BL_F11 = BORDERLESS.toggle("f11", "F11 switches borderless on / off", true);
+
+	// ===================== Chat =====================
+	public static final ClientModule CHAT = new ClientModule(
+			"chat", "Chat", "Aliases, stacked duplicates, heads, history & more.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.chat, "receive a chat message");
+	public static final Setting CHAT_H_ALIAS = CHAT.header("Command Alias");
+	public static final Setting CHAT_ALIAS = CHAT.toggle("alias", "Command aliases", true);
+	public static final Setting CHAT_ALIAS_EDIT = CHAT.button("Your aliases", "Edit aliases...", () -> ChatAliases.openEditor())
+			.visibleIf(() -> CHAT_ALIAS.bool());
+	public static final Setting CHAT_H_STACK = CHAT.header("Stack Duplicates");
+	public static final Setting CHAT_STACK = CHAT.toggle("stack", "Stack identical messages", true);
+	public static final Setting CHAT_STACK_LOOK = CHAT.slider("stack_look", "Look back", 1, 15, 1, 3, v -> v == 1 ? "last message" : v + " messages")
+			.visibleIf(() -> CHAT_STACK.bool());
+	public static final Setting CHAT_STACK_STYLE = CHAT.choice("stack_style", "Counter style", 0, " x5", " (x5)", " [5]")
+			.visibleIf(() -> CHAT_STACK.bool());
+	public static final Setting CHAT_STACK_COLOR = CHAT.color("stack_colour", "Counter colour", 0xAAAAAA)
+			.visibleIf(() -> CHAT_STACK.bool());
+	public static final Setting CHAT_H_HEADS = CHAT.header("Chat Heads");
+	public static final Setting CHAT_HEADS = CHAT.toggle("heads", "Show player heads before names", true);
+	public static final Setting CHAT_H_SMOOTH = CHAT.header("Smooth Chat");
+	public static final Setting CHAT_SMOOTH = CHAT.toggle("smooth", "Smooth chat animation", true);
+	public static final Setting CHAT_SMOOTH_MS = CHAT.slider("smooth_ms", "Animation time", 80, 600, 20, 240, v -> v + " ms")
+			.visibleIf(() -> CHAT_SMOOTH.bool());
+	public static final Setting CHAT_H_HISTORY = CHAT.header("Keep Chat History");
+	public static final Setting CHAT_HISTORY = CHAT.toggle("history", "Keep chat after leaving / joining", true);
+	public static final Setting CHAT_HISTORY_LINES = CHAT.slider("history_lines", "Messages to keep", 20, 500, 10, 150, v -> String.valueOf(v))
+			.visibleIf(() -> CHAT_HISTORY.bool());
+	public static final Setting CHAT_HISTORY_MARK = CHAT.toggle("history_mark", "Show a divider after old messages", true)
+			.visibleIf(() -> CHAT_HISTORY.bool());
+	public static final Setting CHAT_HISTORY_CLEAR = CHAT.button("Saved history", "Clear", () -> ChatHistory.clear())
+			.visibleIf(() -> CHAT_HISTORY.bool());
+	public static final Setting CHAT_H_UTILS = CHAT.header("Chat Utils (right-click a message)");
+	public static final Setting CHAT_UTILS = CHAT.toggle("utils", "Right-click menu", true);
+	public static final Setting CHAT_UTILS_MSG = CHAT.toggle("utils_msg", "Entry: Message player", true)
+			.visibleIf(() -> CHAT_UTILS.bool());
+	public static final Setting CHAT_UTILS_CMD = CHAT.text("utils_cmd", "Private message command", "/msg")
+			.visibleIf(() -> CHAT_UTILS.bool() && CHAT_UTILS_MSG.bool());
+	public static final Setting CHAT_UTILS_COPY = CHAT.toggle("utils_copy", "Entry: Copy message", true)
+			.visibleIf(() -> CHAT_UTILS.bool());
+	public static final Setting CHAT_UTILS_NAME = CHAT.toggle("utils_name", "Entry: Copy name", true)
+			.visibleIf(() -> CHAT_UTILS.bool());
+
+	public static final Setting CHAT_H_CMD = CHAT.header("Command hotkeys");
+	public static final Setting[] CHAT_CMDS = new Setting[5];
+	public static final Setting[] CHAT_CMD_KEYS = new Setting[5];
+	static {
+		for (int i = 0; i < 5; i++) {
+			final int n = i;
+			CHAT_CMDS[i] = CHAT.text("cmd_" + (i + 1), "Command " + (i + 1) + " (e.g. /home)", "").maxLength(120);
+			CHAT_CMD_KEYS[i] = CHAT.keyBind("cmd_key_" + (i + 1), "Key for command " + (i + 1), () -> ChatCommands.run(n));
+		}
+	}
+
+	// ===================== Waypoints (eigener Tab im Menue) =====================
+	public static final ClientModule WAYPOINTS = new ClientModule(
+			"waypoints", "Waypoints", "Shows your waypoints in the world.", true, ClientModule.none())
+			.hiddenInMenu();
+	public static final Setting WP_DISTANCE = WAYPOINTS.toggle("show_distance", "Show distance", true);
+	public static final Setting WP_COORDS = WAYPOINTS.toggle("show_coords", "Show coordinates", false);
+	public static final Setting WP_MARKER = WAYPOINTS.toggle("marker", "Show colored marker", true);
+	public static final Setting WP_STYLE = WAYPOINTS.choice("label_style", "Label style", 0,
+			"Badge + distance", "Badge + name + distance", "Diamond + name + distance");
+	public static final Setting WP_BG = WAYPOINTS.toggle("background", "Label background", true);
+	public static final Setting WP_FADE = WAYPOINTS.toggle("fade", "Fade near crosshair", true);
+	public static final Setting WP_SCALE = WAYPOINTS.slider("scale", "Label size", 50, 200, 5, 100, Setting.PCT);
+	public static final Setting WP_SHRINK = WAYPOINTS.toggle("shrink", "Smaller when far away", true);
+	public static final Setting WP_MAX_DIST = WAYPOINTS.slider("max_distance", "Max distance", 0, 5000, 50, 0,
+			v -> v == 0 ? "Unlimited" : v + " blocks");
+	public static final Setting WP_DEATH = WAYPOINTS.toggle("death", "Create a waypoint where you die", false);
+	public static final Setting WP_HEADER = WAYPOINTS.header("Waypoint hotkeys (work in game)");
+	public static final Setting WP_KEY_ADD = WAYPOINTS.keyBind("key_add", "Add waypoint at my position", Waypoints::addHere);
+
+	private Settings() {}
+
+	/** Anzeige der Tageszeit: 0 Ticks = 06:00 Uhr. */
+	public static String formatDayTime(int ticks) {
+		int hour = (ticks / 1000 + 6) % 24;
+		int minute = (ticks % 1000) * 60 / 1000;
+		return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
+	}
+
+	/** Gewaehlte Tageszeit in Ticks (Preset oder eigener Wert). */
+	public static int selectedDayTime() {
+		int p = TIME_PRESET.get();
+		return p == 0 ? TIME_VALUE.get() : TIME_PRESETS[p];
+	}
+
+	/** Suchbegriffe fuer die Musik-App (leer = jede App). */
+	public static String musicKeywords() {
+		switch (MUSIC_SOURCE.get()) {
+			case 1:
+				return "spotify";
+			case 2:
+				return "chrome,msedge,firefox,brave,opera,vivaldi,arc,yandex";
+			case 3:
+				return "amazon";
+			case 4:
+				return "apple,itunes";
+			case 5:
+				return MUSIC_KEYWORD.getText().trim();
+			default:
+				return "";
+		}
+	}
+
+	private static Path file() {
+		return FabricLoader.getInstance().getConfigDir().resolve("jenoxxclient.properties");
+	}
+
+	public static void load() {
+		Properties props = new Properties();
+		try (InputStream in = Files.newInputStream(file())) {
+			props.load(in);
+		} catch (NoSuchFileException e) {
+			return; // erster Start: Standardwerte
+		} catch (IOException e) {
+			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
+			return;
+		}
+		for (ClientModule m : ClientModule.ALL) {
+			m.enabled = Boolean.parseBoolean(props.getProperty(m.id, String.valueOf(m.enabled)));
+			String keyName = props.getProperty(m.id + ".key");
+			if (keyName != null) {
+				try {
+					m.key = InputConstants.getKey(keyName);
+				} catch (RuntimeException e) {
+					JenoXxClient.LOGGER.warn("Unbekannte Taste '{}' fuer {}", keyName, m.id);
+				}
+			}
+			for (Setting s : m.persistent()) {
+				String v = props.getProperty(m.id + "." + s.id);
+				if (v == null) {
+					continue;
+				}
+				switch (s.type) {
+					case TEXT -> s.setText(v);
+					case KEY -> {
+						try {
+							s.setKey(InputConstants.getKey(v));
+						} catch (RuntimeException ignored) {
+							// unbekannte Taste: ignorieren
+						}
+					}
+					default -> {
+						try {
+							s.set(Integer.parseInt(v.trim()));
+						} catch (NumberFormatException ignored) {
+							// ungueltiger Wert: Standard behalten
+						}
+					}
+				}
+			}
+		}
+	}
+
+	public static void save() {
+		Properties props = new Properties();
+		for (ClientModule m : ClientModule.ALL) {
+			props.setProperty(m.id, String.valueOf(m.enabled));
+			props.setProperty(m.id + ".key", m.key.getName());
+			for (Setting s : m.persistent()) {
+				String v = switch (s.type) {
+					case TEXT -> s.getText();
+					case KEY -> s.getKey().getName();
+					default -> String.valueOf(s.get());
+				};
+				props.setProperty(m.id + "." + s.id, v);
+			}
+		}
+		try (OutputStream out = Files.newOutputStream(file())) {
+			props.store(out, "JenoXx Client");
+		} catch (IOException e) {
+			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht gespeichert werden", e);
+		}
+	}
+}

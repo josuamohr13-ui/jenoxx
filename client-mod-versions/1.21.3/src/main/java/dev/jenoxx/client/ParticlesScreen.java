@@ -1,0 +1,294 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Liste aller Partikel-Arten: an/aus, Menge und Groesse je Art, mit Suche. */
+public class ParticlesScreen extends Screen {
+	private static final int ROW = 22;
+
+	private final Screen parent;
+	private final List<String> all = ParticleControl.allIds();
+	private String search = "";
+	private boolean searchFocus;
+	private int scroll;
+	private boolean dragBar;
+	private int dragGrab;
+	/** Gerade gezogener Regler: Zeilen-ID und Spalte (1 = Menge, 2 = Groesse). */
+	private String dragId;
+	private int dragCol;
+	private int px, py, pw, ph, listX, listY, listW, listH;
+
+	public ParticlesScreen(Screen parent) {
+		super(Component.literal("Particles"));
+		this.parent = parent;
+	}
+
+	public static void open() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.setScreen(new ParticlesScreen(mc.screen));
+	}
+
+	@Override
+	protected void init() {
+		pw = Math.min(Mth.clamp((int) (width * 0.62), 400, 560), width - 12);
+		ph = Math.min(Mth.clamp((int) (height * 0.78), 240, 380), height - 12);
+		px = (width - pw) / 2;
+		py = (height - ph) / 2;
+		listX = px + 16;
+		listW = pw - 40;
+		listY = py + 58;
+		listH = py + ph - 12 - listY;
+	}
+
+	private List<String> filtered() {
+		String q = search.trim().toLowerCase(Locale.ROOT);
+		List<String> out = new ArrayList<>();
+		for (String id : all) {
+			if (q.isEmpty() || ParticleControl.nice(id).toLowerCase(Locale.ROOT).contains(q) || id.contains(q)) {
+				out.add(id);
+			}
+		}
+		return out;
+	}
+
+	private int contentH(int n) { return n * ROW; }
+	private int maxScroll(int n) { return Math.max(0, contentH(n) - listH); }
+	private int barX() { return px + pw - 12; }
+
+	// Spalten
+	private int switchX() { return listX + listW - 24; }
+	private int sizeX() { return switchX() - 12 - 70; }
+	private int amountX() { return sizeX() - 16 - 90; }
+
+	@Override
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (minecraft.level != null) {
+			renderBlurredBackground();
+			g.fill(0, 0, width, height, 0x40000000);
+		} else {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+		}
+	}
+
+	@Override
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.render(g, mouseX, mouseY, partialTick);
+		Ui.shadow(g, px, py, pw, ph, 14);
+		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
+		Ui.glow(g, px + 60, py, 140, 0x283D8BFF);
+		g.disableScissor();
+
+		boolean back = Ui.in(mouseX, mouseY, px + 14, py + 14, 20, 20);
+		Ui.iconButton(g, "chevron_left", px + 14, py + 14, 20, back, 0x40FFFFFF, Ui.TEXT);
+		Ui.textScaled(g, font, "Particles", Ui.BOLD, px + 42, py + 15, 0xFFFFFFFF, 1.35f);
+		Ui.textScaled(g, font, all.size() + " particle types", Ui.REG, px + 42, py + 29, Ui.MUTE, 0.8f);
+
+		// Suche + Zuruecksetzen
+		int rw = Ui.width(font, "Reset all") + 20;
+		int rx = px + pw - 16 - rw;
+		boolean rh = Ui.in(mouseX, mouseY, rx, py + 15, rw, 18);
+		Ui.box(g, rx, py + 15, rw, 18, 9, rh ? 0x34FFFFFF : 0x1CFFFFFF, 0x18FFFFFF);
+		Ui.center(g, font, "Reset all", rx + rw / 2, py + 20, 0xFFFFFFFF);
+		int sw = 130;
+		int sx = rx - 8 - sw;
+		Ui.box(g, sx, py + 15, sw, 18, 9, 0x40000000, searchFocus ? 0xA03D8BFF : 0x1EFFFFFF);
+		Ui.icon(g, "search", sx + 7, py + 19, 9, Ui.MUTE);
+		String shown = search.isEmpty() && !searchFocus ? "Search" : search + (searchFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
+		Ui.text(g, font, Ui.fit(font, shown, sw - 28), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
+
+		// Spaltenkoepfe
+		Ui.textScaled(g, font, "AMOUNT", Ui.BOLD, amountX(), listY - 10, Ui.MUTE, 0.7f);
+		Ui.textScaled(g, font, "SIZE", Ui.BOLD, sizeX(), listY - 10, Ui.MUTE, 0.7f);
+		Ui.textScaled(g, font, "ON", Ui.BOLD, switchX() + 4, listY - 10, Ui.MUTE, 0.7f);
+
+		List<String> list = filtered();
+		scroll = Mth.clamp(scroll, 0, maxScroll(list.size()));
+		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+		for (int i = 0; i < list.size(); i++) {
+			int y = listY + i * ROW - scroll;
+			if (y + ROW < listY || y > listY + listH) {
+				continue;
+			}
+			String id = list.get(i);
+			int[] v = ParticleControl.get(id);
+			boolean changed = v[0] == 0 || v[1] != 100 || v[2] != 100;
+			Ui.fill(g, listX, y + 1, listW, ROW - 2, 7, i % 2 == 0 ? 0x0CFFFFFF : 0x06FFFFFF);
+			if (changed) {
+				Ui.fill(g, listX + 4, y + 8, 4, 4, 2, Ui.BLUE);
+			}
+			Ui.text(g, font, Ui.fit(font, ParticleControl.nice(id), amountX() - listX - 22), listX + 12, y + 7,
+					v[0] == 1 ? Ui.TEXT : Ui.MUTE);
+			slider(g, amountX(), y, 90, v[1] / 500.0, v[1] + "%", v[0] == 1);
+			slider(g, sizeX(), y, 70, (v[2] - 25) / 275.0, v[2] + "%", v[0] == 1);
+			boolean sh = Ui.in(mouseX, mouseY, switchX(), y + 5, 24, 12);
+			Ui.toggle(g, switchX(), y + 5, 24, 12, v[0] == 1, sh);
+		}
+		g.disableScissor();
+		if (maxScroll(list.size()) > 0) {
+			Ui.scrollbar(g, barX(), listY, listH, contentH(list.size()), listH, scroll,
+					dragBar || Ui.in(mouseX, mouseY, barX() - 3, listY, 10, listH));
+		}
+	}
+
+	private void slider(GuiGraphics g, int x, int y, int w, double f, String value, boolean on) {
+		int trackW = w - 30;
+		int ty = y + ROW / 2 - 2;
+		Ui.fill(g, x, ty, trackW, 4, 2, 0x30FFFFFF);
+		int filled = (int) Math.round(trackW * Mth.clamp(f, 0, 1));
+		Ui.fill(g, x, ty, Math.max(4, filled), 4, 2, on ? Ui.BLUE : 0x60FFFFFF);
+		Ui.fill(g, Mth.clamp(x + filled - 4, x - 1, x + trackW - 7), ty - 3, 8, 10, 4, 0xFFE8ECF4);
+		Ui.textScaled(g, font, value, Ui.REG, x + trackW + 5, y + 7.5f, Ui.DIM, 0.8f);
+	}
+
+	private void applySlider(String id, int col, double mx) {
+		int[] v = ParticleControl.get(id);
+		if (col == 1) {
+			double f = Mth.clamp((mx - amountX()) / 60.0, 0, 1);
+			int amount = (int) (Math.round(f * 500 / 10.0) * 10);
+			ParticleControl.set(id, v[0], amount, v[2]);
+		} else {
+			double f = Mth.clamp((mx - sizeX()) / 40.0, 0, 1);
+			int size = 25 + (int) (Math.round(f * 275 / 5.0) * 5);
+			ParticleControl.set(id, v[0], v[1], size);
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(double mx, double my, int button) {
+		if (button != 0) {
+			return super.mouseClicked(mx, my, button);
+		}
+		if (Ui.in(mx, my, px + 14, py + 14, 20, 20)) {
+			MenuFrame.click();
+			onClose();
+			return true;
+		}
+		int rw = Ui.width(font, "Reset all") + 20;
+		int rx = px + pw - 16 - rw;
+		if (Ui.in(mx, my, rx, py + 15, rw, 18)) {
+			MenuFrame.click();
+			ParticleControl.resetAll();
+			return true;
+		}
+		searchFocus = Ui.in(mx, my, rx - 8 - 130, py + 15, 130, 18);
+		if (searchFocus) {
+			return true;
+		}
+		List<String> list = filtered();
+		if (maxScroll(list.size()) > 0 && Ui.in(mx, my, barX() - 3, listY, 10, listH)) {
+			int content = contentH(list.size());
+			int thumbH = Math.max(18, (int) ((long) listH * listH / Math.max(1, content)));
+			int thumbY = listY + (int) ((listH - thumbH) * (scroll / (double) Math.max(1, maxScroll(list.size()))));
+			dragGrab = my >= thumbY && my < thumbY + thumbH ? (int) (my - thumbY) : thumbH / 2;
+			scroll = Ui.scrollFromThumb(my, listY, listH, content, listH, dragGrab);
+			dragBar = true;
+			return true;
+		}
+		if (!Ui.in(mx, my, listX, listY, listW, listH)) {
+			return super.mouseClicked(mx, my, button);
+		}
+		int i = (int) ((my - listY + scroll) / ROW);
+		if (i < 0 || i >= list.size()) {
+			return true;
+		}
+		String id = list.get(i);
+		int y = listY + i * ROW - scroll;
+		if (Ui.in(mx, my, switchX() - 2, y + 3, 28, 16)) {
+			int[] v = ParticleControl.get(id);
+			ParticleControl.set(id, v[0] == 1 ? 0 : 1, v[1], v[2]);
+			MenuFrame.click();
+			return true;
+		}
+		if (Ui.in(mx, my, amountX() - 4, y, 68, ROW)) {
+			dragId = id;
+			dragCol = 1;
+			applySlider(id, 1, mx);
+			return true;
+		}
+		if (Ui.in(mx, my, sizeX() - 4, y, 48, ROW)) {
+			dragId = id;
+			dragCol = 2;
+			applySlider(id, 2, mx);
+			return true;
+		}
+		return true;
+	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		if (dragBar) {
+			scroll = Ui.scrollFromThumb(my, listY, listH, contentH(filtered().size()), listH, dragGrab);
+			return true;
+		}
+		if (dragId != null) {
+			applySlider(dragId, dragCol, mx);
+			return true;
+		}
+		return super.mouseDragged(mx, my, button, dx, dy);
+	}
+
+	@Override
+	public boolean mouseReleased(double mx, double my, int button) {
+		if (dragId != null) {
+			Settings.save();
+		}
+		dragBar = false;
+		dragId = null;
+		return super.mouseReleased(mx, my, button);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+		scroll = Mth.clamp(scroll - (int) (sy * 24), 0, maxScroll(filtered().size()));
+		return true;
+	}
+
+	@Override
+	public boolean charTyped(char c, int modifiers) {
+		if (c >= 32 && c != 127 && search.length() < 24 && (searchFocus || Character.isLetterOrDigit(c))) {
+			searchFocus = true;
+			search += c;
+			scroll = 0;
+			return true;
+		}
+		return super.charTyped(c, modifiers);
+	}
+
+	@Override
+	public boolean keyPressed(int key, int scan, int mods) {
+		if (searchFocus) {
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (!search.isEmpty()) {
+					search = search.substring(0, search.length() - 1);
+				}
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER) {
+				searchFocus = false;
+				return true;
+			}
+		}
+		return super.keyPressed(key, scan, mods);
+	}
+
+	@Override
+	public void onClose() {
+		Settings.save();
+		minecraft.setScreen(parent);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}

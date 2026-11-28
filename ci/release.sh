@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Baut den Launcher, erzeugt die Update-Dateien und laedt alles zu Cloudflare hoch.
+# release.sh <version> <adresse>   (Notizen in $NOTES, Mod-Jars in jars/)
+set -euo pipefail
+version=$1; site=$2; main_mc=${MAIN_MC:-1.21.4}
+channel=$(jq -r 'if .channel == "stable" then "stable" else "beta" end' release-config.json 2>/dev/null || echo beta)
+root=$(pwd)
+NOTES=$(printf '%s\n' "${NOTES:-}" | head -n1 | sed 's/\[skip ci\]//I; s/^[[:space:]]*//; s/[[:space:]]*$//')
+pub="$root/friend-server/public"
+rm -rf "$pub" dist; mkdir -p "$pub" dist
+
+# Launcher: eingebaute Mod + Quellcode + Version
+cd launcher
+rm -f payload/*.jar
+cp "$root/jars/jenoxx-client-$main_mc.jar" "payload/jenoxx-client-$version.jar"
+printf '# Adresse des JenoXx Friend Servers (wird beim Veroeffentlichen gesetzt)\n%s\n' "$site" \
+  > "$root/client-mod/src/main/resources/assets/jenoxxclient/friend_server.txt"
+rm -rf modsrc && mkdir modsrc && touch modsrc/.keep
+cp "$root"/client-mod/{build.gradle,gradle.properties,settings.gradle} modsrc/
+cp -r "$root/client-mod/src" modsrc/src
+sed -i "s/^mod_version=.*/mod_version=$version/" modsrc/gradle.properties
+echo "$version" > version.txt
+go run ./tools/release prepare "$site"
+go test ./...
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o "$root/dist/JenoXxClient.exe" .
+go run ./tools/release publish "$pub" "$site" "$version" "${NOTES:-}" "$root/dist/JenoXxClient.exe" "$root/jars"
+cd "$root"
+
+# Webseite dazu und alles hochladen
+cp -r website/. "$pub/"
+cd friend-server
+if [ -n "${DRY_RUN:-}" ]; then npx --yes wrangler@4 deploy --dry-run --outdir "$root/dist/worker"; else npx --yes wrangler@4 deploy; fi
+
+{
+  echo "## JenoXx $version ist online"
+  echo
+  echo "- Webseite: $site/"
+  echo "- Download: $site/$channel/JenoXxClient.exe"
+  echo "- Was ist neu: ${NOTES:-(keine Notiz)}"
+  echo
+  echo "Spieler bekommen das Update beim naechsten Start des Launchers."
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

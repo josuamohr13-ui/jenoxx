@@ -1,0 +1,19 @@
+# Wird von GitHub beim Veroeffentlichen erzeugt - nicht einchecken
+build/
+.gradle/
+run/
+prodrun/
+out/
+jars/
+dist/
+friend-server/public/
+friend-server/node_modules/
+friend-server/.wrangler/
+launcher/payload/*.jar
+launcher/modsrc/*
+!launcher/modsrc/.keep
+*.exe
+release-keys/
+.idea/
+*.iml
+.DS_Store

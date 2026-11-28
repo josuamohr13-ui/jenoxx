@@ -1,0 +1,147 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+)
+
+// Launcher-Einstellungen (settings.json im JenoXxClient-Ordner).
+type launcherSettings struct {
+	Channel            string `json:"channel"`            // beta | stable
+	AutoUpdateLauncher bool   `json:"autoUpdateLauncher"` // Launcher-Update beim Start sofort installieren
+	AutoUpdateMods     bool   `json:"autoUpdateMods"`     // JenoXx-Mod vor dem Start aktualisieren
+	Accent             string `json:"accent"`             // Akzentfarbe (#rrggbb)
+	Animations         bool   `json:"animations"`
+	DefaultRAM         int    `json:"defaultRam"`
+	Selected           string `json:"selected,omitempty"` // zuletzt gewaehltes Profil
+	UpdateURL          string `json:"updateUrl,omitempty"`
+	ShowSnapshots      bool   `json:"showSnapshots"`
+}
+
+func (l launcherSettings) channel() string {
+	if l.Channel == "stable" {
+		return "stable"
+	}
+	return "beta"
+}
+
+type settingsStore struct {
+	mu sync.Mutex
+	s  launcherSettings
+	ok bool
+}
+
+var settings = &settingsStore{}
+
+func defaultSettings() launcherSettings {
+	return launcherSettings{Channel: "beta", AutoUpdateLauncher: true, AutoUpdateMods: true, Accent: "#3d8bff", Animations: true, DefaultRAM: 4096}
+}
+
+func settingsPath() (string, error) {
+	wd, err := workDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(wd, "settings.json"), nil
+}
+
+func (st *settingsStore) get() launcherSettings {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if !st.ok {
+		st.s, st.ok = defaultSettings(), true
+		if p, err := settingsPath(); err == nil {
+			if b, err := os.ReadFile(p); err == nil {
+				_ = json.Unmarshal(b, &st.s)
+			}
+		}
+	}
+	return st.s
+}
+
+func (st *settingsStore) set(fn func(*launcherSettings)) (launcherSettings, error) {
+	cur := st.get()
+	fn(&cur)
+	p, err := settingsPath()
+	if err != nil {
+		return cur, err
+	}
+	b, _ := json.MarshalIndent(cur, "", "  ")
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		return cur, err
+	}
+	st.mu.Lock()
+	st.s = cur
+	st.mu.Unlock()
+	return cur, nil
+}
+
+var reHexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+func (s *server) settingsGet(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, settings.get())
+}
+
+func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
+	var b launcherSettings
+	if err := decode(r, &b); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if b.Channel != "beta" && b.Channel != "stable" {
+		b.Channel = "beta"
+	}
+	if !reHexColor.MatchString(b.Accent) {
+		b.Accent = "#3d8bff"
+	}
+	if b.DefaultRAM < 1024 || b.DefaultRAM > 65536 {
+		b.DefaultRAM = 4096
+	}
+	b.UpdateURL = strings.TrimSpace(b.UpdateURL)
+	if b.UpdateURL != "" {
+		u, err := url.Parse(b.UpdateURL)
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			fail(w, 400, errors.New("Update-Adresse muss mit https:// beginnen"))
+			return
+		}
+	}
+	old := settings.get()
+	if len(b.Selected) > 64 {
+		b.Selected = old.Selected
+	}
+	out, err := settings.set(func(l *launcherSettings) { *l = b })
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if old.channel() != out.channel() || old.UpdateURL != out.UpdateURL {
+		upd.Lock()
+		upd.m, upd.err, upd.signed = nil, "", false
+		upd.Unlock()
+		if p := manifestCachePath(); p != "" {
+			_ = os.Remove(p)
+			_ = os.Remove(p + ".sig")
+		}
+	}
+	writeJSON(w, 200, out)
+}
+
+// selectProfile merkt sich das zuletzt gewaehlte Profil.
+func (s *server) selectProfile(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		ID string `json:"id"`
+	}
+	if err := decode(r, &b); err != nil || len(b.ID) > 64 {
+		fail(w, 400, errors.New("ungueltig"))
+		return
+	}
+	_, _ = settings.set(func(l *launcherSettings) { l.Selected = b.ID })
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}

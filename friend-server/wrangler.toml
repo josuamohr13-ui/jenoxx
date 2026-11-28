@@ -1,0 +1,22 @@
+# JenoXx: Freunde-Server, Welt-Relay, Webseite und Update-Dateien in einem Cloudflare Worker.
+# Wird von GitHub Actions hochgeladen (.github/workflows/release.yml).
+name = "jenoxx"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# Webseite + Update-Dateien (legt der Workflow in public/ an). Alles andere
+# (/friends, /relay/..., /status) beantwortet der Worker selbst.
+[assets]
+directory = "./public"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "FriendHub"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FriendHub", "Relay"]

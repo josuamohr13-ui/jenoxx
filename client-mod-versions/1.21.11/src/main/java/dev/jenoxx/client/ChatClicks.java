@@ -1,0 +1,39 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Style;
+
+/** Klicks im Chat: Waypoint-Links ("Add") und das Rechtsklick-Menue der Chat-Utils. */
+public final class ChatClicks {
+	private ChatClicks() {}
+
+	/** @return true = Klick wurde von uns verarbeitet (Vanilla soll nichts mehr damit tun). */
+	public static boolean onClick(Screen screen, double mx, double my, int button) {
+		if (!(screen instanceof ChatScreen)) {
+			return false;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (ChatMenu.isOpen()) {
+			return ChatMenu.click(mx, my, button);
+		}
+		if (button == 1) {
+			return ChatMenu.tryOpen(mx, my);
+		}
+		if (button == 0) {
+			var finder = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc.font, (int) mx, (int) my);
+			mc.gui.getChat().captureClickableText(finder, mc.getWindow().getGuiScaledHeight(), mc.gui.getGuiTicks(), true);
+			Style style = finder.result();
+			if (style != null) {
+				ClickEvent click = style.getClickEvent();
+				if (click instanceof ClickEvent.RunCommand run && Waypoints.handleCommand(run.command())) {
+					Hooks.chatClick = true;
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+}

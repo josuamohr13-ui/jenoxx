@@ -1,0 +1,259 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.renderer.RenderPipelines;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+
+/**
+ * Eigenes Fadenkreuz: alle Formen werden als Pixel-Raster gebaut und als kleine Textur gezeichnet.
+ * Indicator: Farbe wechselt, wenn ein Spieler (optional auch Mobs) gerade getroffen werden kann.
+ */
+public final class CrosshairRenderer {
+	public static final int CUSTOM = 15;   // Kantenlaenge des selbst gemalten Rasters
+	private static final int N = 49;       // Kantenlaenge der Textur
+	private static ResourceLocation tex;
+
+	private static ResourceLocation tex() {
+		if (tex == null) {
+			tex = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "dynamic/crosshair");
+		}
+		return tex;
+	}
+
+	private static DynamicTexture texture;
+	private static String builtFor = "";
+
+	private CrosshairRenderer() {}
+
+	/** Vom Gui-Mixin: true = Sprite wurde ersetzt bzw. soll entfallen. */
+	public static boolean replace(GuiGraphics g, ResourceLocation sprite, int x, int y, int w, int h) {
+		if (!Settings.CROSSHAIR.enabled) {
+			return false;
+		}
+		String path = sprite.getPath();
+		if (path.equals("hud/crosshair")) {
+			draw(g);
+			return true;
+		}
+		return path.startsWith("hud/crosshair_attack_indicator") && !Settings.CH_ATTACK.bool();
+	}
+
+	public static boolean hideAttackIndicator(ResourceLocation sprite) {
+		return Settings.CROSSHAIR.enabled && !Settings.CH_ATTACK.bool()
+				&& sprite.getPath().startsWith("hud/crosshair_attack_indicator");
+	}
+
+	private static void draw(GuiGraphics g) {
+		ensureTexture();
+		float sc = Settings.CH_SCALE.get() / 100f;
+		int color = targetColor();
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(g.guiWidth() / 2f, g.guiHeight() / 2f);
+		pose.scale(sc, sc);
+		int off = -N / 2;
+		if (Settings.CH_INVERT.bool()) {
+			g.blit(RenderPipelines.CROSSHAIR, tex(), off, off, 0f, 0f, N, N, N, N, N, N, color);
+		} else {
+			g.blit(RenderPipelines.GUI_TEXTURED, tex(), off, off, 0f, 0f, N, N, N, N, N, N, color);
+		}
+		pose.popMatrix();
+	}
+
+	/** Farbe je nach Ziel (Indicator). */
+	private static int targetColor() {
+		int base = Settings.CH_COLOR.argb();
+		if (!Settings.CH_IND.bool()) {
+			return base;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		HitResult hit = mc.hitResult;
+		if (hit instanceof EntityHitResult ehr && hit.getType() == HitResult.Type.ENTITY) {
+			Entity e = ehr.getEntity();
+			boolean target = e instanceof Player p ? !p.isSpectator() && p.isAlive()
+					: Settings.CH_IND_MOBS.bool() && e instanceof LivingEntity le && le.isAlive();
+			if (target && !e.isInvisible()) {
+				return Settings.CH_IND_COLOR.argb();
+			}
+		}
+		return base;
+	}
+
+	private static String key() {
+		return Settings.CH_PRESET.get() + "|" + Settings.CH_SIZE.get() + "|" + Settings.CH_GAP.get() + "|"
+				+ Settings.CH_THICK.get() + "|" + Settings.CH_OUTLINE.bool() + "|" + Settings.CH_DATA.getText();
+	}
+
+	private static void ensureTexture() {
+		String k = key();
+		if (texture != null && k.equals(builtFor)) {
+			return;
+		}
+		builtFor = k;
+		boolean[][] p = pattern(Settings.CH_PRESET.get(), Settings.CH_SIZE.get(), Settings.CH_GAP.get(),
+				Settings.CH_THICK.get(), Settings.CH_DATA.getText());
+		if (texture == null) {
+			texture = new DynamicTexture("jenoxx_crosshair", N, N, false);
+			Minecraft.getInstance().getTextureManager().register(tex(), texture);
+		}
+		NativeImage img = texture.getPixels();
+		if (img == null) {
+			return;
+		}
+		boolean outline = Settings.CH_OUTLINE.bool();
+		for (int y = 0; y < N; y++) {
+			for (int x = 0; x < N; x++) {
+				int c = 0;
+				if (p[x][y]) {
+					c = 0xFFFFFFFF;
+				} else if (outline && neighbour(p, x, y)) {
+					c = 0xA0000000;
+				}
+				img.setPixel(x, y, c);
+			}
+		}
+		texture.upload();
+	}
+
+	private static boolean neighbour(boolean[][] p, int x, int y) {
+		for (int dx = -1; dx <= 1; dx++) {
+			for (int dy = -1; dy <= 1; dy++) {
+				int nx = x + dx;
+				int ny = y + dy;
+				if ((dx != 0 || dy != 0) && nx >= 0 && ny >= 0 && nx < N && ny < N && p[nx][ny]) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Baut das Raster einer Form (Mittelpunkt bei N/2). Wird auch vom Editor fuer "Preset uebernehmen" genutzt.
+	 * @return p[x][y] = Pixel gesetzt
+	 */
+	public static boolean[][] pattern(int preset, int size, int gap, int thick, String data) {
+		boolean[][] p = new boolean[N][N];
+		int c = N / 2;
+		int t0 = -(thick - 1) / 2;
+		int t1 = thick / 2;
+		switch (preset) {
+			case 0, 1, 5 -> { // Kreuz, Kreuz + Punkt, T
+				for (int d = gap + 1; d <= gap + size; d++) {
+					for (int t = t0; t <= t1; t++) {
+						set(p, c + d, c + t);
+						set(p, c - d, c + t);
+						set(p, c + t, c + d);
+						if (preset != 5) {
+							set(p, c + t, c - d);
+						}
+					}
+				}
+				if (gap == 0) {
+					for (int a = t0; a <= t1; a++) {
+						for (int b = t0; b <= t1; b++) {
+							set(p, c + a, c + b);
+						}
+					}
+				}
+				if (preset == 1) {
+					dot(p, c, Math.max(1, thick));
+				}
+			}
+			case 2 -> dot(p, c, thick + 1);
+			case 3, 4 -> {
+				ring(p, c, size + 2, thick);
+				if (preset == 4) {
+					dot(p, c, Math.max(1, thick));
+				}
+			}
+			case 6 -> {
+				int r = size + 1;
+				for (int a = -r; a <= r; a++) {
+					for (int t = 0; t < thick; t++) {
+						set(p, c + a, c - r + t);
+						set(p, c + a, c + r - t);
+						set(p, c - r + t, c + a);
+						set(p, c + r - t, c + a);
+					}
+				}
+			}
+			case 7 -> { // Pfeil nach oben
+				for (int d = 0; d <= size + 1; d++) {
+					for (int t = 0; t < thick; t++) {
+						set(p, c - d, c + d + t);
+						set(p, c + d, c + d + t);
+					}
+				}
+			}
+			default -> { // selbst gemalt
+				int half = CUSTOM / 2;
+				for (int i = 0; i < Math.min(data.length(), CUSTOM * CUSTOM); i++) {
+					if (data.charAt(i) == '1') {
+						set(p, c - half + i % CUSTOM, c - half + i / CUSTOM);
+					}
+				}
+				if (data.indexOf('1') < 0) {
+					dot(p, c, 1); // leeres Muster: wenigstens ein Punkt
+				}
+			}
+		}
+		return p;
+	}
+
+	private static void set(boolean[][] p, int x, int y) {
+		if (x >= 1 && y >= 1 && x < N - 1 && y < N - 1) {
+			p[x][y] = true;
+		}
+	}
+
+	private static void dot(boolean[][] p, int c, int size) {
+		if (size <= 1) {
+			set(p, c, c);
+			return;
+		}
+		double r = size / 2.0 + 0.25;
+		for (int x = -size; x <= size; x++) {
+			for (int y = -size; y <= size; y++) {
+				if (x * x + y * y <= r * r) {
+					set(p, c + x, c + y);
+				}
+			}
+		}
+	}
+
+	private static void ring(boolean[][] p, int c, int r, int thick) {
+		for (int x = -r - 1; x <= r + 1; x++) {
+			for (int y = -r - 1; y <= r + 1; y++) {
+				double d = Math.sqrt(x * x + y * y);
+				if (d <= r + 0.5 && d > r + 0.5 - thick) {
+					set(p, c + x, c + y);
+				}
+			}
+		}
+	}
+
+	/** Raster des Editors (CUSTOM x CUSTOM) aus einem Preset. */
+	public static String presetToData(int preset) {
+		boolean[][] p = pattern(preset == 8 ? 0 : preset, Math.min(6, Settings.CH_SIZE.get()), Math.min(3, Settings.CH_GAP.get()),
+				Settings.CH_THICK.get(), "");
+		StringBuilder sb = new StringBuilder();
+		int c = N / 2;
+		int half = CUSTOM / 2;
+		for (int y = 0; y < CUSTOM; y++) {
+			for (int x = 0; x < CUSTOM; x++) {
+				sb.append(p[c - half + x][c - half + y] ? '1' : '0');
+			}
+		}
+		return sb.toString();
+	}
+}

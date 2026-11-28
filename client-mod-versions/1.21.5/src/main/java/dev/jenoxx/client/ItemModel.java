@@ -1,0 +1,44 @@
+package dev.jenoxx.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+
+/** Item Model: Position, Groesse und Drehung des Items in der Hand (erste Person). */
+public final class ItemModel {
+	private ItemModel() {}
+
+	/** Direkt bevor das Item gezeichnet wird (Pose steht schon an der Item-Position). */
+	public static void apply(AbstractClientPlayer player, InteractionHand hand, PoseStack pose) {
+		Hooks.itemModel = true;
+		if (!Settings.ITEM_MODEL.enabled) {
+			return;
+		}
+		boolean main = hand == InteractionHand.MAIN_HAND;
+		if (!main && !Settings.IM_OFFHAND.bool()) {
+			return;
+		}
+		boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == main;
+		float side = right ? 1f : -1f;
+		pose.translate(side * Settings.IM_X.get() / 100f, Settings.IM_Y.get() / 100f, -Settings.IM_Z.get() / 100f);
+		if (Settings.IM_RY.get() != 0) {
+			pose.mulPose(Axis.YP.rotationDegrees(side * Settings.IM_RY.get()));
+		}
+		if (Settings.IM_RX.get() != 0) {
+			pose.mulPose(Axis.XP.rotationDegrees(Settings.IM_RX.get()));
+		}
+		if (Settings.IM_RZ.get() != 0) {
+			pose.mulPose(Axis.ZP.rotationDegrees(side * Settings.IM_RZ.get()));
+		}
+		float s = Settings.IM_SCALE.get() / 100f;
+		if (s != 1f) {
+			pose.scale(s, s, s);
+		}
+	}
+
+	public static float equip(float progress) {
+		return Settings.ITEM_MODEL.enabled && Settings.IM_NO_EQUIP.bool() ? 0f : progress;
+	}
+}

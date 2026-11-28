@@ -1,0 +1,148 @@
+===========================================================
+  JenoXx Client - Beta 1.0
+===========================================================
+
+SO EINFACH GEHT EIN UPDATE (nach der Einrichtung)
+  1. Code in IntelliJ aendern.
+  2. GitHub Desktop: unten links bei "Summary" kurz schreiben, was
+     neu ist (z. B. "Freunde-Menue schneller") -> "Commit to main"
+     -> oben "Push origin".
+  Fertig. GitHub baut jetzt alle 12 Mod-Versionen und den Launcher
+  und stellt alles online (dauert ca. 10 Minuten). Die Spieler
+  bekommen das Update beim naechsten Start des Launchers, die
+  Webseite zeigt automatisch die neue Version.
+
+  Kein Go, kein Node, keine Skripte, keine Versionsnummern noetig.
+  Die Version zaehlt von selbst hoch (1.0.0-beta.1, .2, .3, ...).
+  Nur committen, NICHT veroeffentlichen: "[skip ci]" in die Summary
+  schreiben.
+
+
+INHALT DIESES ORDNERS
+  client-mod\           JenoXx-Mod fuer Minecraft 1.21.4 (Hauptversion)
+  client-mod-versions\  die Mod fuer 1.21 bis 1.21.11
+  launcher\             Quellcode des Launchers
+  friend-server\        Freunde, Chat, Welt-Relay (laeuft in der Cloud)
+  website\              Download-Webseite
+  release-config.json   News, Hinweis und Server fuer Launcher + Webseite
+  .github\, ci\         Automatik fuer GitHub (nicht anfassen)
+
+
+-----------------------------------------------------------
+ 1. EINMALIG EINRICHTEN (ca. 10 Minuten, nur im Browser)
+-----------------------------------------------------------
+  a) Cloudflare (dort laufen Webseite, Updates und Freunde-Server,
+     kostenlos):
+     - Auf https://dash.cloudflare.com ein Konto anlegen.
+     - Oben rechts auf das Profil -> "Profile" -> "API Tokens"
+       -> "Create Token" -> bei "Edit Cloudflare Workers" auf
+       "Use template" -> bei "Account Resources" dein Konto und bei
+       "Zone Resources" "All zones" waehlen -> "Continue to summary"
+       -> "Create Token" -> den Token kopieren.
+
+  b) GitHub Desktop installieren: https://desktop.github.com
+     und mit deinem GitHub-Konto anmelden.
+     - "File" -> "Add local repository" -> diesen Ordner waehlen.
+       Es kommt der Hinweis, dass es noch kein Repository ist ->
+       "create a repository" -> Name: jenoxx -> "Create repository".
+     - Oben "Publish repository" klicken.
+       ("Keep this code private" darf angehakt bleiben. Privat:
+       ca. 30 Updates pro Monat kostenlos. Oeffentlich: unbegrenzt.)
+
+  c) Den Cloudflare-Token bei GitHub hinterlegen:
+     Repository auf github.com oeffnen -> "Settings" -> links
+     "Secrets and variables" -> "Actions" -> "New repository secret"
+       Name:   CLOUDFLARE_API_TOKEN
+       Secret: (Token aus Schritt a einfuegen) -> "Add secret"
+
+  d) Auf github.com im Repository oben "Actions" -> links
+     "JenoXx veroeffentlichen" -> rechts "Run workflow" -> gruener
+     Knopf "Run workflow".
+     Nach ca. 10 Minuten steht in der Zusammenfassung des Laufs:
+       Webseite:  https://jenoxx.DEINNAME.workers.dev/
+       Download:  .../beta/JenoXxClient.exe
+     Diese Webseite gibst du deinen Spielern. (Beim allerersten Mal
+     kann es ein paar Minuten dauern, bis die Adresse erreichbar ist.)
+
+  Wenn ein Lauf rot wird: draufklicken - oben steht, was fehlt.
+  Mit dem Knopf "Re-run jobs" kannst du es nochmal versuchen.
+
+
+-----------------------------------------------------------
+ 2. NEWS UND HINWEISE
+-----------------------------------------------------------
+  In release-config.json:
+    "news"     Neuigkeiten (Startseite im Launcher + Webseite)
+    "message"  Hinweis oben auf der Startseite im Launcher
+    "servers"  empfohlene Server mit Beitreten-Knopf
+    "channel"  "beta" (Standard) oder "stable"
+  Danach wie immer committen und pushen.
+  Groesserer Versionssprung (z. B. 1.1): in launcher\version.txt
+  "1.1.0-beta" eintragen - die Nummer am Ende zaehlt GitHub.
+
+
+-----------------------------------------------------------
+ 3. FREUNDE UND WELT-HOSTING
+-----------------------------------------------------------
+  Freunde, Gruppen, Chat und Einladungen laufen ueber den Freunde-
+  Server in der Cloud (wird bei jedem Update automatisch mit
+  hochgeladen). Niemand muss ein Programm offen lassen, die Spieler
+  muessen nichts einrichten. Anmeldung mit dem echten Minecraft-Konto.
+
+  Welt hosten: Pausenmenue -> "Host World" -> "Start hosting".
+    - Klappt die Router-Freigabe (UPnP), bekommen alle die IP.
+    - Sonst laeuft es automatisch ueber das JenoXx-Relay: JenoXx-
+      Freunde klicken im Freunde-Menue auf "Join" bzw. nehmen die
+      Einladung an. (Spieler OHNE JenoXx brauchen dann eine
+      Port-Freigabe im Router.)
+
+
+-----------------------------------------------------------
+ 4. MICROSOFT-ANMELDUNG
+-----------------------------------------------------------
+  Funktioniert ohne Einrichtung: "Anmelden" klicken -> es oeffnet
+  sich ein Microsoft-Fenster, der Code ist schon eingetragen ->
+  mit dem Microsoft-Konto anmelden -> fertig.
+  (Wer eine eigene Azure-App hat, kann ihre ID in
+  launcher\client_id.txt eintragen.)
+
+
+-----------------------------------------------------------
+ 5. MINECRAFT-VERSIONEN
+-----------------------------------------------------------
+  Der Launcher startet Minecraft 1.8.9 (Vanilla) und 1.17 bis 26.x
+  (Vanilla oder Fabric mit Mod-Browser).
+  Die JenoXx-Mod gibt es fuer ALLE 1.21-Versionen:
+     1.21, 1.21.1, 1.21.2, 1.21.3, 1.21.4, 1.21.5, 1.21.6,
+     1.21.7, 1.21.8, 1.21.9, 1.21.10, 1.21.11
+
+  client-mod\                Hauptversion 1.21.4 (wie bisher)
+  client-mod-versions\1.21\  ... \1.21.11\
+                              je ein eigenes Gradle-Projekt mit
+                              angepasstem Code fuer diese Version
+                              (in IntelliJ oeffnen wie client-mod)
+
+  Beim Veroeffentlichen baut GitHub automatisch ALLE Ordner aus
+  client-mod-versions mit. Eine neue Minecraft-Version = einfach einen
+  neuen Ordner client-mod-versions\<version> anlegen.
+
+  WICHTIG bei Aenderungen an der Mod: Eine Aenderung in client-mod
+  gilt nur fuer 1.21.4. Soll sie in alle Versionen, muss sie auch in
+  die Ordner unter client-mod-versions uebernommen werden.
+  Details zu den Unterschieden je Version: PORTIERUNG.txt
+
+
+-----------------------------------------------------------
+ 6. FUER SPAETER (optional)
+-----------------------------------------------------------
+  Eigene Domain statt workers.dev: Domain in Cloudflare einrichten,
+  dem Worker "jenoxx" zuweisen und bei GitHub unter "Settings" ->
+  "Secrets and variables" -> "Actions" -> Reiter "Variables" die
+  Variable SITE_URL (z. B. https://jenoxx.de) anlegen.
+  Achtung: Launcher, die schon verteilt sind, fragen weiter die alte
+  Adresse - die workers.dev-Adresse deshalb nicht abschalten.
+
+  Zusaetzliche Signatur der Updates: siehe launcher\README.md
+  (Secret JENOXX_UPDATE_KEY). Ohne Signatur kommen Updates nur per
+  HTTPS von deiner eigenen Adresse und jede Datei wird per SHA-256
+  geprueft.

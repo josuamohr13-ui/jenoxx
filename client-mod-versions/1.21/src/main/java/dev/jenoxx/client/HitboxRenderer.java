@@ -1,0 +1,153 @@
+package dev.jenoxx.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.debug.DebugRenderer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** Hitbox: zeichnet die Hitboxen von Entitys - frei einstellbar. */
+public final class HitboxRenderer {
+	private static final float[] PLAYER = {0.30f, 0.65f, 1f};
+	private static final float[] HOSTILE = {1f, 0.25f, 0.25f};
+	private static final float[] PASSIVE = {0.3f, 1f, 0.4f};
+	private static final float[] ITEM = {1f, 0.9f, 0.3f};
+	private static final float[] PROJECTILE = {1f, 0.6f, 0.15f};
+	private static final float[] OTHER = {0.75f, 0.75f, 0.8f};
+	private static final float[] TARGET = {1f, 1f, 1f};
+
+	private HitboxRenderer() {}
+
+	/** 0 Spieler, 1 feindlich, 2 friedlich, 3 Items, 4 Geschosse, 5 Rest. */
+	private static int category(Entity e) {
+		if (e instanceof Player) {
+			return 0;
+		}
+		if (e instanceof Enemy) {
+			return 1;
+		}
+		if (e instanceof ItemEntity || e instanceof ExperienceOrb) {
+			return 3;
+		}
+		if (e instanceof Projectile) {
+			return 4;
+		}
+		if (e instanceof LivingEntity && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand)) {
+			return 2;
+		}
+		return 5;
+	}
+
+	private static boolean wanted(int cat) {
+		return switch (cat) {
+			case 0 -> Settings.HB_PLAYERS.bool();
+			case 1 -> Settings.HB_HOSTILE.bool();
+			case 2 -> Settings.HB_PASSIVE.bool();
+			case 3 -> Settings.HB_ITEMS.bool();
+			case 4 -> Settings.HB_PROJECTILES.bool();
+			default -> Settings.HB_OTHER.bool();
+		};
+	}
+
+	private static float[] baseColor(int cat) {
+		if (Settings.HB_COLOR_MODE.get() == 1) {
+			int c = Settings.HB_COLOR.argb();
+			return new float[]{((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f};
+		}
+		return switch (cat) {
+			case 0 -> PLAYER;
+			case 1 -> HOSTILE;
+			case 2 -> PASSIVE;
+			case 3 -> ITEM;
+			case 4 -> PROJECTILE;
+			default -> OTHER;
+		};
+	}
+
+	public static void render(WorldRenderContext ctx) {
+		if (!Settings.HITBOX.enabled) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		PoseStack pose = ctx.matrixStack();
+		MultiBufferSource src = ctx.consumers();
+		if (pose == null || src == null || mc.level == null || mc.player == null) {
+			return;
+		}
+		Hooks.hitbox = true;
+		Vec3 cam = ctx.camera().getPosition();
+		float pt = ctx.tickCounter().getGameTimeDeltaPartialTick(false);
+		boolean first = mc.options.getCameraType().isFirstPerson();
+		double range = Settings.HB_RANGE.get();
+		double range2 = range <= 0 ? Double.MAX_VALUE : range * range;
+		if (Settings.HB_HIDE_VANILLA.bool() && mc.getEntityRenderDispatcher().shouldRenderHitBoxes()) {
+			mc.getEntityRenderDispatcher().setRenderHitBoxes(false);
+		}
+		int style = Settings.HB_STYLE.get();
+		float alpha = Settings.HB_ALPHA.get() / 100f;
+		float fill = Settings.HB_FILL_ALPHA.get() / 100f;
+
+		pose.pushPose();
+		pose.translate(-cam.x, -cam.y, -cam.z);
+		VertexConsumer lines = src.getBuffer(RenderType.lines());
+		boolean any = false;
+		for (Entity e : mc.level.entitiesForRendering()) {
+			if (e == mc.player && (first || !Settings.HB_SELF.bool())) {
+				continue;
+			}
+			int cat = category(e);
+			if (!wanted(cat)) {
+				continue;
+			}
+			double dx = Mth.lerp(pt, e.xOld, e.getX());
+			double dy = Mth.lerp(pt, e.yOld, e.getY());
+			double dz = Mth.lerp(pt, e.zOld, e.getZ());
+			if (cam.distanceToSqr(dx, dy, dz) > range2) {
+				continue;
+			}
+			AABB box = e.getBoundingBox().move(dx - e.getX(), dy - e.getY(), dz - e.getZ());
+			float[] c = baseColor(cat);
+			if (Settings.HB_TARGET.bool() && e == mc.crosshairPickEntity) {
+				int tc = Settings.HB_TARGET_COLOR.argb();
+				c = new float[]{((tc >> 16) & 255) / 255f, ((tc >> 8) & 255) / 255f, (tc & 255) / 255f};
+			}
+			if (style != 1) {
+				Shapes.renderLineBox(pose, lines, box, c[0], c[1], c[2], alpha);
+			}
+			if (style != 0) {
+				DebugRenderer.renderFilledBox(pose, src, box, c[0], c[1], c[2], fill);
+			}
+			if (Settings.HB_EYE.bool() && e instanceof LivingEntity) {
+				double eye = box.minY + e.getEyeHeight();
+				Shapes.renderLineBox(pose, lines, box.minX, eye - 0.01, box.minZ, box.maxX, eye + 0.01, box.maxZ,
+						1f, 0.1f, 0.1f, alpha);
+			}
+			if (Settings.HB_LOOK.bool() && e instanceof LivingEntity) {
+				Vec3 view = e.getViewVector(pt);
+				double eye = box.minY + e.getEyeHeight();
+				double cx = (box.minX + box.maxX) / 2;
+				double cz = (box.minZ + box.maxZ) / 2;
+				LightOverlay.line(pose, lines, cx, eye, cz, cx + view.x * 2, eye + view.y * 2, cz + view.z * 2,
+						new float[]{0.3f, 0.4f, 1f}, alpha);
+			}
+			any = true;
+		}
+		pose.popPose();
+		if (any && src instanceof MultiBufferSource.BufferSource buffer) {
+			buffer.endBatch(RenderType.lines());
+			buffer.endBatch(RenderType.debugFilledBox());
+		}
+	}
+}

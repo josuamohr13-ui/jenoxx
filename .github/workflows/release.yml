@@ -1,0 +1,99 @@
+# JenoXx veroeffentlichen: bei jedem Push baut GitHub alle Mod-Versionen und den Launcher
+# und laedt Update + Webseite zu Cloudflare hoch. Die Commit-Nachricht ist "Was ist neu?".
+# Nicht veroeffentlichen: "[skip ci]" in die Commit-Nachricht schreiben.
+name: JenoXx veroeffentlichen
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "**.md"
+      - "ANLEITUNG.txt"
+      - "PORTIERUNG.txt"
+      - "friend-server/README.txt"
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Was ist neu? (erscheint im Launcher und auf der Webseite)"
+        required: false
+        default: ""
+
+concurrency:
+  group: jenoxx-release
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Vorbereiten
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.s.outputs.version }}
+      site: ${{ steps.s.outputs.site }}
+      account: ${{ steps.s.outputs.account }}
+      mcs: ${{ steps.s.outputs.mcs }}
+      main_mc: ${{ steps.s.outputs.main_mc }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: s
+        run: bash ci/setup.sh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_URL: ${{ vars.SITE_URL }}
+
+  mods:
+    name: Mod ${{ matrix.mc }}
+    needs: setup
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        mc: ${{ fromJSON(needs.setup.outputs.mcs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash ci/build-mod.sh "${{ matrix.mc }}" "${{ needs.setup.outputs.version }}" "${{ needs.setup.outputs.site }}"
+        env:
+          MAIN_MC: ${{ needs.setup.outputs.main_mc }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mod-${{ matrix.mc }}
+          path: out/jenoxx-client-${{ matrix.mc }}.jar
+          retention-days: 7
+
+  release:
+    name: Launcher bauen und veroeffentlichen
+    needs: [setup, mods]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mod-*
+          path: jars
+          merge-multiple: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: bash ci/release.sh "${{ needs.setup.outputs.version }}" "${{ needs.setup.outputs.site }}"
+        env:
+          NOTES: ${{ github.event.inputs.notes || github.event.head_commit.message }}
+          MAIN_MC: ${{ needs.setup.outputs.main_mc }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ needs.setup.outputs.account }}
+          JENOXX_UPDATE_KEY: ${{ secrets.JENOXX_UPDATE_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JenoXxClient-${{ needs.setup.outputs.version }}
+          path: dist/JenoXxClient.exe
+          retention-days: 30

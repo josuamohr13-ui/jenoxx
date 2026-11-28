@@ -1,0 +1,662 @@
+/*
+ * JenoXx Friend Server (Cloudflare Worker + Durable Objects)
+ *
+ * Laeuft komplett in der Cloud - niemand muss ein Programm offen haben.
+ *   /friends          WebSocket: Freunde, Anfragen, Gruppen, Chats, Welt-Einladungen
+ *   /relay/host|join|data   WebSocket: Tunnel fuer Welt-Hosting ohne Port-Freigabe
+ *   /status           kurzer Status (JSON)
+ *   alles andere      Webseite + Update-Dateien (statische Dateien aus public/)
+ *
+ * Protokoll (Text-Zeilen, Felder mit TAB getrennt) wie beim bisherigen JenoXx Friend Server:
+ *   Client: HELLO name uuid ver | AUTH | AUTH_OFFLINE | FREQ | FACCEPT | FDENY | FCANCEL | FREMOVE | MSG | GMSG
+ *           GCREATE | GINVITE | GACCEPT | GDENY | GLEAVE | GKICK | WINVITE | HISTORY | PRIVACY | STATUS | PING | RELAY
+ *   Server: CHALLENGE | WELCOME | SYNC | CHAT | HIST | WINVITE | NOTICE | ERROR | PONG | RELAYCODE
+ */
+
+const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
+const CODE_RE = /^[a-f0-9]{24}$/;
+const MAX_TEXT = 256;
+const MAX_HISTORY = 100;
+const KEEP_MESSAGES = 200;
+const MAX_GROUP_SIZE = 30;
+const MAX_OWNED_GROUPS = 10;
+const MAX_RELAY_STREAMS = 16;
+// Privatsphaere-Bits (Reihenfolge wie in der Mod): Server zeigen, Welt-Einladungen, Nachrichten, Anfragen, Gruppen, unsichtbar
+const P_SHOW = 0, P_INVITES = 1, P_MESSAGES = 2, P_REQUESTS = 3, P_GROUPS = 4, P_INVISIBLE = 5;
+const DEFAULT_PRIVACY = "111110";
+
+export default {
+	async fetch(request, env) {
+		const url = new URL(request.url);
+		const path = url.pathname.replace(/\/+$/, "") || "/";
+		const ws = (request.headers.get("Upgrade") || "").toLowerCase() === "websocket";
+
+		if (path === "/friends") {
+			if (!ws) return text("WebSocket erwartet", 426);
+			return env.HUB.get(env.HUB.idFromName("global")).fetch(request);
+		}
+		if (path === "/relay/status") {
+			// Vor dem Beitreten: ist der Host gerade ueber das Relay erreichbar?
+			const code = url.searchParams.get("code") || "";
+			if (!CODE_RE.test(code)) return text("Ungueltiger Code", 400);
+			return env.RELAY.get(env.RELAY.idFromName(code)).fetch("https://relay/status");
+		}
+		const m = path.match(/^\/relay\/(host|join|data)$/);
+		if (m) {
+			if (!ws) return text("WebSocket erwartet", 426);
+			const code = url.searchParams.get("code") || "";
+			if (!CODE_RE.test(code)) return text("Ungueltiger Code", 400);
+			return env.RELAY.get(env.RELAY.idFromName(code)).fetch(request);
+		}
+		if (path === "/" || path === "/status") {
+			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/status");
+			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
+		}
+		return text("Nicht gefunden", 404);
+	},
+};
+
+function text(s, status) {
+	return new Response(s, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
+}
+
+function b64(s) {
+	const bytes = new TextEncoder().encode(s);
+	let bin = "";
+	for (const b of bytes) bin += String.fromCharCode(b);
+	return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function unb64(s) {
+	s = (s || "").replace(/-/g, "+").replace(/_/g, "/");
+	while (s.length % 4) s += "=";
+	const bin = atob(s);
+	const bytes = new Uint8Array(bin.length);
+	for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+	return new TextDecoder().decode(bytes);
+}
+
+function randomHex(bytes) {
+	const a = crypto.getRandomValues(new Uint8Array(bytes));
+	return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const lc = (s) => (s || "").toLowerCase();
+const pair = (a, b) => (a < b ? [a, b] : [b, a]);
+const friendConv = (a, b) => "f:" + pair(lc(a), lc(b)).join("|");
+const clean = (s, max) => [...(s || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim()].slice(0, max).join("");
+
+// =====================================================================================
+//  FriendHub: eine Instanz fuer alle Spieler
+// =====================================================================================
+export class FriendHub {
+	constructor(ctx, env) {
+		this.ctx = ctx;
+		this.env = env;
+		this.sql = ctx.storage.sql;
+		this.sql.exec(`
+			CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, uuid TEXT, privacy TEXT NOT NULL DEFAULT '${DEFAULT_PRIVACY}', seen INTEGER);
+			CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, since INTEGER, PRIMARY KEY (a, b));
+			CREATE TABLE IF NOT EXISTS requests (src TEXT NOT NULL, dst TEXT NOT NULL, time INTEGER, PRIMARY KEY (src, dst));
+			CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, created INTEGER);
+			CREATE TABLE IF NOT EXISTS members (gid TEXT NOT NULL, uid TEXT NOT NULL, joined INTEGER, PRIMARY KEY (gid, uid));
+			CREATE TABLE IF NOT EXISTS ginvites (gid TEXT NOT NULL, uid TEXT NOT NULL, src TEXT, PRIMARY KEY (gid, uid));
+			CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY AUTOINCREMENT, conv TEXT NOT NULL, sender TEXT NOT NULL, time INTEGER, text TEXT);
+			CREATE INDEX IF NOT EXISTS messages_conv ON messages (conv, seq);
+			CREATE TABLE IF NOT EXISTS relays (code TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
+		`);
+	}
+
+	// ---------- Hilfen fuer Verbindungen (ueberleben das Ruhen des Objekts ueber die Attachments) ----------
+	info(ws) {
+		return ws.deserializeAttachment() || {};
+	}
+
+	setInfo(ws, info) {
+		ws.serializeAttachment(info);
+	}
+
+	/** Alle angemeldeten Verbindungen eines Spielers (die uid steht im Attachment). */
+	sockets(uid) {
+		return this.ctx.getWebSockets("conn").filter((w) => {
+			const i = this.info(w);
+			return i.authed && i.uid === uid;
+		});
+	}
+
+	online(uid) {
+		return this.sockets(uid).length > 0;
+	}
+
+	presence(uid) {
+		const ws = this.sockets(uid)[0];
+		return ws ? this.info(ws) : null;
+	}
+
+	send(ws, ...parts) {
+		try {
+			ws.send(parts.join("\t"));
+		} catch (e) {
+			// Verbindung schon zu
+		}
+	}
+
+	sendUser(uid, ...parts) {
+		for (const ws of this.sockets(uid)) this.send(ws, ...parts);
+	}
+
+	notice(uid, msg) {
+		this.sendUser(uid, "NOTICE", b64(msg));
+	}
+
+	error(ws, msg) {
+		this.send(ws, "ERROR", b64(msg));
+	}
+
+	// ---------- Datenbank ----------
+	one(q, ...a) {
+		const r = this.sql.exec(q, ...a).toArray();
+		return r.length ? r[0] : null;
+	}
+
+	all(q, ...a) {
+		return this.sql.exec(q, ...a).toArray();
+	}
+
+	user(uid) {
+		return this.one("SELECT * FROM users WHERE id = ?", uid);
+	}
+
+	display(uid) {
+		const u = this.user(uid);
+		return u ? u.name : uid;
+	}
+
+	privacy(uid) {
+		const u = this.user(uid);
+		return (u && u.privacy) || DEFAULT_PRIVACY;
+	}
+
+	allows(uid, bit) {
+		return this.privacy(uid)[bit] === "1";
+	}
+
+	visible(uid) {
+		return this.online(uid) && !this.allows(uid, P_INVISIBLE);
+	}
+
+	areFriends(a, b) {
+		const [x, y] = pair(a, b);
+		return !!this.one("SELECT 1 AS x FROM friends WHERE a = ? AND b = ?", x, y);
+	}
+
+	friendIds(uid) {
+		return this.all("SELECT a, b FROM friends WHERE a = ? OR b = ?", uid, uid).map((r) => (r.a === uid ? r.b : r.a));
+	}
+
+	isMember(gid, uid) {
+		return !!this.one("SELECT 1 AS x FROM members WHERE gid = ? AND uid = ?", gid, uid);
+	}
+
+	memberIds(gid) {
+		return this.all("SELECT uid FROM members WHERE gid = ? ORDER BY joined", gid).map((r) => r.uid);
+	}
+
+	// ---------- Zustand fuer einen Spieler ----------
+	stateFor(uid) {
+		const friends = this.friendIds(uid).map((fid) => {
+			const vis = this.visible(fid);
+			const p = vis ? this.presence(fid) : null;
+			const mode = p ? p.mode || 0 : 0;
+			return {
+				name: this.display(fid),
+				online: vis,
+				where: vis && this.allows(fid, P_SHOW) ? p.where || "" : "",
+				// Public-Welten sieht jeder Freund; "nur Einladung" kommt nur ueber WINVITE
+				host: vis && mode === 1 ? p.host || "" : "",
+				hostMode: vis ? mode : 0,
+				invites: this.allows(fid, P_INVITES),
+				messages: this.allows(fid, P_MESSAGES),
+			};
+		});
+		const sent = this.all("SELECT dst FROM requests WHERE src = ? ORDER BY time", uid).map((r) => this.display(r.dst));
+		const requests = this.all("SELECT src FROM requests WHERE dst = ? ORDER BY time", uid).map((r) => this.display(r.src));
+		const groups = this.all("SELECT g.* FROM groups g JOIN members m ON m.gid = g.id WHERE m.uid = ? ORDER BY g.created", uid).map((g) => ({
+			id: g.id,
+			name: g.name,
+			owner: this.display(g.owner),
+			members: this.memberIds(g.id).map((m) => ({ name: this.display(m), online: this.visible(m) })),
+			invited: this.all("SELECT uid FROM ginvites WHERE gid = ?", g.id).map((r) => this.display(r.uid)),
+		}));
+		const groupInvites = this.all("SELECT g.*, i.src FROM ginvites i JOIN groups g ON g.id = i.gid WHERE i.uid = ?", uid).map((g) => ({
+			id: g.id,
+			name: g.name,
+			owner: this.display(g.src || g.owner),
+			size: this.memberIds(g.id).length,
+		}));
+		return { me: this.display(uid), friends, sent, requests, groups, groupInvites };
+	}
+
+	sync(...uids) {
+		for (const uid of new Set(uids.filter(Boolean))) {
+			if (!this.online(uid)) continue;
+			this.sendUser(uid, "SYNC", JSON.stringify(this.stateFor(uid)));
+		}
+	}
+
+	/** Alle, deren Ansicht sich aendert, wenn sich uid aendert (Freunde + Gruppen-Mitglieder). */
+	syncAround(uid) {
+		const ids = [uid, ...this.friendIds(uid)];
+		for (const g of this.all("SELECT gid FROM members WHERE uid = ?", uid)) ids.push(...this.memberIds(g.gid));
+		this.sync(...ids);
+	}
+
+	syncGroup(gid, ...extra) {
+		const ids = [...this.memberIds(gid), ...this.all("SELECT uid FROM ginvites WHERE gid = ?", gid).map((r) => r.uid), ...extra];
+		this.sync(...ids);
+	}
+
+	// ---------- Nachrichten ----------
+	store(conv, sender, msg) {
+		const time = Date.now();
+		this.sql.exec("INSERT INTO messages (conv, sender, time, text) VALUES (?, ?, ?, ?)", conv, sender, time, msg);
+		this.sql.exec(
+			"DELETE FROM messages WHERE conv = ? AND seq <= (SELECT seq FROM messages WHERE conv = ? ORDER BY seq DESC LIMIT 1 OFFSET ?)",
+			conv, conv, KEEP_MESSAGES,
+		);
+		return JSON.stringify({ conv, from: sender, time, text: msg });
+	}
+
+	// ---------- HTTP ----------
+	async fetch(request) {
+		const url = new URL(request.url);
+		if (url.pathname === "/status") {
+			const n = new Set(this.ctx.getWebSockets().map((w) => this.info(w)).filter((i) => i.authed).map((i) => i.uid)).size;
+			return Response.json({ name: "JenoXx Friend Server", ok: true, online: n, version: 2 });
+		}
+		if (url.pathname === "/relaycheck") {
+			const code = url.searchParams.get("code") || "";
+			const r = this.one("SELECT uid FROM relays WHERE code = ?", code);
+			return new Response(r && this.online(r.uid) ? "ok" : "no", { status: r && this.online(r.uid) ? 200 : 403 });
+		}
+		const pairWs = new WebSocketPair();
+		const [client, server] = Object.values(pairWs);
+		this.ctx.acceptWebSocket(server, ["conn"]);
+		this.setInfo(server, { authed: false });
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	async webSocketMessage(ws, data) {
+		if (typeof data !== "string" || data.length > 8192) {
+			ws.close(1009, "too large");
+			return;
+		}
+		for (const line of data.split("\n")) {
+			if (!line.trim()) continue;
+			try {
+				await this.handle(ws, line.replace(/\r$/, "").split("\t"));
+			} catch (e) {
+				this.error(ws, "Server error: " + (e && e.message ? e.message : e));
+			}
+		}
+	}
+
+	async webSocketClose(ws) {
+		const info = this.info(ws);
+		this.setInfo(ws, { ...info, authed: false });
+		if (info.authed && !this.online(info.uid)) {
+			this.sql.exec("UPDATE users SET seen = ? WHERE id = ?", Date.now(), info.uid);
+			this.sql.exec("DELETE FROM relays WHERE uid = ?", info.uid);
+			this.syncAround(info.uid);
+		}
+	}
+
+	async webSocketError(ws) {
+		await this.webSocketClose(ws);
+	}
+
+	async handle(ws, p) {
+		const info = this.info(ws);
+		const cmd = p[0];
+
+		if (!info.authed) {
+			if (cmd === "HELLO") {
+				const name = p[1] || "";
+				if (!NAME_RE.test(name)) return this.fail(ws, "Invalid Minecraft name.");
+				const challenge = randomHex(16);
+				this.setInfo(ws, { authed: false, name, challenge });
+				const offline = this.env.ALLOW_OFFLINE === "1";
+				return this.send(ws, "CHALLENGE", challenge, offline ? "offline" : "online");
+			}
+			if (cmd === "AUTH" || cmd === "AUTH_OFFLINE") {
+				if (!info.name || !info.challenge) return this.fail(ws, "Send HELLO first.");
+				let name = info.name;
+				let uuid = "";
+				if (cmd === "AUTH_OFFLINE") {
+					if (this.env.ALLOW_OFFLINE !== "1") return this.fail(ws, "This friend server needs a real Minecraft account.");
+				} else {
+					const r = await fetch(
+						"https://sessionserver.mojang.com/session/minecraft/hasJoined?username=" + encodeURIComponent(info.name) + "&serverId=" + info.challenge,
+					);
+					if (r.status !== 200) return this.fail(ws, "Login failed - could not verify your Minecraft account. Restart the game and try again.");
+					const prof = await r.json();
+					name = prof.name || name;
+					uuid = prof.id || "";
+				}
+				return this.login(ws, name, uuid);
+			}
+			if (cmd === "PING") return this.send(ws, "PONG");
+			return this.fail(ws, "Not logged in.");
+		}
+
+		const me = info.uid;
+		switch (cmd) {
+			case "PING":
+				return this.send(ws, "PONG");
+			case "PRIVACY": {
+				const bits = (p[1] || "").replace(/[^01]/g, "");
+				if (bits.length !== 6) return;
+				if (bits !== this.privacy(me)) {
+					this.sql.exec("UPDATE users SET privacy = ? WHERE id = ?", bits, me);
+					this.syncAround(me);
+				}
+				return;
+			}
+			case "STATUS": {
+				const where = clean(unb64(p[1] || ""), 64);
+				const host = clean(unb64(p[2] || ""), 80);
+				const mode = [0, 1, 2].includes(Number(p[3])) ? Number(p[3]) : 0;
+				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), where, host, mode });
+				return this.syncAround(me);
+			}
+			case "FREQ":
+				return this.friendRequest(ws, me, p[1]);
+			case "FACCEPT": {
+				const other = lc(p[1]);
+				if (!this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", other, me)) return this.error(ws, "No request from " + p[1] + ".");
+				this.makeFriends(me, other);
+				this.notice(other, this.display(me) + " accepted your friend request.");
+				return this.syncAround(me), this.syncAround(other);
+			}
+			case "FDENY":
+				this.sql.exec("DELETE FROM requests WHERE src = ? AND dst = ?", lc(p[1]), me);
+				return this.sync(me, lc(p[1]));
+			case "FCANCEL":
+				this.sql.exec("DELETE FROM requests WHERE src = ? AND dst = ?", me, lc(p[1]));
+				return this.sync(me, lc(p[1]));
+			case "FREMOVE": {
+				const [a, b] = pair(me, lc(p[1]));
+				this.sql.exec("DELETE FROM friends WHERE a = ? AND b = ?", a, b);
+				return this.sync(me, lc(p[1]));
+			}
+			case "MSG": {
+				const other = lc(p[1]);
+				if (!this.areFriends(me, other)) return this.error(ws, "You can only write to friends.");
+				if (!this.allows(other, P_MESSAGES)) return this.error(ws, this.display(other) + " does not accept messages.");
+				const msg = clean(unb64(p[2] || ""), MAX_TEXT);
+				if (!msg) return;
+				const json = this.store(friendConv(me, other), this.display(me), msg);
+				this.sendUser(me, "CHAT", json);
+				return this.sendUser(other, "CHAT", json);
+			}
+			case "GMSG": {
+				const gid = p[1] || "";
+				if (!this.isMember(gid, me)) return this.error(ws, "You are not in this group.");
+				const msg = clean(unb64(p[2] || ""), MAX_TEXT);
+				if (!msg) return;
+				const json = this.store("g:" + gid, this.display(me), msg);
+				for (const m of this.memberIds(gid)) this.sendUser(m, "CHAT", json);
+				return;
+			}
+			case "GCREATE": {
+				const name = clean(unb64(p[1] || ""), 24);
+				if (!name) return this.error(ws, "Give the group a name.");
+				if (this.one("SELECT COUNT(*) AS n FROM groups WHERE owner = ?", me).n >= MAX_OWNED_GROUPS) {
+					return this.error(ws, "You can own at most " + MAX_OWNED_GROUPS + " groups.");
+				}
+				const id = randomHex(6);
+				const now = Date.now();
+				this.sql.exec("INSERT INTO groups (id, name, owner, created) VALUES (?, ?, ?, ?)", id, name, me, now);
+				this.sql.exec("INSERT INTO members (gid, uid, joined) VALUES (?, ?, ?)", id, me, now);
+				return this.sync(me);
+			}
+			case "GINVITE": {
+				const gid = p[1] || "";
+				const other = lc(p[2]);
+				if (!this.isMember(gid, me)) return this.error(ws, "You are not in this group.");
+				if (!this.areFriends(me, other)) return this.error(ws, "You can only invite friends.");
+				if (!this.allows(other, P_GROUPS)) return this.error(ws, this.display(other) + " does not accept group invites.");
+				if (this.isMember(gid, other)) return this.error(ws, this.display(other) + " is already in the group.");
+				if (this.memberIds(gid).length >= MAX_GROUP_SIZE) return this.error(ws, "The group is full.");
+				this.sql.exec("INSERT OR REPLACE INTO ginvites (gid, uid, src) VALUES (?, ?, ?)", gid, other, me);
+				const g = this.one("SELECT name FROM groups WHERE id = ?", gid);
+				this.notice(other, this.display(me) + " invited you to the group " + g.name + ".");
+				return this.syncGroup(gid);
+			}
+			case "GACCEPT": {
+				const gid = p[1] || "";
+				if (!this.one("SELECT 1 AS x FROM ginvites WHERE gid = ? AND uid = ?", gid, me)) return this.error(ws, "No invite for this group.");
+				this.sql.exec("DELETE FROM ginvites WHERE gid = ? AND uid = ?", gid, me);
+				if (this.memberIds(gid).length >= MAX_GROUP_SIZE) return this.sync(me), this.error(ws, "The group is full.");
+				this.sql.exec("INSERT OR IGNORE INTO members (gid, uid, joined) VALUES (?, ?, ?)", gid, me, Date.now());
+				return this.syncGroup(gid);
+			}
+			case "GDENY": {
+				const gid = p[1] || "";
+				this.sql.exec("DELETE FROM ginvites WHERE gid = ? AND uid = ?", gid, me);
+				return this.syncGroup(gid, me);
+			}
+			case "GLEAVE":
+				return this.leaveGroup(p[1] || "", me);
+			case "GKICK": {
+				const gid = p[1] || "";
+				const other = lc(p[2]);
+				const g = this.one("SELECT owner FROM groups WHERE id = ?", gid);
+				if (!g || g.owner !== me) return this.error(ws, "Only the group owner can remove members.");
+				if (other === me) return;
+				this.sql.exec("DELETE FROM ginvites WHERE gid = ? AND uid = ?", gid, other);
+				this.sql.exec("DELETE FROM members WHERE gid = ? AND uid = ?", gid, other);
+				return this.syncGroup(gid, other);
+			}
+			case "WINVITE": {
+				const other = lc(p[1]);
+				const host = (this.presence(me) || {}).host || "";
+				if (!host) return this.error(ws, "Start hosting a world first.");
+				if (!this.areFriends(me, other)) return this.error(ws, "You can only invite friends.");
+				if (!this.allows(other, P_INVITES)) return this.error(ws, this.display(other) + " does not accept world invites.");
+				if (!this.online(other)) return this.error(ws, this.display(other) + " is offline.");
+				this.sendUser(other, "WINVITE", JSON.stringify({ from: this.display(me), address: host }));
+				return this.notice(me, "Invite sent to " + this.display(other) + ".");
+			}
+			case "HISTORY": {
+				const target = p[1] || "";
+				let conv;
+				if (target.startsWith("g:")) {
+					if (!this.isMember(target.slice(2), me)) return;
+					conv = target;
+				} else {
+					if (!this.areFriends(me, lc(target))) return;
+					conv = friendConv(me, target);
+				}
+				const messages = this.all("SELECT sender, time, text FROM messages WHERE conv = ? ORDER BY seq DESC LIMIT ?", conv, MAX_HISTORY)
+					.reverse()
+					.map((m) => ({ from: m.sender, time: m.time, text: m.text }));
+				return this.send(ws, "HIST", JSON.stringify({ conv, messages }));
+			}
+			case "RELAY": {
+				// Code fuer den Hosting-Tunnel; gilt, solange der Host verbunden ist
+				this.sql.exec("DELETE FROM relays WHERE uid = ?", me);
+				const code = randomHex(12);
+				this.sql.exec("INSERT INTO relays (code, uid, created) VALUES (?, ?, ?)", code, me, Date.now());
+				return this.send(ws, "RELAYCODE", code);
+			}
+			default:
+				return;
+		}
+	}
+
+	fail(ws, msg) {
+		this.error(ws, msg);
+		try {
+			ws.close(1008, "auth");
+		} catch (e) {
+			// egal
+		}
+	}
+
+	login(ws, name, uuid) {
+		const uid = lc(name);
+		const existing = this.user(uid);
+		if (existing) {
+			this.sql.exec("UPDATE users SET name = ?, uuid = COALESCE(NULLIF(?, ''), uuid), seen = ? WHERE id = ?", name, uuid, Date.now(), uid);
+		} else {
+			this.sql.exec("INSERT INTO users (id, name, uuid, privacy, seen) VALUES (?, ?, ?, ?, ?)", uid, name, uuid, DEFAULT_PRIVACY, Date.now());
+		}
+		const wasOnline = this.online(uid);
+		this.setInfo(ws, { authed: true, uid, name, where: "", host: "", mode: 0 });
+		this.send(ws, "WELCOME", b64(name));
+		this.sync(uid);
+		if (!wasOnline) this.syncAround(uid);
+	}
+
+	friendRequest(ws, me, rawName) {
+		const name = (rawName || "").trim();
+		if (!NAME_RE.test(name)) return this.error(ws, "That is not a valid Minecraft name.");
+		const other = lc(name);
+		if (other === me) return this.error(ws, "You cannot add yourself.");
+		if (!this.user(other)) return this.error(ws, name + " is not using the JenoXx friends system yet.");
+		if (this.areFriends(me, other)) return this.error(ws, this.display(other) + " is already your friend.");
+		if (this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", other, me)) {
+			// Gegenseitige Anfrage -> direkt befreundet
+			this.makeFriends(me, other);
+			this.notice(other, this.display(me) + " accepted your friend request.");
+			this.syncAround(me);
+			return this.syncAround(other);
+		}
+		if (!this.allows(other, P_REQUESTS)) return this.error(ws, this.display(other) + " does not accept friend requests.");
+		if (this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", me, other)) return this.error(ws, "Request already sent.");
+		this.sql.exec("INSERT INTO requests (src, dst, time) VALUES (?, ?, ?)", me, other, Date.now());
+		this.notice(other, this.display(me) + " sent you a friend request.");
+		this.notice(me, "Friend request sent to " + this.display(other) + ".");
+		return this.sync(me, other);
+	}
+
+	makeFriends(a, b) {
+		this.sql.exec("DELETE FROM requests WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)", a, b, b, a);
+		const [x, y] = pair(a, b);
+		this.sql.exec("INSERT OR IGNORE INTO friends (a, b, since) VALUES (?, ?, ?)", x, y, Date.now());
+	}
+
+	leaveGroup(gid, me) {
+		const g = this.one("SELECT * FROM groups WHERE id = ?", gid);
+		if (!g || !this.isMember(gid, me)) return;
+		this.sql.exec("DELETE FROM members WHERE gid = ? AND uid = ?", gid, me);
+		const rest = this.memberIds(gid);
+		if (!rest.length) {
+			this.sql.exec("DELETE FROM ginvites WHERE gid = ?", gid);
+			this.sql.exec("DELETE FROM messages WHERE conv = ?", "g:" + gid);
+			this.sql.exec("DELETE FROM groups WHERE id = ?", gid);
+			return this.sync(me);
+		}
+		if (g.owner === me) this.sql.exec("UPDATE groups SET owner = ? WHERE id = ?", rest[0], gid);
+		return this.syncGroup(gid, me);
+	}
+}
+
+// =====================================================================================
+//  Relay: Tunnel fuer Welt-Hosting (eine Instanz pro Host-Code)
+//    Host:     /relay/host?code=C     (Steuerung, bekommt "OPEN <id>")
+//    Spieler:  /relay/join?code=C     (Daten vom/zum Spieler)
+//    Host:     /relay/data?code=C&id=N (Daten fuer genau diesen Spieler)
+// =====================================================================================
+export class Relay {
+	constructor(ctx, env) {
+		this.ctx = ctx;
+		this.env = env;
+	}
+
+	async fetch(request) {
+		const url = new URL(request.url);
+		const kind = url.pathname.split("/").pop();
+		const code = url.searchParams.get("code");
+		if (kind === "status") {
+			return text(this.ctx.getWebSockets("ctrl").length ? "online" : "offline", this.ctx.getWebSockets("ctrl").length ? 200 : 404);
+		}
+		const [client, server] = Object.values(new WebSocketPair());
+
+		if (kind === "host") {
+			const ok = await this.env.HUB.get(this.env.HUB.idFromName("global")).fetch("https://hub/relaycheck?code=" + code);
+			if (!ok.ok) return text("Unbekannter Relay-Code", 403);
+			for (const old of this.ctx.getWebSockets("ctrl")) old.close(1000, "replaced");
+			this.ctx.acceptWebSocket(server, ["ctrl"]);
+			server.serializeAttachment({ kind: "ctrl" });
+		} else if (kind === "join") {
+			const ctrl = this.ctx.getWebSockets("ctrl")[0];
+			if (!ctrl) return text("Host ist nicht online", 404);
+			if (this.ctx.getWebSockets("join").length >= MAX_RELAY_STREAMS) return text("Zu viele Spieler", 429);
+			const id = String(((await this.ctx.storage.get("next")) || 0) + 1);
+			await this.ctx.storage.put("next", Number(id));
+			this.ctx.acceptWebSocket(server, ["join", "j:" + id]);
+			server.serializeAttachment({ kind: "join", id, buf: [] });
+			ctrl.send("OPEN\t" + id);
+		} else if (kind === "data") {
+			const id = url.searchParams.get("id") || "";
+			const joiner = this.ctx.getWebSockets("j:" + id)[0];
+			if (!joiner) return text("Spieler-Verbindung nicht gefunden", 404);
+			this.ctx.acceptWebSocket(server, ["data", "d:" + id]);
+			server.serializeAttachment({ kind: "data", id });
+			// Was der Spieler schon geschickt hat, bevor der Host bereit war
+			const pending = this.pending && this.pending.get(id);
+			if (pending) {
+				for (const chunk of pending) server.send(chunk);
+				this.pending.delete(id);
+			}
+		} else {
+			return text("?", 400);
+		}
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	peer(ws) {
+		const a = ws.deserializeAttachment() || {};
+		if (a.kind === "join") return this.ctx.getWebSockets("d:" + a.id)[0];
+		if (a.kind === "data") return this.ctx.getWebSockets("j:" + a.id)[0];
+		return null;
+	}
+
+	async webSocketMessage(ws, data) {
+		const a = ws.deserializeAttachment() || {};
+		if (a.kind === "ctrl") {
+			if (data === "PING") ws.send("PONG");
+			return;
+		}
+		const p = this.peer(ws);
+		if (p) {
+			p.send(data);
+		} else if (a.kind === "join") {
+			// Host-Datenleitung noch nicht da: kurz puffern (max. 1 MB)
+			this.pending = this.pending || new Map();
+			const list = this.pending.get(a.id) || [];
+			const size = list.reduce((n, c) => n + (c.byteLength || c.length || 0), 0);
+			if (size < 1 << 20) list.push(data);
+			this.pending.set(a.id, list);
+		}
+	}
+
+	async webSocketClose(ws, code, reason) {
+		const a = ws.deserializeAttachment() || {};
+		if (a.kind === "ctrl") {
+			for (const w of this.ctx.getWebSockets()) {
+				if (w !== ws) w.close(1001, "host left");
+			}
+			return;
+		}
+		const p = this.peer(ws);
+		if (p) p.close(1000, "closed");
+		if (this.pending) this.pending.delete(a.id);
+	}
+
+	async webSocketError(ws) {
+		await this.webSocketClose(ws);
+	}
+}

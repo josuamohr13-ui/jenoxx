@@ -1,0 +1,31 @@
+package dev.jenoxx.client.mixin;
+
+import dev.jenoxx.client.Features;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+
+/** Freelook: setzt die Kamera-Drehung auf die Freelook-Werte (Position/Abstand rechnet Minecraft danach selbst). */
+@Mixin(Camera.class)
+public abstract class CameraMixin {
+	private static final String SETUP = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V";
+	private static final String SET_ROTATION = "Lnet/minecraft/client/Camera;setRotation(FF)V";
+
+	private static boolean jenoxx$active() {
+		Minecraft mc = Minecraft.getInstance();
+		return Features.freelookOn && mc.player != null && mc.getCameraEntity() == mc.player && !mc.player.isSleeping();
+	}
+
+	/** ordinal = 1: der normale Aufruf (0 = Minecart-Sonderfall, 2 = Frontansicht, 3 = Bett). */
+	@ModifyArg(method = SETUP, at = @At(value = "INVOKE", target = SET_ROTATION, ordinal = 1), index = 0, require = 0)
+	private float jenoxx$yaw(float yaw) {
+		return jenoxx$active() ? Features.freelookYaw : yaw;
+	}
+
+	@ModifyArg(method = SETUP, at = @At(value = "INVOKE", target = SET_ROTATION, ordinal = 1), index = 1, require = 0)
+	private float jenoxx$pitch(float pitch) {
+		return jenoxx$active() ? Features.freelookPitch : pitch;
+	}
+}

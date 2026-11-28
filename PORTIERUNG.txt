@@ -1,0 +1,67 @@
+===========================================================
+  JenoXx-Mod - Portierung auf Minecraft 1.21 bis 1.21.11
+===========================================================
+
+ERGEBNIS
+  Alle 56 Module sind in allen 12 Versionen enthalten. Es musste
+  kein Modul weggelassen werden.
+
+GETESTET (jede Version)
+  - Bauen mit dem mitgelieferten Gradle-Wrapper (Gradle 9.8)
+  - Pruefung jedes Mixin-Ziels gegen den Minecraft-Code der Version
+    (Methode, aufgerufene Stelle, Konstanten, Felder)
+  - Spielstart mit allen Modulen an: Titelbild, neue Welt, HUD,
+    Mod-Menue, Pausemenue, F3, Chat, Ruestung, fallengelassene
+    Items (Item Physics), Licht- und Block-Overlay, 3rd Person
+  - die fertige Jar zusaetzlich in einer echten Fabric-Installation
+    (wie beim Spieler): startet, Welt laedt, keine Mixin-Fehler
+  - Motion Blur (in 1.21.5/1.21.6 neu gebaut) mit Kameradrehung
+
+NICHT GETESTET (nur in dieser Umgebung nicht moeglich)
+  - Mehrspieler/Server, Freunde-System, Welt-Hosting (UPnP)
+  - Music-HUD mit echtem Mediaplayer, Sounds
+  - echte Grafikkarte (getestet mit Software-Rendering)
+  Bitte diese Punkte einmal selbst kurz anspielen.
+
+TECHNISCHE UNTERSCHIEDE JE VERSION
+  1.21 / 1.21.1
+    - Ruestung, Umhang, 3D-Skin-Layer und Item Physics arbeiten
+      direkt mit den Entities (diese Versionen haben noch keine
+      Render-States).
+    - Hide Armor: halbtransparente Ruestung nutzt den Vanilla-Typ
+      "entityTranslucent" (armorTranslucent gibt es erst ab 1.21.2).
+    - Tab-Liste "Standard"-Sortierung: ohne Server-Reihenfolge
+      (die gibt es erst ab 1.21.2), sonst gleich.
+  1.21.2 / 1.21.3
+    - fast identisch mit 1.21.4.
+  1.21.5
+    - Motion Blur fuer die neue Render-API neu geschrieben
+      (eigener kleiner Shader in assets/jenoxxclient/shaders).
+    - Glint Colorizer: Textur heisst jetzt enchanted_glint_armor.
+    - Shulker-Tooltip und Chat-Links an neue Klassen angepasst.
+  1.21.6 - 1.21.8
+    - neues GUI-System: Text-Farben ohne Alpha werden wie bisher als
+      deckend gezeichnet (Helfer "Txt"), Ebenen statt z-Verschiebung.
+    - Motion Blur laeuft direkt nach dem Welt-Rendering.
+    - No Fog fuer das neue Nebel-System umgesetzt.
+    - HUD wird vor der F3-Anzeige gezeichnet (F3 liegt wie bisher oben).
+  1.21.9 / 1.21.10
+    - neue Maus-/Tastatur-Events in allen Mod-Bildschirmen.
+    - Ruestung, Umhang, Skin-Layer, Item Physics, Namensschilder fuer
+      das neue "Submit"-Rendering umgebaut.
+    - Fabric API 1.21.9 hat keine World-Render-Events mehr: Hitboxen,
+      Block- und Licht-Overlay haengen sich selbst in den Renderer.
+    - Better F3 an die neue F3-Anzeige angepasst.
+  1.21.11
+    - Linienbreite ist jetzt eine Vertex-Eigenschaft (Block-Overlay-
+      Dicke, Hitboxen, Licht-Overlay angepasst).
+    - Chat wurde von Mojang neu gebaut: Chat-Koepfe, Smooth Chat,
+      Rechtsklick-Menue und Waypoint-Links neu eingehaengt.
+    - Benoetigt Fabric Loader 0.17.3 oder neuer.
+
+BEKANNTE KLEINIGKEITEN
+  - 1.21.11: Der Glint Colorizer kann den Textur-Filter nicht mehr
+    selbst setzen (Minecraft legt ihn jetzt pro Render-Typ fest).
+    Farbe, Staerke und Tempo funktionieren.
+  - 1.21.11: Bei offenem F3 kann die Mod-HUD teilweise ueber dem
+    F3-Text liegen.

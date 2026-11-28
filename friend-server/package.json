@@ -1,0 +1,14 @@
+{
+  "name": "jenoxx-friend-server",
+  "version": "2.0.0",
+  "private": true,
+  "description": "JenoXx Friend Server (Freunde, Gruppen, Chat, Welt-Relay) als Cloudflare Worker",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --var ALLOW_OFFLINE:1",
+    "test": "node test/protocol.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.168.0"
+  }
+}

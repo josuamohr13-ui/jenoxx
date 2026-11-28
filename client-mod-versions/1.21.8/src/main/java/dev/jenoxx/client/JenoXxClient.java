@@ -1,0 +1,209 @@
+package dev.jenoxx.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Einstiegspunkt des JenoXx Clients.
+ * Mod-Menue: Rechte Umschalt-Taste (aenderbar in den Steuerungs-Einstellungen).
+ * Hotkeys und alle Einstellungen der Module stellst du im Mod-Menue pro Modul ein.
+ */
+public class JenoXxClient implements ClientModInitializer {
+	public static final String MOD_ID = "jenoxxclient";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	private static final String CATEGORY = "category." + MOD_ID;
+
+	public static KeyMapping menuKey;
+
+	@Override
+	public void onInitializeClient() {
+		Settings.load();
+		Hooks.check();
+
+		menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+				"key." + MOD_ID + ".menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
+
+		ClientTickEvents.START_CLIENT_TICK.register(ToggleSprint::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
+		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
+		WorldRenderEvents.AFTER_ENTITIES.register(HitboxRenderer::render);
+		WorldRenderEvents.BLOCK_OUTLINE.register(BlockOverlay::onOutline);
+		WorldRenderEvents.AFTER_TRANSLUCENT.register(LightOverlay::render);
+
+		// Update 7: Shulker-Vorschau, Treffer-Partikel, 3D Skin Layers, Inventar-Suche
+		net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback.EVENT.register(data ->
+				data instanceof ShulkerPreview.Data d ? new ShulkerPreview.Client(d) : null);
+		net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, ctx, flag, lines) ->
+				ShulkerPreview.tooltip(stack, lines));
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+				ParticleControl.onAttack(player, entity));
+		net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register(
+				(type, renderer, helper, ctx) -> {
+					if (renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) {
+						helper.register(new SkinLayers3D(pr));
+					}
+				});
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			InventoryTools.onScreenInit(client, screen);
+			HostButton.onInit(client, screen);
+		});
+
+		// Chat: Aliase, Verlauf
+		ClientSendMessageEvents.MODIFY_COMMAND.register(ChatAliases::expand);
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) ->
+				ChatHistory.restore(client, handler.registryAccess()));
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChatHistory.save());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChatHistory.save());
+		// Ab 1.21.6: als HUD-Element vor der F3-Anzeige, damit der F3-Text wie bisher oben liegt
+		net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
+				net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.DEBUG, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID, "hud"), HudOverlay::render);
+		ClientLifecycleEvents.CLIENT_STOPPING.register(Features::reset);
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> MediaBridge.shutdown());
+
+		// Klicks auf die Musik-Knoepfe (wenn ein Bildschirm mit freier Maus offen ist, z. B. Chat/Inventar)
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+			if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
+				ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> ChatMenu.render(g, mx, my));
+				ScreenEvents.remove(screen).register(s -> ChatMenu.close());
+			}
+		});
+		ScreenEvents.BEFORE_INIT.register((client, screen, w, h) -> {
+			// Nur dort, wo das HUD sichtbar bleibt (Chat, Inventare). In Vollbild-Menues wie Freunde oder
+			// Welt-Hosting wuerden sonst Klicks "durch" das Menue auf Stoppuhr/Timer/Musik fallen.
+			if (!(screen instanceof net.minecraft.client.gui.screens.ChatScreen
+					|| screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen)) {
+				return;
+			}
+			ScreenMouseEvents.allowMouseClick(screen).register((s, mx, my, button) ->
+					!(ChatClicks.onClick(s, mx, my, button) || MusicHud.handleClick(mx, my, button)
+							|| TimerHud.handleClick(mx, my, button) || StopwatchHud.handleClick(mx, my, button)));
+		});
+
+		// Waypoints teilen: geteilte Waypoints im Chat in einen klickbaren Link verwandeln
+		ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) ->
+				!Waypoints.intercept(message, sender != null ? sender.getName() : null));
+		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
+				overlay || !Waypoints.intercept(message, null));
+		// Zusaetzliche Absicherung: der "Add"-Befehl wird nie an den Server geschickt
+		ClientSendMessageEvents.ALLOW_COMMAND.register(command -> !Waypoints.handleCommand(command));
+
+		// Dritte Absicherung: /jxwadd ist ein reiner Client-Befehl (wird nie an den Server geschickt)
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+				dispatcher.register(ClientCommandManager.literal("jxwadd")
+						.then(ClientCommandManager.argument("code", StringArgumentType.greedyString())
+								.executes(ctx -> {
+									Waypoints.handleCommand("jxwadd " + StringArgumentType.getString(ctx, "code"));
+									return 1;
+								}))));
+
+		LOGGER.info("JenoXx Client geladen.");
+	}
+
+	/** Menue-Taste aus den Client-Einstellungen auf die Minecraft-Taste uebertragen. */
+	private static void syncMenuKey(Minecraft mc) {
+		if (menuKey == null) {
+			return;
+		}
+		var want = Settings.CL_MENU_KEY.getKey();
+		if (!Settings.CL_MENU_KEY.isKeyBound()) {
+			return;
+		}
+		if (!menuKey.saveString().equals(want.getName())) {
+			menuKey.setKey(want);
+			net.minecraft.client.KeyMapping.resetMapping();
+			mc.options.save();
+		}
+	}
+
+	private static void onTick(Minecraft mc) {
+		while (menuKey.consumeClick()) {
+			boolean leftShift = InputConstants.isKeyDown(mc.getWindow().getWindow(), GLFW.GLFW_KEY_LEFT_SHIFT);
+			if (leftShift && ModSettingsScreen.lastModule != null && Settings.CL_LAST_MOD.bool()) {
+				// Links-Shift halten + Rechts-Shift: zuletzt geoeffnete Mod direkt oeffnen
+				mc.setScreen(new ModSettingsScreen(new ModMenuScreen(mc.screen), ModSettingsScreen.lastModule));
+			} else {
+				mc.setScreen(new HudEditorScreen(mc.screen));
+			}
+		}
+
+		// Hotkeys der Module: nur im Spiel (nicht in Menues/Chat), direkt per GLFW abgefragt.
+		long window = mc.getWindow().getWindow();
+		boolean free = mc.screen == null && mc.player != null;
+		boolean dirty = false;
+		for (ClientModule m : ClientModule.ALL) {
+			boolean down = free && m.isKeyDown(window);
+			m.held = down;
+			boolean rising = down && !m.wasDown;
+			if (m.keyMode != null) {
+				// Module mit Hold/Toggle (z. B. Zoom): Taste steuert "aktiv", nicht "eingeschaltet"
+				if (m.hold()) {
+					m.active = down;
+				} else if (rising) {
+					m.active = !m.active;
+				}
+			} else if (rising) {
+				m.toggle();
+				dirty = true;
+				if (m.notify.bool()) {
+					mc.player.displayClientMessage(Component.literal(
+							m.name + ": " + (m.enabled ? "an" : "aus")), true);
+				}
+			}
+			m.wasDown = down;
+		}
+		// Zusaetzliche Tasten einzelner Module (z. B. Musik: Play/Pause, Weiter, Zurueck)
+		for (ClientModule m : ClientModule.ALL) {
+			for (Setting s : m.settings) {
+				if (s.type != Setting.Type.KEY || s.action == null) {
+					continue;
+				}
+				boolean d = free && m.enabled && ClientModule.isDown(window, s.getKey());
+				if (d && !s.wasDown) {
+					s.action.run();
+				}
+				s.wasDown = d;
+			}
+		}
+		if (dirty) {
+			Settings.save();
+		}
+
+		if (!Settings.MUSIC.enabled) {
+			MediaBridge.shutdown();
+		}
+
+		Features.updateFullbright(mc, Settings.FULLBRIGHT.enabled);
+		Features.tickZoom(mc, Settings.ZOOM.enabled && Settings.ZOOM.active);
+		Features.tickFreelook(mc, Settings.FREELOOK.enabled && Settings.FREELOOK.active && mc.screen == null);
+		TimerHud.tick(mc);
+		Waypoints.tick(mc);
+		Features.tickTime();
+		GlintColorizer.tick(mc);
+		InfoHuds.tick(mc);
+		Borderless.tick(mc);
+		HostWorld.tick(mc);
+		FriendClient.tick(mc);
+		syncMenuKey(mc);
+		InventoryTools.tick(mc);
+	}
+}

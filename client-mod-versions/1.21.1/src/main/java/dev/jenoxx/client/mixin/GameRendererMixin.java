@@ -1,0 +1,53 @@
+package dev.jenoxx.client.mixin;
+
+import dev.jenoxx.client.Features;
+import dev.jenoxx.client.Hooks;
+import dev.jenoxx.client.Settings;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.GameRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Zoom: skaliert den Welt-FOV. Merkt sich ausserdem den echten FOV fuer die Projektion von Beschriftungen. */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererMixin {
+	@Inject(method = "getFov(Lnet/minecraft/client/Camera;FZ)D", at = @At("RETURN"), cancellable = true, require = 0)
+	private void jenoxx$zoomFov(Camera camera, float partialTick, boolean useFovSetting,
+								CallbackInfoReturnable<Double> cir) {
+		Hooks.fov = true;
+		if (!useFovSetting) {
+			return; // Handansicht bleibt unveraendert
+		}
+		float base = cir.getReturnValue().floatValue();
+		if (dev.jenoxx.client.Settings.FOV_CHANGER.enabled) {
+			int opt = net.minecraft.client.Minecraft.getInstance().options.fov().get();
+			base = base * dev.jenoxx.client.Settings.FV_BASE.get() / Math.max(1, opt);
+		}
+		float fov = Features.applyZoom(base, partialTick);
+		Features.lastFov = fov;
+		cir.setReturnValue((double) fov);
+	}
+
+	private static final String BOB_HURT = "bobHurt(Lcom/mojang/blaze3d/vertex/PoseStack;F)V";
+
+	/** No Hurtcam: skaliert die Staerke des Schadens-Wackelns. */
+	@Redirect(method = BOB_HURT, at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;sin(F)F"), require = 0)
+	private float jenoxx$hurtShake(float value) {
+		Hooks.hurtcam = true;
+		float sin = Mth.sin(value);
+		return Settings.NO_HURTCAM.enabled ? sin * (Settings.NH_STRENGTH.get() / 100f) : sin;
+	}
+
+	/** No Hurtcam: optional keine Kippbewegung beim Sterben. */
+	@Redirect(method = BOB_HURT, at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/entity/LivingEntity;isDeadOrDying()Z"), require = 0)
+	private boolean jenoxx$deathTilt(LivingEntity entity) {
+		boolean dead = entity.isDeadOrDying();
+		return dead && !(Settings.NO_HURTCAM.enabled && Settings.NH_DEATH.bool());
+	}
+}

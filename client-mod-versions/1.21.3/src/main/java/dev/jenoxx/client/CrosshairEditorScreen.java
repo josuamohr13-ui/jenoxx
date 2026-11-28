@@ -1,0 +1,181 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** Eigenes Fadenkreuz malen: 15 x 15 Pixel, Zeichnen / Radieren, Spiegeln, Vorschau in echter Groesse. */
+public class CrosshairEditorScreen extends Screen {
+	private static final int G = CrosshairRenderer.CUSTOM;
+	private static final String[] TOOLS = {"Draw", "Erase"};
+	private static final String[] MIRROR = {"No mirror", "Mirror", "4-way"};
+
+	private final Screen parent;
+	private final boolean[] cells = new boolean[G * G];
+	private int tool = 0;
+	private int mirror = 2;
+	private int px, py, pw = 330, ph = 270;
+	private int cell;
+
+	public CrosshairEditorScreen(Screen parent) {
+		super(Component.literal("Crosshair editor"));
+		this.parent = parent;
+		String d = Settings.CH_DATA.getText();
+		if (d.length() < G * G || d.indexOf('1') < 0) {
+			d = CrosshairRenderer.presetToData(Settings.CH_PRESET.get());
+		}
+		for (int i = 0; i < G * G && i < d.length(); i++) {
+			cells[i] = d.charAt(i) == '1';
+		}
+	}
+
+	public static void open() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.setScreen(new CrosshairEditorScreen(mc.screen));
+	}
+
+	@Override
+	protected void init() {
+		px = (width - pw) / 2;
+		py = (height - ph) / 2;
+		cell = 12;
+		addRenderableWidget(new GlassButton(px + 220, py + 120, 94, 18, "Clear", 0, b -> java.util.Arrays.fill(cells, false)));
+		addRenderableWidget(new GlassButton(px + 220, py + 142, 94, 18, "From preset", 0, b -> {
+			String d = CrosshairRenderer.presetToData(Settings.CH_PRESET.get() == 8 ? 0 : Settings.CH_PRESET.get());
+			for (int i = 0; i < G * G; i++) {
+				cells[i] = d.charAt(i) == '1';
+			}
+		}));
+		addRenderableWidget(new GlassButton(px + pw - 16 - 74, py + ph - 30, 74, 20, "Save", 1, b -> save()));
+		addRenderableWidget(new GlassButton(px + pw - 16 - 74 - 80, py + ph - 30, 74, 20, "Cancel", 0, b -> onClose()));
+	}
+
+	private int gx() { return px + 16; }
+	private int gy() { return py + 40; }
+
+	private void save() {
+		StringBuilder sb = new StringBuilder();
+		for (boolean b : cells) {
+			sb.append(b ? '1' : '0');
+		}
+		Settings.CH_DATA.setText(sb.toString());
+		Settings.CH_PRESET.set(8);
+		Settings.save();
+		onClose();
+	}
+
+	@Override
+	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (minecraft.level != null) {
+			renderBlurredBackground();
+			g.fill(0, 0, width, height, 0x40000000);
+		} else {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+		}
+		Ui.shadow(g, px, py, pw, ph, 14);
+		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		ModIcons.draw(g, "crosshair", px + 16, py + 12, 14, 0xFFFFFFFF);
+		Ui.textScaled(g, font, "Draw your crosshair", Ui.BOLD, px + 36, py + 13, 0xFFFFFFFF, 1.15f);
+		g.fill(px + 16, py + 32, px + pw - 16, py + 33, Ui.LINE);
+	}
+
+	@Override
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		super.render(g, mouseX, mouseY, partialTick);
+		int gx = gx();
+		int gy = gy();
+		int size = G * cell;
+		Ui.fill(g, gx - 3, gy - 3, size + 6, size + 6, 6, 0x50000000);
+		int c = G / 2;
+		for (int y = 0; y < G; y++) {
+			for (int x = 0; x < G; x++) {
+				int sx = gx + x * cell;
+				int sy = gy + y * cell;
+				boolean on = cells[y * G + x];
+				boolean hov = Ui.in(mouseX, mouseY, sx, sy, cell, cell);
+				int bg = (x == c || y == c) ? 0x1A3D8BFF : 0x0CFFFFFF;
+				g.fill(sx + 1, sy + 1, sx + cell, sy + cell, on ? 0xFFFFFFFF : (hov ? 0x40FFFFFF : bg));
+			}
+		}
+		// Werkzeuge
+		int tx = px + 220;
+		Ui.text(g, font, "Tool", tx, py + 42, Ui.DIM);
+		Ui.segmented(g, font, tx, py + 52, 94, 16, TOOLS, tool, mouseX, mouseY);
+		Ui.text(g, font, "Symmetry", tx, py + 76, Ui.DIM);
+		Ui.segmented(g, font, tx, py + 86, 94, 16, new String[]{"1", "2", "4"}, mirror, mouseX, mouseY);
+		Ui.textScaled(g, font, MIRROR[mirror], Ui.LIGHT, tx, py + 105, Ui.MUTE, 0.8f);
+
+		// Vorschau in Spielgroesse
+		Ui.text(g, font, "Preview", tx, py + 170, Ui.DIM);
+		Ui.fill(g, tx, py + 180, 40, 30, 6, 0xFF6E8F5A);
+		int cx = tx + 20;
+		int cy = py + 195;
+		for (int y = 0; y < G; y++) {
+			for (int x = 0; x < G; x++) {
+				if (cells[y * G + x]) {
+					g.fill(cx - c + x, cy - c + y, cx - c + x + 1, cy - c + y + 1, Settings.CH_COLOR.argb());
+				}
+			}
+		}
+		Ui.textScaled(g, font, "Tip: drag to paint", Ui.LIGHT, gx, py + ph - 24, Ui.MUTE, 0.8f);
+	}
+
+	private boolean paint(double mx, double my, boolean erase) {
+		int x = (int) Math.floor((mx - gx()) / cell);
+		int y = (int) Math.floor((my - gy()) / cell);
+		if (x < 0 || y < 0 || x >= G || y >= G) {
+			return false;
+		}
+		boolean v = !erase;
+		setCell(x, y, v);
+		if (mirror >= 1) {
+			setCell(G - 1 - x, y, v);
+		}
+		if (mirror == 2) {
+			setCell(x, G - 1 - y, v);
+			setCell(G - 1 - x, G - 1 - y, v);
+		}
+		return true;
+	}
+
+	private void setCell(int x, int y, boolean v) {
+		cells[y * G + x] = v;
+	}
+
+	@Override
+	public boolean mouseClicked(double mx, double my, int button) {
+		int t = Ui.segmentAt(font, px + 220, py + 52, 94, 16, TOOLS, mx, my);
+		if (t >= 0) {
+			tool = t;
+			return true;
+		}
+		int m = Ui.segmentAt(font, px + 220, py + 86, 94, 16, new String[]{"1", "2", "4"}, mx, my);
+		if (m >= 0) {
+			mirror = m;
+			return true;
+		}
+		if (paint(mx, my, tool == 1 || button == 1)) {
+			return true;
+		}
+		return super.mouseClicked(mx, my, button);
+	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		if (paint(mx, my, tool == 1 || button == 1)) {
+			return true;
+		}
+		return super.mouseDragged(mx, my, button, dx, dy);
+	}
+
+	@Override
+	public void onClose() {
+		minecraft.setScreen(parent);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}
