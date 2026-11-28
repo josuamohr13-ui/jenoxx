@@ -31,6 +31,7 @@
 		"LocalPlayerMixin",
 		"MouseHandlerMixin",
 		"OptionInstanceMixin",
+		"OverlayTextureAccessor",
 		"ParticleEngineMixin",
 		"PlayerListAccessor",
 		"PlayerListMixin",

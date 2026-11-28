@@ -625,6 +625,12 @@ public final class Settings {
 			.needsHook(() -> Hooks.itemModel, "look at your hand in first person");
 	private static final java.util.function.IntFunction<String> OFF = v -> String.format(java.util.Locale.ROOT, "%+.2f", v / 100.0);
 	private static final java.util.function.IntFunction<String> DEG = v -> v + "\u00b0";
+	public static final Setting IM_H_ITEMS = ITEM_MODEL.header("Which items");
+	public static final Setting IM_FILTER = ITEM_MODEL.choice("filter", "Apply to", 0, "All items", "Only these items", "All except these");
+	public static final Setting IM_ITEMS = ITEM_MODEL.text("items", "Items (e.g. diamond_sword, bow)", "").maxLength(600)
+			.visibleIf(() -> IM_FILTER.get() != 0);
+	public static final Setting IM_ADD = ITEM_MODEL.button("Item in your hand", "Add / remove", ItemModel::toggleHeld)
+			.visibleIf(() -> IM_FILTER.get() != 0);
 	public static final Setting IM_H_POS = ITEM_MODEL.header("Position");
 	public static final Setting IM_X = ITEM_MODEL.slider("x", "Left / right", -60, 60, 2, 0, OFF);
 	public static final Setting IM_Y = ITEM_MODEL.slider("y", "Up / down", -60, 60, 2, 0, OFF);
@@ -806,6 +812,63 @@ public final class Settings {
 			"borderless", "Borderless Fullscreen", "Fullscreen without a border: tabbing out keeps the game visible.",
 			false, ClientModule.none());
 	public static final Setting BL_F11 = BORDERLESS.toggle("f11", "F11 switches borderless on / off", true);
+
+	// ===================== Pings =====================
+	public static final ClientModule PINGS = new ClientModule(
+			"pings", "Pings", "Mark blocks or mobs for you and JenoXx players near you.", true, ClientModule.none());
+	public static final Setting PG_H_KEY = PINGS.header("Key");
+	public static final Setting PG_KEY = PINGS.keyBind("ping_key", "Ping key", null)
+			.defaultKey(com.mojang.blaze3d.platform.InputConstants.Type.MOUSE.getOrCreate(GLFW.GLFW_MOUSE_BUTTON_MIDDLE));
+	public static final Setting PG_DOUBLE = PINGS.toggle("double", "Press twice quickly (double click)", true);
+	public static final Setting PG_H_PING = PINGS.header("Pings");
+	public static final Setting PG_LIFETIME = PINGS.slider("lifetime", "How long a ping stays", 1, 90, 1, 10, v -> v + " s");
+	public static final Setting PG_VOLUME = PINGS.slider("volume", "Ping sound", 0, 100, 5, 70, Setting.PCT);
+	public static final Setting PG_COLOR = PINGS.color("color", "Colour of my pings", 0x5CB8FF);
+	public static final Setting PG_DETAILS = PINGS.toggle("details", "Show what was pinged (and by whom)", true);
+	public static final Setting PG_SEND = PINGS.choice("send", "Who sees my pings", 0, "JenoXx players near me", "Only friends");
+	public static final Setting PG_RECEIVE = PINGS.choice("receive", "Show pings from", 0, "Everyone near me", "Only friends", "Nobody");
+
+	// ===================== Hit Colour =====================
+	public static final ClientModule HIT_COLOR = new ClientModule(
+			"hit_color", "Hit Colour", "Colour players and mobs flash in when they take damage.", false, ClientModule.none());
+	public static final Setting HC_COLOR = HIT_COLOR.color("color", "Colour", 0xFF0000);
+	public static final Setting HC_STRENGTH = HIT_COLOR.slider("strength", "Strength", 10, 100, 5, 70, Setting.PCT);
+
+	// ===================== Shield Status =====================
+	public static final ClientModule SHIELD_STATUS = new ClientModule(
+			"shield_status", "Shield Status", "Your shield state and cooldown, plus a hint when your target blocks.",
+			false, ClientModule.none());
+	public static final Setting SS_ONLY_HOLDING = SHIELD_STATUS.toggle("only_holding", "Only when holding a shield", true);
+	public static final Setting SS_TEXT = SHIELD_STATUS.toggle("text", "Show state and cooldown", true);
+	public static final Setting SS_ENEMY = SHIELD_STATUS.toggle("enemy", "Hint at the crosshair when your target blocks", true);
+	public static final Setting SS_H_COLORS = SHIELD_STATUS.header("Colours");
+	public static final Setting SS_READY = SHIELD_STATUS.color("ready", "Ready", 0x55FF55);
+	public static final Setting SS_RAISE = SHIELD_STATUS.color("raising", "Raising", 0xFFD54A);
+	public static final Setting SS_BLOCK = SHIELD_STATUS.color("blocking", "Blocking", 0x5599FF);
+	public static final Setting SS_DISABLED = SHIELD_STATUS.color("disabled", "Disabled (cooldown)", 0xFF5555);
+	public static final HudSettings SS_HUD = HudSettings.attach(SHIELD_STATUS, HudSettings.BOTTOM_CENTER, -150, 2, true);
+
+	// ===================== Streamer Utils =====================
+	public static final ClientModule STREAMER = new ClientModule(
+			"streamer", "Streamer Utils", "LIVE badge, Twitch chat and alerts in game, streamer mode.", false, ClientModule.none());
+	public static final Setting ST_H_MODE = STREAMER.header("Streamer mode");
+	public static final Setting ST_MODE = STREAMER.choice("mode", "Streamer mode", 1, "Off", "When OBS is running", "Always");
+	public static final Setting ST_HIDE_COORDS = STREAMER.toggle("hide_coords", "Hide coordinates", true)
+			.visibleIf(() -> ST_MODE.get() != 0);
+	public static final Setting ST_HIDE_IP = STREAMER.toggle("hide_ip", "Hide server IP", true)
+			.visibleIf(() -> ST_MODE.get() != 0);
+	public static final Setting ST_H_STREAM = STREAMER.header("Stream");
+	public static final Setting ST_PLATFORM = STREAMER.choice("platform", "Platform", 0, "Auto (from OBS)", "Twitch", "YouTube", "Kick");
+	public static final Setting ST_TIMER = STREAMER.toggle("timer", "Show stream time", true);
+	public static final Setting ST_RESET = STREAMER.button("Stream time", "Reset", Streamer::resetTimer);
+	public static final Setting ST_H_TWITCH = STREAMER.header("Twitch chat & alerts");
+	public static final Setting ST_CHANNEL = STREAMER.text("channel", "Twitch channel name", "").maxLength(25);
+	public static final Setting ST_CHAT = STREAMER.toggle("chat", "Show Twitch chat", true);
+	public static final Setting ST_LINES = STREAMER.slider("lines", "Chat lines", 1, 12, 1, 5, v -> String.valueOf(v));
+	public static final Setting ST_ALERTS = STREAMER.toggle("alerts", "Alerts: subs, gift subs, raids, bits, new chatters", true);
+	public static final Setting ST_SOUND = STREAMER.toggle("alert_sound", "Sound for alerts", true);
+	public static final Setting ST_WIDTH = STREAMER.slider("width", "Width", 120, 320, 10, 200, Setting.PX);
+	public static final HudSettings ST_HUD = HudSettings.attach(STREAMER, HudSettings.TOP_LEFT, 4, 80, true);
 
 	// ===================== Chat =====================
 	public static final ClientModule CHAT = new ClientModule(

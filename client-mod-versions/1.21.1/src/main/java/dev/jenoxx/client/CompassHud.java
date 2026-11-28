@@ -81,13 +81,22 @@ public final class CompassHud {
 			boolean outside = Math.abs(rel) > SPAN / 2 - 4;
 			float clamped = Mth.clamp(rel, -(SPAN / 2 - 4), SPAN / 2 - 4);
 			int x = Math.round(w / 2f + clamped * pxPerDeg);
-			int col = 0xFF000000 | (wp.color & 0xFFFFFF);
-			int a = outside ? 140 : 255;
-			g.fill(x - 2, barY + BAR_H - 5, x + 3, barY + BAR_H - 1, withAlpha(0xFF000000, a / 2));
-			g.fill(x - 1, barY + BAR_H - 4, x + 2, barY + BAR_H - 2, withAlpha(col, a));
+			int rgb = Waypoints.COLORS[Math.floorMod(wp.color, Waypoints.COLORS.length)];
+			float a = outside ? 0.55f : 1f;
+			// wie das Waypoint-Symbol in der Welt: kleine Pille in der Waypoint-Farbe mit dem Kuerzel, nur kleiner
 			String ab = Waypoints.abbrOf(wp);
+			float ts = 0.62f;
+			int tw = (int) Math.ceil(Ui.width(font, ab, Ui.BOLD) * ts);
+			int bw = Math.max(9, tw + 6);
+			int bh = 8;
+			int py = barY + BAR_H + 1;
+			g.fill(x, barY + BAR_H - 4, x + 1, py, Draw.withAlpha(0xFF000000 | rgb, a)); // Strich in die Leiste
+			Ui.fill(g, x - bw / 2 - 1, py - 1, bw + 2, bh + 2, (bh + 2) / 2, Draw.withAlpha(0xFF000000, 0.35f * a));
+			Ui.fill(g, x - bw / 2, py, bw, bh, bh / 2, Draw.withAlpha(0xFF000000 | rgb, a));
 			if (!ab.isEmpty()) {
-				g.drawString(font, ab, x - font.width(ab) / 2 + 1, barY + BAR_H + 2, withAlpha(col, a), shadow);
+				int lum = ((rgb >> 16) & 255) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114;
+				int tc = lum > 150_000 ? 0xFF0E141E : 0xFFFFFFFF;
+				Ui.textScaled(g, font, ab, Ui.BOLD, x - tw / 2f, py + 1.3f, Draw.withAlpha(tc, a), ts);
 			}
 		}
 

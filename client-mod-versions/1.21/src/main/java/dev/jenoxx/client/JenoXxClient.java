@@ -204,6 +204,9 @@ public class JenoXxClient implements ClientModInitializer {
 		HostWorld.tick(mc);
 		FriendClient.tick(mc);
 		Emotes.tick(mc);
+		HitColor.tick(mc);
+		Pings.tick();
+		Streamer.tick(mc);
 		syncMenuKey(mc);
 		InventoryTools.tick(mc);
 	}

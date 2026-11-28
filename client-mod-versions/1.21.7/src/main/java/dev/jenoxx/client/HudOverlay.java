@@ -41,6 +41,7 @@ public final class HudOverlay {
 		} else {
 			MotionBlur.reset();
 		}
+		Pings.frame(mc);
 		if (mc.options.hideGui || mc.player == null) {
 			return;
 		}
@@ -58,7 +59,7 @@ public final class HudOverlay {
 			HudRenderer.drawLines(g, mc, Settings.FPS_HUD, List.of(new HudRenderer.Line(text, color)));
 		}
 
-		if (Settings.COORDINATES.enabled) {
+		if (Settings.COORDINATES.enabled && !Streamer.hideCoords()) {
 			int d = Settings.COORD_DECIMALS.get();
 			String f = "%." + d + "f";
 			List<HudRenderer.Line> lines = new ArrayList<>();
@@ -109,7 +110,7 @@ public final class HudOverlay {
 		if (Settings.ARMOR_STATUS.enabled) {
 			ArmorStatusHud.render(g, mc);
 		}
-		if (Settings.SERVER_IP.enabled) {
+		if (Settings.SERVER_IP.enabled && !Streamer.hideIp()) {
 			ServerIpHud.render(g, mc);
 		}
 		if (Settings.MUSIC.enabled) {
@@ -153,6 +154,12 @@ public final class HudOverlay {
 		}
 		if (Settings.TOGGLE_SNEAK.enabled) {
 			ToggleSprint.renderStatus(g, mc);
+		}
+		if (Settings.SHIELD_STATUS.enabled) {
+			ShieldStatus.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
+		}
+		if (Settings.STREAMER.enabled) {
+			Streamer.render(g, mc);
 		}
 		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
 	}

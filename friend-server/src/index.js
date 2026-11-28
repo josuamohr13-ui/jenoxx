@@ -340,6 +340,7 @@ export class FriendHub {
 
 	async webSocketClose(ws) {
 		this.nearby().delete(ws);
+		if (this._lastPing) this._lastPing.delete(ws);
 		const info = this.info(ws);
 		this.setInfo(ws, { ...info, authed: false });
 		if (info.authed && !this.online(info.uid)) {
@@ -557,6 +558,32 @@ export class FriendHub {
 				// eigene Cosmetics (z. B. "wings:angel,cape:galaxy"), gilt fuer alle Verbindungen des Spielers
 				const code = (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,]/g, "").slice(0, 200);
 				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), cos: code });
+				return;
+			}
+			case "MARK": {
+				// Ping (markierter Block/Mob) an JenoXx-Spieler, die mich in der Naehe haben - optional nur Freunde
+				// MARK dim x y z entityId b64(label) lebensdauer farbe nurFreunde ("PING" ist schon das Keepalive)
+				const now = Date.now();
+				if (!this._lastPing) this._lastPing = new Map();
+				if (now - (this._lastPing.get(ws) || 0) < 200) return;
+				this._lastPing.set(ws, now);
+				const dim = (p[1] || "").replace(/[^0-9a-f-]/gi, "").slice(0, 12);
+				const nums = [p[2], p[3], p[4]].map(Number);
+				if (!dim || nums.some((n) => !Number.isFinite(n) || Math.abs(n) > 3e7)) return;
+				const entity = Number.isInteger(Number(p[5])) ? String(Number(p[5])) : "-1";
+				const label = clean(unb64(p[6] || ""), 40);
+				const life = String(Math.max(1, Math.min(90, Number(p[7]) | 0)));
+				const color = /^[0-9a-f]{1,6}$/i.test(p[8] || "") ? p[8] : "5cb8ff";
+				const friendsOnly = p[9] === "1";
+				const name = this.display(me);
+				for (const w of this.ctx.getWebSockets("conn")) {
+					const i = this.info(w);
+					if (w === ws || !i.authed) continue;
+					const near = this.nearby().get(w);
+					if (!near || !near.has(me)) continue;
+					if (friendsOnly && !this.areFriends(me, i.uid)) continue;
+					this.send(w, "MARK", name, dim, nums[0].toFixed(2), nums[1].toFixed(2), nums[2].toFixed(2), entity, b64(label), life, color);
+				}
 				return;
 			}
 			case "EMOTE": {

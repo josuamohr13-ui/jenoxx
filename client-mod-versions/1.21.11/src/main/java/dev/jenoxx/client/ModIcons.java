@@ -28,7 +28,9 @@ public final class ModIcons {
 	public static int categoryOf(String id) {
 		return switch (id) {
 			case "coordinates", "fps", "direction", "clock", "timer", "stopwatch", "potion_status", "keystrokes",
-				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "saturation", "scoreboard", "cps", "ping", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3" -> CAT_HUD;
+				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "saturation", "scoreboard", "cps", "ping", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3",
+				 "shield_status", "streamer" -> CAT_HUD;
+			case "pings" -> CAT_GAMEPLAY;
 			case "zoom", "freelook", "fullbright", "motion_blur", "low_fire", "low_shield", "time_changer",
 				 "weather_changer", "no_hurtcam", "fov_changer" -> CAT_CAMERA;
 			case "toggle_sneak", "inventory", "shulker_tooltip", "tab_editor", "nick", "chat", "drop_stack", "todo", "borderless" -> CAT_GAMEPLAY;

@@ -63,6 +63,21 @@ a.send("EMOTE", "");
 const stop = await b.wait((p) => p[0] === "EMOTE");
 ok(stop && stop[1] === "CosAlice" && stop[2] === "", "Emote beendet");
 
+// Pings: Bob hat Alice in der Naehe -> bekommt den Ping, Carl nicht
+a.send("MARK", "1a2b3c", "10.5", "64", "-20.5", "-1", Buffer.from("Grass Block").toString("base64url"), "15", "5cb8ff", "0");
+const pg = await b.wait((p) => p[0] === "MARK");
+ok(pg && pg[1] === "CosAlice" && pg[2] === "1a2b3c" && pg[3] === "10.50" && Buffer.from(pg[7], "base64url").toString() === "Grass Block"
+	&& pg[8] === "15", "PING an Spieler in der Naehe (" + (pg && pg.join("|")) + ")");
+ok(!(await c.wait((p) => p[0] === "MARK", 500)), "PING nicht an Spieler ohne Alice in der Naehe");
+// nur Freunde: Bob ist kein Freund von Alice
+await new Promise((r) => setTimeout(r, 250));
+a.send("MARK", "1a2b3c", "1", "2", "3", "-1", "", "10", "ff0000", "1");
+ok(!(await b.wait((p) => p[0] === "MARK", 500)), "PING 'nur Freunde' nicht an Nicht-Freunde");
+// Muell wird verworfen
+await new Promise((r) => setTimeout(r, 250));
+a.send("MARK", "zz", "NaN", "2", "3", "-1", "", "10", "ff0000", "0");
+ok(!(await b.wait((p) => p[0] === "MARK", 500)), "Ungueltiger PING wird verworfen");
+
 // Unsichtbar: kein Icon, keine Cosmetics
 a.send("PRIVACY", "111111");
 await sleep(150);

@@ -13,6 +13,8 @@ public final class Hooks {
 	public static boolean fov;
 	public static boolean cosmetics;
 	public static boolean emotes;
+	public static boolean hitColor;
+	public static boolean pings;
 	public static boolean dayTime;
 	public static boolean rain;
 	public static boolean nametag;

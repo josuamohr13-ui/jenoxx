@@ -313,6 +313,26 @@ public final class FriendClient {
 
 	private static volatile String lastCosSent = null;
 
+	/** Eigener Ping an die JenoXx-Spieler in der Naehe (bzw. nur an Freunde). */
+	public static void sendPing(String dim, double x, double y, double z, int entityId, String label, int lifeSec, int rgb,
+								boolean friendsOnly) {
+		if (connected && webSocket != null) {
+			send("MARK", dim, String.format(java.util.Locale.ROOT, "%.2f", x), String.format(java.util.Locale.ROOT, "%.2f", y),
+					String.format(java.util.Locale.ROOT, "%.2f", z), String.valueOf(entityId), b64(label), String.valueOf(lifeSec),
+					Integer.toHexString(rgb & 0xFFFFFF), friendsOnly ? "1" : "0");
+		}
+	}
+
+	/** Ist der Spieler in meiner Freundesliste? */
+	public static boolean isFriend(String name) {
+		for (Friend f : state.friends) {
+			if (f.name.equalsIgnoreCase(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** Eigenes Emote an die JenoXx-Spieler in der Naehe ("" = beendet). */
 	public static void sendEmote(String id) {
 		if (connected && webSocket != null) {
@@ -658,6 +678,11 @@ public final class FriendClient {
 				notify(Component.literal(from + " invited you to their world.").append(join), true);
 			}
 			case "JXCOS" -> Cosmetics.setRemote(p.length > 1 ? p[1] : "");
+			case "MARK" -> {
+				if (p.length > 1) {
+					Pings.onRemote(p[1], p);
+				}
+			}
 			case "EMOTE" -> {
 				if (p.length > 1) {
 					Emotes.onRemote(p[1], p.length > 2 ? p[2] : "");

@@ -20,6 +20,9 @@ public final class ItemModel {
 		if (!main && !Settings.IM_OFFHAND.bool()) {
 			return;
 		}
+		if (!appliesTo(player.getItemInHand(hand).getItem())) {
+			return;
+		}
 		boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == main;
 		float side = right ? 1f : -1f;
 		pose.translate(side * Settings.IM_X.get() / 100f, Settings.IM_Y.get() / 100f, -Settings.IM_Z.get() / 100f);
@@ -36,6 +39,54 @@ public final class ItemModel {
 		if (s != 1f) {
 			pose.scale(s, s, s);
 		}
+	}
+
+	// ---------- Nur fuer bestimmte Items ----------
+
+	/** Item-ID wie "minecraft:diamond_sword" (gleich in allen Minecraft-Versionen). */
+	public static String idOf(net.minecraft.world.item.Item item) {
+		return String.valueOf(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item));
+	}
+
+	private static java.util.Set<String> listed() {
+		java.util.Set<String> out = new java.util.LinkedHashSet<>();
+		for (String s : Settings.IM_ITEMS.getText().split(",")) {
+			s = s.trim().toLowerCase(java.util.Locale.ROOT);
+			if (!s.isEmpty()) {
+				out.add(s.contains(":") ? s : "minecraft:" + s);
+			}
+		}
+		return out;
+	}
+
+	/** Gilt Item Model fuer dieses Item? (Alle / nur die Liste / alle ausser der Liste) */
+	public static boolean appliesTo(net.minecraft.world.item.Item item) {
+		int mode = Settings.IM_FILTER.get();
+		if (mode == 0) {
+			return true;
+		}
+		boolean in = listed().contains(idOf(item));
+		return mode == 1 ? in : !in;
+	}
+
+	/** Knopf: Item in der Hand zur Liste hinzufuegen bzw. entfernen. */
+	public static void toggleHeld() {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.player == null || mc.player.getMainHandItem().isEmpty()) {
+			return;
+		}
+		String id = idOf(mc.player.getMainHandItem().getItem());
+		java.util.Set<String> set = listed();
+		String msg;
+		if (set.remove(id)) {
+			msg = "Item Model: removed " + id;
+		} else {
+			set.add(id);
+			msg = "Item Model: added " + id;
+		}
+		Settings.IM_ITEMS.setText(String.join(", ", set));
+		Settings.save();
+		mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(msg), true);
 	}
 
 	public static float equip(float progress) {

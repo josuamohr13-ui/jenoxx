@@ -397,6 +397,11 @@ public final class Cosmetics {
 			if (small) {
 				pose.scale(0.7f, 0.7f, 0.7f);
 			}
+			if (butterfly) {
+				// Schmetterlingsfluegel sitzen um ihre Mitte - nach unten schieben, sonst ragen sie ueber die Schultern
+				pose.translate(0, 5.5f * PX, 0);
+				pose.scale(0.85f, 0.85f, 0.85f);
+			}
 			switch (id) {
 				case "dragon", "bat" -> membraneWing(pose, sink, light, id.equals("bat") ? 0xFF1E1A22 : 0xFF2B1B2E,
 						id.equals("bat") ? 0xC03A3046 : 0xD08E1D30, t, flap);
