@@ -10,6 +10,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.ProfileKeyPair;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -19,6 +20,9 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.security.Signature;
 import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -30,6 +34,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Verbindung zum JenoXx Friend Server: Freunde, Anfragen, Gruppen, Chats, Welt-Einladungen.
@@ -93,6 +98,7 @@ public final class FriendClient {
 	private static volatile WebSocket webSocket;
 	private static final String BUILT_IN = readBuiltIn();
 	private static String lastStatus = "";
+	private static volatile String lastError = "";
 	private static String lastPrivacy = "";
 	private static long lastPing;
 	private static String connectedTo = "";
@@ -445,6 +451,51 @@ public final class FriendClient {
 		}
 	}
 
+	/**
+	 * Anmeldung ohne Mojang-Anfrage des Servers: signiert die Challenge mit dem Spieler-Schluessel, den Mojang
+	 * jedem echten Konto ausstellt (wie fuer signierten Chat), und schickt Mojangs Zertifikat und die von Mojang
+	 * signierten Profil-Daten mit. Der Server prueft alles mit Mojangs oeffentlichen Schluesseln.
+	 * null, wenn kein Schluessel verfuegbar ist (z. B. Offline-/Dev-Konto).
+	 */
+	private static String[] keyAuth(String challenge) {
+		try {
+			Minecraft mc = Minecraft.getInstance();
+			Optional<ProfileKeyPair> kp = mc.getProfileKeyPairManager().prepareKeyPair().get(15, TimeUnit.SECONDS);
+			if (kp.isEmpty()) {
+				return null;
+			}
+			String uuid = mc.getUser().getProfileId().toString().replace("-", "");
+			HttpResponse<String> r = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build().send(
+					HttpRequest.newBuilder(URI.create("https://sessionserver.mojang.com/session/minecraft/profile/" + uuid + "?unsigned=false"))
+							.timeout(Duration.ofSeconds(10)).build(),
+					HttpResponse.BodyHandlers.ofString());
+			if (r.statusCode() != 200) {
+				return null;
+			}
+			String texValue = null;
+			String texSig = null;
+			for (var e : JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("properties")) {
+				JsonObject o = e.getAsJsonObject();
+				if ("textures".equals(o.get("name").getAsString()) && o.has("signature")) {
+					texValue = o.get("value").getAsString();
+					texSig = o.get("signature").getAsString();
+				}
+			}
+			if (texValue == null) {
+				return null;
+			}
+			var data = kp.get().publicKey().data();
+			Signature sig = Signature.getInstance("SHA256withRSA");
+			sig.initSign(kp.get().privateKey());
+			sig.update(("JenoXx-Friends:" + challenge).getBytes(StandardCharsets.UTF_8));
+			Base64.Encoder b = Base64.getEncoder();
+			return new String[] {"AUTH_KEY", uuid, b.encodeToString(data.key().getEncoded()), String.valueOf(data.expiresAt().toEpochMilli()),
+					b.encodeToString(data.keySignature()), b.encodeToString(sig.sign()), texValue, texSig};
+		} catch (Exception e) {
+			return null;
+		}
+	}
+
 	private static void handle(String[] p, String addr) {
 		Minecraft mc = Minecraft.getInstance();
 		switch (p[0]) {
@@ -452,6 +503,12 @@ public final class FriendClient {
 				boolean serverOffline = p.length > 2 && p[2].equals("offline");
 				boolean ok = false;
 				if (!serverOffline) {
+					// Cloud-Server: Mojang sperrt dessen Anfragen, daher Beweis mit dem Mojang-Spieler-Schluessel
+					String[] keyAuth = webSocket != null ? keyAuth(p[1]) : null;
+					if (keyAuth != null) {
+						send(keyAuth);
+						return;
+					}
 					try {
 						// beweist dem Server ueber Mojang, dass wir wirklich dieses Konto sind (Token bleibt bei Mojang)
 						mc.getMinecraftSessionService().joinServer(mc.getUser().getProfileId(), mc.getUser().getAccessToken(), p[1]);
@@ -464,6 +521,7 @@ public final class FriendClient {
 			}
 			case "WELCOME" -> {
 				connected = true;
+				lastError = "";
 				connectedTo = addr;
 				Hooks.friends = true;
 				status = "Connected as " + unb64(p[1]);
@@ -529,6 +587,10 @@ public final class FriendClient {
 				String msg = unb64(p[1]);
 				if (!connected) {
 					status = msg;
+					if (msg.equals(lastError)) {
+						return;
+					}
+					lastError = msg;
 				}
 				notify(Component.literal(msg).withStyle(ChatFormatting.RED), false);
 			}

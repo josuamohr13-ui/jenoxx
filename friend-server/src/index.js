@@ -13,7 +13,9 @@
  *   Server: CHALLENGE | WELCOME | SYNC | CHAT | HIST | WINVITE | NOTICE | ERROR | PONG | RELAYCODE
  */
 
-const NAME_RE = /^[A-Za-z0-9_]{1,16}$/;
+import { verifyKeyAuth } from "./auth.js";
+
+const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
 const MAX_TEXT = 256;
 const MAX_HISTORY = 100;
@@ -45,6 +47,7 @@ async function verifyMojang(name, serverId) {
 				why = "Mojang 200 without profile";
 			} else {
 				why = "Mojang " + r.status;
+				if (r.status === 403) break; // Cloudflare-Netz gesperrt - Wiederholen hilft nicht, Client nutzt AUTH_KEY
 			}
 		} catch (e) {
 			why = "Mojang unreachable";
@@ -75,26 +78,6 @@ export default {
 			const code = url.searchParams.get("code") || "";
 			if (!CODE_RE.test(code)) return text("Ungueltiger Code", 400);
 			return env.RELAY.get(env.RELAY.idFromName(code)).fetch(request);
-		}
-		if (path === "/diag-auth") {
-			// VORUEBERGEHEND: welche Mojang/Microsoft-Dienste erreicht der Worker? (keine Daten, nur Statuscodes)
-			const targets = [
-				"https://sessionserver.mojang.com/session/minecraft/hasJoined?username=Notch&serverId=abc",
-				"https://api.minecraftservices.com/minecraft/profile",
-				"https://api.mojang.com/users/profiles/minecraft/Notch",
-				"https://user.auth.xboxlive.com/",
-			];
-			const out = [];
-			for (const t of targets) {
-				try {
-					const r = await fetch(t, { headers: { "User-Agent": "JenoXx-FriendServer/1.0" } });
-					const body = (await r.text()).slice(0, 160).replace(/\s+/g, " ");
-					out.push({ url: t, status: r.status, server: r.headers.get("server"), body });
-				} catch (e) {
-					out.push({ url: t, error: String(e) });
-				}
-			}
-			return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json" } });
 		}
 		if (path === "/" || path === "/status") {
 			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/status");
@@ -375,6 +358,16 @@ export class FriendHub {
 				this.setInfo(ws, { authed: false, name, challenge });
 				const offline = this.env.ALLOW_OFFLINE === "1";
 				return this.send(ws, "CHALLENGE", challenge, offline ? "offline" : "online");
+			}
+			if (cmd === "AUTH_KEY") {
+				// Beweis mit dem von Mojang zertifizierten Spieler-Schluessel (siehe auth.js) - ohne Anfrage an Mojang
+				if (!info.name || !info.challenge) return this.fail(ws, "Send HELLO first.");
+				const res = await verifyKeyAuth(p, info.challenge);
+				if (!res.name) {
+					console.log("AUTH_KEY failed for " + info.name + ": " + res.why);
+					return this.fail(ws, "Login failed - could not verify your Minecraft account (" + res.why + "). Retrying automatically...");
+				}
+				return this.login(ws, res.name, res.uuid);
 			}
 			if (cmd === "AUTH" || cmd === "AUTH_OFFLINE") {
 				if (!info.name || !info.challenge) return this.fail(ws, "Send HELLO first.");
