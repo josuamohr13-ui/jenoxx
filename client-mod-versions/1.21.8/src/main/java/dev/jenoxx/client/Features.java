@@ -26,8 +26,6 @@ public final class Features {
 
 	// ---- Fullbright ----
 	private static final int NIGHT_VISION_TICKS = 400;
-	/** Unter ~200 Ticks beginnt Nachtsicht zu flackern, daher rechtzeitig erneuern. */
-	private static final int REFRESH_THRESHOLD = 240;
 	private static boolean nightVisionApplied = false;
 
 	// ---- Zeit ----
@@ -155,22 +153,30 @@ public final class Features {
 
 	// =================== Fullbright ===================
 
-	/** Fullbright ueber einen rein clientseitigen Nachtsicht-Effekt (ohne Icon/Partikel). */
+	/** true, solange Minecraft gerade die Lichttabelle berechnet (LightTextureMixin). */
+	public static boolean inLightUpdate = false;
+
+	/**
+	 * Fullbright: Minecraft bekommt bei der Lichtberechnung einen sehr hohen Helligkeitswert (Gamma)
+	 * statt des eingestellten - die gespeicherte Helligkeits-Option bleibt unveraendert (OptionInstanceMixin).
+	 */
+	public static Double fullbrightGamma() {
+		return Settings.FULLBRIGHT.enabled ? Settings.FB_STRENGTH.get() / 100.0 : null;
+	}
+
+	/** Entfernt den Nachtsicht-Effekt aelterer Versionen (Fullbright lief frueher darueber). */
 	public static void updateFullbright(Minecraft mc, boolean enabled) {
 		if (mc.player == null) {
 			nightVisionApplied = false;
 			return;
 		}
-		if (enabled) {
+		if (!nightVisionApplied) {
 			MobEffectInstance current = mc.player.getEffect(MobEffects.NIGHT_VISION);
-			if (current == null || current.getDuration() < REFRESH_THRESHOLD) {
-				mc.player.addEffect(new MobEffectInstance(
-						MobEffects.NIGHT_VISION, NIGHT_VISION_TICKS, 0, false, false, false));
+			// unser alter Effekt: unsichtbar, ohne Partikel, kurze Dauer
+			if (current != null && !current.isVisible() && !current.showIcon() && current.getDuration() <= NIGHT_VISION_TICKS) {
+				mc.player.removeEffect(MobEffects.NIGHT_VISION);
 			}
-			nightVisionApplied = true;
-		} else if (nightVisionApplied) {
-			mc.player.removeEffect(MobEffects.NIGHT_VISION);
-			nightVisionApplied = false;
+			nightVisionApplied = true; // nur einmal pro Welt pruefen
 		}
 	}
 

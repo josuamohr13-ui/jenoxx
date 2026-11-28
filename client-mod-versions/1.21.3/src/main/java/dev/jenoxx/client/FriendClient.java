@@ -299,6 +299,63 @@ public final class FriendClient {
 			send("PING");
 			RelayTunnel.ping();
 		}
+		queryJenoXxUsers(mc);
+	}
+
+	// ---------- Wer nutzt JenoXx? (Icon vor dem Namensschild) ----------
+
+	private static final java.util.Set<String> JX_USERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	private static long lastWho;
+	private static String lastWhoNames = "";
+
+	/** Fragt alle 5 s (bzw. sofort bei neuen Spielern in der Naehe) beim Cloud-Server nach, wer davon JenoXx nutzt. */
+	private static void queryJenoXxUsers(Minecraft mc) {
+		if (webSocket == null || mc.level == null || mc.player == null) {
+			return;
+		}
+		java.util.TreeSet<String> names = new java.util.TreeSet<>();
+		String me = mc.player.getName().getString();
+		for (var p : mc.level.players()) {
+			String n = p.getName().getString();
+			if (!n.equalsIgnoreCase(me) && n.matches("[A-Za-z0-9_]{1,16}")) {
+				names.add(n);
+			}
+			if (names.size() >= 200) {
+				break;
+			}
+		}
+		String joined = String.join(",", names);
+		long now = System.currentTimeMillis();
+		if (joined.isEmpty() || (joined.equals(lastWhoNames) && now - lastWho < 5_000) || now - lastWho < 1_000) {
+			return;
+		}
+		lastWho = now;
+		lastWhoNames = joined;
+		send("WHO", joined);
+	}
+
+	/** Steht im Text (Namensschild) der Name eines Spielers, der gerade JenoXx nutzt? */
+	public static boolean jenoxxUserIn(String text) {
+		if (!connected) {
+			return false;
+		}
+		for (String n : JX_USERS) {
+			int i = text.indexOf(n);
+			while (i >= 0) {
+				boolean before = i == 0 || !isNameChar(text.charAt(i - 1));
+				int end = i + n.length();
+				boolean after = end >= text.length() || !isNameChar(text.charAt(end));
+				if (before && after) {
+					return true;
+				}
+				i = text.indexOf(n, i + 1);
+			}
+		}
+		return false;
+	}
+
+	private static boolean isNameChar(char c) {
+		return Character.isLetterOrDigit(c) || c == '_';
 	}
 
 	private static String bit(Setting s) {
@@ -580,6 +637,14 @@ public final class FriendClient {
 				Component join = Component.literal(" [Join]").withStyle(Style.EMPTY.withColor(ChatFormatting.GREEN).withBold(true)
 						.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/jenoxx-join " + address)));
 				notify(Component.literal(from + " invited you to their world.").append(join), true);
+			}
+			case "JXUSERS" -> {
+				JX_USERS.clear();
+				for (String n : p.length > 1 ? p[1].split(",") : new String[0]) {
+					if (!n.isEmpty()) {
+						JX_USERS.add(n);
+					}
+				}
 			}
 			case "NOTICE" -> notify(Component.literal(unb64(p[1])), true);
 			case "RELAYCODE" -> HostWorld.onRelayCode(p[1]);

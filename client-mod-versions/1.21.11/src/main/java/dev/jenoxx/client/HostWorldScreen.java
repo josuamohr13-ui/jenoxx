@@ -73,6 +73,10 @@ public class HostWorldScreen extends Screen {
 			addRenderableWidget(new GlassButton(px + pw - 16 - 120 - 86, py + ph - 32, 80, 20, "Cancel", 0, b -> onClose()));
 		} else {
 			addRenderableWidget(new GlassButton(px + pw - 16 - 80, py + ph - 32, 80, 20, "Done", 1, b -> onClose()));
+			addRenderableWidget(new GlassButton(px + pw - 16 - 80 - 106, py + ph - 32, 100, 20, "Stop hosting", 0, b -> {
+				HostWorld.stop();
+				onClose();
+			}));
 		}
 	}
 

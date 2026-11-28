@@ -38,9 +38,18 @@ public final class Settings {
 	// ===================== HUD: Direction =====================
 	public static final ClientModule DIRECTION = new ClientModule(
 			"direction", "Direction", "Shows the direction you are facing.", true, ClientModule.none());
-	public static final Setting DIR_DEGREES = DIRECTION.toggle("degrees", "Show degrees", false);
-	public static final Setting DIR_AXIS = DIRECTION.toggle("axis", "Show axis (+X / -Z)", false);
-	public static final HudSettings DIR_HUD = HudSettings.attach(DIRECTION, HudSettings.TOP_LEFT, 4, 40, true);
+	public static final Setting DIR_STYLE = DIRECTION.choice("style", "Style", 0, "Compass", "Text");
+	public static final Setting DIR_C_DEGREES = DIRECTION.toggle("compass_degrees", "Show degrees", true)
+			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
+	public static final Setting DIR_C_WIDTH = DIRECTION.slider("compass_width", "Compass width", 120, 320, 10, 200, Setting.PX)
+			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
+	public static final Setting DIR_C_ACCENT = DIRECTION.color("compass_accent", "Marker & North colour", 0xFF5555)
+			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
+	public static final Setting DIR_DEGREES = DIRECTION.toggle("degrees", "Show degrees", false)
+			.visibleIf(() -> Settings.DIR_STYLE.get() == 1);
+	public static final Setting DIR_AXIS = DIRECTION.toggle("axis", "Show axis (+X / -Z)", false)
+			.visibleIf(() -> Settings.DIR_STYLE.get() == 1);
+	public static final HudSettings DIR_HUD = HudSettings.attach(DIRECTION, HudSettings.TOP_CENTER, 0, 4, true);
 
 	// ===================== HUD: Clock =====================
 	public static final ClientModule CLOCK = new ClientModule(
@@ -205,6 +214,7 @@ public final class Settings {
 	public static final ClientModule FULLBRIGHT = new ClientModule(
 			"fullbright", "Fullbright", "Removes darkness and improves visibility.", false,
 			ClientModule.keyboard(GLFW.GLFW_KEY_G));
+	public static final Setting FB_STRENGTH = FULLBRIGHT.slider("strength", "Brightness", 200, 1600, 100, 1200, Setting.PCT);
 
 	// ===================== Time Changer =====================
 	public static final ClientModule TIME = new ClientModule(
@@ -268,7 +278,7 @@ public final class Settings {
 			.needsHook(() -> Hooks.nametag, "look at a player or named mob");
 	public static final Setting NAME_SIZE = NAMETAGS.slider("size", "Size", 40, 150, 5, 75, Setting.PCT);
 	public static final Setting NAME_BG = NAMETAGS.slider("background", "Background", 0, 100, 5, 25, Setting.PCT);
-	public static final Setting NAME_ICON = NAMETAGS.choice("icon", "JenoXx icon before the name", 2, "Off", "Only me", "All players");
+	public static final Setting NAME_ICON = NAMETAGS.choice("icon", "JenoXx icon before the name", 2, "Off", "Only me", "All JenoXx players");
 	public static final Setting NAME_OWN = NAMETAGS.toggle("own", "Show own nametag in 3rd person", false);
 
 	// ===================== Hide Armor =====================
@@ -935,6 +945,10 @@ public final class Settings {
 					}
 				}
 			}
+		}
+		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
+		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
+			HudRenderer.resetPosition(DIR_HUD);
 		}
 	}
 

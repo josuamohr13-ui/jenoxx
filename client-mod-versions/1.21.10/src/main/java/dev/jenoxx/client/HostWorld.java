@@ -28,6 +28,8 @@ public final class HostWorld {
 	private static boolean upnpOpen;
 	private static final Set<String> INVITED = new TreeSet<>();
 	private static long lastRelayRequest;
+	/** Hosting beendet: die Welt bleibt offen (Minecraft kann das nicht zuruecknehmen), aber niemand kommt mehr rein. */
+	private static boolean closed;
 
 	private HostWorld() {}
 
@@ -79,6 +81,7 @@ public final class HostWorld {
 			return false;
 		}
 		active = true;
+		closed = false;
 		port = server.getPort();
 		publicMode = isPublic;
 		setSlots(wantedSlots);
@@ -144,6 +147,7 @@ public final class HostWorld {
 		}
 		if (active && mc.getSingleplayerServer() == null) {
 			active = false;
+			closed = false;
 			INVITED.clear();
 			RelayTunnel.stopHost();
 			if (upnpOpen) {
@@ -151,6 +155,32 @@ public final class HostWorld {
 				int p = port;
 				new Thread(() -> Upnp.close(p), "JenoXx-Host-Close").start();
 			}
+		}
+	}
+
+	/** Hosting beenden: Gaeste werden getrennt, niemand kann mehr beitreten, Router-Freigabe und Relay werden geschlossen. */
+	public static void stop() {
+		Minecraft mc = Minecraft.getInstance();
+		IntegratedServer server = mc.getSingleplayerServer();
+		active = false;
+		closed = true;
+		INVITED.clear();
+		RelayTunnel.stopHost();
+		upnpStatus = "";
+		if (upnpOpen) {
+			upnpOpen = false;
+			int p = port;
+			new Thread(() -> Upnp.close(p), "JenoXx-Host-Close").start();
+		}
+		if (server != null && mc.getUser() != null) {
+			java.util.UUID me = mc.getUser().getProfileId();
+			server.execute(() -> {
+				for (var p : new java.util.ArrayList<>(server.getPlayerList().getPlayers())) {
+					if (!p.getUUID().equals(me)) {
+						p.connection.disconnect(Component.literal("The host stopped hosting this world."));
+					}
+				}
+			});
 		}
 	}
 
@@ -166,7 +196,7 @@ public final class HostWorld {
 	/** PlayerList.canPlayerLogin: nur Eingeladene bei "Invite only". null = erlaubt. */
 	public static Component checkLogin(net.minecraft.server.players.NameAndId profile, int playerCount) {
 		if (!active) {
-			return null;
+			return closed ? Component.literal("The host stopped hosting this world.") : null;
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.getUser() != null && profile.name().equalsIgnoreCase(mc.getUser().getName())) {

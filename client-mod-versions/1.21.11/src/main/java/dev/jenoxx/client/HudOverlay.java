@@ -78,7 +78,9 @@ public final class HudOverlay {
 			HudRenderer.drawLines(g, mc, Settings.COORD_HUD, lines);
 		}
 
-		if (Settings.DIRECTION.enabled) {
+		if (Settings.DIRECTION.enabled && Settings.DIR_STYLE.get() == 0) {
+			CompassHud.render(g, mc, p, tickCounter.getGameTimeDeltaPartialTick(true));
+		} else if (Settings.DIRECTION.enabled) {
 			String dir = p.getDirection().getName();
 			dir = Character.toUpperCase(dir.charAt(0)) + dir.substring(1);
 			String text = "Facing: " + dir;

@@ -21,11 +21,41 @@ public final class Borderless {
 		return active;
 	}
 
+	private static int checkTimer;
+
 	public static void tick(Minecraft mc) {
 		boolean want = Settings.BORDERLESS.enabled;
 		if (want != active) {
 			apply(mc, want);
+			return;
 		}
+		// Beim Spielstart (und z. B. nach Aufloesungs-Wechsel) setzt Minecraft Fenstergroesse/-rahmen
+		// selbst noch einmal - dann Borderless erneut anwenden, damit es nach jedem Neustart an bleibt.
+		if (active && ++checkTimer >= 20) {
+			checkTimer = 0;
+			long h = mc.getWindow().handle();
+			if (GLFW.glfwGetWindowAttrib(h, GLFW.GLFW_ICONIFIED) == GLFW.GLFW_FALSE && !fitsMonitor(mc, h)) {
+				apply(mc, true);
+			}
+		}
+	}
+
+	/** Liegt das Fenster rahmenlos genau auf einem Monitor? */
+	private static boolean fitsMonitor(Minecraft mc, long h) {
+		if (mc.getWindow().isFullscreen()) {
+			return false;
+		}
+		if (GLFW.glfwGetWindowAttrib(h, GLFW.GLFW_DECORATED) == GLFW.GLFW_TRUE) {
+			return false;
+		}
+		int[] x = new int[1], y = new int[1], ww = new int[1], hh = new int[1];
+		GLFW.glfwGetWindowPos(h, x, y);
+		GLFW.glfwGetWindowSize(h, ww, hh);
+		long monitor = monitorOf(h, x[0] + ww[0] / 2, y[0] + hh[0] / 2);
+		GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
+		int[] mx = new int[1], my = new int[1];
+		GLFW.glfwGetMonitorPos(monitor, mx, my);
+		return mode == null || (x[0] == mx[0] && y[0] == my[0] && ww[0] == mode.width() && hh[0] == mode.height());
 	}
 
 	private static void apply(Minecraft mc, boolean on) {
@@ -40,13 +70,18 @@ public final class Borderless {
 					applying = false;
 				}
 			}
+			if (GLFW.glfwGetWindowAttrib(h, GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE) {
+				GLFW.glfwRestoreWindow(h); // maximierte Fenster lassen sich sonst nicht auf Monitorgroesse setzen
+			}
 			int[] x = new int[1], y = new int[1], ww = new int[1], hh = new int[1];
 			GLFW.glfwGetWindowPos(h, x, y);
 			GLFW.glfwGetWindowSize(h, ww, hh);
-			oldX = x[0];
-			oldY = y[0];
-			oldW = ww[0];
-			oldH = hh[0];
+			if (!active || oldW <= 0) { // beim erneuten Anwenden die alte Fenstergroesse behalten
+				oldX = x[0];
+				oldY = y[0];
+				oldW = ww[0];
+				oldH = hh[0];
+			}
 			long monitor = monitorOf(h, x[0] + ww[0] / 2, y[0] + hh[0] / 2);
 			GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
 			int[] mx = new int[1], my = new int[1];

@@ -11,7 +11,11 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.List;
 
-/** Ersetzt im Pause-Menue "Open to LAN" durch "Host World". */
+/**
+ * Ersetzt im Pause-Menue "Open to LAN" durch "Host World". Ist die eigene Welt schon geoeffnet, zeigt
+ * Minecraft an dieser Stelle "Player Reporting" - dann steht dort ebenfalls "Host World", damit man das
+ * Hosting jederzeit verwalten oder beenden kann.
+ */
 public final class HostButton {
 	private HostButton() {}
 
@@ -19,10 +23,12 @@ public final class HostButton {
 		if (!(screen instanceof PauseScreen)) {
 			return;
 		}
+		boolean ownWorld = mc.hasSingleplayerServer();
 		List<AbstractWidget> buttons = Screens.getButtons(screen);
 		for (int i = 0; i < buttons.size(); i++) {
 			AbstractWidget w = buttons.get(i);
-			if (w.getMessage().getContents() instanceof TranslatableContents tc && tc.getKey().equals("menu.shareToLan")) {
+			if (w.getMessage().getContents() instanceof TranslatableContents tc
+					&& (tc.getKey().equals("menu.shareToLan") || (ownWorld && tc.getKey().equals("menu.playerReporting")))) {
 				Button host = Button.builder(Component.literal(HostWorld.active() ? "World Online" : "Host World"),
 								b -> mc.setScreen(new HostWorldScreen(screen)))
 						.bounds(w.getX(), w.getY(), w.getWidth(), w.getHeight()).build();

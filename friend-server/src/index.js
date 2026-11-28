@@ -525,6 +525,18 @@ export class FriendHub {
 					.map((m) => ({ from: m.sender, time: m.time, text: m.text }));
 				return this.send(ws, "HIST", JSON.stringify({ conv, messages }));
 			}
+			case "WHO": {
+				// Welche dieser Spieler nutzen gerade JenoXx? (fuer das Icon vor dem Namensschild)
+				// Nur wer online und nicht unsichtbar ist; hoechstens 200 Namen pro Anfrage.
+				const asked = (p[1] || "").split(",").map((n) => n.trim()).filter((n) => NAME_RE.test(n)).slice(0, 200);
+				const onlineNow = new Set();
+				for (const w of this.ctx.getWebSockets("conn")) {
+					const i = this.info(w);
+					if (i.authed) onlineNow.add(i.uid);
+				}
+				const users = asked.filter((n) => onlineNow.has(lc(n)) && !this.allows(lc(n), P_INVISIBLE));
+				return this.send(ws, "JXUSERS", users.join(","));
+			}
 			case "RELAY": {
 				// Code fuer den Hosting-Tunnel; gilt, solange der Host verbunden ist
 				this.sql.exec("DELETE FROM relays WHERE uid = ?", me);

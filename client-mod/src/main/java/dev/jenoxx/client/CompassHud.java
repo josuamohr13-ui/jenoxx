@@ -1,0 +1,79 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+
+/**
+ * Direction-HUD als Kompass-Leiste: Himmelsrichtungen und Striche laufen mit der Blickrichtung mit,
+ * oben die Gradzahl und ein Pfeil auf die aktuelle Richtung (Norden in der Akzentfarbe).
+ */
+public final class CompassHud {
+	private static final String[] LABELS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+	/** Sichtbarer Ausschnitt der Leiste in Grad. */
+	private static final float SPAN = 120f;
+	private static final int BAR_H = 14;
+
+	private CompassHud() {}
+
+	public static void render(GuiGraphics g, Minecraft mc, LocalPlayer p, float partialTick) {
+		HudSettings h = Settings.DIR_HUD;
+		Font font = mc.font;
+		boolean degrees = Settings.DIR_C_DEGREES.bool();
+		int w = Settings.DIR_C_WIDTH.get();
+		int top = degrees ? 10 : 0;     // Platz fuer die Gradzahl
+		int barY = top + 4;             // darueber der Pfeil (4 Zeilen)
+		int total = barY + BAR_H;
+
+		// Minecraft: Yaw 0 = Sueden -> Kompass: 0 = Norden, im Uhrzeigersinn
+		float heading = Mth.positiveModulo(p.getViewYRot(partialTick) + 180f, 360f);
+		int text = 0xFF000000 | (h.color.rainbow() ? Draw.rainbowRgb(0.5f) : h.color.rgb());
+		int accent = 0xFF000000 | Settings.DIR_C_ACCENT.rgb();
+		boolean shadow = h.shadow.bool();
+
+		HudRenderer.begin(g, h, w, total);
+		if (h.background.bool()) {
+			Draw.roundedFill(g, 0, barY, w, BAR_H, h.cornerRadius(), h.backgroundColor());
+		}
+
+		float pxPerDeg = w / SPAN;
+		int first = (int) Math.floor((heading - SPAN / 2) / 15f) * 15;
+		for (int d = first; d <= heading + SPAN / 2 + 15; d += 15) {
+			int x = Math.round(w / 2f + (d - heading) * pxPerDeg);
+			if (x < 3 || x > w - 3) {
+				continue;
+			}
+			float fade = Mth.clamp((w / 2f - Math.abs(x - w / 2f)) / (w * 0.18f), 0f, 1f);
+			int a = Math.round(255 * fade);
+			if (a < 16) {
+				continue;
+			}
+			int dd = Math.floorMod(d, 360);
+			if (dd % 45 == 0) {
+				String label = LABELS[dd / 45];
+				int c = withAlpha(dd == 0 ? accent : text, a);
+				g.drawString(font, label, x - font.width(label) / 2 + 1,barY + 3, c, shadow);
+			} else {
+				g.fill(x, barY + BAR_H - 6, x + 1, barY + BAR_H - 2, withAlpha(text, a * 2 / 3));
+			}
+		}
+
+		// Pfeil auf die Blickrichtung und Gradzahl
+		int cx = w / 2;
+		for (int row = 0; row < 4; row++) {
+			int half = 3 - row;
+			g.fill(cx - half, top + row, cx + half + 1, top + row + 1, accent);
+		}
+		if (degrees) {
+			String deg = String.valueOf(Math.round(heading) % 360);
+			g.drawString(font, deg, cx - font.width(deg) / 2 + 1, 0, text, shadow);
+		}
+		HudRenderer.end(g);
+	}
+
+	private static int withAlpha(int argb, int alpha) {
+		return (Mth.clamp(alpha, 0, 255) << 24) | (argb & 0xFFFFFF);
+	}
+}
