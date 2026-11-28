@@ -59,7 +59,8 @@ INHALT DIESES ORDNERS
      "JenoXx veroeffentlichen" -> rechts "Run workflow" -> gruener
      Knopf "Run workflow".
      Nach ca. 10 Minuten steht in der Zusammenfassung des Laufs:
-       Webseite:  https://jenoxx.DEINNAME.workers.dev/
+       Webseite:  https://client.jenoxx.workers.dev/
+       (ist die Subdomain "jenoxx" belegt: https://client.DEINNAME.workers.dev/)
        Download:  .../beta/JenoXxClient.exe
      Diese Webseite gibst du deinen Spielern. (Beim allerersten Mal
      kann es ein paar Minuten dauern, bis die Adresse erreichbar ist.)
@@ -136,7 +137,7 @@ INHALT DIESES ORDNERS
  6. FUER SPAETER (optional)
 -----------------------------------------------------------
   Eigene Domain statt workers.dev: Domain in Cloudflare einrichten,
-  dem Worker "jenoxx" zuweisen und bei GitHub unter "Settings" ->
+  dem Worker "client" zuweisen und bei GitHub unter "Settings" ->
   "Secrets and variables" -> "Actions" -> Reiter "Variables" die
   Variable SITE_URL (z. B. https://jenoxx.de) anlegen.
   Achtung: Launcher, die schon verteilt sind, fragen weiter die alte

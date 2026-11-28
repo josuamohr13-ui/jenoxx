@@ -1,6 +1,7 @@
 # JenoXx: Freunde-Server, Welt-Relay, Webseite und Update-Dateien in einem Cloudflare Worker.
 # Wird von GitHub Actions hochgeladen (.github/workflows/release.yml).
-name = "jenoxx"
+# Adresse: https://<name>.<Cloudflare-Subdomain>.workers.dev  -> https://client.jenoxx.workers.dev
+name = "client"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
 
@@ -17,6 +18,9 @@ class_name = "FriendHub"
 name = "RELAY"
 class_name = "Relay"
 
+# Der Worker hiess bis Beta 6 "jenoxx": Freunde, Gruppen und Nachrichten (FriendHub) werden von dort
+# uebernommen. Relay hat keine dauerhaften Daten und wird neu angelegt.
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["FriendHub", "Relay"]
+new_sqlite_classes = ["Relay"]
+transferred_classes = [{ from = "FriendHub", from_script = "jenoxx", to = "FriendHub" }]
