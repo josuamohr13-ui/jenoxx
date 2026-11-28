@@ -25,6 +25,34 @@ const MAX_RELAY_STREAMS = 16;
 const P_SHOW = 0, P_INVITES = 1, P_MESSAGES = 2, P_REQUESTS = 3, P_GROUPS = 4, P_INVISIBLE = 5;
 const DEFAULT_PRIVACY = "111110";
 
+/**
+ * Prueft bei Mojang, ob der Spieler wirklich dieses Konto ist (wie ein normaler Minecraft-Server).
+ * Mehrere Versuche, weil Mojang direkt nach dem Join manchmal noch 204 meldet oder kurz drosselt (429/5xx).
+ * Ergebnis: { prof } bei Erfolg, sonst { why } mit dem Grund fuer die Fehlermeldung.
+ */
+async function verifyMojang(name, serverId) {
+	const delays = [0, 400, 800, 1500, 2500];
+	let why = "no answer";
+	for (const d of delays) {
+		if (d) await new Promise((r) => setTimeout(r, d));
+		try {
+			const r = await fetch("https://sessionserver.mojang.com/session/minecraft/hasJoined?username=" + encodeURIComponent(name) + "&serverId=" + encodeURIComponent(serverId), {
+				headers: { "User-Agent": "JenoXx-FriendServer/1.0", Accept: "application/json" },
+			});
+			if (r.status === 200) {
+				const prof = await r.json().catch(() => null);
+				if (prof && prof.id) return { prof };
+				why = "Mojang 200 without profile";
+			} else {
+				why = "Mojang " + r.status;
+			}
+		} catch (e) {
+			why = "Mojang unreachable";
+		}
+	}
+	return { why };
+}
+
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
@@ -335,11 +363,12 @@ export class FriendHub {
 				if (cmd === "AUTH_OFFLINE") {
 					if (this.env.ALLOW_OFFLINE !== "1") return this.fail(ws, "This friend server needs a real Minecraft account.");
 				} else {
-					const r = await fetch(
-						"https://sessionserver.mojang.com/session/minecraft/hasJoined?username=" + encodeURIComponent(info.name) + "&serverId=" + info.challenge,
-					);
-					if (r.status !== 200) return this.fail(ws, "Login failed - could not verify your Minecraft account. Restart the game and try again.");
-					const prof = await r.json();
+					const res = await verifyMojang(info.name, info.challenge);
+					if (!res.prof) {
+						console.log("hasJoined failed for " + info.name + ": " + res.why);
+						return this.fail(ws, "Login failed - could not verify your Minecraft account (" + res.why + "). Retrying automatically...");
+					}
+					const prof = res.prof;
 					name = prof.name || name;
 					uuid = prof.id || "";
 				}
