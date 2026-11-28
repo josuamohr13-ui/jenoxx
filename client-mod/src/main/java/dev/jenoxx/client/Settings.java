@@ -834,6 +834,32 @@ public final class Settings {
 	public static final Setting HC_COLOR = HIT_COLOR.color("color", "Colour", 0xFF0000);
 	public static final Setting HC_STRENGTH = HIT_COLOR.slider("strength", "Strength", 10, 100, 5, 70, Setting.PCT);
 
+	// ===================== Armor HUD =====================
+	public static final ClientModule ARMOR_HUD = new ClientModule(
+			"armor_hud", "Armor HUD", "Your armor in hotbar-style slots next to the hotbar (uses your texture pack).",
+			false, ClientModule.none());
+	public static final Setting AH_H_LOOK = ARMOR_HUD.header("Display");
+	public static final Setting AH_POS = ARMOR_HUD.choice("position", "Position", 0,
+			"Left of the hotbar", "Right of the hotbar", "Free (move in HUD editor)");
+	public static final Setting AH_ORIENT = ARMOR_HUD.choice("orientation", "Layout", 0, "Horizontal", "Vertical");
+	public static final Setting AH_SHOW = ARMOR_HUD.choice("show", "Slots", 0, "Only worn pieces", "Always (empty too)");
+	public static final Setting AH_DURABILITY = ARMOR_HUD.choice("durability", "Durability", 0, "Minecraft bar", "Percent", "Number", "Off");
+	public static final Setting AH_COLOR = ARMOR_HUD.toggle("color", "Colour the number by durability", true)
+			.visibleIf(() -> AH_DURABILITY.get() == 1 || AH_DURABILITY.get() == 2);
+	public static final Setting AH_REVERSED = ARMOR_HUD.toggle("reversed", "Reversed order", false);
+	public static final Setting AH_OFFHAND = ARMOR_HUD.toggle("offhand", "Include off hand", false);
+	public static final Setting AH_MAINHAND = ARMOR_HUD.toggle("mainhand", "Include held item", false);
+	public static final Setting AH_PLOP = ARMOR_HUD.toggle("plop", "Plop animation when a piece changes", true);
+	public static final Setting AH_H_WARN = ARMOR_HUD.header("Warning");
+	public static final Setting AH_WARN = ARMOR_HUD.toggle("warn", "Warn when durability is low", true);
+	public static final Setting AH_WARN_PCT = ARMOR_HUD.slider("warn_pct", "Warn below", 5, 50, 5, 15, Setting.PCT)
+			.visibleIf(() -> AH_WARN.bool());
+	public static final Setting AH_BOB = ARMOR_HUD.slider("bob", "Wobble strength", 0, 8, 1, 3, v -> String.valueOf(v))
+			.visibleIf(() -> AH_WARN.bool());
+	public static final Setting AH_SOUND = ARMOR_HUD.toggle("sound", "Play a sound", true)
+			.visibleIf(() -> AH_WARN.bool());
+	public static final HudSettings AH_HUD = HudSettings.attach(ARMOR_HUD, HudSettings.BOTTOM_CENTER, -150, 30, false);
+
 	// ===================== Shield Status =====================
 	public static final ClientModule SHIELD_STATUS = new ClientModule(
 			"shield_status", "Shield Status", "Your shield state and cooldown, plus a hint when your target blocks.",

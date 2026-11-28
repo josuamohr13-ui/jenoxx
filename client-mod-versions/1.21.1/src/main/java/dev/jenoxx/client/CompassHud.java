@@ -78,11 +78,16 @@ public final class CompassHud {
 			}
 			float bearing = (float) Math.toDegrees(Math.atan2(dx, -dz));
 			float rel = Mth.wrapDegrees(bearing - heading);
-			boolean outside = Math.abs(rel) > SPAN / 2 - 4;
-			float clamped = Mth.clamp(rel, -(SPAN / 2 - 4), SPAN / 2 - 4);
-			int x = Math.round(w / 2f + clamped * pxPerDeg);
+			if (Math.abs(rel) > SPAN / 2 - 4) {
+				continue; // nicht im sichtbaren Ausschnitt -> nicht anzeigen
+			}
+			int x = Math.round(w / 2f + rel * pxPerDeg);
 			int rgb = Waypoints.COLORS[Math.floorMod(wp.color, Waypoints.COLORS.length)];
-			float a = outside ? 0.55f : 1f;
+			// zum Rand hin weich ausblenden, wie die Himmelsrichtungen
+			float a = Mth.clamp((w / 2f - Math.abs(x - w / 2f)) / (w * 0.18f), 0f, 1f);
+			if (a < 0.08f) {
+				continue;
+			}
 			// wie das Waypoint-Symbol in der Welt: kleine Pille in der Waypoint-Farbe mit dem Kuerzel, nur kleiner
 			String ab = Waypoints.abbrOf(wp);
 			float ts = 0.62f;

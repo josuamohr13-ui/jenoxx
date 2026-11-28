@@ -155,6 +155,9 @@ public final class HudOverlay {
 		if (Settings.TOGGLE_SNEAK.enabled) {
 			ToggleSprint.renderStatus(g, mc);
 		}
+		if (Settings.ARMOR_HUD.enabled) {
+			ArmorHud.render(g, mc);
+		}
 		if (Settings.SHIELD_STATUS.enabled) {
 			ShieldStatus.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
 		}
