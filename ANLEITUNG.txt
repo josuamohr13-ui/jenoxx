@@ -59,8 +59,8 @@ INHALT DIESES ORDNERS
      "JenoXx veroeffentlichen" -> rechts "Run workflow" -> gruener
      Knopf "Run workflow".
      Nach ca. 10 Minuten steht in der Zusammenfassung des Laufs:
-       Webseite:  https://client.jenoxx.workers.dev/
-       (ist die Subdomain "jenoxx" belegt: https://client.DEINNAME.workers.dev/)
+       Webseite:  https://client.jenoxx-client.workers.dev/
+       (ist die Subdomain "jenoxx-client" belegt: https://client.DEINNAME.workers.dev/)
        Download:  .../beta/JenoXxClient.exe
      Diese Webseite gibst du deinen Spielern. (Beim allerersten Mal
      kann es ein paar Minuten dauern, bis die Adresse erreichbar ist.)

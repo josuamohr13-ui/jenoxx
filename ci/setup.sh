@@ -40,14 +40,16 @@ else
     done
   fi
   [ -n "$sub" ] || fail "Keine workers.dev-Adresse. Bei Cloudflare einmal \"Workers & Pages\" oeffnen und dort eine Subdomain waehlen."
-  # Gewuenschte Subdomain (Adresse https://client.jenoxx.workers.dev). Ist sie belegt, bleibt die bisherige.
-  want="${WORKERS_SUBDOMAIN:-jenoxx}"
+  # Gewuenschte Subdomain (Adresse https://client.jenoxx-client.workers.dev). Ist sie belegt, bleibt die bisherige.
+  want="${WORKERS_SUBDOMAIN:-jenoxx-client}"
   if [ "$sub" != "$want" ]; then
-    new=$(api "/accounts/$acc/workers/subdomain" -X PUT --data "{\"subdomain\":\"$want\"}" | jq -r '.result.subdomain // empty')
+    resp=$(api "/accounts/$acc/workers/subdomain" -X PUT --data "{\"subdomain\":\"$want\"}")
+    new=$(echo "$resp" | jq -r '.result.subdomain // empty')
     if [ "$new" = "$want" ]; then
       echo "workers.dev-Subdomain geaendert: $sub -> $want"
       sub="$want"
     else
+      echo "Cloudflare: $(echo "$resp" | jq -c '.errors // empty')"
       echo "::warning::Subdomain \"$want\" nicht verfuegbar - Adresse bleibt bei $sub.workers.dev"
       printf '### Hinweis\n\nDie Subdomain "%s" ist nicht verfuegbar, die Adresse bleibt %s.workers.dev.\n' "$want" "$sub" >> "$GITHUB_STEP_SUMMARY"
     fi

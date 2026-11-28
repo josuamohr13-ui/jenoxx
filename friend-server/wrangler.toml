@@ -1,6 +1,6 @@
 # JenoXx: Freunde-Server, Welt-Relay, Webseite und Update-Dateien in einem Cloudflare Worker.
 # Wird von GitHub Actions hochgeladen (.github/workflows/release.yml).
-# Adresse: https://<name>.<Cloudflare-Subdomain>.workers.dev  -> https://client.jenoxx.workers.dev
+# Adresse: https://<name>.<Cloudflare-Subdomain>.workers.dev  -> https://client.jenoxx-client.workers.dev
 name = "client"
 main = "src/index.js"
 compatibility_date = "2025-09-01"
