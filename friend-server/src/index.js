@@ -76,6 +76,26 @@ export default {
 			if (!CODE_RE.test(code)) return text("Ungueltiger Code", 400);
 			return env.RELAY.get(env.RELAY.idFromName(code)).fetch(request);
 		}
+		if (path === "/diag-auth") {
+			// VORUEBERGEHEND: welche Mojang/Microsoft-Dienste erreicht der Worker? (keine Daten, nur Statuscodes)
+			const targets = [
+				"https://sessionserver.mojang.com/session/minecraft/hasJoined?username=Notch&serverId=abc",
+				"https://api.minecraftservices.com/minecraft/profile",
+				"https://api.mojang.com/users/profiles/minecraft/Notch",
+				"https://user.auth.xboxlive.com/",
+			];
+			const out = [];
+			for (const t of targets) {
+				try {
+					const r = await fetch(t, { headers: { "User-Agent": "JenoXx-FriendServer/1.0" } });
+					const body = (await r.text()).slice(0, 160).replace(/\s+/g, " ");
+					out.push({ url: t, status: r.status, server: r.headers.get("server"), body });
+				} catch (e) {
+					out.push({ url: t, error: String(e) });
+				}
+			}
+			return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json" } });
+		}
 		if (path === "/" || path === "/status") {
 			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/status");
 			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
