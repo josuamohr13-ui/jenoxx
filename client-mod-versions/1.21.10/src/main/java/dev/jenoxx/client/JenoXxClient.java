@@ -59,6 +59,7 @@ public class JenoXxClient implements ClientModInitializer {
 				(type, renderer, helper, ctx) -> {
 					if (renderer instanceof net.minecraft.client.renderer.entity.player.AvatarRenderer<?> pr) {
 						helper.register(new SkinLayers3D(pr));
+						helper.register(new CosmeticsLayer(pr));
 					}
 				});
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
@@ -203,6 +204,7 @@ public class JenoXxClient implements ClientModInitializer {
 		Borderless.tick(mc);
 		HostWorld.tick(mc);
 		FriendClient.tick(mc);
+		Emotes.tick(mc);
 		syncMenuKey(mc);
 		InventoryTools.tick(mc);
 	}

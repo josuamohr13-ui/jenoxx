@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev --var ALLOW_OFFLINE:1",
     "test": "node test/protocol.mjs",
-    "test:auth": "node test/auth.mjs"
+    "test:auth": "node test/auth.mjs",
+    "test:cosmetics": "node test/cosmetics.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.168.0"

@@ -12,6 +12,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerModelMixin {
 	@Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"), require = 0)
 	private void jenoxx$hideFlatLayers(net.minecraft.world.entity.LivingEntity state, float a, float b, float c, float d, float e, CallbackInfo ci) {
-		SkinLayers3D.hideFlat((PlayerModel<?>) (Object) this, state);
+		PlayerModel<?> m = (PlayerModel<?>) (Object) this;
+		if (dev.jenoxx.client.Emotes.apply(state.getId(), m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg)) {
+			// 1.21/1.21.1: die Aussenschicht ist ein eigenes Teil und muss der Emote-Pose folgen
+			m.hat.copyFrom(m.head);
+			m.jacket.copyFrom(m.body);
+			m.leftSleeve.copyFrom(m.leftArm);
+			m.rightSleeve.copyFrom(m.rightArm);
+			m.leftPants.copyFrom(m.leftLeg);
+			m.rightPants.copyFrom(m.rightLeg);
+		}
+		SkinLayers3D.hideFlat(m, state);
 	}
 }

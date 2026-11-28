@@ -505,9 +505,14 @@ public final class Settings {
 	public static final Setting CH_INVERT = CROSSHAIR.toggle("invert", "Invert colours (like vanilla)", false);
 	public static final Setting CH_SCALE = CROSSHAIR.slider("scale", "Scale", 50, 300, 10, 100, Setting.PCT);
 	public static final Setting CH_H_IND = CROSSHAIR.header("Indicator");
-	public static final Setting CH_IND = CROSSHAIR.toggle("indicator", "Change colour when a player can be hit", true);
+	public static final Setting CH_IND = CROSSHAIR.toggle("indicator", "Indicator when a player can be hit", true);
+	public static final Setting CH_IND_MODE = CROSSHAIR.choice("indicator_mode", "Indicator shows", 0,
+			"New shape", "New colour", "Shape + colour").visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_IND_SHAPE = CROSSHAIR.choice("indicator_shape", "Target shape", 0,
+			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot")
+			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
 	public static final Setting CH_IND_COLOR = CROSSHAIR.color("indicator_colour", "Indicator colour", 0xFF4040)
-			.visibleIf(() -> CH_IND.bool());
+			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 0);
 	public static final Setting CH_IND_MOBS = CROSSHAIR.toggle("indicator_mobs", "Also for mobs", false)
 			.visibleIf(() -> CH_IND.bool());
 	public static final Setting CH_H_MORE = CROSSHAIR.header("More");
@@ -719,6 +724,13 @@ public final class Settings {
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
+	public static final Setting CL_H_COSMETICS = CLIENT.header("Cosmetics & Emotes");
+	public static final Setting CL_EMOTE_KEY = CLIENT.keyBind("emote_key", "Key for the emote wheel (hold)", EmoteWheelScreen::open)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_B));
+	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
+	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
+	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
+	public static final Setting CO_WHEEL = CLIENT.data("emote_wheel", "wave,clap,dab,floss,cheer,facepalm,heart,dance");
 	public static final Setting CL_H_FRIENDS = CLIENT.header("Friends");
 	public static final Setting FR_ON = CLIENT.toggle("friends", "Use friends and groups", true);
 	public static final Setting FR_SERVER = CLIENT.text("friend_server", "Friend server (auto = JenoXx server)", "auto").maxLength(100)

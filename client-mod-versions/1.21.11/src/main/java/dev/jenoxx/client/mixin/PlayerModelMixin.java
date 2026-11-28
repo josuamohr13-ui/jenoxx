@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerModelMixin {
 	@Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;)V", at = @At("TAIL"), require = 0)
 	private void jenoxx$hideFlatLayers(AvatarRenderState state, CallbackInfo ci) {
-		SkinLayers3D.hideFlat((PlayerModel) (Object) this, state);
+		PlayerModel m = (PlayerModel) (Object) this;
+		dev.jenoxx.client.Emotes.apply(state.id, m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg);
+		SkinLayers3D.hideFlat(m, state);
 	}
 }

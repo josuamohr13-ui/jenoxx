@@ -155,6 +155,12 @@ export class FriendHub {
 		});
 	}
 
+	/** Wen hat welche Verbindung gerade in der Naehe (aus WHO, nur im Speicher; fuer Emotes). */
+	nearby() {
+		if (!this._near) this._near = new Map();
+		return this._near;
+	}
+
 	online(uid) {
 		return this.sockets(uid).length > 0;
 	}
@@ -333,6 +339,7 @@ export class FriendHub {
 	}
 
 	async webSocketClose(ws) {
+		this.nearby().delete(ws);
 		const info = this.info(ws);
 		this.setInfo(ws, { ...info, authed: false });
 		if (info.authed && !this.online(info.uid)) {
@@ -535,7 +542,33 @@ export class FriendHub {
 					if (i.authed) onlineNow.add(i.uid);
 				}
 				const users = asked.filter((n) => onlineNow.has(lc(n)) && !this.allows(lc(n), P_INVISIBLE));
-				return this.send(ws, "JXUSERS", users.join(","));
+				// fuer Emotes merken, wen dieser Spieler gerade in der Naehe hat (nur im Speicher)
+				this.nearby().set(ws, new Set(asked.map(lc)));
+				this.send(ws, "JXUSERS", users.join(","));
+				// Cosmetics dieser Spieler
+				const cos = [];
+				for (const n of users) {
+					const pres = this.presence(lc(n));
+					if (pres && pres.cos) cos.push(n + "=" + pres.cos);
+				}
+				return this.send(ws, "JXCOS", cos.join(";"));
+			}
+			case "COS": {
+				// eigene Cosmetics (z. B. "wings:angel,cape:galaxy"), gilt fuer alle Verbindungen des Spielers
+				const code = (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,]/g, "").slice(0, 200);
+				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), cos: code });
+				return;
+			}
+			case "EMOTE": {
+				// Emote an alle JenoXx-Spieler schicken, die mich gerade in der Naehe haben ("" = beendet)
+				const id = (p[1] || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24);
+				const name = this.display(me);
+				for (const w of this.ctx.getWebSockets("conn")) {
+					if (w === ws || !this.info(w).authed) continue;
+					const near = this.nearby().get(w);
+					if (near && near.has(me)) this.send(w, "EMOTE", name, id);
+				}
+				return;
 			}
 			case "RELAY": {
 				// Code fuer den Hosting-Tunnel; gilt, solange der Host verbunden ist

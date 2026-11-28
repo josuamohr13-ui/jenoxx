@@ -70,6 +70,16 @@ public final class Borderless {
 					applying = false;
 				}
 			}
+			// Minecrafts eigene Vollbild-Option aus: sonst startet das Spiel beim naechsten Mal wieder im echten Vollbild
+			if (mc.options.fullscreen().get()) {
+				applying = true;
+				try {
+					mc.options.fullscreen().set(false);
+					mc.options.save();
+				} finally {
+					applying = false;
+				}
+			}
 			if (GLFW.glfwGetWindowAttrib(h, GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE) {
 				GLFW.glfwRestoreWindow(h); // maximierte Fenster lassen sich sonst nicht auf Monitorgroesse setzen
 			}
@@ -101,6 +111,19 @@ public final class Borderless {
 		active = on;
 	}
 
+	/** Ist die Vollbild-Taste (normal F11) gerade wirklich gedrueckt? */
+	private static boolean fullscreenKeyDown() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.options == null || mc.getWindow() == null) {
+			return false;
+		}
+		var key = net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mc.options.keyFullscreen);
+		if (key.getType() != com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM || key.getValue() < 0) {
+			return false;
+		}
+		return GLFW.glfwGetKey(mc.getWindow().getWindow(), key.getValue()) == GLFW.GLFW_PRESS;
+	}
+
 	/** Monitor, auf dem der Fenstermittelpunkt liegt (sonst Hauptmonitor). */
 	private static long monitorOf(long window, int cx, int cy) {
 		PointerBuffer monitors = GLFW.glfwGetMonitors();
@@ -121,6 +144,11 @@ public final class Borderless {
 	/** Mixin (Window.toggleFullScreen): F11 schaltet Borderless statt echtem Vollbild. */
 	public static boolean handleF11() {
 		if (applying || !Settings.BL_F11.bool() || !(Settings.BORDERLESS.enabled || active)) {
+			return false;
+		}
+		// Nur echte Tastendruecke: beim Spielstart ruft Minecraft toggleFullScreen() selbst auf (wenn in options.txt
+		// fullscreen:true steht) - das hat frueher Borderless bei jedem Neustart ausgeschaltet.
+		if (!fullscreenKeyDown()) {
 			return false;
 		}
 		Settings.BORDERLESS.enabled = !Settings.BORDERLESS.enabled;

@@ -72,8 +72,16 @@ public final class CrosshairRenderer {
 	/** Farbe je nach Ziel (Indicator). */
 	private static int targetColor() {
 		int base = Settings.CH_COLOR.argb();
+		if (Settings.CH_IND_MODE.get() != 0 && onTarget()) {
+			return Settings.CH_IND_COLOR.argb();
+		}
+		return base;
+	}
+
+	/** Kann gerade ein Spieler (oder, falls eingestellt, ein Mob) getroffen werden? */
+	private static boolean onTarget() {
 		if (!Settings.CH_IND.bool()) {
-			return base;
+			return false;
 		}
 		Minecraft mc = Minecraft.getInstance();
 		HitResult hit = mc.hitResult;
@@ -81,25 +89,35 @@ public final class CrosshairRenderer {
 			Entity e = ehr.getEntity();
 			boolean target = e instanceof Player p ? !p.isSpectator() && p.isAlive()
 					: Settings.CH_IND_MOBS.bool() && e instanceof LivingEntity le && le.isAlive();
-			if (target && !e.isInvisible()) {
-				return Settings.CH_IND_COLOR.argb();
-			}
+			return target && !e.isInvisible();
 		}
-		return base;
+		return false;
 	}
 
-	private static String key() {
-		return Settings.CH_PRESET.get() + "|" + Settings.CH_SIZE.get() + "|" + Settings.CH_GAP.get() + "|"
+	/** Zielform des Indicators (Auswahl -> Form-Nummer in pattern()). */
+	private static final int[] TARGET_SHAPES = {9, 10, 3, 4, 6, 1};
+
+	/** Form, die gerade gezeichnet wird: beim Zielen auf einen Spieler die Zielform (Indicator), sonst die normale. */
+	private static int currentPreset() {
+		if (Settings.CH_IND_MODE.get() != 1 && onTarget()) {
+			return TARGET_SHAPES[Math.floorMod(Settings.CH_IND_SHAPE.get(), TARGET_SHAPES.length)];
+		}
+		return Settings.CH_PRESET.get();
+	}
+
+	private static String key(int preset) {
+		return preset + "|" + Settings.CH_SIZE.get() + "|" + Settings.CH_GAP.get() + "|"
 				+ Settings.CH_THICK.get() + "|" + Settings.CH_OUTLINE.bool() + "|" + Settings.CH_DATA.getText();
 	}
 
 	private static void ensureTexture() {
-		String k = key();
+		int preset = currentPreset();
+		String k = key(preset);
 		if (texture != null && k.equals(builtFor)) {
 			return;
 		}
 		builtFor = k;
-		boolean[][] p = pattern(Settings.CH_PRESET.get(), Settings.CH_SIZE.get(), Settings.CH_GAP.get(),
+		boolean[][] p = pattern(preset, Settings.CH_SIZE.get(), Settings.CH_GAP.get(),
 				Settings.CH_THICK.get(), Settings.CH_DATA.getText());
 		if (texture == null) {
 			texture = new DynamicTexture("jenoxx_crosshair", N, N, false);
@@ -194,6 +212,33 @@ public final class CrosshairRenderer {
 						set(p, c + d, c + d + t);
 					}
 				}
+			}
+			case 9 -> { // X (Indicator)
+				int r = size + gap + 1;
+				for (int d = gap + 1; d <= r; d++) {
+					for (int t = 0; t < thick; t++) {
+						set(p, c + d + t, c + d);
+						set(p, c - d - t, c + d);
+						set(p, c + d + t, c - d);
+						set(p, c - d - t, c - d);
+					}
+				}
+				dot(p, c, 1);
+			}
+			case 10 -> { // vier Ecken (Indicator)
+				int r = size + gap + 2;
+				int arm = Math.max(2, size / 2 + 1);
+				for (int a = 0; a < arm; a++) {
+					for (int t = 0; t < thick; t++) {
+						for (int sx = -1; sx <= 1; sx += 2) {
+							for (int sy = -1; sy <= 1; sy += 2) {
+								set(p, c + sx * (r - a), c + sy * (r - t));
+								set(p, c + sx * (r - t), c + sy * (r - a));
+							}
+						}
+					}
+				}
+				dot(p, c, 1);
 			}
 			default -> { // selbst gemalt
 				int half = CUSTOM / 2;

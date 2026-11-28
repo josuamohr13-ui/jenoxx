@@ -50,6 +50,8 @@ public class HudEditorScreen extends Screen {
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
 		addRenderableWidget(new GlassButton((width + w) / 2 + 6, height / 2 - 4, 24, 24, "friends", 5,
 				b -> minecraft.setScreen(new FriendsScreen(this))));
+		addRenderableWidget(new GlassButton((width - w) / 2 - 6 - 24, height / 2 - 4, 24, 24, "shirt", 5,
+				b -> minecraft.setScreen(new CosmeticsScreen(this))));
 	}
 
 	@Override

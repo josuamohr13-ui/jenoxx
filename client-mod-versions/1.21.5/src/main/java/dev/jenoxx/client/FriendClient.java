@@ -300,6 +300,24 @@ public final class FriendClient {
 			RelayTunnel.ping();
 		}
 		queryJenoXxUsers(mc);
+		if (webSocket != null) {
+			String cos = Cosmetics.localCode();
+			if (!cos.equals(lastCosSent)) {
+				lastCosSent = cos;
+				send("COS", cos);
+			}
+		}
+	}
+
+	// ---------- Cosmetics & Emotes fuer andere JenoXx-Spieler ----------
+
+	private static volatile String lastCosSent = null;
+
+	/** Eigenes Emote an die JenoXx-Spieler in der Naehe ("" = beendet). */
+	public static void sendEmote(String id) {
+		if (connected && webSocket != null) {
+			send("EMOTE", id);
+		}
 	}
 
 	// ---------- Wer nutzt JenoXx? (Icon vor dem Namensschild) ----------
@@ -579,6 +597,7 @@ public final class FriendClient {
 			case "WELCOME" -> {
 				connected = true;
 				lastError = "";
+				lastCosSent = null; // nach (Neu-)Verbindung eigene Cosmetics erneut melden
 				connectedTo = addr;
 				Hooks.friends = true;
 				status = "Connected as " + unb64(p[1]);
@@ -637,6 +656,12 @@ public final class FriendClient {
 				Component join = Component.literal(" [Join]").withStyle(Style.EMPTY.withColor(ChatFormatting.GREEN).withBold(true)
 						.withClickEvent(new ClickEvent.RunCommand("/jenoxx-join " + address)));
 				notify(Component.literal(from + " invited you to their world.").append(join), true);
+			}
+			case "JXCOS" -> Cosmetics.setRemote(p.length > 1 ? p[1] : "");
+			case "EMOTE" -> {
+				if (p.length > 1) {
+					Emotes.onRemote(p[1], p.length > 2 ? p[2] : "");
+				}
 			}
 			case "JXUSERS" -> {
 				JX_USERS.clear();
