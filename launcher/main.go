@@ -42,10 +42,8 @@ func main() {
 	noOpen := flag.Bool("no-open", false, "Fenster nicht automatisch oeffnen (URL wird ausgegeben)")
 	flag.Bool("updated", false, "nach einem Update gestartet")
 	flag.Parse()
-	// Heruntergeladene .exe: fest installieren (Desktop + Startmenue) und die installierte Kopie starten
-	if selfInstall(os.Args[1:]) {
-		return
-	}
+	// Feste Kopie + Verknuepfungen auf Desktop und im Startmenue (im Hintergrund, ohne Neustart)
+	go selfInstall()
 	go cleanupOldExe()
 	if err := startGUI(*noOpen); err != nil {
 		reportFatal(err)

@@ -4,16 +4,18 @@ import (
 	"bytes"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 )
 
-// Selbst-Installation: Wer die heruntergeladene JenoXxClient.exe startet, bekommt den Launcher fest
-// installiert (%LOCALAPPDATA%\JenoXxClient\JenoXxClient.exe) mit Verknuepfung auf dem Desktop und im
+// Selbst-Installation: Die heruntergeladene JenoXxClient.exe legt eine feste Kopie unter
+// %LOCALAPPDATA%\JenoXxClient\JenoXxClient.exe an und dazu eine Verknuepfung auf dem Desktop und im
 // Startmenue. So muss man nach dem Schliessen nicht wieder die Download-Datei im Browser suchen.
-// Updates ersetzen danach die installierte Datei. JENOXX_PORTABLE=1 schaltet das ab.
+//
+// Bewusst schlicht, damit Virenscanner das nicht fuer Schadsoftware halten: keine Skripte, kein PowerShell,
+// kein versteckter Neustart. Der Launcher laeuft einfach weiter; ab dem naechsten Mal startet man ihn ueber
+// die Verknuepfung. Updates ersetzen danach die installierte Datei. JENOXX_PORTABLE=1 schaltet das ab.
 
 const installExeName = "JenoXxClient.exe"
 
@@ -25,41 +27,31 @@ func installedExePath() (string, error) {
 	return filepath.Join(wd, installExeName), nil
 }
 
-// selfInstall installiert bei Bedarf und startet die installierte Kopie.
-// true = die installierte Kopie laeuft jetzt, dieser Prozess soll sich beenden.
-func selfInstall(args []string) bool {
+// selfInstall richtet Kopie und Verknuepfungen ein (laeuft im Hintergrund, Fehler sind nicht schlimm).
+func selfInstall() {
 	if runtime.GOOS != "windows" || os.Getenv("JENOXX_PORTABLE") == "1" {
-		return false
+		return
 	}
 	exe, err := os.Executable()
 	if err != nil {
-		return false
+		return
 	}
 	if r, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = r
 	}
 	target, err := installedExePath()
 	if err != nil {
-		return false
+		return
 	}
-	if strings.EqualFold(filepath.Clean(exe), filepath.Clean(target)) {
-		ensureShortcuts(target) // laeuft schon installiert: nur fehlende Verknuepfungen ergaenzen
-		return false
-	}
-	if !sameFile(exe, target) {
+	if !strings.EqualFold(filepath.Clean(exe), filepath.Clean(target)) && !sameFile(exe, target) {
 		if err := copyExe(exe, target); err != nil {
-			// installierte Kopie laeuft evtl. gerade (Datei gesperrt): dann diese hier normal nutzen,
-			// ausser es gibt schon eine installierte Kopie - die wird unten gestartet
+			logln("Launcher konnte nicht installiert werden: " + err.Error())
 			if !exists(target) {
-				logln("Installation nicht moeglich, starte direkt: " + err.Error())
-				return false
+				return
 			}
 		}
 	}
 	ensureShortcuts(target)
-	cmd := exec.Command(target, args...)
-	cmd.Dir = filepath.Dir(target)
-	return cmd.Start() == nil
 }
 
 func sameFile(a, b string) bool {
@@ -117,35 +109,18 @@ func shortcutDirs() []string {
 	return dirs
 }
 
-// ensureShortcuts legt fehlende "JenoXx Client"-Verknuepfungen an (ueber Windows Script Host).
+// ensureShortcuts legt fehlende "JenoXx Client"-Verknuepfungen an (ueber IShellLink, siehe shortcut_windows.go).
 func ensureShortcuts(target string) {
-	var missing []string
 	for _, d := range shortcutDirs() {
 		if !exists(d) {
 			continue
 		}
 		lnk := filepath.Join(d, appName+".lnk")
-		if !exists(lnk) {
-			missing = append(missing, lnk)
+		if exists(lnk) {
+			continue
 		}
-	}
-	if len(missing) == 0 {
-		return
-	}
-	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-	var script strings.Builder
-	script.WriteString("$w = New-Object -ComObject WScript.Shell;")
-	for _, lnk := range missing {
-		script.WriteString("$s = $w.CreateShortcut(" + q(lnk) + ");")
-		script.WriteString("$s.TargetPath = " + q(target) + ";")
-		script.WriteString("$s.WorkingDirectory = " + q(filepath.Dir(target)) + ";")
-		script.WriteString("$s.IconLocation = " + q(target+",0") + ";")
-		script.WriteString("$s.Description = " + q(appName) + ";")
-		script.WriteString("$s.Save();")
-	}
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script.String())
-	hideWindow(cmd)
-	if err := cmd.Run(); err != nil {
-		logln("Verknuepfung konnte nicht angelegt werden: " + err.Error())
+		if err := createShortcut(lnk, target, filepath.Dir(target), target, appName); err != nil {
+			logln("Verknuepfung konnte nicht angelegt werden: " + err.Error())
+		}
 	}
 }

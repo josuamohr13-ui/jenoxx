@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -45,7 +47,36 @@ func TestInstalledExePathAndCopy(t *testing.T) {
 
 func TestSelfInstallPortable(t *testing.T) {
 	t.Setenv("JENOXX_PORTABLE", "1")
-	if selfInstall(nil) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	selfInstall()
+	if target, _ := installedExePath(); exists(target) {
 		t.Fatal("JENOXX_PORTABLE=1 muss die Installation ueberspringen")
 	}
+}
+
+func TestCreateShortcut(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip()
+	}
+	dir := t.TempDir()
+	lnk := filepath.Join(dir, "Test Link.lnk")
+	target := `C:\Windows\System32\notepad.exe`
+	if err := createShortcut(lnk, target, `C:\Windows\System32`, target, "JenoXx Client"); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(lnk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b) < 76 || b[0] != 0x4C || !bytes.Contains(bytes.ToLower(b), bytes.ToLower(utf16le(`notepad.exe`))) {
+		t.Fatalf("Verknuepfung ungueltig (%d Bytes)", len(b))
+	}
+}
+
+func utf16le(s string) []byte {
+	var out []byte
+	for _, r := range s {
+		out = append(out, byte(r), byte(r>>8))
+	}
+	return out
 }
