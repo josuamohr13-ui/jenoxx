@@ -54,9 +54,11 @@ public final class Borderless {
 		GLFW.glfwGetWindowPos(h, x, y);
 		GLFW.glfwGetWindowSize(h, ww, hh);
 		long monitor = monitorOf(h, x[0] + ww[0] / 2, y[0] + hh[0] / 2);
-		GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
+		GLFWVidMode mode = (monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor));
 		int[] mx = new int[1], my = new int[1];
-		GLFW.glfwGetMonitorPos(monitor, mx, my);
+		if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
+			GLFW.glfwGetMonitorPos(monitor, mx, my);
+		}
 		return mode == null || (x[0] == mx[0] && y[0] == my[0] && ww[0] == mode.width() && hh[0] == mode.height());
 	}
 
@@ -95,9 +97,11 @@ public final class Borderless {
 				oldH = hh[0];
 			}
 			long monitor = monitorOf(h, x[0] + ww[0] / 2, y[0] + hh[0] / 2);
-			GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
+			GLFWVidMode mode = (monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor));
 			int[] mx = new int[1], my = new int[1];
+			if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
 			GLFW.glfwGetMonitorPos(monitor, mx, my);
+		}
 			GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
 			if (mode != null) {
 				GLFW.glfwSetWindowPos(h, mx[0], my[0]);
@@ -110,9 +114,11 @@ public final class Borderless {
 			GLFW.glfwGetWindowPos(h, cx, cy);
 			GLFW.glfwGetWindowSize(h, cw, ch);
 			long monitor = monitorOf(h, cx[0] + cw[0] / 2, cy[0] + ch[0] / 2);
-			GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
+			GLFWVidMode mode = (monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor));
 			int[] mx = new int[1], my = new int[1];
+			if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
 			GLFW.glfwGetMonitorPos(monitor, mx, my);
+		}
 			if (mode != null && (oldW <= 0 || oldH <= 0 || oldW >= mode.width() - 40 || oldH >= mode.height() - 40)) {
 				oldW = mode.width() * 7 / 10;
 				oldH = mode.height() * 7 / 10;
