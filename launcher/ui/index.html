@@ -1796,7 +1796,7 @@ $("btnQuit").onclick = () => api("quit", {}).catch(() => {}).finally(() => windo
 /* ---------- Startseite: 3D-Skin mit den getragenen Cosmetics (WebGL) ---------- */
 // Die JenoXx-Mod legt beim Aendern der Cosmetics deren 3D-Form ab (api/cosmetics/preview). Koordinaten hier in
 // Pixeln: X = rechte Seite des Spielers, Y nach oben (Hals = 0), Z = hinten; vorne liegt bei -Z.
-const HM = { gl: null, prog: null, tex: null, skin: null, frames: [], frameMs: 125, rotY: 25, rotX: 8, drag: null, spin: true, key: "", t0: performance.now(), loop: false, busy: false };
+const HM = { gl: null, prog: null, tex: null, skin: null, frames: [], frameMs: 125, rotY: 0, rotX: 0, drag: null, spin: true, release: 0, fetched: 0, key: "", t0: performance.now(), loop: false, busy: false };
 function hmInit() {
   const cv = $("homeModel"); if (!cv) return false; if (HM.gl) return true;
   const gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });
@@ -1806,9 +1806,9 @@ function hmInit() {
   gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec3 p;attribute vec2 uv;attribute vec4 c;uniform mat4 m;varying vec2 vUv;varying vec4 vC;void main(){gl_Position=m*vec4(p,1.0);vUv=uv;vC=c;}"));
   gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t;uniform float useT;varying vec2 vUv;varying vec4 vC;void main(){vec4 col=useT>0.5?texture2D(t,vUv)*vec4(vC.rgb,1.0):vC;if(col.a<0.05)discard;gl_FragColor=col;}"));
   gl.linkProgram(p); HM.prog = p; HM.gl = gl; HM.u32 = gl.getExtension("OES_element_index_uint");
-  cv.addEventListener("pointerdown", e => { HM.drag = { x: e.clientX, y: e.clientY, ry: HM.rotY, rx: HM.rotX }; HM.spin = false; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointerdown", e => { HM.drag = { x: e.clientX, y: e.clientY, ry: HM.rotY, rx: HM.rotX }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener("pointermove", e => { if (!HM.drag) return; HM.rotY = HM.drag.ry + (e.clientX - HM.drag.x) * .6; HM.rotX = Math.max(-35, Math.min(35, HM.drag.rx + (e.clientY - HM.drag.y) * .4)); });
-  cv.addEventListener("pointerup", () => { HM.drag = null; });
+  cv.addEventListener("pointerup", () => { HM.drag = null; HM.release = performance.now(); });
   cv.addEventListener("dblclick", () => { HM.spin = !HM.spin; });
   return true;
 }
@@ -1889,7 +1889,7 @@ async function hmRefresh(force) {
   if (!A || !A.loggedIn || !acc) { cv.classList.add("hide"); return; }
   if (!hmInit()) return;
   cv.classList.remove("hide"); hmStart();
-  if (HM.busy || (!force && HM.key === acc.uuid && HM.skin)) return;
+  if (HM.busy || (!force && HM.key === acc.uuid && HM.skin && performance.now() - HM.fetched < 4000)) return;
   HM.busy = true;
   try {
     const gl = HM.gl;
@@ -1910,6 +1910,7 @@ async function hmRefresh(force) {
       const d = r.ok ? hmParse(await r.arrayBuffer()) : null;
       HM.frames = d ? d.frames.map(hmMesh) : []; HM.frameMs = d ? d.ms : 125;
     } catch (e) { HM.frames = []; }
+    HM.fetched = performance.now();
   } catch (e) { /* ohne Netz bleibt die Ansicht leer */ }
   HM.busy = false;
 }
@@ -1940,7 +1941,12 @@ function hmFrame(now) {
   const gl = HM.gl, cv = $("homeModel"); if (!gl || !cv || cv.classList.contains("hide")) return;
   const dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  if (HM.spin && !HM.drag && CFG && CFG.animations) HM.rotY += .25;
+  // schaut dich an: leichtes Hin- und Herwiegen; nach dem Drehen mit der Maus gleitet er wieder nach vorne
+  if (!HM.drag && now - HM.release > 2500) {
+    const target = HM.spin && CFG && CFG.animations ? Math.sin(now / 2600) * 12 : 0;
+    const cur = ((HM.rotY + 180) % 360 + 360) % 360 - 180;
+    HM.rotY = cur + (target - cur) * .05; HM.rotX += (0 - HM.rotX) * .05;
+  }
   gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(HM.prog);
   gl.uniformMatrix4fv(gl.getUniformLocation(HM.prog, "m"), false, hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h));

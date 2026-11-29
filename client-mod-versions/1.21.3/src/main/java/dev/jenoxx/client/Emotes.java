@@ -457,6 +457,7 @@ public final class Emotes {
 
 	/** Jeden Tick: eigenes Emote beenden (Bewegung / Ende), alte fremde Emotes aufraeumen. */
 	public static void tick(Minecraft mc) {
+		PreviewExport.tick(mc); // Cosmetics-Vorschau fuer den Launcher (gemeinsamer Tick aller Versionen)
 		if (local != null) {
 			if (mc.player == null) {
 				local = null;

@@ -32,11 +32,21 @@ public final class PreviewExport {
 
 	private PreviewExport() {}
 
-	/** Von Cosmetics.render: nur fuer den eigenen Spieler und nur wenn sich die Auswahl geaendert hat. */
-	static void maybe(int entityId, ModelPart root, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm,
-					  ModelPart rightLeg, ModelPart leftLeg) {
-		Minecraft mc = Minecraft.getInstance();
-		if (exporting || mc.player == null || entityId != mc.player.getId() || head == null || body == null) {
+	/** Teil des Spieler-Skeletts mit Drehpunkt (Pixel) wie im Spielermodell, ohne Wuerfel. */
+	private static ModelPart part(float x, float y, float z) {
+		ModelPart p = new ModelPart(java.util.List.of(), java.util.Map.of());
+		p.x = x;
+		p.y = y;
+		p.z = z;
+		return p;
+	}
+
+	/**
+	 * Jeden Tick (ueber Emotes.tick): beim Betreten einer Welt und nach jeder Aenderung der Auswahl exportieren.
+	 * Nutzt ein eigenes, gerade stehendes Skelett - so muss der Spieler dafuer nicht sichtbar sein.
+	 */
+	static void tick(Minecraft mc) {
+		if (exporting || mc.player == null || mc.level == null) {
 			return;
 		}
 		String code = Cosmetics.localCode();
@@ -50,26 +60,17 @@ public final class PreviewExport {
 		if (base == null || base.isEmpty()) {
 			return;
 		}
-		ModelPart[] parts = {head, body, rightArm, leftArm, rightLeg, leftLeg};
-		float[] saved = new float[parts.length * 3];
-		for (int i = 0; i < parts.length; i++) {
-			if (parts[i] != null) {
-				saved[i * 3] = parts[i].xRot;
-				saved[i * 3 + 1] = parts[i].yRot;
-				saved[i * 3 + 2] = parts[i].zRot;
-				parts[i].xRot = 0;
-				parts[i].yRot = 0;
-				parts[i].zRot = 0;
-			}
-		}
+		ModelPart head = part(0, 0, 0), body = part(0, 0, 0), rightArm = part(-5, 2, 0), leftArm = part(5, 2, 0);
+		ModelPart rightLeg = part(-1.9f, 12, 0), leftLeg = part(1.9f, 12, 0);
+		int id = mc.player.getId();
 		List<float[]> frames = new ArrayList<>();
 		exporting = true;
 		try {
 			for (int f = 0; f < FRAMES; f++) {
 				Capture cap = new Capture();
 				// render() rechnet t = age + entityId * 7.3 - so beginnt die Animation bei 0
-				Cosmetics.render(entityId, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), root, head, body,
-						rightArm, leftArm, rightLeg, leftLeg, f * FRAME_TICKS - entityId * 7.3f, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
+				Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), null, head, body,
+						rightArm, leftArm, rightLeg, leftLeg, f * FRAME_TICKS - id * 7.3f, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
 				frames.add(cap.toArray());
 			}
 		} catch (Throwable t) {
@@ -77,13 +78,6 @@ public final class PreviewExport {
 			return;
 		} finally {
 			exporting = false;
-			for (int i = 0; i < parts.length; i++) {
-				if (parts[i] != null) {
-					parts[i].xRot = saved[i * 3];
-					parts[i].yRot = saved[i * 3 + 1];
-					parts[i].zRot = saved[i * 3 + 2];
-				}
-			}
 		}
 		Path dir = Path.of(base, "JenoXxClient", "cosmetics");
 		Thread t = new Thread(() -> write(dir, uuid, frames), "JenoXx-Preview");

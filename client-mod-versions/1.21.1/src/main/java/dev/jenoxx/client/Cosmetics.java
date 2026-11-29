@@ -441,7 +441,6 @@ public final class Cosmetics {
 	public static void render(int entityId, PoseStack pose, Sink sink, ModelPart root, ModelPart head, ModelPart body,
 							  ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg,
 							  float age, float walk, CapeMotion cape, int light) {
-		PreviewExport.maybe(entityId, root, head, body, rightArm, leftArm, rightLeg, leftLeg); // Vorschau fuer den Launcher
 		Map<Slot, String> lo = loadoutFor(entityId);
 		if (lo.isEmpty()) {
 			return;
