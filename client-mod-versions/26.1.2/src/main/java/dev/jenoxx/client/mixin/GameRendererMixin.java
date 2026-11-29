@@ -1,0 +1,53 @@
+package dev.jenoxx.client.mixin;
+
+import dev.jenoxx.client.Features;
+import dev.jenoxx.client.Hooks;
+import dev.jenoxx.client.Settings;
+import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.GameRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+/** Zoom: skaliert den Welt-FOV. Merkt sich ausserdem den echten FOV fuer die Projektion von Beschriftungen. */
+@Mixin(GameRenderer.class)
+public abstract class GameRendererMixin {
+	/** Glint Colorizer: Staerke des Verzauberungs-Glanzes (ab 1.21.6 ein globaler Shader-Wert). */
+	@org.spongepowered.asm.mixin.injection.ModifyArg(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlobalSettingsUniform;update(IIDJLnet/minecraft/client/DeltaTracker;ILnet/minecraft/world/phys/Vec3;Z)V"),
+			index = 2, require = 0)
+	private double jenoxx$glintStrength(double strength) {
+		return dev.jenoxx.client.GlintColorizer.glintAlpha(strength);
+	}
+
+	/** Motion Blur: direkt nach dem Zeichnen der Welt (inkl. Hand), bevor das GUI dazukommt. */
+	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+			shift = At.Shift.AFTER), require = 0)
+	private void jenoxx$motionBlur(net.minecraft.client.DeltaTracker delta, boolean tick, CallbackInfo ci) {
+		dev.jenoxx.client.MotionBlur.afterWorld(net.minecraft.client.Minecraft.getInstance());
+	}
+
+	private static final String BOB_HURT = "bobHurt(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V";
+
+	/** No Hurtcam: skaliert die Staerke des Schadens-Wackelns. */
+	@Redirect(method = BOB_HURT, at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;sin(D)F"), require = 0)
+	private float jenoxx$hurtShake(double value) {
+		Hooks.hurtcam = true;
+		float sin = Mth.sin(value);
+		return Settings.NO_HURTCAM.enabled ? sin * (Settings.NH_STRENGTH.get() / 100f) : sin;
+	}
+
+	/** No Hurtcam: optional keine Kippbewegung beim Sterben. */
+	@Redirect(method = BOB_HURT, at = @At(value = "FIELD", opcode = org.objectweb.asm.Opcodes.GETFIELD,
+			target = "Lnet/minecraft/client/renderer/state/level/CameraEntityRenderState;isDeadOrDying:Z"), require = 0)
+	private boolean jenoxx$deathTilt(net.minecraft.client.renderer.state.level.CameraEntityRenderState state) {
+		boolean dead = state.isDeadOrDying;
+		return dead && !(Settings.NO_HURTCAM.enabled && Settings.NH_DEATH.bool());
+	}
+}

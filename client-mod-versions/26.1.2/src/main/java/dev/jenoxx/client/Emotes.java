@@ -1,0 +1,618 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Emotes: bewegen Kopf, Arme und Beine des Spielermodells (PlayerModel-Mixin, Ende von setupAnim).
+ * Jedes Emote wird weich ein- und ausgeblendet (aus der normalen Pose heraus und wieder zurueck).
+ * Andere JenoXx-Spieler in der Naehe sehen deine Emotes ueber den Freunde-Server (EMOTE).
+ * Fuer alle Minecraft-Versionen gleich.
+ */
+public final class Emotes {
+	/** Koerperteile des Modells. */
+	public record Parts(ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg) {}
+
+	public interface Anim {
+		void apply(Parts p, float t);
+	}
+
+	/** length in Ticks; 0 = laeuft, bis man sich bewegt. */
+	public record Emote(String id, String name, int length, Anim anim) {}
+
+	private static final float PI = (float) Math.PI;
+	/** Ein-/Ausblenden in Ticks. */
+	private static final float BLEND = 7f;
+
+	private static float s(float x) {
+		return (float) Math.sin(x);
+	}
+
+	private static float c(float x) {
+		return (float) Math.cos(x);
+	}
+
+	/** 0..1..0 ueber die Dauer (fuer einmalige Bewegungen). */
+	private static float bell(float t, float len) {
+		return s(PI * Math.max(0, Math.min(1, t / len)));
+	}
+
+	public static final List<Emote> ALL = List.of(
+			new Emote("wave", "Wave", 60, (p, t) -> {
+				p.rightArm().zRot = 2.6f + s(t * 0.5f) * 0.35f;
+				p.head().zRot = 0.05f;
+			}),
+			new Emote("clap", "Clap", 60, (p, t) -> {
+				float k = 0.5f + 0.5f * s(t * 0.9f);
+				p.rightArm().xRot = -1.25f;
+				p.leftArm().xRot = -1.25f;
+				p.rightArm().yRot = -0.05f - 0.26f * k;
+				p.leftArm().yRot = 0.05f + 0.26f * k;
+			}),
+			new Emote("dab", "Dab", 40, (p, t) -> {
+				p.rightArm().zRot = 2.3f;
+				p.rightArm().xRot = -0.4f;
+				p.leftArm().xRot = -1.7f;
+				p.leftArm().yRot = 1.0f;
+				p.head().xRot = 0.6f;
+				p.head().yRot = 0.5f;
+			}),
+			new Emote("salute", "Salute", 50, (p, t) -> {
+				p.rightArm().xRot = -2.3f;
+				p.rightArm().yRot = -0.55f;
+				p.rightArm().zRot = 0.25f;
+			}),
+			new Emote("facepalm", "Facepalm", 50, (p, t) -> {
+				p.rightArm().xRot = -2.05f;
+				p.rightArm().yRot = -0.45f;
+				p.head().xRot = 0.45f + 0.04f * s(t * 0.5f);
+			}),
+			new Emote("shrug", "Shrug", 40, (p, t) -> {
+				p.rightArm().zRot = 0.55f;
+				p.leftArm().zRot = -0.55f;
+				p.rightArm().xRot = -0.5f;
+				p.leftArm().xRot = -0.5f;
+				p.head().zRot = 0.18f * s(t * 0.3f);
+			}),
+			new Emote("cheer", "Cheer", 0, (p, t) -> {
+				p.rightArm().zRot = 2.8f + s(t * 0.7f) * 0.25f;
+				p.leftArm().zRot = -2.8f - s(t * 0.7f + 1) * 0.25f;
+				p.head().xRot = -0.25f;
+				p.rightLeg().xRot = 0.15f * s(t * 0.7f);
+				p.leftLeg().xRot = -0.15f * s(t * 0.7f);
+			}),
+			new Emote("point", "Point", 50, (p, t) -> {
+				p.rightArm().xRot = -1.57f;
+				p.rightArm().yRot = -0.1f;
+				p.head().yRot = -0.1f;
+			}),
+			new Emote("bow", "Bow", 50, (p, t) -> {
+				float e = bell(t, 50);
+				p.head().xRot = 0.35f * e;
+				p.body().xRot = 0.45f * e;
+				p.rightArm().xRot = 0.15f * e;
+				p.leftArm().xRot = 0.15f * e;
+				p.rightArm().zRot = 0.08f * e;
+				p.leftArm().zRot = -0.08f * e;
+			}),
+			new Emote("tpose", "T-Pose", 0, (p, t) -> {
+				p.rightArm().zRot = PI / 2;
+				p.leftArm().zRot = -PI / 2;
+			}),
+			new Emote("zombie", "Zombie", 0, (p, t) -> {
+				p.rightArm().xRot = -1.5f + s(t * 0.1f) * 0.06f;
+				p.leftArm().xRot = -1.5f - s(t * 0.1f) * 0.06f;
+				p.rightLeg().xRot = 0.5f * s(t * 0.33f);
+				p.leftLeg().xRot = -0.5f * s(t * 0.33f);
+				p.head().zRot = 0.15f;
+			}),
+			new Emote("floss", "Floss", 0, (p, t) -> {
+				float a = s(t * 0.55f);
+				float b = c(t * 0.55f);
+				p.rightArm().zRot = 0.45f * a;
+				p.leftArm().zRot = 0.45f * a;
+				p.rightArm().xRot = 0.4f * b;
+				p.leftArm().xRot = -0.4f * b;
+				p.body().yRot = 0.12f * a;
+				p.rightLeg().zRot = -0.08f * a;
+				p.leftLeg().zRot = -0.08f * a;
+			}),
+			new Emote("dance", "Dance", 0, (p, t) -> {
+				float a = s(t * 0.4f);
+				p.rightArm().zRot = 1.6f + 0.9f * a;
+				p.leftArm().zRot = -1.6f + 0.9f * a;
+				p.rightLeg().xRot = 0.35f * s(t * 0.8f);
+				p.leftLeg().xRot = -0.35f * s(t * 0.8f);
+				p.head().xRot = 0.15f * Math.abs(s(t * 0.8f));
+			}),
+			new Emote("disco", "Disco", 0, (p, t) -> {
+				float k = 0.5f + 0.5f * s(t * 0.26f); // weich zwischen oben und unten
+				p.rightArm().zRot = -0.5f + 3.1f * k;
+				p.rightArm().xRot = -0.4f + 0.2f * k;
+				p.leftArm().zRot = -0.3f;
+				p.head().xRot = 0.3f - 0.6f * k;
+				p.rightLeg().zRot = 0.12f * k;
+			}),
+			new Emote("headbang", "Headbang", 0, (p, t) -> {
+				p.head().xRot = 0.45f + 0.45f * s(t * 0.9f);
+				p.rightArm().xRot = -0.8f;
+				p.rightArm().yRot = -0.5f + 0.15f * s(t * 1.8f);
+				p.leftArm().xRot = -1.1f;
+				p.leftArm().yRot = 0.6f;
+			}),
+			new Emote("jacks", "Jumping Jacks", 0, (p, t) -> {
+				float k = 0.5f + 0.5f * s(t * 0.45f - PI / 2);
+				p.rightArm().zRot = 0.2f + 2.6f * k;
+				p.leftArm().zRot = -(0.2f + 2.6f * k);
+				p.rightLeg().zRot = 0.35f * k;
+				p.leftLeg().zRot = -0.35f * k;
+			}),
+			new Emote("think", "Think", 60, (p, t) -> {
+				p.rightArm().xRot = -2.0f;
+				p.rightArm().yRot = -0.75f;
+				p.rightArm().zRot = 0.2f;
+				p.leftArm().xRot = -0.9f;
+				p.leftArm().yRot = 0.75f;
+				p.head().xRot = -0.15f;
+				p.head().zRot = 0.1f + 0.05f * s(t * 0.15f);
+			}),
+			new Emote("heart", "Heart", 60, (p, t) -> {
+				p.rightArm().zRot = 2.55f;
+				p.rightArm().xRot = -0.35f;
+				p.leftArm().zRot = -2.55f;
+				p.leftArm().xRot = -0.35f;
+				p.head().zRot = 0.1f * s(t * 0.2f);
+			}),
+			new Emote("robot", "Robot", 0, (p, t) -> {
+				float[] r = {-1.57f, -1.57f, 0f, -0.8f};
+				float[] l = {0f, -1.57f, -1.57f, -0.8f};
+				float[] h = {0.5f, 0f, -0.5f, 0f};
+				int step = ((int) (t / 8)) % 4, prev = (step + 3) % 4;
+				float k = smooth((t % 8) / 2.5f); // ruckartig, aber nicht springend
+				p.rightArm().xRot = r[prev] + (r[step] - r[prev]) * k;
+				p.leftArm().xRot = l[prev] + (l[step] - l[prev]) * k;
+				p.head().yRot = h[prev] + (h[step] - h[prev]) * k;
+			}),
+			new Emote("yes", "Yes", 40, (p, t) -> p.head().xRot = 0.35f * s(t * 0.5f)),
+			new Emote("no", "No", 40, (p, t) -> p.head().yRot = 0.6f * s(t * 0.4f)),
+			new Emote("swim", "Swim", 0, (p, t) -> {
+				p.rightArm().xRot = -((t * 0.25f) % (2 * PI));
+				p.leftArm().xRot = -((t * 0.25f + PI) % (2 * PI));
+				p.rightLeg().xRot = 0.4f * s(t);
+				p.leftLeg().xRot = -0.4f * s(t);
+			}),
+			// ---- neu ----
+			new Emote("flex", "Flex", 60, (p, t) -> {
+				float pump = 0.12f * s(t * 0.6f);
+				p.rightArm().zRot = 1.45f + pump;
+				p.leftArm().zRot = -1.45f - pump;
+				p.rightArm().xRot = -0.6f;
+				p.leftArm().xRot = -0.6f;
+				p.head().xRot = -0.15f;
+			}),
+			new Emote("victory", "Victory", 50, (p, t) -> {
+				p.rightArm().zRot = 2.9f;
+				p.rightArm().xRot = -0.2f - 0.3f * Math.abs(s(t * 0.4f));
+				p.leftArm().zRot = -0.25f;
+				p.head().xRot = -0.25f;
+			}),
+			new Emote("air_guitar", "Air Guitar", 0, (p, t) -> {
+				p.rightArm().xRot = -0.6f + 0.35f * s(t * 0.9f);
+				p.rightArm().yRot = -0.3f;
+				p.leftArm().xRot = -1.2f;
+				p.leftArm().yRot = 0.7f;
+				p.leftArm().zRot = -0.3f;
+				p.head().xRot = 0.25f + 0.2f * s(t * 0.45f);
+				p.rightLeg().xRot = 0.15f * s(t * 0.45f);
+			}),
+			new Emote("drums", "Drums", 0, (p, t) -> {
+				p.rightArm().xRot = -0.9f - 0.45f * s(t * 0.8f);
+				p.leftArm().xRot = -0.9f + 0.45f * s(t * 0.8f);
+				p.rightArm().yRot = -0.2f;
+				p.leftArm().yRot = 0.2f;
+				p.head().xRot = 0.1f * s(t * 1.6f);
+			}),
+			new Emote("conductor", "Conductor", 0, (p, t) -> {
+				p.rightArm().xRot = -1.5f + 0.45f * s(t * 0.3f);
+				p.rightArm().zRot = 0.4f * c(t * 0.3f);
+				p.leftArm().xRot = -1.0f + 0.2f * s(t * 0.3f + 1);
+				p.head().yRot = 0.15f * s(t * 0.15f);
+			}),
+			new Emote("laugh", "Laugh", 50, (p, t) -> {
+				p.head().xRot = -0.35f + 0.1f * s(t * 1.2f);
+				p.body().xRot = -0.06f + 0.05f * s(t * 1.2f);
+				p.rightArm().xRot = -0.6f;
+				p.rightArm().yRot = -0.6f;
+				p.leftArm().xRot = -0.6f;
+				p.leftArm().yRot = 0.6f;
+			}),
+			new Emote("cry", "Cry", 60, (p, t) -> {
+				p.rightArm().xRot = -2.2f;
+				p.rightArm().yRot = -0.5f;
+				p.leftArm().xRot = -2.2f;
+				p.leftArm().yRot = 0.5f;
+				p.head().xRot = 0.4f + 0.05f * s(t * 1.5f);
+			}),
+			new Emote("hug", "Hug", 50, (p, t) -> {
+				float close = 0.5f + 0.5f * s(PI * Math.min(1, t / 30f) - PI / 2);
+				p.rightArm().xRot = -1.4f;
+				p.leftArm().xRot = -1.4f;
+				p.rightArm().yRot = 0.5f - 0.8f * close;
+				p.leftArm().yRot = -0.5f + 0.8f * close;
+			}),
+			new Emote("crossed", "Arms Crossed", 0, (p, t) -> {
+				p.rightArm().xRot = -1.05f;
+				p.rightArm().yRot = -0.62f;
+				p.leftArm().xRot = -0.85f;
+				p.leftArm().yRot = 0.62f;
+				p.head().yRot = 0.3f * s(t * 0.05f);
+			}),
+			new Emote("yawn", "Yawn", 60, (p, t) -> {
+				float e = bell(t, 60);
+				p.rightArm().zRot = 2.7f * e;
+				p.leftArm().zRot = -2.7f * e;
+				p.head().xRot = -0.45f * e;
+			}),
+			new Emote("karate", "Karate", 0, (p, t) -> {
+				float k = 0.5f + 0.5f * s(t * 0.4f);
+				p.rightArm().xRot = -0.5f - 1.07f * k;
+				p.leftArm().xRot = -1.57f + 1.07f * k;
+				p.body().yRot = 0.25f * (k * 2 - 1);
+				p.rightLeg().xRot = -0.2f;
+				p.leftLeg().xRot = 0.2f;
+			}),
+			new Emote("boxing", "Boxing", 0, (p, t) -> {
+				float jab = Math.max(0, s(t * 0.5f));
+				float jab2 = Math.max(0, -s(t * 0.5f));
+				p.rightArm().xRot = -1.1f - 0.5f * jab;
+				p.leftArm().xRot = -1.1f - 0.5f * jab2;
+				p.rightArm().yRot = -0.35f;
+				p.leftArm().yRot = 0.35f;
+				p.head().xRot = 0.15f + 0.05f * s(t);
+				p.head().yRot = 0.1f * s(t * 0.5f);
+			}),
+			new Emote("wave_both", "Wave Both", 50, (p, t) -> {
+				p.rightArm().zRot = 2.6f + 0.35f * s(t * 0.5f);
+				p.leftArm().zRot = -2.6f - 0.35f * s(t * 0.5f + 1);
+			}),
+			new Emote("surrender", "Hands Up", 0, (p, t) -> {
+				p.rightArm().zRot = 2.9f;
+				p.leftArm().zRot = -2.9f;
+				p.head().xRot = -0.1f;
+			}),
+			new Emote("look_around", "Look Around", 80, (p, t) -> {
+				p.head().yRot = 0.9f * s(t * 0.08f);
+				p.head().xRot = 0.2f * s(t * 0.13f);
+				p.rightArm().zRot = 0.1f;
+				p.leftArm().zRot = -0.1f;
+			}),
+			new Emote("shush", "Shush", 50, (p, t) -> {
+				p.rightArm().xRot = -2.2f;
+				p.rightArm().yRot = -0.15f;
+				p.head().yRot = 0.1f * s(t * 0.2f);
+			}),
+			new Emote("chicken", "Chicken", 0, (p, t) -> {
+				float f = Math.abs(s(t * 0.9f));
+				p.rightArm().zRot = 0.3f + 0.6f * f;
+				p.leftArm().zRot = -0.3f - 0.6f * f;
+				p.rightArm().xRot = 0.4f;
+				p.leftArm().xRot = 0.4f;
+				p.head().xRot = 0.3f * s(t * 0.9f);
+				p.rightLeg().xRot = 0.25f * s(t * 0.45f);
+				p.leftLeg().xRot = -0.25f * s(t * 0.45f);
+			}),
+			new Emote("routine", "Party Routine", 0, (p, t) -> {
+				// Arm-Posen {rechts x, y, z, links x, y, z}, je 10 Ticks, weich ineinander uebergehend
+				float[][] k = {
+						{-1.57f, 0, 0, 0, 0, 0}, {-1.57f, 0, 0, -1.57f, 0, 0},
+						{-1.5f, -0.9f, 0, -1.57f, 0, 0}, {-1.5f, -0.9f, 0, -1.5f, 0.9f, 0},
+						{-2.6f, -0.4f, 0, -1.5f, 0.9f, 0}, {-2.6f, -0.4f, 0, -2.6f, 0.4f, 0},
+						{0.3f, 0, 0.6f, -2.6f, 0.4f, 0}, {0.3f, 0, 0.6f, 0.3f, 0, -0.6f}};
+				int step = ((int) (t / 10)) % 8, prev = (step + 7) % 8;
+				float f = smooth((t % 10) / 4f);
+				float[] v = new float[6];
+				for (int i = 0; i < 6; i++) {
+					v[i] = k[prev][i] + (k[step][i] - k[prev][i]) * f;
+				}
+				p.rightArm().xRot = v[0];
+				p.rightArm().yRot = v[1];
+				p.rightArm().zRot = v[2];
+				p.leftArm().xRot = v[3];
+				p.leftArm().yRot = v[4];
+				p.leftArm().zRot = v[5];
+				p.body().yRot = 0.12f * s(t * 0.3f);
+				p.head().xRot = 0.08f * s(t * 0.6f);
+			}),
+			new Emote("twist", "Twist", 0, (p, t) -> {
+				float a = s(t * 0.5f);
+				p.body().yRot = 0.3f * a;
+				p.rightArm().xRot = -0.9f;
+				p.leftArm().xRot = -0.9f;
+				p.rightArm().yRot = -0.4f * a;
+				p.leftArm().yRot = -0.4f * a;
+				p.rightLeg().zRot = 0.2f * a;
+				p.leftLeg().zRot = 0.2f * a;
+			}),
+			new Emote("kick", "Kick", 30, (p, t) -> {
+				float e = bell(t, 30);
+				p.rightLeg().xRot = -1.4f * e;
+				p.rightArm().zRot = 0.6f * e;
+				p.leftArm().zRot = -0.6f * e;
+				p.rightArm().xRot = 0.5f * e;
+			}),
+			new Emote("stretch", "Stretch", 80, (p, t) -> {
+				float k = 0.5f + 0.5f * s(t * 0.08f - PI / 2);
+				p.rightArm().zRot = 1.5f + 1.4f * k;
+				p.leftArm().zRot = -1.5f - 1.4f * k;
+				p.head().xRot = -0.3f * k;
+				p.body().zRot = 0.08f * s(t * 0.08f);
+			}),
+			new Emote("pray", "Pray", 60, (p, t) -> {
+				p.rightArm().xRot = -1.3f;
+				p.leftArm().xRot = -1.3f;
+				p.rightArm().yRot = -0.3f;
+				p.leftArm().yRot = 0.3f;
+				p.head().xRot = 0.35f + 0.03f * s(t * 0.2f);
+			}));
+
+	/** Laufendes Emote: start = Beginn, end = Beginn des Ausblendens (-1 = laeuft noch). */
+	private record Active(Emote emote, long start, long end) {
+		float ticks() {
+			return (System.currentTimeMillis() - start) / 50f;
+		}
+
+		Active ending() {
+			return end >= 0 ? this : new Active(emote, start, System.currentTimeMillis());
+		}
+
+		/** Ausgeblendet? */
+		boolean done() {
+			if (end >= 0) {
+				return (System.currentTimeMillis() - end) / 50f >= BLEND;
+			}
+			return emote.length() > 0 && ticks() >= emote.length();
+		}
+
+		/** Gewicht 0..1 fuer das weiche Ein- und Ausblenden. */
+		float weight() {
+			float t = ticks();
+			float w = smooth(t / BLEND);
+			if (emote.length() > 0) {
+				w = Math.min(w, smooth((emote.length() - t) / BLEND));
+			}
+			if (end >= 0) {
+				w = Math.min(w, 1 - smooth((System.currentTimeMillis() - end) / 50f / BLEND));
+			}
+			return w;
+		}
+	}
+
+	private static float smooth(float x) {
+		x = Math.max(0, Math.min(1, x));
+		return x * x * (3 - 2 * x);
+	}
+
+	private static Active local;
+	private static CameraType savedCamera;
+	/** Emotes anderer JenoXx-Spieler (Name klein geschrieben). */
+	private static final Map<String, Active> REMOTE = new ConcurrentHashMap<>();
+
+	private Emotes() {}
+
+	public static Emote find(String id) {
+		for (Emote e : ALL) {
+			if (e.id().equals(id)) {
+				return e;
+			}
+		}
+		return null;
+	}
+
+	/** Gerade gespieltes eigenes Emote (null, wenn keins laeuft oder es schon ausblendet). */
+	public static Emote current() {
+		return local != null && local.end() < 0 ? local.emote() : null;
+	}
+
+	/** Emote abspielen (eigener Spieler). */
+	public static void play(String id) {
+		Emote e = find(id);
+		Minecraft mc = Minecraft.getInstance();
+		if (e == null || mc.player == null) {
+			return;
+		}
+		local = new Active(e, System.currentTimeMillis(), -1);
+		FriendClient.sendEmote(e.id());
+		if (Settings.CO_THIRD.bool() && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
+			savedCamera = CameraType.FIRST_PERSON;
+			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+		}
+	}
+
+	/** Eigenes Emote beenden (blendet weich aus). */
+	public static void stop() {
+		if (local == null || local.end() >= 0) {
+			return;
+		}
+		local = local.ending();
+		FriendClient.sendEmote("");
+		restoreCamera();
+	}
+
+	private static void restoreCamera() {
+		Minecraft mc = Minecraft.getInstance();
+		if (savedCamera != null && mc.options.getCameraType() == CameraType.THIRD_PERSON_BACK) {
+			mc.options.setCameraType(savedCamera);
+		}
+		savedCamera = null;
+	}
+
+	/** Jeden Tick: eigenes Emote beenden (Bewegung / Ende), alte fremde Emotes aufraeumen. */
+	public static void tick(Minecraft mc) {
+		if (local != null) {
+			if (mc.player == null) {
+				local = null;
+				savedCamera = null;
+			} else if (local.end() < 0) {
+				float t = local.ticks();
+				var o = mc.options;
+				boolean moving = mc.screen == null && (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown()
+						|| o.keyRight.isDown() || o.keyJump.isDown() || o.keyShift.isDown() || o.keyAttack.isDown());
+				if ((moving && t > 5) || (local.emote().length() > 0 && t >= local.emote().length() - BLEND)) {
+					stop();
+				}
+			} else if (local.done()) {
+				local = null;
+			}
+		}
+		REMOTE.values().removeIf(a -> a.ticks() > 6000 || a.done());
+	}
+
+	/** Freunde-Server: ein anderer Spieler hat ein Emote gestartet ("" = beendet). */
+	public static void onRemote(String name, String id) {
+		String key = name.toLowerCase(Locale.ROOT);
+		Emote e = find(id);
+		if (e == null) {
+			REMOTE.computeIfPresent(key, (k, a) -> a.ending());
+		} else {
+			REMOTE.put(key, new Active(e, System.currentTimeMillis(), -1));
+		}
+	}
+
+	private static Active activeFor(int entityId) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null && entityId == mc.player.getId()) {
+			return local;
+		}
+		if (REMOTE.isEmpty() || mc.level == null || !Settings.CO_EMOTES_OTHERS.bool()) {
+			return null;
+		}
+		Entity e = mc.level.getEntity(entityId);
+		return e instanceof Player ? REMOTE.get(e.getName().getString().toLowerCase(Locale.ROOT)) : null;
+	}
+
+	/** Vom PlayerModel-Mixin (Ende von setupAnim). @return true = Emote aktiv (Pose wurde gesetzt). */
+	public static boolean apply(int entityId, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm,
+								ModelPart rightLeg, ModelPart leftLeg) {
+		Hooks.emotes = true;
+		Active a = activeFor(entityId);
+		float w = a == null ? 0 : a.weight();
+		if (w <= 0) {
+			// 1.21/1.21.1 setzen diese Werte nicht selbst zurueck - Reste vom Emote entfernen (sonst immer 0)
+			head.x = 0;
+			head.z = 0;
+			body.x = 0;
+			body.z = 0;
+			return false;
+		}
+		ModelPart[] parts = {head, body, rightArm, leftArm, rightLeg, leftLeg};
+		// normale Pose merken, Emote-Pose berechnen, dann weich ueberblenden
+		float[] base = new float[18];
+		for (int i = 0; i < 6; i++) {
+			base[i * 3] = parts[i].xRot;
+			base[i * 3 + 1] = parts[i].yRot;
+			base[i * 3 + 2] = parts[i].zRot;
+			parts[i].xRot = 0;
+			parts[i].yRot = 0;
+			parts[i].zRot = 0;
+		}
+		a.emote().anim().apply(new Parts(head, body, rightArm, leftArm, rightLeg, leftLeg), a.ticks());
+		if (w < 1) {
+			for (int i = 0; i < 6; i++) {
+				parts[i].xRot = base[i * 3] + (parts[i].xRot - base[i * 3]) * w;
+				parts[i].yRot = base[i * 3 + 1] + (parts[i].yRot - base[i * 3 + 1]) * w;
+				parts[i].zRot = base[i * 3 + 2] + (parts[i].zRot - base[i * 3 + 2]) * w;
+			}
+		}
+		followBody(head, body, rightArm, leftArm);
+		return true;
+	}
+
+	/**
+	 * Dreht oder neigt ein Emote den Rumpf, bleibt die Huefte stehen und Kopf und Arme gehen mit (in Minecraft
+	 * haengen sie nicht am Rumpf - ohne das loesen sie sich vom Koerper).
+	 */
+	private static void followBody(ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm) {
+		float bx = body.xRot, by = body.yRot, bz = body.zRot;
+		if (bx == 0 && by == 0 && bz == 0) {
+			return;
+		}
+		org.joml.Matrix3f r = new org.joml.Matrix3f().rotationZYX(bz, by, bx);
+		float y0 = body.y;
+		org.joml.Vector3f hip = r.transform(new org.joml.Vector3f(0, 12, 0));
+		float px = -hip.x, py = y0 + 12 - hip.y, pz = -hip.z; // neuer Drehpunkt des Rumpfes (Hals)
+		for (ModelPart m : new ModelPart[]{head, rightArm, leftArm}) {
+			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m == head ? 0 : m.x, m.y - y0, 0));
+			m.x = px + off.x;
+			m.y = py + off.y;
+			m.z = pz + off.z;
+			m.xRot += bx;
+			m.yRot += by;
+			m.zRot += bz;
+		}
+		body.x = px;
+		body.y = py;
+		body.z = pz;
+	}
+
+	// ---------- Emote-Rad ----------
+
+	/** Seite 1 des Rads: Favoriten (bis zu 8, in den Einstellungen gespeichert). */
+	public static List<Emote> wheel() {
+		List<Emote> out = new ArrayList<>();
+		for (String id : Settings.CO_WHEEL.getText().split(",")) {
+			Emote e = find(id.trim());
+			if (e != null && !out.contains(e) && out.size() < 8) {
+				out.add(e);
+			}
+		}
+		return out;
+	}
+
+	/** Alle Seiten des Rads: zuerst die Favoriten, dann alle Emotes in Achtergruppen. */
+	public static List<List<Emote>> wheelPages() {
+		List<List<Emote>> pages = new ArrayList<>();
+		List<Emote> fav = wheel();
+		if (!fav.isEmpty()) {
+			pages.add(fav);
+		}
+		for (int i = 0; i < ALL.size(); i += 8) {
+			pages.add(ALL.subList(i, Math.min(ALL.size(), i + 8)));
+		}
+		return pages;
+	}
+
+	public static boolean hasFavourites() {
+		return !wheel().isEmpty();
+	}
+
+	public static boolean onWheel(Emote e) {
+		return wheel().contains(e);
+	}
+
+	/** Emote auf die Favoriten-Seite legen bzw. herunternehmen (max. 8). @return false, wenn die Seite voll ist. */
+	public static boolean toggleWheel(Emote e) {
+		List<Emote> w = new ArrayList<>(wheel());
+		if (!w.remove(e)) {
+			if (w.size() >= 8) {
+				return false;
+			}
+			w.add(e);
+		}
+		List<String> ids = new ArrayList<>();
+		for (Emote x : w) {
+			ids.add(x.id());
+		}
+		Settings.CO_WHEEL.setText(String.join(",", ids));
+		Settings.save();
+		return true;
+	}
+}

@@ -20,7 +20,7 @@ SO EINFACH GEHT EIN UPDATE (nach der Einrichtung)
 
 INHALT DIESES ORDNERS
   client-mod\           JenoXx-Mod fuer Minecraft 1.21.4 (Hauptversion)
-  client-mod-versions\  die Mod fuer 1.21 bis 1.21.11
+  client-mod-versions\  die Mod fuer 1.21 bis 1.21.11 und 26.1.2
   launcher\             Quellcode des Launchers
   friend-server\        Freunde, Chat, Welt-Relay (laeuft in der Cloud)
   website\              Download-Webseite

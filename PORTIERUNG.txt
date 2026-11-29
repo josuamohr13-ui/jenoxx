@@ -65,3 +65,23 @@ BEKANNTE KLEINIGKEITEN
     Farbe, Staerke und Tempo funktionieren.
   - 1.21.11: Bei offenem F3 kann die Mod-HUD teilweise ueber dem
     F3-Text liegen.
+
+26.1.2 (client-mod-versions\26.1.2)
+  - Minecraft ist ab 26.1 nicht mehr verschleiert: keine Mappings,
+    Loom-Plugin "net.fabricmc.fabric-loom" 1.19, Gradle 9.8.
+  - Braucht Java 25. Gradle laedt es selbst (gradle\gradle-daemon-jvm.properties
+    und Foojay-Plugin in settings.gradle) - lokal und auf GitHub.
+  - GUI: GuiGraphics heisst GuiGraphicsExtractor, render* -> extract*
+    (z. B. render -> extractRenderState, renderWidget ->
+    extractWidgetRenderState, drawString -> text, hLine -> horizontalLine).
+  - Fabric API: KeyBindingHelper -> KeyMappingHelper (keymapping.v1),
+    ClientCommandManager -> ClientCommands, TooltipComponentCallback ->
+    ClientTooltipComponentCallback, ScreenEvents.afterRender -> afterExtract,
+    Screens.getButtons -> getWidgets.
+  - Weitere Aenderungen: GuiMessage im Paket multiplayer.chat,
+    ClickType -> ContainerInput, displayClientMessage -> sendSystemMessage /
+    sendOverlayMessage, getDayTime -> Welt-Uhren (Time Changer haengt an
+    ClientClockManager), Zoom/FOV in Camera.calculateFov, EditBox ohne
+    setFilter (EditBoxFilter), LightTexture -> LightmapRenderStateExtractor.
+  - Alle Mixin-Ziele gegen 26.1.2 geprueft und im Spiel mit strengen
+    Mixins (defaultRequire = 1) getestet.
