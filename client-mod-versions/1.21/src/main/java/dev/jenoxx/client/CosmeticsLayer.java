@@ -27,7 +27,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 		}
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
 		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
-		Cosmetics.render(p.getId(), pose, (ps, geo) -> geo.draw(ps.last(), vc), null, m.head, m.body, m.rightArm, m.leftArm,
+		Cosmetics.render(p.getId(), pose, (ps, geo) -> geo.draw(ps.last(), vc), null, m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg,
 				ageInTicks, limbSwingAmount, capeMotion(p, partialTick), light);
 	}
 

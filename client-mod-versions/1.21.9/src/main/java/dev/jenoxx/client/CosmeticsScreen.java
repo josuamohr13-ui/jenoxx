@@ -17,7 +17,22 @@ import java.util.List;
 public final class CosmeticsScreen extends Screen {
 	private static final String[] TABS = {"Cosmetics", "Emotes", "Skins"};
 	static int tab = 0;
-	private static Cosmetics.Slot slot = Cosmetics.Slot.WINGS;
+	/** Gewaehlte Kategorie; null = Sets. */
+	private static Cosmetics.Slot slot = null;
+
+	private static String[] categories() {
+		Cosmetics.Slot[] s = Cosmetics.Slot.values();
+		String[] out = new String[s.length + 1];
+		out[0] = "Sets";
+		for (int i = 0; i < s.length; i++) {
+			out[i + 1] = s[i].title;
+		}
+		return out;
+	}
+
+	private static Cosmetics.Slot slotAt(int i) {
+		return i == 0 ? null : Cosmetics.Slot.values()[i - 1];
+	}
 	private static int scroll = 0;
 
 	private final Screen parent;
@@ -64,8 +79,8 @@ public final class CosmeticsScreen extends Screen {
 		List<int[]> out = new ArrayList<>();
 		int x = contentX();
 		int y = contentY();
-		for (Cosmetics.Slot s : Cosmetics.Slot.values()) {
-			int w = Ui.width(font, s.title) + 14;
+		for (String title : categories()) {
+			int w = Ui.width(font, title) + 14;
 			if (x + w > contentX() + contentW() && x > contentX()) {
 				x = contentX();
 				y += 20;
@@ -92,10 +107,14 @@ public final class CosmeticsScreen extends Screen {
 		return Math.max(1, (contentW() + 6) / (minW + 6));
 	}
 
-	private static final int COS_H = 30, EMO_H = 22;
+	private static final int COS_H = 30, EMO_H = 22, SET_H = 42, SET_MIN_W = 220;
 
 	private int contentHeight() {
 		if (tab == 0) {
+			if (slot == null) {
+				int n = Cosmetics.SETS.size();
+				return (n + columns(SET_MIN_W) - 1) / columns(SET_MIN_W) * (SET_H + 5);
+			}
 			int n = Cosmetics.items(slot).size();
 			return (n + columns(120) - 1) / columns(120) * (COS_H + 5);
 		}
@@ -256,16 +275,38 @@ public final class CosmeticsScreen extends Screen {
 	private void renderCosmetics(GuiGraphics g, int mx, int my) {
 		var f = font;
 		List<int[]> chips = chips();
-		Cosmetics.Slot[] slots = Cosmetics.Slot.values();
-		for (int i = 0; i < slots.length; i++) {
+		String[] cats = categories();
+		for (int i = 0; i < cats.length; i++) {
 			int[] c = chips.get(i);
-			boolean sel = slots[i] == slot;
+			boolean sel = slotAt(i) == slot;
 			boolean hov = Ui.in(mx, my, c[0], c[1], c[2], 16);
 			Ui.box(g, c[0], c[1], c[2], 16, 8, sel ? Ui.BLUE : (hov ? Ui.CARD_HOVER : Ui.CARD), sel ? 0 : Ui.CARD_RING);
-			Ui.center(g, f, slots[i].title, c[0] + c[2] / 2, c[1] + 4, 0xFFFFFFFF);
+			Ui.center(g, f, cats[i], c[0] + c[2] / 2, c[1] + 4, 0xFFFFFFFF);
+		}
+		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
+		if (slot == null) {
+			// Sets: Karte mit Akzentfarbe, ein Klick legt alle Teile an
+			for (int i = 0; i < Cosmetics.SETS.size(); i++) {
+				Cosmetics.Set set = Cosmetics.SETS.get(i);
+				int[] r = card(i, SET_MIN_W, SET_H);
+				int cy = r[1] - scroll;
+				boolean on = Cosmetics.wearing(set);
+				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
+				int accent = set.color();
+				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? (accent & 0xFFFFFF) | 0x55000000 : (hov ? Ui.CARD_HOVER : Ui.CARD),
+						on ? (accent & 0xFFFFFF) | 0xC0000000 : Ui.CARD_RING);
+				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, accent);
+				Ui.text(g, f, Ui.fit(f, set.name(), r[2] - 18), r[0] + 11, cy + 5, Ui.TEXT);
+				Ui.text(g, f, Ui.fit(f, set.desc(), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
+				String state = on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
+				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
+			}
+			g.disableScissor();
+			scrollbar(g);
+			Ui.text(g, f, Ui.fit(f, "One click equips the whole set. Mix pieces in the other tabs.", contentW()), contentX(), footerY(), Ui.MUTE);
+			return;
 		}
 		List<Cosmetics.Item> items = Cosmetics.items(slot);
-		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
 		for (int i = 0; i < items.size(); i++) {
 			Cosmetics.Item it = items.get(i);
 			int[] r = card(i, 120, COS_H);
@@ -408,16 +449,25 @@ public final class CosmeticsScreen extends Screen {
 		}
 		if (tab == 0) {
 			List<int[]> chips = chips();
-			Cosmetics.Slot[] slots = Cosmetics.Slot.values();
-			for (int i = 0; i < slots.length; i++) {
+			for (int i = 0; i < categories().length; i++) {
 				int[] c = chips.get(i);
 				if (Ui.in(mx, my, c[0], c[1], c[2], 16)) {
-					slot = slots[i];
+					slot = slotAt(i);
 					scroll = 0;
 					return true;
 				}
 			}
 			if (!inList(mx, my)) {
+				return false;
+			}
+			if (slot == null) {
+				for (int i = 0; i < Cosmetics.SETS.size(); i++) {
+					int[] r = card(i, SET_MIN_W, SET_H);
+					if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
+						Cosmetics.toggle(Cosmetics.SETS.get(i));
+						return true;
+					}
+				}
 				return false;
 			}
 			List<Cosmetics.Item> items = Cosmetics.items(slot);
