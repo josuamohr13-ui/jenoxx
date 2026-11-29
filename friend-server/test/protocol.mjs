@@ -59,6 +59,12 @@ b.send("HISTORY", "Alice");
 const hist = await b.wait((p) => p[0] === "HIST");
 ok(hist && JSON.parse(hist[1]).messages.length === 1, "Verlauf abrufbar");
 c.send("MSG", "Alice", b64("hi")); ok(!!(await c.wait((p) => p[0] === "ERROR")), "Nicht-Freund darf nicht schreiben");
+a.send("PRIVACY", "1111101"); await sleep(200); // 7. Stelle: Nachrichten von allen
+c.send("MSG", "Alice", b64("hi von Carl"));
+const fromCarl = await a.wait((p) => p[0] === "CHAT" && JSON.parse(p[1]).from === "Carl");
+ok(fromCarl && JSON.parse(fromCarl[1]).text === "hi von Carl", "Nicht-Freund darf schreiben, wenn Alice Nachrichten von allen erlaubt");
+c.send("MSG", "Bob", b64("hi")); ok(!!(await c.wait((p) => p[0] === "ERROR")), "Bob (alte 6-stellige Einstellung) bleibt nur fuer Freunde");
+a.send("PRIVACY", "111110"); await sleep(200);
 
 a.send("PRIVACY", "011111"); await sleep(250);
 ok(!b.friend("Alice").online, "Unsichtbar: Alice erscheint offline");

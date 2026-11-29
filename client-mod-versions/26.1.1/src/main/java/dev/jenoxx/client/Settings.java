@@ -757,6 +757,8 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_MESSAGES = CLIENT.toggle("allow_messages", "Friends can write to me", true)
 			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_MSG_ALL = CLIENT.toggle("allow_messages_all", "Anyone can write to me (not only friends)", false)
+			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_REQUESTS = CLIENT.toggle("allow_requests", "Anyone can send me friend requests", true)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_GROUPS = CLIENT.toggle("allow_groups", "Friends can invite me to groups", true)
@@ -819,7 +821,7 @@ public final class Settings {
 	public static final ClientModule BORDERLESS = new ClientModule(
 			"borderless", "Borderless Fullscreen", "Fullscreen without a border: tabbing out keeps the game visible.",
 			false, ClientModule.none());
-	public static final Setting BL_F11 = BORDERLESS.toggle("f11", "F11 switches borderless on / off", true);
+	public static final Setting BL_F11 = BORDERLESS.toggle("f11", "F11 switches between window and borderless", true);
 
 	// ===================== Pings =====================
 	public static final ClientModule PINGS = new ClientModule(
@@ -877,6 +879,11 @@ public final class Settings {
 	public static final Setting SS_H_COLORS = SHIELD_STATUS.header("Colours");
 	public static final Setting SS_READY = SHIELD_STATUS.color("ready", "Ready", 0x55FF55);
 	public static final Setting SS_DISABLED = SHIELD_STATUS.color("disabled", "Disabled by an axe", 0xFF5555);
+
+	// ===================== Confirm Disconnect =====================
+	public static final ClientModule CONFIRM_DC = new ClientModule(
+			"confirm_disconnect", "Confirm Disconnect", "Leaving a world needs a second click on the button.", true, ClientModule.none());
+	public static final Setting CD_RED = CONFIRM_DC.toggle("red", "Show \"Now\" in red", true);
 
 	// ===================== Streamer Utils =====================
 	public static final ClientModule STREAMER = new ClientModule(

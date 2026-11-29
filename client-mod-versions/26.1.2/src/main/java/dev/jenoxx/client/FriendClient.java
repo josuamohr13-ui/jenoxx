@@ -281,7 +281,7 @@ public final class FriendClient {
 			return;
 		}
 		String privacy = bit(Settings.FR_SHOW_SERVER) + bit(Settings.FR_INVITES) + bit(Settings.FR_MESSAGES)
-				+ bit(Settings.FR_REQUESTS) + bit(Settings.FR_GROUPS) + bit(Settings.FR_INVISIBLE);
+				+ bit(Settings.FR_REQUESTS) + bit(Settings.FR_GROUPS) + bit(Settings.FR_INVISIBLE) + bit(Settings.FR_MSG_ALL);
 		if (!privacy.equals(lastPrivacy)) {
 			lastPrivacy = privacy;
 			send("PRIVACY", privacy);
@@ -724,7 +724,7 @@ public final class FriendClient {
 		return "Group";
 	}
 
-	private static void notify(Component text, boolean sound) {
+	static void notify(Component text, boolean sound) {
 		Minecraft mc = Minecraft.getInstance();
 		mc.execute(() -> {
 			if (mc.player != null && Settings.FR_CHAT.bool()) {

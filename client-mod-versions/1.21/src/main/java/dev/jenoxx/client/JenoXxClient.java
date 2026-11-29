@@ -65,6 +65,7 @@ public class JenoXxClient implements ClientModInitializer {
 						helper.register(new CosmeticsLayer(pr));
 					}
 				});
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ConfirmDisconnect.onScreen(screen));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
@@ -115,6 +116,16 @@ public class JenoXxClient implements ClientModInitializer {
 									Waypoints.handleCommand("jxwadd " + StringArgumentType.getString(ctx, "code"));
 									return 1;
 								}))));
+
+		// /jxmsg <Name> <Text>: Nachricht ueber den JenoXx-Freunde-Server (Chat-Menue "JenoXx message")
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+				dispatcher.register(ClientCommandManager.literal("jxmsg")
+						.then(ClientCommandManager.argument("name", StringArgumentType.word())
+								.then(ClientCommandManager.argument("text", StringArgumentType.greedyString())
+										.executes(ctx -> {
+											FriendClient.message(StringArgumentType.getString(ctx, "name"), StringArgumentType.getString(ctx, "text"));
+											return 1;
+										})))));
 
 		LOGGER.info("JenoXx Client geladen.");
 	}

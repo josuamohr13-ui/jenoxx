@@ -80,6 +80,17 @@ public final class ChatMenu {
 				mc.setScreen(new ChatScreen(cmd + " " + sender + " "));
 			}));
 		}
+		// JenoXx-Freunde: Anfrage schicken oder ueber den Freunde-Server schreiben
+		if (sender != null && Settings.FR_ON.bool() && FriendClient.connected() && mc.player != null
+				&& !sender.equalsIgnoreCase(mc.player.getName().getString())) {
+			if (!FriendClient.isFriend(sender)) {
+				entries.add(new Entry("Add friend", () -> {
+					FriendClient.addFriend(sender);
+					FriendClient.notify(Component.literal("Friend request sent to " + sender + "."), true);
+				}));
+			}
+			entries.add(new Entry("JenoXx message", () -> mc.setScreen(new ChatScreen("/jxmsg " + sender + " "))));
+		}
 		if (Settings.CHAT_UTILS_COPY.bool()) {
 			entries.add(new Entry("Copy message", () -> copy(mc, fInfo.text, "Message copied.")));
 		}

@@ -31,6 +31,10 @@ public final class ChatClicks {
 					return true;
 				}
 			}
+			// Linksklick ohne Link: wie Rechtsklick das kleine Menue (Spieler hinzufuegen, schreiben ...)
+			if (style == null || style.getClickEvent() == null) {
+				return ChatMenu.tryOpen(mx, my);
+			}
 		}
 		return false;
 	}

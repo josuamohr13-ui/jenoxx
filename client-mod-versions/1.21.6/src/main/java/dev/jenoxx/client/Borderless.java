@@ -13,6 +13,8 @@ import org.lwjgl.glfw.GLFWVidMode;
 public final class Borderless {
 	private static boolean active;
 	private static boolean applying;
+	/** F11: fuer diese Sitzung als normales (kleineres) Fenster - Borderless selbst bleibt eingeschaltet. */
+	private static boolean windowed;
 	private static int oldX, oldY, oldW, oldH;
 
 	private Borderless() {}
@@ -24,7 +26,7 @@ public final class Borderless {
 	private static int checkTimer;
 
 	public static void tick(Minecraft mc) {
-		boolean want = Settings.BORDERLESS.enabled;
+		boolean want = Settings.BORDERLESS.enabled && !windowed;
 		if (want != active) {
 			apply(mc, want);
 			return;
@@ -103,6 +105,20 @@ public final class Borderless {
 			}
 		} else {
 			GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_TRUE);
+			// war das Fenster vorher schon bildschirmgross (z. B. Start im Borderless), sichtbar kleiner machen
+			int[] cx = new int[1], cy = new int[1], cw = new int[1], ch = new int[1];
+			GLFW.glfwGetWindowPos(h, cx, cy);
+			GLFW.glfwGetWindowSize(h, cw, ch);
+			long monitor = monitorOf(h, cx[0] + cw[0] / 2, cy[0] + ch[0] / 2);
+			GLFWVidMode mode = GLFW.glfwGetVideoMode(monitor);
+			int[] mx = new int[1], my = new int[1];
+			GLFW.glfwGetMonitorPos(monitor, mx, my);
+			if (mode != null && (oldW <= 0 || oldH <= 0 || oldW >= mode.width() - 40 || oldH >= mode.height() - 40)) {
+				oldW = mode.width() * 7 / 10;
+				oldH = mode.height() * 7 / 10;
+				oldX = mx[0] + (mode.width() - oldW) / 2;
+				oldY = my[0] + (mode.height() - oldH) / 2;
+			}
 			if (oldW > 0 && oldH > 0) {
 				GLFW.glfwSetWindowPos(h, oldX, oldY);
 				GLFW.glfwSetWindowSize(h, oldW, oldH);
@@ -143,7 +159,7 @@ public final class Borderless {
 
 	/** Mixin (Window.toggleFullScreen): F11 schaltet Borderless statt echtem Vollbild. */
 	public static boolean handleF11() {
-		if (applying || !Settings.BL_F11.bool() || !(Settings.BORDERLESS.enabled || active)) {
+		if (applying || !Settings.BL_F11.bool() || !Settings.BORDERLESS.enabled) {
 			return false;
 		}
 		// Nur echte Tastendruecke: beim Spielstart ruft Minecraft toggleFullScreen() selbst auf (wenn in options.txt
@@ -151,8 +167,8 @@ public final class Borderless {
 		if (!fullscreenKeyDown()) {
 			return false;
 		}
-		Settings.BORDERLESS.enabled = !Settings.BORDERLESS.enabled;
-		Settings.save();
+		// nur fuer diese Sitzung: ins Fenster und mit F11 wieder zurueck (Borderless bleibt an)
+		windowed = !windowed;
 		tick(Minecraft.getInstance());
 		return true;
 	}

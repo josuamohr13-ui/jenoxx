@@ -24,7 +24,7 @@ const MAX_GROUP_SIZE = 30;
 const MAX_OWNED_GROUPS = 10;
 const MAX_RELAY_STREAMS = 16;
 // Privatsphaere-Bits (Reihenfolge wie in der Mod): Server zeigen, Welt-Einladungen, Nachrichten, Anfragen, Gruppen, unsichtbar
-const P_SHOW = 0, P_INVITES = 1, P_MESSAGES = 2, P_REQUESTS = 3, P_GROUPS = 4, P_INVISIBLE = 5;
+const P_SHOW = 0, P_INVITES = 1, P_MESSAGES = 2, P_REQUESTS = 3, P_GROUPS = 4, P_INVISIBLE = 5, P_MSG_ALL = 6;
 const DEFAULT_PRIVACY = "111110";
 
 /**
@@ -405,7 +405,7 @@ export class FriendHub {
 				return this.send(ws, "PONG");
 			case "PRIVACY": {
 				const bits = (p[1] || "").replace(/[^01]/g, "");
-				if (bits.length !== 6) return;
+				if (bits.length !== 6 && bits.length !== 7) return; // 7. Stelle (Nachrichten von allen) ab Mod-Version beta.18
 				if (bits !== this.privacy(me)) {
 					this.sql.exec("UPDATE users SET privacy = ? WHERE id = ?", bits, me);
 					this.syncAround(me);
@@ -441,8 +441,14 @@ export class FriendHub {
 			}
 			case "MSG": {
 				const other = lc(p[1]);
-				if (!this.areFriends(me, other)) return this.error(ws, "You can only write to friends.");
-				if (!this.allows(other, P_MESSAGES)) return this.error(ws, this.display(other) + " does not accept messages.");
+				if (other === me) return;
+				if (this.areFriends(me, other)) {
+					if (!this.allows(other, P_MESSAGES)) return this.error(ws, this.display(other) + " does not accept messages.");
+				} else {
+					// Nicht-Freunde nur, wenn der Empfaenger Nachrichten von allen erlaubt (und JenoXx schon mal benutzt hat)
+					if (!this.one("SELECT 1 AS x FROM users WHERE id = ?", other)) return this.error(ws, p[1] + " does not use JenoXx Client.");
+					if (!this.allows(other, P_MSG_ALL)) return this.error(ws, this.display(other) + " only accepts messages from friends.");
+				}
 				const msg = clean(unb64(p[2] || ""), MAX_TEXT);
 				if (!msg) return;
 				const json = this.store(friendConv(me, other), this.display(me), msg);

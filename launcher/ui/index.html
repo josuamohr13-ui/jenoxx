@@ -158,6 +158,9 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .hero .hi { font-size: 13px; color: var(--accent-text); font-weight: 500; letter-spacing: .3px; }
 .hero h2 { margin: 6px 0 4px; font-size: 32px; font-weight: 700; letter-spacing: -.2px; line-height: 1.15; }
 .hero .sub { color: var(--dim); max-width: 520px; }
+.homemodel { position: absolute; right: 18px; top: 6px; width: 250px; height: calc(100% - 12px); z-index: 2; cursor: grab; touch-action: none; }
+.homemodel:active { cursor: grabbing; }
+@media (max-width: 900px) { .homemodel { display: none; } }
 .hero .launch { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
 .picker { display: flex; align-items: center; gap: 11px; height: 54px; min-width: 260px; padding: 0 14px 0 8px; border-radius: 14px; background: rgba(0,0,0,.3); border: 1px solid var(--line2); cursor: pointer; transition: background .15s, border-color .15s; }
 .picker:hover { background: rgba(0,0,0,.42); border-color: rgba(255,255,255,.2); }
@@ -420,6 +423,7 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
           <button class="btn ibtn hide" id="stopBtn" title="Minecraft beenden" style="width:54px;height:54px;border-radius:14px"><span class="ic" data-i="stop" style="width:18px;height:18px"></span></button>
         </div>
         <div class="meta" id="heroMeta"></div>
+        <canvas id="homeModel" class="homemodel hide" title="Ziehen zum Drehen - Doppelklick: Drehen an/aus"></canvas>
       </div>
       <div id="homeCrash"></div>
       <div class="sect-title"><span class="ic" data-i="news"></span>Neuigkeiten<span class="sp"></span></div>
@@ -947,6 +951,7 @@ function typeChips(p) {
   return out;
 }
 function renderHome() {
+  hmRefresh(false);
   const p = cur();
   const pk = $("picker"); pk.textContent = "";
   if (p) pk.append(profileIcon(p, "sm"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps" }, p.mc + " · " + (p.pack ? "Modpack" : p.kind === "vanilla" ? "Vanilla" : "Fabric") + (p.ownMod ? " · JenoXx" : ""))), h("span", { class: "chev" }, icon("chevD", 16)));
@@ -1788,6 +1793,168 @@ $("cidBtn").onclick = () => { $("cidInput").value = ""; showModal("mCid"); };
 $("cfSetup").onclick = () => { $("cfMsg").textContent = ""; showModal("mCF"); };
 $("btnQuit").onclick = () => api("quit", {}).catch(() => {}).finally(() => window.close());
 
+/* ---------- Startseite: 3D-Skin mit den getragenen Cosmetics (WebGL) ---------- */
+// Die JenoXx-Mod legt beim Aendern der Cosmetics deren 3D-Form ab (api/cosmetics/preview). Koordinaten hier in
+// Pixeln: X = rechte Seite des Spielers, Y nach oben (Hals = 0), Z = hinten; vorne liegt bei -Z.
+const HM = { gl: null, prog: null, tex: null, skin: null, frames: [], frameMs: 125, rotY: 25, rotX: 8, drag: null, spin: true, key: "", t0: performance.now(), loop: false, busy: false };
+function hmInit() {
+  const cv = $("homeModel"); if (!cv) return false; if (HM.gl) return true;
+  const gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });
+  if (!gl) { cv.classList.add("hide"); return false; }
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec3 p;attribute vec2 uv;attribute vec4 c;uniform mat4 m;varying vec2 vUv;varying vec4 vC;void main(){gl_Position=m*vec4(p,1.0);vUv=uv;vC=c;}"));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t;uniform float useT;varying vec2 vUv;varying vec4 vC;void main(){vec4 col=useT>0.5?texture2D(t,vUv)*vec4(vC.rgb,1.0):vC;if(col.a<0.05)discard;gl_FragColor=col;}"));
+  gl.linkProgram(p); HM.prog = p; HM.gl = gl; HM.u32 = gl.getExtension("OES_element_index_uint");
+  cv.addEventListener("pointerdown", e => { HM.drag = { x: e.clientX, y: e.clientY, ry: HM.rotY, rx: HM.rotX }; HM.spin = false; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e => { if (!HM.drag) return; HM.rotY = HM.drag.ry + (e.clientX - HM.drag.x) * .6; HM.rotX = Math.max(-35, Math.min(35, HM.drag.rx + (e.clientY - HM.drag.y) * .4)); });
+  cv.addEventListener("pointerup", () => { HM.drag = null; });
+  cv.addEventListener("dblclick", () => { HM.spin = !HM.spin; });
+  return true;
+}
+// Licht von oben vorne; beide Seiten einer Flaeche gleich hell
+function hmShade(a, b, d) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+  return .55 + .45 * Math.abs((nx * -.3 + ny * .82 + nz * -.48) / l);
+}
+// Mesh aus Vierecken: [ecken[4][3], uv[4][2] oder null, farbe[4] 0..1]
+function hmMesh(quads) {
+  const gl = HM.gl, big = quads.length * 4 > 65535 && !!HM.u32, count = big ? quads.length : Math.min(quads.length, 16383);
+  const v = new Float32Array(count * 4 * 9), idx = big ? new Uint32Array(count * 6) : new Uint16Array(count * 6);
+  for (let i = 0; i < count; i++) {
+    const q = quads[i][0], uv = quads[i][1], col = quads[i][2], s = hmShade(q[0], q[1], q[3]);
+    for (let k = 0; k < 4; k++) {
+      const o = (i * 4 + k) * 9;
+      v[o] = q[k][0]; v[o + 1] = q[k][1]; v[o + 2] = q[k][2];
+      v[o + 3] = uv ? uv[k][0] : 0; v[o + 4] = uv ? uv[k][1] : 0;
+      v[o + 5] = col[0] * s; v[o + 6] = col[1] * s; v[o + 7] = col[2] * s; v[o + 8] = col[3];
+    }
+    const b = i * 4; idx.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
+  }
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  return { vb, ib, n: count * 6, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+}
+// Quader mit Minecraft-Skin-Abwicklung (u,v = Texturecke; w/h/d = Breite/Hoehe/Tiefe in Pixeln)
+function hmBox(out, X0, Y0, Z0, X1, Y1, Z1, u, v, w, h, d, tw, th, inf) {
+  const x0 = X0 - inf, x1 = X1 + inf, y0 = Y0 - inf, y1 = Y1 + inf, z0 = Z0 - inf, z1 = Z1 + inf, W = [1, 1, 1, 1];
+  const face = (c, ru, rv, rw, rh) => out.push([c, [[ru / tw, rv / th], [(ru + rw) / tw, rv / th], [(ru + rw) / tw, (rv + rh) / th], [ru / tw, (rv + rh) / th]], W]);
+  face([[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]], u + d, v + d, w, h);             // vorne
+  face([[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], u + 2 * d + w, v + d, w, h);     // hinten
+  face([[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], u, v + d, d, h);                 // rechte Seite
+  face([[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], u + d + w, v + d, d, h);         // linke Seite
+  face([[x1, y1, z1], [x0, y1, z1], [x0, y1, z0], [x1, y1, z0]], u + d, v, w, d);                 // oben
+  face([[x1, y0, z0], [x0, y0, z0], [x0, y0, z1], [x1, y0, z1]], u + d + w, v, w, d);             // unten
+}
+function hmSkinQuads(slim, legacy) {
+  const q = [], aw = slim ? 3 : 4, th = legacy ? 32 : 64, B = (...a) => hmBox(q, ...a);
+  B(-4, 0, -4, 4, 8, 4, 0, 0, 8, 8, 8, 64, th, 0);
+  B(-4, -12, -2, 4, 0, 2, 16, 16, 8, 12, 4, 64, th, 0);
+  B(4, -12, -2, 4 + aw, 0, 2, 40, 16, aw, 12, 4, 64, th, 0);
+  B(-4 - aw, -12, -2, -4, 0, 2, legacy ? 40 : 32, legacy ? 16 : 48, aw, 12, 4, 64, th, 0);
+  B(-.1, -24, -2, 3.9, -12, 2, 0, 16, 4, 12, 4, 64, th, 0);
+  B(-3.9, -24, -2, .1, -12, 2, legacy ? 0 : 16, legacy ? 16 : 48, 4, 12, 4, 64, th, 0);
+  B(-4, 0, -4, 4, 8, 4, 32, 0, 8, 8, 8, 64, th, .5); // Hut-Ebene
+  if (!legacy) {
+    B(-4, -12, -2, 4, 0, 2, 16, 32, 8, 12, 4, 64, th, .25);
+    B(4, -12, -2, 4 + aw, 0, 2, 40, 32, aw, 12, 4, 64, th, .25);
+    B(-4 - aw, -12, -2, -4, 0, 2, 48, 48, aw, 12, 4, 64, th, .25);
+    B(-.1, -24, -2, 3.9, -12, 2, 0, 32, 4, 12, 4, 64, th, .25);
+    B(-3.9, -24, -2, .1, -12, 2, 0, 48, 4, 12, 4, 64, th, .25);
+  }
+  return q;
+}
+// Datei der Mod lesen ("JXC1", siehe PreviewExport.java). Modell-Raum (y nach unten, Spieler-rechts = -x) -> hier
+function hmParse(buf) {
+  if (buf.byteLength < 10) return null;
+  const dv = new DataView(buf);
+  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== "JXC1") return null;
+  const frames = dv.getUint16(6, true), ms = dv.getUint16(8, true) || 125, out = []; let o = 10;
+  for (let f = 0; f < frames && o + 4 <= buf.byteLength; f++) {
+    const n = dv.getInt32(o, true); o += 4; const quads = [];
+    for (let i = 0; i < n && o + 28 <= buf.byteLength; i++) {
+      const c = [];
+      for (let k = 0; k < 4; k++) { c.push([-dv.getInt16(o, true) / 64, -dv.getInt16(o + 2, true) / 64, dv.getInt16(o + 4, true) / 64]); o += 6; }
+      quads.push([c, null, [dv.getUint8(o) / 255, dv.getUint8(o + 1) / 255, dv.getUint8(o + 2) / 255, dv.getUint8(o + 3) / 255]]); o += 4;
+    }
+    out.push(quads);
+  }
+  return { frames: out, ms };
+}
+// Skin und Cosmetics laden; force = auch ohne Konto-/Skin-Wechsel (z. B. nach dem Spielen)
+async function hmRefresh(force) {
+  const cv = $("homeModel"); if (!cv) return;
+  const acc = (A && A.accounts || []).find(a => a.active);
+  if (!A || !A.loggedIn || !acc) { cv.classList.add("hide"); return; }
+  if (!hmInit()) return;
+  cv.classList.remove("hide"); hmStart();
+  if (HM.busy || (!force && HM.key === acc.uuid && HM.skin)) return;
+  HM.busy = true;
+  try {
+    const gl = HM.gl;
+    if (HM.key !== acc.uuid || !HM.skin) {
+      const p = await api("skin/profile"); const s = p.skins.find(x => x.state === "ACTIVE") || p.skins[0];
+      if (s) {
+        const img = await loadImg("api/skin/texture?u=" + enc(s.url)), legacy = img.naturalHeight === 32;
+        const t = HM.tex || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        HM.tex = t; HM.skin = hmMesh(hmSkinQuads(s.variant === "SLIM", legacy));
+      }
+    }
+    HM.key = acc.uuid;
+    try {
+      const r = await fetch("api/cosmetics/preview?uuid=" + enc(acc.uuid));
+      const d = r.ok ? hmParse(await r.arrayBuffer()) : null;
+      HM.frames = d ? d.frames.map(hmMesh) : []; HM.frameMs = d ? d.ms : 125;
+    } catch (e) { HM.frames = []; }
+  } catch (e) { /* ohne Netz bleibt die Ansicht leer */ }
+  HM.busy = false;
+}
+// Matrix (spaltenweise): Perspektive * Kamera (schaut von vorne) * Drehung * Mitte (Y = -4) in den Ursprung
+function hmMat(rx, ry, aspect) {
+  const f = 1 / Math.tan(16 * Math.PI / 180), n = 1, fa = 500, D = 64;
+  const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+  const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
+  const RY = [cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1];
+  const RX = [1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1];
+  const T = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 4, 0, 1];
+  // Kamera auf der -Z-Seite: Blick nach +Z, also x und z spiegeln (Drehung um Y um 180 Grad) und zuruecksetzen
+  const V = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, -D, 1];
+  const P = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  return new Float32Array(mul(P, mul(V, mul(RX, mul(RY, T)))));
+}
+function hmDraw(mesh, useT) {
+  const gl = HM.gl, p = HM.prog;
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
+  const at = (name, size, off) => { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 36, off); };
+  at("p", 3, 0); at("uv", 2, 12); at("c", 4, 20);
+  gl.uniform1f(gl.getUniformLocation(p, "useT"), useT ? 1 : 0);
+  gl.drawElements(gl.TRIANGLES, mesh.n, mesh.type, 0);
+}
+function hmFrame(now) {
+  if (page !== "home" || document.hidden) { HM.loop = false; return; }
+  requestAnimationFrame(hmFrame);
+  const gl = HM.gl, cv = $("homeModel"); if (!gl || !cv || cv.classList.contains("hide")) return;
+  const dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  if (HM.spin && !HM.drag && CFG && CFG.animations) HM.rotY += .25;
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(HM.prog);
+  gl.uniformMatrix4fv(gl.getUniformLocation(HM.prog, "m"), false, hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h));
+  gl.disable(gl.BLEND);
+  if (HM.skin && HM.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, HM.tex); gl.uniform1i(gl.getUniformLocation(HM.prog, "t"), 0); hmDraw(HM.skin, true); }
+  if (HM.frames.length) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const i = CFG && CFG.animations ? Math.floor((now - HM.t0) / HM.frameMs) % HM.frames.length : 0;
+    hmDraw(HM.frames[i], false);
+  }
+}
+function hmStart() { if (!HM.loop) { HM.loop = true; requestAnimationFrame(hmFrame); } }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && page === "home") hmStart(); });
+
 /* ---------- Updates ---------- */
 async function loadUpdate(force) {
   try { U = await api("update" + (force ? "?force=1" : "")); } catch (e) { return; }
@@ -1842,6 +2009,7 @@ function connect() {
         if (!ready) break;
         refresh();
         if (e.state === "started" && CFG && CFG.consoleOnLaunch) go("console");
+        if (e.state === "stopped") hmRefresh(true); // Cosmetics koennen sich im Spiel geaendert haben
         if (e.state === "stopped") { if (!e.ok) toast("Minecraft ist abgestürzt - Hilfe findest du im Profil.", "err"); else if (!CFG || CFG.notifyGameEnd !== false) toast("Minecraft wurde beendet."); }
         break;
       case "done": {

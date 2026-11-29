@@ -420,3 +420,26 @@ func (s *server) wardrobeEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
+
+// cosmeticsPreview liefert die 3D-Form der getragenen Cosmetics, die die JenoXx-Mod beim Aendern ablegt
+// (%LOCALAPPDATA%\JenoXxClient\cosmetics\<uuid>.bin). Fehlt sie, zeigt die Startseite nur den Skin.
+func (s *server) cosmeticsPreview(w http.ResponseWriter, r *http.Request) {
+	id := strings.ToLower(strings.ReplaceAll(r.URL.Query().Get("uuid"), "-", ""))
+	if !reUUIDHex.MatchString(id) {
+		fail(w, 400, errors.New("ungueltige UUID"))
+		return
+	}
+	wd, err := workDir()
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(wd, "cosmetics", id+".bin"))
+	if err != nil || len(data) < 10 || len(data) > 32<<20 || string(data[:4]) != "JXC1" {
+		fail(w, 404, errors.New("keine Cosmetics-Vorschau"))
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(data)
+}
