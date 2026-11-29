@@ -651,15 +651,17 @@ public final class Cosmetics {
 			default -> 1.5f;
 		};
 		Mesh mesh = wingMesh(sp, t, bend, light);
-		float z = hasCape ? 3.4f : 2.3f; // hinter einem Umhang
+		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang seitlich an dessen Kanten,
+		// damit der Umhang dazwischen haengt und die Fluegel trotzdem am Koerper sitzen
+		float z = 2.3f;
 		for (int s = -1; s <= 1; s += 2) {
 			pose.pushPose();
 			// mit Umhang weiter auseinander, damit man den Umhang zwischen den Fluegeln sieht
-			pose.translate(s * (hasCape ? 3.2f : 1.2f) * PX, 2.0f * PX, z * PX);
+			pose.translate(s * (hasCape ? 4.6f : 1.2f) * PX, 2.0f * PX, z * PX);
 			// negative Drehung um Y fuer die rechte Seite (s=+1 zeigt nach +x) dreht die Spitze nach HINTEN
 			pose.mulPose(Axis.YP.rotationDegrees(-s * (open + (hasCape ? 6 : 0))));
 			pose.mulPose(Axis.ZP.rotationDegrees(-s * lift));
-			pose.mulPose(Axis.XP.rotationDegrees(8)); // leicht nach hinten gekippt
+			pose.mulPose(Axis.XP.rotationDegrees(3)); // ganz leicht nach hinten gekippt
 			pose.scale(s * scale, scale, scale);
 			pose.translate(0, drop * PX, 0);
 			mesh.submit(sink, pose);
