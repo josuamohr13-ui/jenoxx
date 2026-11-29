@@ -251,6 +251,9 @@ func TestExtractNatives(t *testing.T) {
 }
 
 func TestClientIDValidationAndAccountStorage(t *testing.T) {
+	orig := clientIDRejected
+	clientIDRejected = func(string) bool { return false } // kein echter Microsoft-Aufruf im Test
+	defer func() { clientIDRejected = orig }()
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	a := &authState{}
 	if err := a.setClientID("nicht-gueltig"); err == nil {

@@ -166,6 +166,9 @@ func (a *authState) setClientID(id string) error {
 	if !reClientID.MatchString(id) {
 		return errors.New("Die Client-ID muss eine GUID sein (z. B. 12345678-abcd-1234-abcd-1234567890ab)")
 	}
+	if clientIDRejected(id) {
+		return errors.New("Microsoft kennt diese Client-ID nicht oder sie ist nicht fuer private Microsoft-Konten freigegeben (unauthorized_client). Ohne eigene Azure-App funktioniert die normale Anmeldung.")
+	}
 	dir, err := authDir()
 	if err != nil {
 		return err
@@ -192,6 +195,45 @@ func (a *authState) setClientID(id string) error {
 	}
 	a.clientID = id
 	return nil
+}
+
+// clientIDRejected fragt Microsoft, ob es die Azure-App gibt und sie private Konten zulaesst.
+// Nur eine eindeutige Ablehnung zaehlt - ohne Internet o. Ae. gilt die ID weiter als gueltig.
+var clientIDRejected = func(id string) bool {
+	var r struct {
+		Error string `json:"error"`
+	}
+	code, err := postForm(msDeviceURL, url.Values{"client_id": {id}, "scope": {msScope}}, &r)
+	if err != nil || code == 200 {
+		return false
+	}
+	return r.Error == "unauthorized_client" || r.Error == "invalid_client"
+}
+
+// dropClientID entfernt eine vom Nutzer eingetragene (ungueltige) Azure-App: danach gilt wieder die normale
+// Anmeldung. Mit der alten App angemeldete Konten sind damit ungueltig und werden entfernt.
+func (a *authState) dropClientID() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.fixedID || a.clientID == "" {
+		return
+	}
+	if dir, err := authDir(); err == nil {
+		_ = os.Remove(filepath.Join(dir, "config.json"))
+	}
+	a.clientID = ""
+	if a.mode != "live" {
+		a.refresh, a.name, a.uuid, a.mcToken = "", "", "", ""
+		_ = a.saveAccountLocked()
+	}
+	keep := a.others[:0]
+	for _, o := range a.others {
+		if o.Mode == "live" {
+			keep = append(keep, o)
+		}
+	}
+	a.others = keep
+	_ = a.saveOthersLocked()
 }
 
 type accountBrief struct {

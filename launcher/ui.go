@@ -695,6 +695,17 @@ func (s *server) accountLogin(w http.ResponseWriter, r *http.Request) {
 		Device bool `json:"device"`
 	}
 	_ = decode(r, &b)
+	notice := ""
+	if inf := auth.info(); inf.OwnApp && !inf.Fixed {
+		auth.mu.Lock()
+		cid := auth.clientID
+		auth.mu.Unlock()
+		if clientIDRejected(cid) { // z. B. "unauthorized_client": eingetragene Azure-App gibt es nicht (mehr)
+			auth.dropClientID()
+			notice = "Die eingetragene Azure-App wird von Microsoft abgelehnt - sie wurde entfernt, es geht mit der normalen Anmeldung weiter."
+			ui.log(notice)
+		}
+	}
 	if b.Device || !auth.info().OwnApp { // Code-Anmeldung (ohne eigene Azure-App immer)
 		dc, err := auth.startDeviceLogin()
 		if err != nil {
@@ -706,7 +717,7 @@ func (s *server) accountLogin(w http.ResponseWriter, r *http.Request) {
 			link = liveLinkURL + url.QueryEscape(dc.UserCode) // Code ist schon eingetragen
 		}
 		openBrowser(link)
-		writeJSON(w, 200, map[string]any{"mode": "code", "userCode": dc.UserCode, "uri": dc.VerificationURI, "link": link, "expiresIn": dc.ExpiresIn})
+		writeJSON(w, 200, map[string]any{"mode": "code", "userCode": dc.UserCode, "uri": dc.VerificationURI, "link": link, "expiresIn": dc.ExpiresIn, "notice": notice})
 		return
 	}
 	err := auth.startBrowserLogin(func(u string) {

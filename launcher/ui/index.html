@@ -926,6 +926,7 @@ async function startLogin(after, device) {
     $("loginCodeBox").classList.toggle("hide", r.mode !== "code");
     if (r.mode === "code") { $("loginCode").textContent = r.userCode; $("loginStatus2").textContent = "Warte auf Anmeldung..."; loginUri = r.link || r.uri || "https://www.microsoft.com/link"; copyText(r.userCode).catch(() => {}); }
     showModal("mLogin");
+    if (r.notice) { toast(r.notice); refreshAccount(); }
   } catch (e) { if (/laeuft bereits/.test(e.message)) showModal("mLogin"); else toast(e.message, "err"); }
 }
 $("cidOk").onclick = async () => { try { A = await api("account/clientid", { clientId: $("cidInput").value }); hideModal("mCid"); renderAccount(); startLogin(); } catch (e) { toast(e.message, "err"); } };
