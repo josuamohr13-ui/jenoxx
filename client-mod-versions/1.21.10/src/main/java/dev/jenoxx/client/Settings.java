@@ -45,7 +45,7 @@ public final class Settings {
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
 	public static final Setting DIR_C_ACCENT = DIRECTION.color("compass_accent", "Marker & North colour", 0xFF5555)
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
-	public static final Setting DIR_C_WAYPOINTS = DIRECTION.toggle("compass_waypoints", "Show waypoints on the compass", true)
+	public static final Setting DIR_C_WAYPOINTS = DIRECTION.toggle("compass_waypoints", "Show waypoints in the Direction HUD", true)
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 0);
 	public static final Setting DIR_DEGREES = DIRECTION.toggle("degrees", "Show degrees", false)
 			.visibleIf(() -> Settings.DIR_STYLE.get() == 1);
@@ -732,10 +732,17 @@ public final class Settings {
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
+	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
+	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true);
 	public static final Setting CL_H_COSMETICS = CLIENT.header("Cosmetics & Emotes");
 	public static final Setting CL_EMOTE_KEY = CLIENT.keyBind("emote_key", "Key for the emote wheel (hold)", EmoteWheelScreen::open)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_B));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
+	public static final Setting CO_MINE = CLIENT.toggle("cosmetics_mine", "Show my own cosmetics", true);
+	public static final Setting CO_PARTICLES = CLIENT.toggle("cosmetics_particles", "Cosmetic particles (petals, sparks, smoke)", true);
+	public static final Setting CO_ARM_FP = CLIENT.toggle("armband_first_person", "Show my armband in first person", true);
+	public static final Setting CO_ELYTRA = CLIENT.toggle("hide_with_elytra", "Hide wings and cape while wearing an Elytra", true);
+	public static final Setting CO_EMOTES_OTHERS = CLIENT.toggle("emotes_others", "Show emotes of other players", true);
 	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_WHEEL = CLIENT.data("emote_wheel", "wave,clap,dab,floss,cheer,facepalm,heart,dance");
@@ -862,17 +869,13 @@ public final class Settings {
 
 	// ===================== Shield Status =====================
 	public static final ClientModule SHIELD_STATUS = new ClientModule(
-			"shield_status", "Shield Status", "Your shield state and cooldown, plus a hint when your target blocks.",
+			"shield_status", "Shield Status", "Shields turn green when ready and red while an axe has disabled them.",
 			false, ClientModule.none());
-	public static final Setting SS_ONLY_HOLDING = SHIELD_STATUS.toggle("only_holding", "Only when holding a shield", true);
-	public static final Setting SS_TEXT = SHIELD_STATUS.toggle("text", "Show state and cooldown", true);
-	public static final Setting SS_ENEMY = SHIELD_STATUS.toggle("enemy", "Hint at the crosshair when your target blocks", true);
+	public static final Setting SS_SELF = SHIELD_STATUS.toggle("self", "Colour my shield", true);
+	public static final Setting SS_OTHERS = SHIELD_STATUS.toggle("others", "Colour other players' shields", true);
 	public static final Setting SS_H_COLORS = SHIELD_STATUS.header("Colours");
 	public static final Setting SS_READY = SHIELD_STATUS.color("ready", "Ready", 0x55FF55);
-	public static final Setting SS_RAISE = SHIELD_STATUS.color("raising", "Raising", 0xFFD54A);
-	public static final Setting SS_BLOCK = SHIELD_STATUS.color("blocking", "Blocking", 0x5599FF);
-	public static final Setting SS_DISABLED = SHIELD_STATUS.color("disabled", "Disabled (cooldown)", 0xFF5555);
-	public static final HudSettings SS_HUD = HudSettings.attach(SHIELD_STATUS, HudSettings.BOTTOM_CENTER, -150, 2, true);
+	public static final Setting SS_DISABLED = SHIELD_STATUS.color("disabled", "Disabled by an axe", 0xFF5555);
 
 	// ===================== Streamer Utils =====================
 	public static final ClientModule STREAMER = new ClientModule(

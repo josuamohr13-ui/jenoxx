@@ -31,7 +31,7 @@ public final class Emotes {
 
 	private static final float PI = (float) Math.PI;
 	/** Ein-/Ausblenden in Ticks. */
-	private static final float BLEND = 5f;
+	private static final float BLEND = 7f;
 
 	private static float s(float x) {
 		return (float) Math.sin(x);
@@ -55,8 +55,8 @@ public final class Emotes {
 				float k = 0.5f + 0.5f * s(t * 0.9f);
 				p.rightArm().xRot = -1.25f;
 				p.leftArm().xRot = -1.25f;
-				p.rightArm().yRot = -0.15f - 0.4f * k;
-				p.leftArm().yRot = 0.15f + 0.4f * k;
+				p.rightArm().yRot = -0.05f - 0.26f * k;
+				p.leftArm().yRot = 0.05f + 0.26f * k;
 			}),
 			new Emote("dab", "Dab", 40, (p, t) -> {
 				p.rightArm().zRot = 2.3f;
@@ -97,10 +97,12 @@ public final class Emotes {
 			}),
 			new Emote("bow", "Bow", 50, (p, t) -> {
 				float e = bell(t, 50);
-				p.head().xRot = 0.8f * e;
-				p.body().xRot = 0.35f * e;
-				p.rightArm().xRot = 0.3f * e;
-				p.leftArm().xRot = 0.3f * e;
+				p.head().xRot = 0.35f * e;
+				p.body().xRot = 0.45f * e;
+				p.rightArm().xRot = 0.15f * e;
+				p.leftArm().xRot = 0.15f * e;
+				p.rightArm().zRot = 0.08f * e;
+				p.leftArm().zRot = -0.08f * e;
 			}),
 			new Emote("tpose", "T-Pose", 0, (p, t) -> {
 				p.rightArm().zRot = PI / 2;
@@ -171,13 +173,14 @@ public final class Emotes {
 				p.head().zRot = 0.1f * s(t * 0.2f);
 			}),
 			new Emote("robot", "Robot", 0, (p, t) -> {
-				int step = ((int) (t / 8)) % 4;
 				float[] r = {-1.57f, -1.57f, 0f, -0.8f};
 				float[] l = {0f, -1.57f, -1.57f, -0.8f};
 				float[] h = {0.5f, 0f, -0.5f, 0f};
-				p.rightArm().xRot = r[step];
-				p.leftArm().xRot = l[step];
-				p.head().yRot = h[step];
+				int step = ((int) (t / 8)) % 4, prev = (step + 3) % 4;
+				float k = smooth((t % 8) / 2.5f); // ruckartig, aber nicht springend
+				p.rightArm().xRot = r[prev] + (r[step] - r[prev]) * k;
+				p.leftArm().xRot = l[prev] + (l[step] - l[prev]) * k;
+				p.head().yRot = h[prev] + (h[step] - h[prev]) * k;
 			}),
 			new Emote("yes", "Yes", 40, (p, t) -> p.head().xRot = 0.35f * s(t * 0.5f)),
 			new Emote("no", "No", 40, (p, t) -> p.head().yRot = 0.6f * s(t * 0.4f)),
@@ -243,14 +246,14 @@ public final class Emotes {
 				float close = 0.5f + 0.5f * s(PI * Math.min(1, t / 30f) - PI / 2);
 				p.rightArm().xRot = -1.4f;
 				p.leftArm().xRot = -1.4f;
-				p.rightArm().yRot = 0.5f - 0.9f * close;
-				p.leftArm().yRot = -0.5f + 0.9f * close;
+				p.rightArm().yRot = 0.5f - 0.8f * close;
+				p.leftArm().yRot = -0.5f + 0.8f * close;
 			}),
 			new Emote("crossed", "Arms Crossed", 0, (p, t) -> {
-				p.rightArm().xRot = -0.95f;
-				p.rightArm().yRot = -0.9f;
-				p.leftArm().xRot = -0.95f;
-				p.leftArm().yRot = 0.9f;
+				p.rightArm().xRot = -1.05f;
+				p.rightArm().yRot = -0.62f;
+				p.leftArm().xRot = -0.85f;
+				p.leftArm().yRot = 0.62f;
 				p.head().yRot = 0.3f * s(t * 0.05f);
 			}),
 			new Emote("yawn", "Yawn", 60, (p, t) -> {
@@ -308,18 +311,26 @@ public final class Emotes {
 				p.leftLeg().xRot = -0.25f * s(t * 0.45f);
 			}),
 			new Emote("routine", "Party Routine", 0, (p, t) -> {
-				int step = ((int) (t / 10)) % 8;
-				switch (step) {
-					case 0 -> p.rightArm().xRot = -1.57f;
-					case 1 -> { p.rightArm().xRot = -1.57f; p.leftArm().xRot = -1.57f; }
-					case 2 -> { p.rightArm().xRot = -1.5f; p.rightArm().yRot = -0.9f; p.leftArm().xRot = -1.57f; }
-					case 3 -> { p.rightArm().xRot = -1.5f; p.rightArm().yRot = -0.9f; p.leftArm().xRot = -1.5f; p.leftArm().yRot = 0.9f; }
-					case 4 -> { p.rightArm().xRot = -2.6f; p.rightArm().yRot = -0.4f; p.leftArm().xRot = -1.5f; p.leftArm().yRot = 0.9f; }
-					case 5 -> { p.rightArm().xRot = -2.6f; p.rightArm().yRot = -0.4f; p.leftArm().xRot = -2.6f; p.leftArm().yRot = 0.4f; }
-					case 6 -> { p.rightArm().zRot = 0.6f; p.rightArm().xRot = 0.3f; p.leftArm().xRot = -2.6f; p.leftArm().yRot = 0.4f; }
-					default -> { p.rightArm().zRot = 0.6f; p.rightArm().xRot = 0.3f; p.leftArm().zRot = -0.6f; p.leftArm().xRot = 0.3f;
-						p.body().yRot = 0.25f * s(t * 0.6f); }
+				// Arm-Posen {rechts x, y, z, links x, y, z}, je 10 Ticks, weich ineinander uebergehend
+				float[][] k = {
+						{-1.57f, 0, 0, 0, 0, 0}, {-1.57f, 0, 0, -1.57f, 0, 0},
+						{-1.5f, -0.9f, 0, -1.57f, 0, 0}, {-1.5f, -0.9f, 0, -1.5f, 0.9f, 0},
+						{-2.6f, -0.4f, 0, -1.5f, 0.9f, 0}, {-2.6f, -0.4f, 0, -2.6f, 0.4f, 0},
+						{0.3f, 0, 0.6f, -2.6f, 0.4f, 0}, {0.3f, 0, 0.6f, 0.3f, 0, -0.6f}};
+				int step = ((int) (t / 10)) % 8, prev = (step + 7) % 8;
+				float f = smooth((t % 10) / 4f);
+				float[] v = new float[6];
+				for (int i = 0; i < 6; i++) {
+					v[i] = k[prev][i] + (k[step][i] - k[prev][i]) * f;
 				}
+				p.rightArm().xRot = v[0];
+				p.rightArm().yRot = v[1];
+				p.rightArm().zRot = v[2];
+				p.leftArm().xRot = v[3];
+				p.leftArm().yRot = v[4];
+				p.leftArm().zRot = v[5];
+				p.body().yRot = 0.12f * s(t * 0.3f);
+				p.head().xRot = 0.08f * s(t * 0.6f);
 			}),
 			new Emote("twist", "Twist", 0, (p, t) -> {
 				float a = s(t * 0.5f);
@@ -348,8 +359,8 @@ public final class Emotes {
 			new Emote("pray", "Pray", 60, (p, t) -> {
 				p.rightArm().xRot = -1.3f;
 				p.leftArm().xRot = -1.3f;
-				p.rightArm().yRot = -0.55f;
-				p.leftArm().yRot = 0.55f;
+				p.rightArm().yRot = -0.3f;
+				p.leftArm().yRot = 0.3f;
 				p.head().xRot = 0.35f + 0.03f * s(t * 0.2f);
 			}));
 
@@ -481,7 +492,7 @@ public final class Emotes {
 		if (mc.player != null && entityId == mc.player.getId()) {
 			return local;
 		}
-		if (REMOTE.isEmpty() || mc.level == null) {
+		if (REMOTE.isEmpty() || mc.level == null || !Settings.CO_EMOTES_OTHERS.bool()) {
 			return null;
 		}
 		Entity e = mc.level.getEntity(entityId);
@@ -493,11 +504,13 @@ public final class Emotes {
 								ModelPart rightLeg, ModelPart leftLeg) {
 		Hooks.emotes = true;
 		Active a = activeFor(entityId);
-		if (a == null) {
-			return false;
-		}
-		float w = a.weight();
+		float w = a == null ? 0 : a.weight();
 		if (w <= 0) {
+			// 1.21/1.21.1 setzen diese Werte nicht selbst zurueck - Reste vom Emote entfernen (sonst immer 0)
+			head.x = 0;
+			head.z = 0;
+			body.x = 0;
+			body.z = 0;
 			return false;
 		}
 		ModelPart[] parts = {head, body, rightArm, leftArm, rightLeg, leftLeg};
@@ -519,7 +532,35 @@ public final class Emotes {
 				parts[i].zRot = base[i * 3 + 2] + (parts[i].zRot - base[i * 3 + 2]) * w;
 			}
 		}
+		followBody(head, body, rightArm, leftArm);
 		return true;
+	}
+
+	/**
+	 * Dreht oder neigt ein Emote den Rumpf, bleibt die Huefte stehen und Kopf und Arme gehen mit (in Minecraft
+	 * haengen sie nicht am Rumpf - ohne das loesen sie sich vom Koerper).
+	 */
+	private static void followBody(ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm) {
+		float bx = body.xRot, by = body.yRot, bz = body.zRot;
+		if (bx == 0 && by == 0 && bz == 0) {
+			return;
+		}
+		org.joml.Matrix3f r = new org.joml.Matrix3f().rotationZYX(bz, by, bx);
+		float y0 = body.y;
+		org.joml.Vector3f hip = r.transform(new org.joml.Vector3f(0, 12, 0));
+		float px = -hip.x, py = y0 + 12 - hip.y, pz = -hip.z; // neuer Drehpunkt des Rumpfes (Hals)
+		for (ModelPart m : new ModelPart[]{head, rightArm, leftArm}) {
+			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m == head ? 0 : m.x, m.y - y0, 0));
+			m.x = px + off.x;
+			m.y = py + off.y;
+			m.z = pz + off.z;
+			m.xRot += bx;
+			m.yRot += by;
+			m.zRot += bz;
+		}
+		body.x = px;
+		body.y = py;
+		body.z = pz;
 	}
 
 	// ---------- Emote-Rad ----------

@@ -158,9 +158,6 @@ public final class HudOverlay {
 		if (Settings.ARMOR_HUD.enabled) {
 			ArmorHud.render(g, mc);
 		}
-		if (Settings.SHIELD_STATUS.enabled) {
-			ShieldStatus.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
-		}
 		if (Settings.STREAMER.enabled) {
 			Streamer.render(g, mc);
 		}

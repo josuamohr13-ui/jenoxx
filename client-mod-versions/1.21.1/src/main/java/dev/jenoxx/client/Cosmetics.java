@@ -255,7 +255,7 @@ public final class Cosmetics {
 	public static Map<Slot, String> loadoutFor(int entityId) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null && entityId == mc.player.getId()) {
-			return local();
+			return Settings.CO_MINE.bool() || mc.screen instanceof CosmeticsScreen ? local() : Map.of();
 		}
 		if (!Settings.CO_OTHERS.bool() || mc.level == null) {
 			return Map.of();
@@ -365,8 +365,12 @@ public final class Cosmetics {
 		}
 		Hooks.cosmetics = true;
 		float t = age + entityId * 7.3f; // jeder Spieler etwas versetzt
-		boolean hasCape = lo.containsKey(Slot.CAPE);
+		boolean elytra = Settings.CO_ELYTRA.bool() && wearsElytra(entityId);
+		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra;
 		for (Map.Entry<Slot, String> e : lo.entrySet()) {
+			if (elytra && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE)) {
+				continue;
+			}
 			if (e.getKey() == Slot.SHOES) {
 				// Schuhe: an jedem Bein einer (linker Schuh gespiegelt)
 				for (int s = 0; s < 2; s++) {
@@ -379,6 +383,7 @@ public final class Cosmetics {
 						root.translateAndRotate(pose);
 					}
 					leg.translateAndRotate(pose);
+					pose.scale(1.12f, 1f, 1.12f); // ueber der Hosen-Ebene des Skins (sonst flackert es)
 					shoe(e.getValue(), pose, sink, t, light, s == 0 ? 1 : -1);
 					pose.popPose();
 				}
@@ -401,7 +406,12 @@ public final class Cosmetics {
 			switch (e.getKey()) {
 				case WINGS -> wings(id, pose, sink, t, walk, hasCape, light);
 				case CAPE -> cape(id, pose, sink, t, walk, cape == null ? CapeMotion.NONE : cape, light);
-				case HAT -> hat(id, pose, sink, t, light);
+				case HAT -> {
+					// ueber der Hut-Ebene des Skins (die steht 0,5 px ueber dem Kopf)
+					pose.translate(0, -0.5f * PX, 0);
+					pose.scale(1.08f, 1f, 1.08f);
+					hat(id, pose, sink, t, light);
+				}
 				case HEADBAND -> headband(id, pose, sink, t, light);
 				case ARMBAND -> armband(id, pose, sink, t, light);
 				case AURA -> aura(id, pose, sink, t);
@@ -413,6 +423,26 @@ public final class Cosmetics {
 	}
 
 	private static final float PX = 1f / 16f;
+
+	/** Elytra an? Dann Fluegel und Umhang weglassen (sie wuerden sich ueberlagern). */
+	private static boolean wearsElytra(int entityId) {
+		Minecraft mc = Minecraft.getInstance();
+		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
+		return e instanceof net.minecraft.world.entity.LivingEntity le
+				&& le.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.ELYTRA);
+	}
+
+	/** Erste Person: Armband am rechten Arm (vom Hand-Renderer aufgerufen, Pose des Arms ist schon gesetzt). */
+	public static void firstPersonArm(PoseStack pose, Sink sink, ModelPart arm, int light) {
+		String id = local().get(Slot.ARMBAND);
+		if (id == null || arm == null || !Settings.CO_MINE.bool() || !Settings.CO_ARM_FP.bool()) {
+			return;
+		}
+		pose.pushPose();
+		arm.translateAndRotate(pose);
+		armband(id, pose, sink, System.currentTimeMillis() / 50f, light);
+		pose.popPose();
+	}
 
 	// ---- Farben / Hilfen ----
 
@@ -531,14 +561,21 @@ public final class Cosmetics {
 			case "crystal", "mecha" -> 0.8f;
 			default -> 0.78f;
 		};
-		float drop = id.equals("blue_morpho") ? 5.5f : id.equals("butterfly") ? 4f : 0;
+		float drop = switch (id) {
+			case "blue_morpho" -> 5.5f;
+			case "butterfly" -> 4f;
+			case "angel", "sakura_wings", "dark_wings", "phoenix" -> 4.5f;
+			case "dragon", "bat" -> 3f;
+			default -> 1.5f;
+		};
 		Mesh mesh = wingMesh(sp, t, bend, light);
 		float z = hasCape ? 3.4f : 2.3f; // hinter einem Umhang
 		for (int s = -1; s <= 1; s += 2) {
 			pose.pushPose();
-			pose.translate(s * 1.0f * PX, 2.0f * PX, z * PX);
+			// mit Umhang weiter auseinander, damit man den Umhang zwischen den Fluegeln sieht
+			pose.translate(s * (hasCape ? 3.2f : 1.2f) * PX, 2.0f * PX, z * PX);
 			// negative Drehung um Y fuer die rechte Seite (s=+1 zeigt nach +x) dreht die Spitze nach HINTEN
-			pose.mulPose(Axis.YP.rotationDegrees(-s * open));
+			pose.mulPose(Axis.YP.rotationDegrees(-s * (open + (hasCape ? 6 : 0))));
 			pose.mulPose(Axis.ZP.rotationDegrees(-s * lift));
 			pose.mulPose(Axis.XP.rotationDegrees(8)); // leicht nach hinten gekippt
 			pose.scale(s * scale, scale, scale);
@@ -614,6 +651,9 @@ public final class Cosmetics {
 
 	/** Teilchen im Fluegel-Raum: Blueten, Rauch, Funken, schwebende Splitter, Lichtpunkte. */
 	private static void wingFx(String id, PoseStack pose, Sink sink, float t) {
+		if (!Settings.CO_PARTICLES.bool()) {
+			return;
+		}
 		Mesh fx = new Mesh(FULL_BRIGHT);
 		for (int i = 0; i < 7; i++) {
 			float life = (t * 0.035f + rnd(i + 3)) % 1f;
@@ -1219,16 +1259,16 @@ public final class Cosmetics {
 			}
 			default -> java.util.Arrays.fill(c, 0xFFB3202A);
 		}
-		ring(m, -4.45f, 4.45f, -4.45f, 4.45f, 0.45f, -6.2f, -4.8f, c, false);
+		ring(m, -4.8f, 4.8f, -4.8f, 4.8f, 0.45f, -6.2f, -4.8f, c, false);
 		if (id.equals("sport")) {
-			m.add(-4.5f, -5.65f, -4.5f, 4.5f, -5.35f, -4.4f, 0xFF2F7FE0);
+			m.add(-4.85f, -5.65f, -4.85f, 4.85f, -5.35f, -4.75f, 0xFF2F7FE0);
 		}
 		m.submit(sink, pose);
 		if (id.equals("ninja")) {
-			new Mesh(light).add(-0.8f, -6.3f, 4.4f, 0.8f, -4.7f, 5.3f, 0xFF8E1820).submit(sink, pose); // Knoten
+			new Mesh(light).add(-0.8f, -6.3f, 4.75f, 0.8f, -4.7f, 5.65f, 0xFF8E1820).submit(sink, pose); // Knoten
 			for (int tail = -1; tail <= 1; tail += 2) {
 				pose.pushPose();
-				pose.translate(tail * 0.4f * PX, -5.5f * PX, 5.2f * PX);
+				pose.translate(tail * 0.4f * PX, -5.5f * PX, 5.55f * PX);
 				for (int i = 0; i < 5; i++) {
 					// jedes Glied dreht sich ein wenig weiter - wirkt wie ein flatterndes Band
 					pose.mulPose(Axis.XP.rotationDegrees(14 + 10 * wave(t * 0.35f - i * 0.8f + tail, 1f)));
@@ -1244,6 +1284,10 @@ public final class Cosmetics {
 	// ---- Armbaender (rechter Arm) ----
 
 	private static void armband(String id, PoseStack pose, Sink sink, float t, int light) {
+		// etwas groesser als der Aermel des Skins (Arm-Mitte liegt bei x = -1)
+		pose.translate(-1f * PX, 0, 0);
+		pose.scale(1.1f, 1f, 1.1f);
+		pose.translate(1f * PX, 0, 0);
 		Mesh m = new Mesh(light);
 		float y0 = 5f, y1 = 6.4f;
 		int[] c = new int[4];

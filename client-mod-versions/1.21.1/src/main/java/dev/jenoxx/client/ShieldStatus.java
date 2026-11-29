@@ -1,137 +1,138 @@
 package dev.jenoxx.client;
 
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 
 /**
- * Shield Status: kleines HUD mit deinem Schild, eingefaerbt nach Zustand (bereit, hebt sich, blockt,
- * ausgeschaltet) mit Abklingbalken. Dazu ein Hinweis am Fadenkreuz, wenn der anvisierte Spieler gerade blockt
- * (dann lohnt sich z. B. die Axt).
+ * Shield Status: faerbt Schilde in der Hand ein - gruen, wenn das Schild bereit ist, rot, solange es von einer Axt
+ * ausgeschaltet wurde. Gilt fuer dein eigenes Schild (echte Abklingzeit) und fuer andere Spieler (erkannt am
+ * Schild-Bruch-Ereignis bzw. -Geraeusch, danach 5 s).
  */
 public final class ShieldStatus {
-	public enum State { NONE, READY, RAISING, BLOCKING, DISABLED }
-
-	private static final String[] NAMES = {"", "Ready", "Raising", "Blocking", "Disabled"};
-	/** Schild wird von einer Axt fuer 5 s (100 Ticks) ausgeschaltet. */
-	private static final float DISABLE_SECONDS = 5f;
-	private static State last = State.NONE;
-	private static long flashUntil;
+	/** Eine Axt schaltet das Schild fuer 5 s (100 Ticks) aus. */
+	private static final long DISABLE_TICKS = 100;
+	private static final Map<Integer, Long> DISABLED_UNTIL = new HashMap<>();
 
 	private ShieldStatus() {}
 
-	private static ItemStack shieldOf(Player p) {
-		if (p.getMainHandItem().is(Items.SHIELD)) {
-			return p.getMainHandItem();
+	/** Ein anderer Spieler hat sein Schild verloren (Ereignis 30 bis 1.21.4). */
+	public static void markDisabled(Entity e) {
+		Minecraft mc = Minecraft.getInstance();
+		if (e instanceof Player && mc.level != null) {
+			DISABLED_UNTIL.put(e.getId(), mc.level.getGameTime() + DISABLE_TICKS);
 		}
-		if (p.getOffhandItem().is(Items.SHIELD)) {
-			return p.getOffhandItem();
-		}
-		return ItemStack.EMPTY;
 	}
 
-	/** Anteil der restlichen Abklingzeit 0..1. */
-	private static float cooldown(Player p, ItemStack s, float pt) {
-		return p.getCooldowns().getCooldownPercent(s.getItem(), pt);
-	}
-
-	public static State state(Player p, float pt) {
-		ItemStack s = shieldOf(p);
-		if (s.isEmpty()) {
-			return State.NONE;
-		}
-		if (cooldown(p, s, pt) > 0) {
-			return State.DISABLED;
-		}
-		if (p.isUsingItem() && p.getUseItem().is(Items.SHIELD)) {
-			return p.isBlocking() ? State.BLOCKING : State.RAISING;
-		}
-		return State.READY;
-	}
-
-	private static int colorOf(State s) {
-		return 0xFF000000 | switch (s) {
-			case RAISING -> Settings.SS_RAISE.rgb();
-			case BLOCKING -> Settings.SS_BLOCK.rgb();
-			case DISABLED -> Settings.SS_DISABLED.rgb();
-			default -> Settings.SS_READY.rgb();
-		};
-	}
-
-	public static void render(GuiGraphics g, Minecraft mc, float pt) {
-		Player p = mc.player;
-		if (p == null) {
+	/** Schild-Bruch-Geraeusch (ab 1.21.5 der einzige Hinweis): dem naechsten Spieler zuordnen. */
+	public static void onSound(Holder<SoundEvent> sound, double x, double y, double z) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || !"item.shield.break".equals(sound.value().getLocation().getPath())) {
 			return;
 		}
-		State st = state(p, pt);
-		if (st == State.DISABLED && last != State.DISABLED) {
-			flashUntil = System.currentTimeMillis() + 600;
+		Player best = null;
+		double bestD = 4.0;
+		for (Player p : mc.level.players()) {
+			double d = p.distanceToSqr(x, y, z);
+			if (d < bestD) {
+				bestD = d;
+				best = p;
+			}
 		}
-		last = st;
-		if (st != State.NONE || !Settings.SS_ONLY_HOLDING.bool()) {
-			renderHud(g, mc, p, st, pt);
-		}
-		if (Settings.SS_ENEMY.bool()) {
-			renderEnemy(g, mc, pt);
+		if (best != null) {
+			markDisabled(best);
 		}
 	}
 
-	private static void renderHud(GuiGraphics g, Minecraft mc, Player p, State st, float pt) {
-		HudSettings h = Settings.SS_HUD;
-		Font font = mc.font;
-		boolean text = Settings.SS_TEXT.bool();
-		ItemStack shield = shieldOf(p);
-		float cd = shield.isEmpty() ? 0 : cooldown(p, shield, pt);
-		String label = st == State.NONE ? "No shield" : st == State.DISABLED && cd > 0
-				? String.format(java.util.Locale.ROOT, "%s %.1fs", NAMES[st.ordinal()], cd * DISABLE_SECONDS) : NAMES[st.ordinal()];
-		int w = text ? 22 + font.width("Disabled 5.0s") + 4 : 22;
-		int hgt = 22;
-		int col = st == State.NONE ? 0xFF6E778B : colorOf(st);
-		HudRenderer.begin(g, h, w, hgt);
-		if (h.background.bool()) {
-			Draw.roundedFill(g, 0, 0, w, hgt, h.cornerRadius(), h.backgroundColor());
+	public static boolean disabled(Player p) {
+		Minecraft mc = Minecraft.getInstance();
+		if (p == mc.player) {
+			return p.getCooldowns().getCooldownPercent(Items.SHIELD, 0) > 0;
 		}
-		// farbiger Rand links + Leuchten bei "ausgeschaltet"
-		boolean flash = System.currentTimeMillis() < flashUntil && (System.currentTimeMillis() / 100) % 2 == 0;
-		Draw.roundedFill(g, 0, 0, 3, hgt, Math.min(1, h.cornerRadius()), flash ? 0xFFFFFFFF : col);
-		Draw.roundedFill(g, 4, 2, 18, 18, 4, (col & 0xFFFFFF) | 0x40000000);
-		g.renderItem(shield.isEmpty() ? new ItemStack(Items.SHIELD) : shield, 5, 3);
-		if (text) {
-			int tc = h.color.rainbow() ? 0xFF000000 | Draw.rainbowRgb(0.5f) : 0xFF000000 | h.color.rgb();
-			g.drawString(font, label, 25, 4, st == State.NONE ? 0xFF9AA3B5 : tc, h.shadow.bool());
-			// Abklingbalken (bzw. "Heben" bis Blocken)
-			float fill = st == State.DISABLED ? 1 - cd
-					: st == State.RAISING ? Math.min(1f, p.getTicksUsingItem() / 5f)
-					: st == State.NONE ? 0 : 1;
-			g.fill(25, 15, w - 4, 17, 0x40FFFFFF);
-			g.fill(25, 15, 25 + Math.round((w - 29) * fill), 17, col);
+		Long until = DISABLED_UNTIL.get(p.getId());
+		if (until == null || mc.level == null) {
+			return false;
 		}
-		HudRenderer.end(g);
+		if (mc.level.getGameTime() >= until) {
+			DISABLED_UNTIL.remove(p.getId());
+			return false;
+		}
+		return true;
 	}
 
-	/** Kleines Schild-Symbol am Fadenkreuz, wenn der anvisierte Spieler blockt. */
-	private static void renderEnemy(GuiGraphics g, Minecraft mc, float pt) {
-		HitResult hit = mc.hitResult;
-		if (!(hit instanceof EntityHitResult ehr) || hit.getType() != HitResult.Type.ENTITY
-				|| !(ehr.getEntity() instanceof Player target) || target.isInvisible()) {
-			return;
-		}
-		State st = target.isUsingItem() && target.getUseItem().is(Items.SHIELD)
-				? (target.isBlocking() ? State.BLOCKING : State.RAISING) : State.NONE;
-		if (st == State.NONE) {
-			return;
-		}
-		int cx = g.guiWidth() / 2 + 9;
-		int cy = g.guiHeight() / 2 + 5;
-		int col = colorOf(st);
-		Ui.fill(g, cx - 1, cy - 1, 18, 18, 9, 0xA0000000);
-		Ui.ring(g, cx - 1, cy - 1, 18, 18, 9, col);
-		// 16er-Symbol ohne Skalierung, damit es in allen Minecraft-Versionen gleich aussieht
-		g.renderItem(new ItemStack(Items.SHIELD), cx, cy);
+	private static boolean inHand(ItemDisplayContext c) {
+		return c == ItemDisplayContext.FIRST_PERSON_LEFT_HAND || c == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+				|| c == ItemDisplayContext.THIRD_PERSON_LEFT_HAND || c == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
 	}
+
+	/** Farbe, mit der das Schild beim Zeichnen eingefaerbt wird (ARGB), 0 = nicht einfaerben. */
+	public static int tintColor(Object holder, ItemStack s, ItemDisplayContext ctx) {
+		if (!Settings.SHIELD_STATUS.enabled || s == null || !s.is(Items.SHIELD) || !inHand(ctx) || !(holder instanceof Player p)) {
+			return 0;
+		}
+		boolean self = p == Minecraft.getInstance().player;
+		if (self ? !Settings.SS_SELF.bool() : !Settings.SS_OTHERS.bool()) {
+			return 0;
+		}
+		return 0xFF000000 | (disabled(p) ? Settings.SS_DISABLED.rgb() : Settings.SS_READY.rgb());
+	}
+
+	/** Kopie mit passender Banner-Grundfarbe (die Vorderseite leuchtet dann in der Farbe). */
+	public static ItemStack tinted(ItemStack s, int color) {
+		ItemStack copy = s.copy();
+		copy.set(DataComponents.BASE_COLOR, nearest(color));
+		TINTED.put(copy, color);
+		return copy;
+	}
+
+	/** Fuer Versionen ohne Render-State: eingefaerbte Kopien und ihre Farbe. */
+	public static final Map<ItemStack, Integer> TINTED = new java.util.WeakHashMap<>();
+	/** Ab 1.21.9: Farbe des Schildes, das gerade eingereicht wird (0 = keins). */
+	public static int renderTint;
+
+	/** Faktor fuer die Vertex-Farben: Wunschfarbe, etwas aufgehellt, damit das Holz noch erkennbar ist. */
+	public static int multiplier(int color) {
+		int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
+		r = r + (255 - r) * 30 / 100;
+		g = g + (255 - g) * 30 / 100;
+		b = b + (255 - b) * 30 / 100;
+		return 0xFF000000 | (r << 16) | (g << 8) | b;
+	}
+
+	private static final Map<Integer, DyeColor> NEAREST = new HashMap<>();
+
+	/** Banner-Farben gibt es nur 16 - die naechste zur gewaehlten Farbe. */
+	static DyeColor nearest(int rgb) {
+		return NEAREST.computeIfAbsent(rgb & 0xFFFFFF, c -> {
+			DyeColor best = DyeColor.WHITE;
+			long bestD = Long.MAX_VALUE;
+			for (DyeColor d : DyeColor.values()) {
+				int o = d.getTextureDiffuseColor();
+				long dr = ((o >> 16) & 0xFF) - ((c >> 16) & 0xFF);
+				long dg = ((o >> 8) & 0xFF) - ((c >> 8) & 0xFF);
+				long db = (o & 0xFF) - (c & 0xFF);
+				long dist = dr * dr * 3 + dg * dg * 4 + db * db * 2;
+				if (dist < bestD) {
+					bestD = dist;
+					best = d;
+				}
+			}
+			return best;
+		});
+	}
+
+	/** Beim Verlassen einer Welt vergessen. */
+	public static void clear() {
+		DISABLED_UNTIL.clear();
+	}
+
 }

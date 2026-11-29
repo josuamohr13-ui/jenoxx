@@ -23,7 +23,7 @@ public final class NameIcon {
 		boolean me = text.contains(mc.player.getGameProfile().name());
 		boolean show = me;
 		if (!show && Settings.NAME_ICON.get() == 2) {
-			show = FriendClient.jenoxxUserIn(text); // nur Spieler, die gerade JenoXx nutzen (laut Freunde-Server)
+			show = Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(text); // nur Spieler, die gerade JenoXx nutzen (laut Freunde-Server)
 		}
 		if (!show) {
 			return name;

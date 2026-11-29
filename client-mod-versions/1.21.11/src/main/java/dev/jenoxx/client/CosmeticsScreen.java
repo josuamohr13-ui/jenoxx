@@ -47,6 +47,14 @@ public final class CosmeticsScreen extends Screen {
 	private static boolean uploadSlim;
 	private static String lastName = "";
 
+	/** Taste aus den Client-Einstellungen. */
+	public static void openKey() {
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.screen == null) {
+			mc.setScreen(new CosmeticsScreen(null));
+		}
+	}
+
 	public CosmeticsScreen(Screen parent) {
 		super(Component.literal("Cosmetics"));
 		this.parent = parent;
