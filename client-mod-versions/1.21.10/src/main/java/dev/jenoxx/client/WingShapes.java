@@ -1,0 +1,787 @@
+package dev.jenoxx.client;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Fluegel als feine Pixelbilder (reines Java, keine Minecraft-Klassen). Jede Form wird einmal berechnet und gecacht;
+ * beim Zeichnen werden nur noch die animierten Farben neu bestimmt.
+ * Koordinaten in Modell-Pixeln: u nach aussen (0 = Ansatz am Ruecken), v nach unten (0 = Ansatz, 2 px unter der
+ * Schulter).
+ */
+final class WingShapes {
+	private WingShapes() {
+	}
+
+	// Animations-Arten (pro Pixel gespeichert)
+	static final int K_STATIC = 0, K_SHIMMER = 1, K_HUE = 2, K_FIRE = 3, K_SPARKLE = 4, K_PULSE = 5, K_TIP = 6,
+			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10;
+
+	/** Wird von animate() gesetzt: soll das Pixel leuchten? */
+	static boolean glow;
+
+	static final class Sprite {
+		final float u0, v0, cell, maxU;
+		final int w, h;
+		final int[] argb;
+		final byte[] info; // Bits 0-1 Ebene, Bit 2 leuchtet, Bits 3-7 Animations-Art
+
+		Sprite(float u0, float v0, float cell, int w, int h, int[] argb, byte[] info, float maxU) {
+			this.u0 = u0;
+			this.v0 = v0;
+			this.cell = cell;
+			this.w = w;
+			this.h = h;
+			this.argb = argb;
+			this.info = info;
+			this.maxU = maxU;
+		}
+
+		boolean filled(int i, int j) {
+			return i >= 0 && j >= 0 && i < w && j < h && (argb[j * w + i] >>> 24) != 0;
+		}
+
+		int layer(int idx) {
+			return info[idx] & 3;
+		}
+
+		boolean glow(int idx) {
+			return (info[idx] & 4) != 0;
+		}
+
+		int kind(int idx) {
+			return (info[idx] & 0xFF) >>> 3;
+		}
+	}
+
+	interface Painter {
+		/** Farbe + Infos an (u, v), 0 = leer. */
+		long at(float u, float v);
+	}
+
+	static long px(int argb, int layer, boolean glow, int kind) {
+		return ((long) ((layer & 3) | (glow ? 4 : 0) | (kind << 3)) << 32) | (argb & 0xFFFFFFFFL);
+	}
+
+	/** Animierte Pixel: Alpha + ein Parameter 0..1 im untersten Byte. */
+	static long param(int alpha, float p, int layer, boolean glow, int kind) {
+		return px((alpha << 24) | Math.round(clamp01(p) * 255), layer, glow, kind);
+	}
+
+	private static Sprite paint(float u0, float v0, float u1, float v1, float cell, Painter p) {
+		int w = Math.round((u1 - u0) / cell), h = Math.round((v1 - v0) / cell);
+		int[] a = new int[w * h];
+		byte[] in = new byte[w * h];
+		float maxU = 1;
+		for (int j = 0; j < h; j++) {
+			for (int i = 0; i < w; i++) {
+				long r = p.at(u0 + (i + 0.5f) * cell, v0 + (j + 0.5f) * cell);
+				if (((int) r >>> 24) == 0) {
+					continue;
+				}
+				a[j * w + i] = (int) r;
+				in[j * w + i] = (byte) (r >>> 32);
+				maxU = Math.max(maxU, u0 + (i + 1) * cell);
+			}
+		}
+		return new Sprite(u0, v0, cell, w, h, a, in, maxU);
+	}
+
+	private static final Map<String, Sprite> CACHE = new HashMap<>();
+
+	/** Pixelbild fuer einen Fluegel oder null. */
+	static Sprite get(String id) {
+		if (CACHE.containsKey(id)) {
+			return CACHE.get(id);
+		}
+		Sprite s = switch (id) {
+			case "angel" -> plume(0);
+			case "sakura_wings" -> plume(1);
+			case "dark_wings" -> plume(2);
+			case "phoenix" -> plume(3);
+			case "dragon" -> membrane(false);
+			case "bat" -> membrane(true);
+			case "butterfly" -> butterfly();
+			case "blue_morpho" -> morpho();
+			case "crystal" -> crystal();
+			case "mecha" -> mecha();
+			default -> null;
+		};
+		CACHE.put(id, s);
+		return s;
+	}
+
+	// ---- Hilfen ----
+
+	static float clamp01(float x) {
+		return x < 0 ? 0 : x > 1 ? 1 : x;
+	}
+
+	private static float sq(float x) {
+		return x * x;
+	}
+
+	static int mix(int a, int b, float f) {
+		f = clamp01(f);
+		int r = 0;
+		for (int sh = 0; sh <= 24; sh += 8) {
+			int ca = (a >>> sh) & 0xFF;
+			int cb = (b >>> sh) & 0xFF;
+			r |= (Math.round(ca + (cb - ca) * f) & 0xFF) << sh;
+		}
+		return r;
+	}
+
+	static int hsv(float h, float s, float v, int alpha) {
+		h = (h - (float) Math.floor(h)) * 6f;
+		int i = (int) h;
+		float f = h - i;
+		float p = v * (1 - s), q = v * (1 - s * f), u = v * (1 - s * (1 - f));
+		float r, g, b;
+		switch (i % 6) {
+			case 0 -> { r = v; g = u; b = p; }
+			case 1 -> { r = q; g = v; b = p; }
+			case 2 -> { r = p; g = v; b = u; }
+			case 3 -> { r = p; g = q; b = v; }
+			case 4 -> { r = u; g = p; b = v; }
+			default -> { r = v; g = p; b = q; }
+		}
+		return (alpha << 24) | (Math.round(r * 255) << 16) | (Math.round(g * 255) << 8) | Math.round(b * 255);
+	}
+
+	static float rnd(int i) {
+		int x = i * 374761393 + 668265263;
+		x = (x ^ (x >>> 13)) * 1274126177;
+		return ((x ^ (x >>> 16)) & 0xFFFF) / 65535f;
+	}
+
+	private static float rnd2(int x, int y) {
+		return rnd(x * 73856093 ^ y * 19349663);
+	}
+
+	private static float smooth(float x) {
+		x = clamp01(x);
+		return x * x * (3 - 2 * x);
+	}
+
+	static float noise(float x, float y) {
+		int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
+		float fx = smooth(x - x0), fy = smooth(y - y0);
+		float a = rnd2(x0, y0), b = rnd2(x0 + 1, y0), c = rnd2(x0, y0 + 1), d = rnd2(x0 + 1, y0 + 1);
+		float top = a + (b - a) * fx;
+		return top + ((c + (d - c) * fx) - top) * fy;
+	}
+
+	static float fbm(float x, float y) {
+		return noise(x, y) * 0.55f + noise(x * 2.1f, y * 2.1f) * 0.3f + noise(x * 4.3f, y * 4.3f) * 0.15f;
+	}
+
+	private static float segT;
+
+	/** Abstand Punkt-Strecke; segT = Lage entlang der Strecke 0..1. */
+	private static float seg(float px, float py, float ax, float ay, float bx, float by) {
+		float dx = bx - ax, dy = by - ay;
+		float l2 = dx * dx + dy * dy;
+		float t = l2 == 0 ? 0 : clamp01(((px - ax) * dx + (py - ay) * dy) / l2);
+		segT = t;
+		float qx = ax + dx * t - px, qy = ay + dy * t - py;
+		return (float) Math.sqrt(qx * qx + qy * qy);
+	}
+
+	private static boolean inPoly(float x, float y, float[] p) {
+		boolean in = false;
+		for (int i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+			float xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
+			if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+				in = !in;
+			}
+		}
+		return in;
+	}
+
+	private static float bz(float a, float b, float c, float s) {
+		float r = 1 - s;
+		return r * r * a + 2 * r * s * b + s * s * c;
+	}
+
+	private static float curveS;
+
+	/** Abstand zu einer quadratischen Bezier-Kurve {x0,y0,x1,y1,x2,y2}; curveS = Lage 0..1. */
+	private static float curve(float[] c, float u, float v) {
+		float best = 1e9f;
+		int n = 24;
+		float px = c[0], py = c[1];
+		for (int i = 1; i <= n; i++) {
+			float s = i / (float) n;
+			float x = bz(c[0], c[2], c[4], s), y = bz(c[1], c[3], c[5], s);
+			float d = seg(u, v, px, py, x, y);
+			if (d < best) {
+				best = d;
+				curveS = (i - 1 + segT) / n;
+			}
+			px = x;
+			py = y;
+		}
+		return best;
+	}
+
+	private static float sample(float[] prof, float f) {
+		float x = clamp01(f) * (prof.length - 1);
+		int i = Math.min(prof.length - 2, (int) x);
+		return prof[i] + (prof[i + 1] - prof[i]) * (x - i);
+	}
+
+	// ---- Federn ----
+
+	private static float hitT, hitD, hitSide;
+
+	/** Eine Reihe Federn, die entlang eines Bogens ansetzen und auffaechern. */
+	private static final class Row {
+		final int n;
+		final float[] ax, ay, dx, dy, len;
+		final float wid;
+
+		Row(float[] arc, int n, float s0, float s1, float a0, float a1, float[] lens, float wid, float drop) {
+			this.n = n;
+			this.wid = wid;
+			ax = new float[n];
+			ay = new float[n];
+			dx = new float[n];
+			dy = new float[n];
+			len = new float[n];
+			for (int k = 0; k < n; k++) {
+				float f = n == 1 ? 0 : k / (n - 1f);
+				float s = s0 + (s1 - s0) * f;
+				ax[k] = bz(arc[0], arc[2], arc[4], s);
+				ay[k] = bz(arc[1], arc[3], arc[5], s) + drop;
+				double a = Math.toRadians(a0 + (a1 - a0) * f); // 0 = nach unten, positiv = nach aussen
+				dx[k] = (float) Math.sin(a);
+				dy[k] = (float) Math.cos(a);
+				len[k] = sample(lens, f);
+			}
+		}
+
+		/**
+		 * Index der obersten Feder an (u, v) oder -1. sharp = wie spitz das Ende ist, wave = Wellen im Kiel,
+		 * tatter = ausgefranste Kanten (0 = glatt).
+		 */
+		int hit(float u, float v, float sharp, float wave, float tatter, float widScale) {
+			for (int k = 0; k < n; k++) {
+				float ru = u - ax[k], rv = v - ay[k];
+				float along = ru * dx[k] + rv * dy[k];
+				float across = ru * dy[k] - rv * dx[k];
+				float l = len[k];
+				if (along < -wid * 2 || along > l + wid * 2) {
+					continue;
+				}
+				if (wave != 0) {
+					across += wave * (float) Math.sin(along * 0.75f + k * 1.7f) * clamp01(along / l + 0.2f);
+				}
+				float tc = clamp01(along / l);
+				float r = wid * widScale * (tc < 0.5f ? 0.8f + 0.2f * tc / 0.5f : 1 - (tc - 0.5f) / 0.5f * sharp);
+				float d = (float) Math.sqrt(sq(along - tc * l) + across * across);
+				if (d > r) {
+					continue;
+				}
+				if (tatter > 0 && tc > 0.45f && d / r > 0.3f && rnd(k * 31 + (int) (tc * 15) * 7 + (across > 0 ? 1 : 0)) < tatter) {
+					continue;
+				}
+				hitT = tc;
+				hitD = r <= 0 ? 1 : d / r;
+				hitSide = r <= 0 ? 0 : across / r;
+				return k;
+			}
+			return -1;
+		}
+	}
+
+	/**
+	 * Federfluegel mit Armknochen, zwei Reihen Deckfedern und langen Schwungfedern.
+	 * style: 0 Engel, 1 Sakura, 2 Dark (zerfetzt, spitz), 3 Phoenix (Flammenfedern).
+	 */
+	private static Sprite plume(int style) {
+		float[] arc = switch (style) {
+			case 2 -> new float[]{0.5f, -0.5f, 3.5f, -14.5f, 15.5f, -10f};
+			case 3 -> new float[]{0.5f, -0.5f, 2.5f, -13.5f, 15f, -12f};
+			default -> new float[]{0.5f, -0.5f, 2.5f, -12.5f, 14f, -11f};
+		};
+		float sharp = style == 2 ? 0.95f : style == 3 ? 0.9f : 0.55f;
+		float tatter = style == 2 ? 0.45f : 0;
+		float wave = style == 3 ? 0.55f : 0;
+		Row small = new Row(arc, 11, 0.06f, 0.97f, 8, 74, new float[]{2.6f, 3f, 3f, 2.6f}, 1.45f, 0.2f);
+		Row cov = new Row(arc, 10, 0.08f, 0.97f, 4, 76, new float[]{5.5f, 6.5f, 6.5f, 5.5f, 4f}, 1.75f, 0.6f);
+		float[] flLen = style == 3 ? new float[]{16, 17.5f, 18, 17, 15, 12, 9}
+				: style == 2 ? new float[]{14, 16, 17, 16.5f, 14.5f, 11.5f, 8}
+				: new float[]{14, 15.5f, 16, 15, 13, 10.5f, 7.5f};
+		Row fl = new Row(arc, 12, 0.07f, 1f, -6, 80, flLen, style == 3 ? 1.45f : 1.8f, 0.9f);
+		// Phoenix: Flammensaum um die Federn (flackert spaeter durch Transparenz)
+		Row halo = style == 3 ? new Row(arc, 12, 0.07f, 1f, -6, 80, new float[]{19, 21, 21.5f, 20, 18, 14.5f, 11}, 1.9f, 0.9f) : null;
+		// Sakura: Blueten auf den Deckfedern
+		float[][] blossoms = {{3.2f, -6.5f}, {6.8f, -8.6f}, {10.6f, -8.4f}, {5.2f, -4.2f}, {9f, -5.6f}, {13.4f, -7.2f}};
+		return paint(-1.5f, -16f, 25f, 19f, 0.5f, (u, v) -> {
+			// Armknochen (oberer Rand)
+			float d = curve(arc, u, v);
+			float s = curveS;
+			float thick = 1.15f - 0.45f * s;
+			if (style == 2 && d < 2.6f && v < bz(arc[1], arc[3], arc[5], s)) {
+				// Dornen oben auf dem Arm
+				for (float sp : new float[]{0.18f, 0.42f, 0.66f, 0.9f}) {
+					float bx = bz(arc[0], arc[2], arc[4], sp), by = bz(arc[1], arc[3], arc[5], sp);
+					float dd = seg(u, v, bx, by, bx + 0.8f, by - 2.4f);
+					if (dd < 0.55f - segT * 0.45f) {
+						return px(segT > 0.7f ? 0xFF6A2ACF : 0xFF120E18, 2, segT > 0.7f, segT > 0.7f ? K_TIP : K_STATIC);
+					}
+				}
+			}
+			if (d < thick) {
+				int c = switch (style) {
+					case 1 -> d < thick * 0.4f ? 0xFFFFF4F8 : 0xFFF3C6D7;
+					case 2 -> d < thick * 0.4f ? 0xFF2A2236 : 0xFF100C16;
+					case 3 -> 0;
+					default -> d < thick * 0.4f ? 0xFFFFFFFF : 0xFFDCE3EE;
+				};
+				if (style == 3) {
+					return param(0xFF, 0.95f, 2, true, K_FIRE);
+				}
+				return px(c, 2, false, K_STATIC);
+			}
+			// Sakura-Blueten
+			if (style == 1) {
+				for (int b = 0; b < blossoms.length; b++) {
+					float bu = blossoms[b][0], bv = blossoms[b][1];
+					float r = (float) Math.sqrt(sq(u - bu) + sq(v - bv));
+					if (r < 1.5f) {
+						double ang = Math.atan2(v - bv, u - bu) + b;
+						float lobe = 0.9f + 0.6f * (float) Math.cos(ang * 5);
+						if (r < 0.45f) {
+							return px(0xFFFFD35C, 2, false, K_BLOSSOM);
+						}
+						if (r < lobe) {
+							return px(r > lobe - 0.4f ? 0xFFF28AB4 : 0xFFFFF0F6, 2, false, K_BLOSSOM);
+						}
+					}
+				}
+			}
+			int k = small.hit(u, v, 0.5f, 0, 0, 1);
+			if (k >= 0) {
+				return feather(style, 1, k, hitT, hitD, hitSide);
+			}
+			k = cov.hit(u, v, style == 2 ? 0.8f : 0.5f, 0, tatter * 0.5f, 1);
+			if (k >= 0) {
+				return feather(style, 1, k, hitT, hitD, hitSide);
+			}
+			k = fl.hit(u, v, sharp, wave, tatter, 1);
+			if (k >= 0) {
+				return feather(style, 0, k, hitT, hitD, hitSide);
+			}
+			if (halo != null && halo.hit(u, v, 0.95f, 0.9f, 0, 1) >= 0) {
+				return param(0xFF, 0.32f - hitT * 0.18f, 0, true, K_FIRE);
+			}
+			return 0;
+		});
+	}
+
+	/** Farbe einer Feder. row 0 = Schwungfeder, 1 = Deckfeder. */
+	private static long feather(int style, int row, int k, float t, float d, float side) {
+		boolean edge = d > 0.78f;
+		boolean shaft = Math.abs(side) < 0.16f && t > 0.04f && t < 0.88f && row == 0;
+		float shade = Math.max(0, -side) * 0.22f + (k % 2) * 0.05f;
+		int layer = row == 0 ? 0 : 1;
+		switch (style) {
+			case 1 -> { // Sakura
+				if (edge) {
+					return px(row == 0 ? 0xFFC9507C : 0xFFE08AA9, layer, false, K_STATIC);
+				}
+				int c = row == 0 ? mix(0xFFFFE1EB, 0xFFEA6D96, t * 0.95f) : mix(0xFFFFF3F7, 0xFFFFC3D6, t);
+				c = mix(c, 0xFFB8476E, shade);
+				if (shaft) {
+					c = mix(c, 0xFFFFFFFF, 0.45f);
+				}
+				return px(c, layer, false, row == 0 ? K_SHEEN : K_STATIC);
+			}
+			case 2 -> { // Dark
+				if (row == 0 && t > 0.84f) {
+					return param(0xFF, t, layer, true, K_TIP);
+				}
+				if (edge) {
+					return row == 0 && t > 0.45f ? param(0xFF, t, layer, true, K_TIP) : px(0xFF07060A, layer, false, K_STATIC);
+				}
+				int c = row == 0 ? mix(0xFF1E1829, 0xFF342750, t) : mix(0xFF19141F, 0xFF261D33, t);
+				c = mix(c, 0xFF050407, shade * 1.5f);
+				if (shaft) {
+					c = 0xFF3E2E5C;
+				}
+				return px(c, layer, false, K_STATIC);
+			}
+			case 3 -> { // Phoenix: Hitze nimmt zur Spitze ab
+				float heat = 1f - t * 0.62f - d * 0.18f + (row == 1 ? 0.12f : 0);
+				if (shaft) {
+					heat = Math.min(1, heat + 0.2f);
+				}
+				return param(0xFF, heat, layer, true, K_FIRE);
+			}
+			default -> { // Engel
+				if (edge) {
+					return px(row == 0 ? 0xFFAAB5CB : 0xFFC0CADB, layer, false, K_STATIC);
+				}
+				int c = row == 0 ? mix(0xFFFFFFFF, 0xFFD5DEEE, t * 0.95f) : mix(0xFFFFFFFF, 0xFFEEF2F9, t);
+				c = mix(c, 0xFF8E9BB6, shade);
+				if (shaft) {
+					c = 0xFFF4F7FC;
+				}
+				return px(c, layer, false, row == 0 ? K_SHEEN : K_STATIC);
+			}
+		}
+	}
+
+	// ---- Hautfluegel (Drache, Fledermaus) ----
+
+	private static Sprite membrane(boolean bat) {
+		float[] wrist = bat ? new float[]{5f, -8.5f} : new float[]{7f, -11f};
+		float[][] tips = bat
+				? new float[][]{{13.5f, -8f}, {14.5f, -0.5f}, {10.5f, 6f}, {4.5f, 8.5f}}
+				: new float[][]{{19f, -10.5f}, {20f, -1.5f}, {15f, 7f}, {7.5f, 11.5f}};
+		float[] end = bat ? new float[]{0f, 7f} : new float[]{0f, 9.5f};
+		float[] poly = {0, -1, wrist[0], wrist[1], tips[0][0], tips[0][1], tips[1][0], tips[1][1], tips[2][0], tips[2][1],
+				tips[3][0], tips[3][1], end[0], end[1]};
+		// Boegen zwischen den Fingerspitzen (die Haut haengt dazwischen durch)
+		float[][] edge = {tips[0], tips[1], tips[2], tips[3], end};
+		float depth = bat ? 0.72f : 0.62f;
+		float[][] arcs = new float[4][3];
+		for (int i = 0; i < 4; i++) {
+			float ax = edge[i][0], ay = edge[i][1], bx = edge[i + 1][0], by = edge[i + 1][1];
+			float mx = (ax + bx) / 2, my = (ay + by) / 2;
+			float ex = bx - ax, ey = by - ay;
+			float l = (float) Math.sqrt(ex * ex + ey * ey);
+			float nx = ey / l, ny = -ex / l;
+			if (nx * (mx - wrist[0]) + ny * (my - wrist[1]) < 0) {
+				nx = -nx;
+				ny = -ny;
+			}
+			float r = l * depth;
+			float off = (float) Math.sqrt(Math.max(0, r * r - l * l / 4)) + l * (bat ? 0.12f : 0.1f);
+			arcs[i] = new float[]{mx + nx * off, my + ny * off, r};
+		}
+		int bone = bat ? 0xFF16121C : 0xFF2B1B2E, boneHi = bat ? 0xFF2E2638 : 0xFF4A3346;
+		int skinIn = bat ? 0xE8392C4A : 0xE8B02A40, skinOut = bat ? 0xE8141018 : 0xE8560E1E;
+		int claw = bat ? 0xFFB9A9C9 : 0xFFE8DCC8;
+		return paint(-1f, -14f, 21.5f, 13f, 0.5f, (u, v) -> {
+			// Kralle am Handgelenk
+			float cd = seg(u, v, wrist[0], wrist[1], wrist[0] - 0.9f, wrist[1] - 2.2f);
+			if (cd < 0.55f - segT * 0.4f) {
+				return px(claw, 2, false, K_STATIC);
+			}
+			// Oberarm + Finger
+			float d = seg(u, v, 0, -0.5f, wrist[0], wrist[1]);
+			if (d < (bat ? 0.8f : 1.05f)) {
+				return px(d < 0.35f ? boneHi : bone, 2, false, K_STATIC);
+			}
+			for (float[] tip : tips) {
+				d = seg(u, v, wrist[0], wrist[1], tip[0], tip[1]);
+				if (d < 0.6f - segT * 0.3f) {
+					if (segT > 0.94f) {
+						return px(claw, 2, false, K_STATIC);
+					}
+					return px(d < 0.2f ? boneHi : bone, 2, false, K_STATIC);
+				}
+			}
+			if (!inPoly(u, v, poly)) {
+				return 0;
+			}
+			for (float[] a : arcs) {
+				float r = (float) Math.sqrt(sq(u - a[0]) + sq(v - a[1]));
+				if (r < a[2]) {
+					return 0;
+				}
+				if (r < a[2] + 0.5f) { // dunkler Saum
+					return px(bat ? 0xF00A080D : 0xF0300810, 1, false, K_STATIC);
+				}
+			}
+			// Adern vom Handgelenk in die Haut
+			float dist = (float) Math.sqrt(sq(u - wrist[0]) + sq(v - wrist[1]));
+			for (int i = 0; i < 4; i++) {
+				float[] a = edge[i], b = edge[i + 1];
+				float vx = (a[0] + b[0]) / 2, vy = (a[1] + b[1]) / 2;
+				float vd = seg(u, v, wrist[0], wrist[1], wrist[0] + (vx - wrist[0]) * 0.8f, wrist[1] + (vy - wrist[1]) * 0.8f);
+				if (vd < 0.22f && segT > 0.12f) {
+					return px(bat ? 0xE8221A2C : 0xE8701526, 1, false, K_STATIC);
+				}
+			}
+			int c = mix(skinIn, skinOut, dist / (bat ? 13f : 18f));
+			return px(c, 1, false, bat ? K_STATIC : K_EMBER);
+		});
+	}
+
+	// ---- Schmetterlinge ----
+
+	private static float ell(float u, float v, float cx, float cy, float a, float b, float rotDeg) {
+		double r = Math.toRadians(rotDeg);
+		float c = (float) Math.cos(r), s = (float) Math.sin(r);
+		float x = (u - cx) * c + (v - cy) * s;
+		float y = -(u - cx) * s + (v - cy) * c;
+		return sq(x / a) + sq(y / b);
+	}
+
+	/** Abstand zu einer Spirale um (cx, cy): Radius waechst von r0 um k je Umdrehung, bis zum Winkel max. */
+	private static float spiral(float u, float v, float cx, float cy, float r0, float k, float max, float rot) {
+		float r = (float) Math.sqrt(sq(u - cx) + sq(v - cy));
+		float th = (float) Math.atan2(v - cy, u - cx) - rot;
+		th = (float) ((th % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI));
+		float best = 1e9f;
+		for (int n = 0; n < 3; n++) {
+			float a = th + n * (float) (2 * Math.PI);
+			if (a > max) {
+				break;
+			}
+			best = Math.min(best, Math.abs(r - (r0 + k * a / (float) (2 * Math.PI))));
+		}
+		return best;
+	}
+
+	/** Verzierter Schmetterling: Schnoerkel oben, Schwanz unten, Farbverlauf und Goldrand. */
+	private static Sprite butterfly() {
+		return paint(-1f, -14f, 18f, 15f, 0.5f, (u, v) -> {
+			// Schnoerkel an der oberen Spitze und am Schwanz
+			if (spiral(u, v, 13.3f, -10.3f, 0.4f, 1.25f, 12f, 2.6f) < 0.42f && sq(u - 13.3f) + sq(v + 10.3f) < 9.5f) {
+				return param(0xFF, 0.5f, 2, true, K_GOLD);
+			}
+			if (spiral(u, v, 9.6f, 12.4f, 0.3f, 0.9f, 9f, -0.8f) < 0.35f && sq(u - 9.6f) + sq(v - 12.4f) < 4.2f) {
+				return param(0xFF, 0.5f, 2, true, K_GOLD);
+			}
+			float up = ell(u, v, 7f, -4.6f, 7.4f, 5.1f, -30);
+			float lo = ell(u, v, 4.6f, 4.3f, 5.2f, 3.9f, 38);
+			float tail = seg(u, v, 6.2f, 7.4f, 9f, 11.6f);
+			boolean inTail = tail < 1.15f - segT * 0.6f;
+			if (up > 1 && lo > 1 && !inTail) {
+				return 0;
+			}
+			float e = Math.min(up, lo);
+			if (inTail && e > 1) {
+				return px(tail > 0.75f - segT * 0.4f ? 0xF0141420 : 0xF0E0B040, 1, false, K_STATIC);
+			}
+			if (e > 0.88f) {
+				return px(0xF0141420, 0, false, K_STATIC);
+			}
+			if (e > 0.7f && e < 0.79f) {
+				return param(0xFF, e, 1, true, K_GOLD);
+			}
+			if (e >= 0.79f && rnd((int) (u * 2) * 131 + (int) (v * 2) * 7) > 0.78f) {
+				return px(0xF0FFFFFF, 1, false, K_STATIC);
+			}
+			// Adern vom Koerper aus
+			double ang = Math.atan2(v, u + 0.5f);
+			if (Math.abs(Math.sin(ang * 6)) < 0.07f && e > 0.12f && e < 0.7f) {
+				return px(0xE0202848, 0, false, K_STATIC);
+			}
+			return param(0xEE, e * 0.8f + (up <= 1 ? 0 : 0.2f), 0, false, K_HUE);
+		});
+	}
+
+	/** Blue Morpho: schillerndes Blau, schwarzer Rand mit weissen Punkten, Adern, kleiner Schwanz. */
+	private static Sprite morpho() {
+		return paint(-1f, -10f, 14.5f, 13f, 0.5f, (u, v) -> {
+			float up = sq((u - 6.8f) / 6.8f) + sq((v + 3) / 6.3f);
+			float lo = sq((u - 4.8f) / 4.8f) + sq((v - 4.6f) / 4.6f);
+			float tail = seg(u, v, 6f, 7.6f, 7.3f, 11.4f);
+			if (up > 1f && lo > 1f) {
+				if (tail < 0.9f - segT * 0.5f) {
+					return px(0xF0101626, 1, false, K_STATIC);
+				}
+				return 0;
+			}
+			if (u < 1 && v > -2.5f && v < 6.5f) {
+				return px(0xFF101626, 2, false, K_STATIC); // Koerper
+			}
+			float e = up <= 1f ? up : lo;
+			double ang = Math.atan2(v, u);
+			if (e > 0.8f) {
+				if (rnd((int) (u * 4) * 31 + (int) (v * 4)) > 0.82f && e < 0.93f) {
+					return px(0xF0F4F8FF, 0, false, K_STATIC);
+				}
+				return px(0xF0101626, 0, false, K_STATIC);
+			}
+			if (Math.abs(Math.sin(ang * 7)) < 0.09f && e > 0.15f) {
+				return px(0xF0102040, 0, false, K_STATIC);
+			}
+			return param(0xF0, e, 0, false, K_SHIMMER);
+		});
+	}
+
+	// ---- Kristall und Metall ----
+
+	private static final float[][] SHARDS = {
+			// Ansatz u, v, Winkel (0 = nach unten, 90 = nach aussen, >90 nach oben), Laenge, halbe Breite
+			{0.8f, 1.5f, 18, 9, 1.5f}, {1.2f, 0.5f, 42, 12.5f, 1.9f}, {1.4f, -0.5f, 68, 15.5f, 2.2f},
+			{1.2f, -1.5f, 94, 16.5f, 2.3f}, {1f, -2.5f, 118, 14f, 2.1f}, {0.8f, -3.2f, 142, 10f, 1.7f},
+			{0.6f, 2.5f, -4, 6.5f, 1.2f}};
+
+	private static Sprite crystal() {
+		return paint(-1f, -16f, 19f, 13f, 0.5f, (u, v) -> {
+			for (int k = 0; k < SHARDS.length; k++) {
+				float[] s = SHARDS[k];
+				double a = Math.toRadians(s[2]);
+				float dx = (float) Math.sin(a), dy = (float) Math.cos(a);
+				float ru = u - s[0], rv = v - s[1];
+				float along = ru * dx + rv * dy, across = ru * dy - rv * dx;
+				float l = s[3], w = s[4];
+				if (along < 0 || along > l) {
+					continue;
+				}
+				float waist = 0.28f * l;
+				float half = along < waist ? w * along / waist : w * (l - along) / (l - waist);
+				if (Math.abs(across) > half) {
+					continue;
+				}
+				float hue = 0.64f + k * 0.022f;
+				boolean rim = half - Math.abs(across) < 0.45f;
+				boolean ridge = Math.abs(across) < 0.22f;
+				int layer = k % 2;
+				if (rim || ridge) {
+					return px(hsv(hue, 0.35f, 1f, 0xF0), layer, true, K_SPARKLE);
+				}
+				float face = across > 0 ? 0.95f : 0.68f;
+				// Facetten: zweite Kante quer durch den Splitter
+				if (along > waist && Math.abs(along - waist - Math.abs(across) * 1.4f) < 0.25f) {
+					return px(hsv(hue, 0.35f, 1f, 0xE0), layer, true, K_SPARKLE);
+				}
+				return px(hsv(hue, 0.82f - (along / l) * 0.25f, face * 0.85f, 0xD0), layer, true, K_SPARKLE);
+			}
+			return 0;
+		});
+	}
+
+	private static final float[][] BLADES = {
+			// Ansatz u, v, Winkel, Laenge, Breite am Ansatz
+			{2f, -5.5f, 128, 13f, 1.6f}, {2.2f, -3f, 104, 16f, 1.8f}, {2.2f, -0.5f, 82, 16.5f, 1.8f},
+			{2.2f, 2f, 62, 14f, 1.7f}, {2f, 4.5f, 40, 10.5f, 1.5f}};
+
+	private static Sprite mecha() {
+		return paint(-1f, -16f, 19f, 13f, 0.5f, (u, v) -> {
+			// Gelenk-Platte am Ruecken mit Lampe
+			if (u >= -0.5f && u <= 3.5f && v >= -7.5f && v <= 7f) {
+				boolean edgeP = u < 0 || u > 3 || v < -7 || v > 6.5f;
+				if (sq(u - 1.5f) + sq(v + 5.6f) < 0.8f) {
+					return px(0xFFFF4A4A, 2, true, K_STATIC);
+				}
+				if (Math.abs(u - 1.5f) < 0.3f && v > -4 && v < 5.5f) {
+					return param(0xFF, 0.5f, 2, true, K_PULSE);
+				}
+				return px(edgeP ? 0xFF16191F : (((int) Math.floor(v / 3)) % 2 == 0 ? 0xFF2E333D : 0xFF353B47), 2, false, K_STATIC);
+			}
+			for (int k = 0; k < BLADES.length; k++) {
+				float[] b = BLADES[k];
+				double a = Math.toRadians(b[2]);
+				float dx = (float) Math.sin(a), dy = (float) Math.cos(a);
+				float ru = u - b[0], rv = v - b[1];
+				float along = ru * dx + rv * dy, across = ru * dy - rv * dx;
+				float l = b[3];
+				// schraeg abgeschnittene Spitze
+				if (along < 0 || along > l - across * 0.9f) {
+					continue;
+				}
+				float half = b[4] * (1 - 0.35f * along / l);
+				if (Math.abs(across) > half) {
+					continue;
+				}
+				int layer = k % 2;
+				boolean edge = half - Math.abs(across) < 0.4f || along > l - across * 0.9f - 0.45f;
+				if (edge) {
+					return px(0xFF1C2028, layer, false, K_STATIC);
+				}
+				if (Math.abs(across) < 0.3f && along > 1.2f && along < l - 2f) {
+					return param(0xFF, along / l, layer, true, K_PULSE);
+				}
+				if (along % 4f < 0.45f && along > 1) {
+					return px(0xFF3A404C, layer, false, K_STATIC); // Plattenfuge
+				}
+				int metal = across > 0 ? 0xFF7A8496 : 0xFF5A6273;
+				return px(mix(metal, 0xFF454C59, along / l * 0.6f), layer, false, K_STATIC);
+			}
+			return 0;
+		});
+	}
+
+	// ---- Animation ----
+
+	private static int fire(float h) {
+		h = clamp01(h);
+		if (h < 0.3f) {
+			return mix(0xFF5A0A06, 0xFFD5260E, h / 0.3f);
+		}
+		if (h < 0.6f) {
+			return mix(0xFFD5260E, 0xFFFF8A1A, (h - 0.3f) / 0.3f);
+		}
+		if (h < 0.85f) {
+			return mix(0xFFFF8A1A, 0xFFFFD84A, (h - 0.6f) / 0.25f);
+		}
+		return mix(0xFFFFD84A, 0xFFFFF6C8, (h - 0.85f) / 0.15f);
+	}
+
+	/** Farbe eines animierten Pixels zur Zeit t; setzt glow. */
+	static int animate(int kind, int base, float u, float v, float t) {
+		float p = (base & 0xFF) / 255f;
+		int alpha = base >>> 24;
+		switch (kind) {
+			case K_SHIMMER -> {
+				float sh = 0.5f + 0.5f * (float) Math.sin(t * 0.12f - u * 0.35f + v * 0.2f);
+				glow = sh > 0.86f;
+				return (alpha << 24) | (mix(0xFF1E5ACF, 0xFF6AD8FF, (1 - p) * 0.6f + sh * 0.4f) & 0xFFFFFF);
+			}
+			case K_HUE -> {
+				float h = 0.50f + p * 0.16f + (float) Math.sin(t * 0.03f) * 0.06f + t * 0.002f;
+				float sh = 0.5f + 0.5f * (float) Math.sin(t * 0.1f - u * 0.4f - v * 0.15f);
+				glow = sh > 0.9f;
+				return hsv(h, 0.78f - sh * 0.2f, 0.75f + 0.25f * (1 - p * 0.6f), alpha);
+			}
+			case K_FIRE -> {
+				float n = fbm(u * 0.32f, v * 0.32f + t * 0.11f);
+				float h = p + (n - 0.5f) * 0.65f;
+				glow = true;
+				if (h < 0.12f) {
+					return 0; // Flamme flackert weg
+				}
+				return fire(h);
+			}
+			case K_SPARKLE -> {
+				float sweep = (float) Math.sin(u * 0.45f - v * 0.3f - t * 0.13f);
+				int c = base;
+				if (sweep > 0.9f) {
+					c = mix(base, 0xFFFFFFFF, (sweep - 0.9f) * 7);
+				}
+				if (rnd((int) (u * 2) * 977 + (int) (v * 2) * 131 + (int) (t / 5) * 7919) > 0.992f) {
+					c = 0xFFFFFFFF;
+				}
+				return c;
+			}
+			case K_PULSE -> {
+				float pu = 0.5f + 0.5f * (float) Math.sin(t * 0.25f - u * 0.55f - Math.abs(v) * 0.2f);
+				return mix(0xFF1F6FFF, 0xFF8FF0FF, pu);
+			}
+			case K_TIP -> {
+				float pu = 0.5f + 0.5f * (float) Math.sin(t * 0.18f - u * 0.35f + v * 0.1f);
+				return mix(0xFF4A1C96, 0xFFC890FF, pu);
+			}
+			case K_EMBER -> {
+				float w = 0.5f + 0.5f * (float) Math.sin(t * 0.1f - u * 0.4f - v * 0.12f);
+				return mix(base, (base & 0xFF000000) | 0xD8402E, w * w * 0.3f);
+			}
+			case K_GOLD -> {
+				float g = 0.5f + 0.5f * (float) Math.sin(t * 0.15f - u * 0.6f + v * 0.4f);
+				glow = g > 0.7f;
+				return mix(0xFFB8862A, 0xFFFFE69A, g);
+			}
+			case K_BLOSSOM -> {
+				float f = 0.5f + 0.5f * (float) Math.sin(t * 0.09f + u * 1.3f + v);
+				glow = f > 0.93f;
+				return mix(base, 0xFFFFFFFF, f * 0.3f);
+			}
+			case K_SHEEN -> {
+				float s = (float) Math.sin(u * 0.3f + v * 0.1f - t * 0.07f);
+				return s > 0.88f ? mix(base, 0xFFFFFFFF, (s - 0.88f) * 5) : base;
+			}
+			default -> {
+				return base;
+			}
+		}
+	}
+}

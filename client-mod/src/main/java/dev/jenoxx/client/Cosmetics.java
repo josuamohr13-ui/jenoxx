@@ -488,16 +488,52 @@ public final class Cosmetics {
 
 	// ---- Fluegel ----
 
+	private static final int SIDES_FB = (1 << BoxMesh.NORTH) | (1 << BoxMesh.SOUTH);
+
+	/**
+	 * Fluegel aus feinen Pixeln (Form aus WingShapes). Jede Art bewegt sich anders: Federn schlagen und die Spitzen
+	 * schwingen nach, Haut schlaegt langsam und kraeftig, Schmetterlinge flattern schnell, Kristall/Metall schweben.
+	 */
 	private static void wings(String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
+		WingShapes.Sprite sp = WingShapes.get(id);
+		if (sp == null) {
+			return;
+		}
 		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
-		boolean small = id.equals("bat");
-		float speed = butterfly ? 0.32f : 0.15f + walk * 0.12f;
-		// Fluegelschlag: schneller Abschlag, langsames Ausholen (wirkt natuerlicher als ein reiner Sinus)
+		boolean membrane = id.equals("dragon") || id.equals("bat");
+		boolean hover = id.equals("crystal") || id.equals("mecha");
+		float speed = butterfly ? 0.3f : membrane ? 0.09f + walk * 0.12f : hover ? 0.05f : 0.11f + walk * 0.12f;
 		float ph = (t * speed) % ((float) Math.PI * 2);
+		// schneller Abschlag, langsames Ausholen
 		float flap = (float) Math.sin(ph + 0.35f * Math.sin(ph));
-		float open = butterfly ? 22 + 26 * flap : 18 + 18 * flap; // Grad nach hinten
-		float lift = butterfly ? 4 * flap : 6 + 8 * flap;         // Spitzen nach oben
-		float z = hasCape ? 3.6f : 2.4f;                            // hinter einem Umhang
+		float lag = (float) Math.cos(ph); // Spitzen haengen der Bewegung hinterher
+		float open, lift, bend;
+		if (butterfly) {
+			open = 24 + 26 * flap;
+			lift = 3 * flap;
+			bend = 0.4f * flap;
+		} else if (membrane) {
+			open = 24 + 20 * flap;
+			lift = 4 + 9 * flap;
+			bend = 1.6f - 2.4f * lag;
+		} else if (hover) {
+			open = 30 + 5 * flap;
+			lift = 4 + 2 * flap;
+			bend = 0;
+		} else {
+			open = 24 + 17 * flap;
+			lift = 5 + 7 * flap;
+			bend = 1.4f - 2.6f * lag;
+		}
+		float scale = switch (id) {
+			case "bat" -> 0.72f;
+			case "butterfly", "blue_morpho" -> 0.85f;
+			case "crystal", "mecha" -> 0.8f;
+			default -> 0.78f;
+		};
+		float drop = id.equals("blue_morpho") ? 5.5f : id.equals("butterfly") ? 4f : 0;
+		Mesh mesh = wingMesh(sp, t, bend, light);
+		float z = hasCape ? 3.4f : 2.3f; // hinter einem Umhang
 		for (int s = -1; s <= 1; s += 2) {
 			pose.pushPose();
 			pose.translate(s * 1.0f * PX, 2.0f * PX, z * PX);
@@ -505,239 +541,114 @@ public final class Cosmetics {
 			pose.mulPose(Axis.YP.rotationDegrees(-s * open));
 			pose.mulPose(Axis.ZP.rotationDegrees(-s * lift));
 			pose.mulPose(Axis.XP.rotationDegrees(8)); // leicht nach hinten gekippt
-			pose.scale(s, 1f, 1f);
-			if (small) {
-				pose.scale(0.7f, 0.7f, 0.7f);
-			}
-			if (butterfly) {
-				// Schmetterlingsfluegel sitzen um ihre Mitte - nach unten schieben, sonst ragen sie ueber die Schultern
-				pose.translate(0, 5.5f * PX, 0);
-				pose.scale(0.85f, 0.85f, 0.85f);
-			}
-			switch (id) {
-				case "dragon", "bat" -> membraneWing(pose, sink, light, id.equals("bat") ? 0xFF1E1A22 : 0xFF2B1B2E,
-						id.equals("bat") ? 0xC03A3046 : 0xD08E1D30, t, flap);
-				case "butterfly" -> butterflyWing(pose, sink, light, t);
-				case "blue_morpho" -> morphoWing(pose, sink, light, t);
-				case "sakura_wings" -> plumeWing(pose, sink, light, t, flap, false);
-				case "dark_wings" -> plumeWing(pose, sink, light, t, flap, true);
-				case "crystal" -> crystalWing(pose, sink, t);
-				case "mecha" -> mechaWing(pose, sink, light, t);
-				default -> featherWing(pose, sink, light, t, flap, id.equals("phoenix"));
-			}
+			pose.scale(s * scale, scale, scale);
+			pose.translate(0, drop * PX, 0);
+			mesh.submit(sink, pose);
+			wingFx(id, pose, sink, t);
 			pose.popPose();
 		}
-	}
-
-	private static final int[] FEATHER_LEN = {6, 9, 11, 12, 11, 8};
-
-	/** Federn haengen am Knochen und schwingen verzoegert nach (jede Feder ein bisschen spaeter). */
-	private static void featherWing(PoseStack pose, Sink sink, int light, float t, float flap, boolean fire) {
-		Mesh bone = new Mesh(light);
-		if (fire) {
-			bone.glow(0, -1, 0, 14, 0.6f, 0.9f, 0xFFFF8A1E);
-		} else {
-			bone.add(0, -1, 0, 14, 0.6f, 0.9f, 0xFFF7F9FF);
-		}
-		bone.submit(sink, pose);
-		for (int k = 0; k < FEATHER_LEN.length; k++) {
-			float x0 = 0.6f + k * 2.3f;
-			float len = FEATHER_LEN[k];
-			pose.pushPose();
-			pose.translate((x0 + 1.2f) * PX, 0, 0.4f * PX);
-			pose.mulPose(Axis.XP.rotationDegrees(-6 * flap - 4 * wave(t * 0.15f - k * 0.5f, 1f)));
-			Mesh m = new Mesh(light);
-			if (fire) {
-				float f = 0.5f + 0.5f * wave(t * 0.3f + k, 1f);
-				m.glow(-1.2f, 0.3f, -0.3f, 1.2f, len - 3, 0.3f, mix(0xFFFF4A12, 0xFFFFC21E, f));
-				m.glow(-1.0f, len - 3, -0.3f, 1.0f, len, 0.3f, mix(0xFFFFE45C, 0xFFFF7A1A, f));
-				if (rnd(k + (int) (t / 6)) > 0.6f) { // Funken
-					m.glow(-0.3f, len + 0.5f + (t % 6) * 0.6f, -0.3f, 0.3f, len + 1.1f + (t % 6) * 0.6f, 0.3f, 0xFFFFD43A);
-				}
-			} else {
-				m.add(-1.2f, 0.3f, -0.3f, 1.2f, len - 2, 0.3f, k % 2 == 0 ? 0xFFF4F7FF : 0xFFE6EBF5);
-				m.add(-1.0f, len - 2, -0.3f, 1.0f, len, 0.3f, 0xFFD3DCEC);
-			}
-			m.submit(sink, pose);
-			pose.popPose();
-		}
-	}
-
-	/** Blue Morpho: Schmetterlingsfluegel aus feinen Pixeln, schillerndes Blau mit Adern und weissen Punkten. */
-	private static void morphoWing(PoseStack pose, Sink sink, int light, float t) {
-		Mesh m = new Mesh(light);
-		float cell = 0.75f;
-		for (float x = 0; x < 13.5f; x += cell) {
-			for (float y = -9.5f; y < 9.5f; y += cell) {
-				float cx = x + cell / 2, cy = y + cell / 2;
-				float up = sq((cx - 6.8f) / 6.8f) + sq((cy + 3) / 6.3f);
-				float lo = sq((cx - 4.8f) / 4.8f) + sq((cy - 4.6f) / 4.6f);
-				if (up > 1f && lo > 1f) {
-					continue;
-				}
-				float e = up <= 1f ? up : lo;
-				double ang = Math.atan2(cy, cx);
-				boolean vein = Math.abs(Math.sin(ang * 7)) < 0.09f && e > 0.15f;
-				int c;
-				boolean glow = false;
-				if (e > 0.8f) {
-					c = 0xF0101626; // schwarzer Rand
-					if (rnd((int) (cx * 4) * 31 + (int) (cy * 4)) > 0.82f && e < 0.93f) {
-						c = 0xF0F4F8FF; // weisse Punkte im Rand
-					}
-				} else if (vein) {
-					c = 0xF0102040;
-				} else {
-					// schillert: Helligkeit wandert ueber den Fluegel
-					float shimmer = 0.5f + 0.5f * wave(t * 0.12f - cx * 0.35f + cy * 0.2f, 1f);
-					c = mix(0xF01E5ACF, 0xF06AD8FF, (1 - e) * 0.6f + shimmer * 0.4f);
-					glow = shimmer > 0.85f;
-				}
-				if (glow) {
-					m.glow(x, y, 0.2f, x + cell, y + cell, 0.55f, c);
-				} else {
-					m.add(x, y, 0.2f, x + cell, y + cell, 0.55f, c);
-				}
-			}
-		}
-		m.add(0, -2.5f, 0, 1, 6.5f, 1, 0xFF101626);
-		m.submit(sink, pose);
 	}
 
 	/**
-	 * Sakura- und Dark-Fluegel: zwei Federreihen (kurze Deckfedern + lange Schwungfedern) mit Farbverlauf,
-	 * jede Feder schwingt verzoegert nach. Sakura: rosa, Blueten fallen; Dark: schwarz mit violett
-	 * leuchtenden Spitzen und Rauch.
+	 * Baut das Pixelbild als flache Wuerfel: gleiche Pixel einer Zeile werden zusammengefasst, Seitenflaechen nur am
+	 * Rand. bend biegt die aeusseren Teile nach hinten (quadratisch nach aussen, in 1/4-Pixel-Stufen).
 	 */
-	private static void plumeWing(PoseStack pose, Sink sink, int light, float t, float flap, boolean dark) {
-		int boneC = dark ? 0xFF15111C : 0xFFF6D2E0;
-		int baseC = dark ? 0xFF1A1424 : 0xFFF9D4E3;
-		int tipC = dark ? 0xFF2E2240 : 0xFFE8789E;
-		new Mesh(light).add(0, -1.2f, 0, 15, 0.8f, 1f, boneC).submit(sink, pose);
-		int[] lens = {7, 10, 12, 13, 12, 10, 8};
-		for (int k = 0; k < lens.length; k++) {
-			float x0 = 0.4f + k * 2.15f;
-			float len = lens[k];
-			pose.pushPose();
-			pose.translate((x0 + 1.1f) * PX, 0, 0.45f * PX);
-			pose.mulPose(Axis.XP.rotationDegrees(-6 * flap - 5 * wave(t * 0.15f - k * 0.5f, 1f)));
-			pose.mulPose(Axis.ZP.rotationDegrees((k - 3) * 2.5f)); // faechert auf
-			Mesh m = new Mesh(light);
-			int segs = 4;
-			for (int s = 0; s < segs; s++) {
-				float y0 = 0.3f + s * len / segs, y1 = 0.3f + (s + 1) * len / segs;
-				float w = 1.15f - s * 0.12f;
-				int c = mix(baseC, tipC, (s + 0.5f) / segs);
-				m.add(-w, y0, -0.3f, w, y1, 0.3f, c);
-			}
-			if (dark) { // violett leuchtende Federspitze
-				float pulse = 0.5f + 0.5f * wave(t * 0.2f - k * 0.6f, 1f);
-				m.glow(-0.85f, len + 0.1f, -0.32f, 0.85f, len + 0.9f, 0.32f, mix(0xFF6A2ACF, 0xFFC08AFF, pulse));
-			} else { // rosa Rand
-				m.add(-1.2f, len - 1.2f, -0.31f, -0.95f, len + 0.2f, 0.31f, 0xFFD85A8A);
-			}
-			m.submit(sink, pose);
-			pose.popPose();
-		}
-		// Deckfedern (kuerzer, heller) ueber den Schwungfedern
-		Mesh cov = new Mesh(light);
-		for (int k = 0; k < 6; k++) {
-			float x0 = 0.8f + k * 2.3f;
-			float len = 3.5f + (k < 3 ? k : 5 - k) * 0.8f;
-			cov.add(x0, 0.4f, 0.75f, x0 + 2.3f, len, 1.15f, dark ? 0xFF221A2E : 0xFFFFE6EF);
-		}
-		cov.submit(sink, pose);
-		// Teilchen: fallende Blueten bzw. aufsteigender Rauch (im Fluegel-Raum)
-		Mesh fx = new Mesh(FULL_BRIGHT);
-		for (int i = 0; i < 6; i++) {
-			float life = (t * 0.04f + rnd(i + 3) ) % 1f;
-			float x = 2 + rnd(i * 7) * 12;
-			if (dark) {
-				float y = 6 - life * 14;
-				fx.dot(x + wave(t * 0.1f + i, 1f), y, 1.5f, 0.35f + life * 0.4f, alpha(0x90302040, 1 - life), false);
-				if (i % 2 == 0) {
-					fx.dot(x, y + 2, 0.5f, 0.2f, alpha(0xFFB87AFF, 1 - life), true);
+	private static Mesh wingMesh(WingShapes.Sprite sp, float t, float bend, int light) {
+		Mesh m = new Mesh(light);
+		float c = sp.cell, thick = 0.45f;
+		int w = sp.w;
+		for (int j = 0; j < sp.h; j++) {
+			float v = sp.v0 + j * c;
+			int start = 0, runCol = 0;
+			boolean runGlow = false;
+			float runZ = 0;
+			for (int i = 0; i <= w; i++) {
+				int col = 0;
+				boolean glow = false;
+				float z = 0;
+				if (i < w) {
+					int idx = j * w + i;
+					int base = sp.argb[idx];
+					if ((base >>> 24) != 0) {
+						float u = sp.u0 + i * c;
+						int kind = sp.kind(idx);
+						WingShapes.glow = sp.glow(idx);
+						col = kind == WingShapes.K_STATIC ? base : WingShapes.animate(kind, base, u, v, t);
+						glow = WingShapes.glow;
+						if ((col >>> 24) <= 8) {
+							col = 0;
+						}
+						float b = Math.max(0, u) / sp.maxU;
+						z = Math.round((sp.layer(idx) * 0.3f + bend * b * b) * 4) / 4f;
+					}
 				}
-			} else {
-				float y = 2 + life * 16;
-				fx.dot(x + wave(t * 0.08f + i, 1f) * 1.5f, y, 0.5f + i * 0.2f, 0.32f, alpha(i % 2 == 0 ? 0xFFFFC2D8 : 0xFFF28AB4, 1 - life * 0.6f), false);
+				if (i == w || col != runCol || glow != runGlow || z != runZ) {
+					if (runCol != 0 && i > start) {
+						int sides = SIDES_FB;
+						if (!sp.filled(start - 1, j)) {
+							sides |= 1 << BoxMesh.WEST;
+						}
+						if (!sp.filled(i, j)) {
+							sides |= 1 << BoxMesh.EAST;
+						}
+						for (int q = start; q < i; q++) {
+							if (!sp.filled(q, j - 1)) {
+								sides |= 1 << BoxMesh.DOWN;
+							}
+							if (!sp.filled(q, j + 1)) {
+								sides |= 1 << BoxMesh.UP;
+							}
+						}
+						m.cubes.add(new Cube(sp.u0 + start * c, v, runZ, sp.u0 + i * c, v + c, runZ + thick, runCol,
+								runGlow ? FULL_BRIGHT : light, sides));
+					}
+					start = i;
+					runCol = col;
+					runGlow = glow;
+					runZ = z;
+				}
+			}
+		}
+		return m;
+	}
+
+	/** Teilchen im Fluegel-Raum: Blueten, Rauch, Funken, schwebende Splitter, Lichtpunkte. */
+	private static void wingFx(String id, PoseStack pose, Sink sink, float t) {
+		Mesh fx = new Mesh(FULL_BRIGHT);
+		for (int i = 0; i < 7; i++) {
+			float life = (t * 0.035f + rnd(i + 3)) % 1f;
+			switch (id) {
+				case "sakura_wings" -> {
+					float x = 3 + rnd(i * 7) * 16;
+					fx.dot(x + wave(t * 0.08f + i, 1f) * 1.5f, -4 + life * 20, 0.6f + (i % 3) * 0.3f, 0.32f,
+							alpha(i % 2 == 0 ? 0xFFFFC2D8 : 0xFFF28AB4, 1 - life * 0.7f), false);
+				}
+				case "dark_wings" -> {
+					float x = 4 + rnd(i * 7) * 16, y = 12 - life * 20;
+					fx.dot(x + wave(t * 0.1f + i, 1f), y, 1.2f, 0.35f + life * 0.5f, alpha(0x90302040, 1 - life), false);
+					if (i % 2 == 0) {
+						fx.dot(x, y + 2, 0.5f, 0.2f, alpha(0xFFB87AFF, 1 - life), true);
+					}
+				}
+				case "phoenix" -> {
+					float x = 4 + rnd(i * 5) * 18;
+					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 24, 0.4f, 0.22f,
+							alpha(mix(0xFFFFE070, 0xFFFF5A1A, life), 1 - life), true);
+				}
+				case "angel" -> {
+					float x = 3 + rnd(i * 11) * 16;
+					fx.dot(x, -2 + life * 16, 0.8f, 0.18f, alpha(0xFFFFF6D8, 1 - life), true);
+				}
+				case "crystal" -> {
+					if (i < 4) {
+						float x = 7 + i * 3.5f, y = -8 + i * 3 + wave(t * 0.05f + i * 1.7f, 1f) * 1.5f;
+						fx.dot(x, y, 1.6f + wave(t * 0.07f + i, 1f) * 0.5f, 0.35f, 0xD0A8B8FF, true);
+					}
+				}
+				default -> { }
 			}
 		}
 		fx.submit(sink, pose);
-	}
-
-	private static void membraneWing(PoseStack pose, Sink sink, int light, int bone, int skin, float t, float flap) {
-		Mesh m = new Mesh(light);
-		m.add(0, -1, 0, 15, 0.6f, 1f, bone);
-		m.add(14.5f, -2.2f, 0.2f, 15.5f, -0.8f, 0.8f, bone); // Kralle
-		float[] spoke = {4.5f, 9f, 13.5f};
-		float[] len = {10, 12, 8};
-		for (int i = 0; i < spoke.length; i++) {
-			m.add(spoke[i], 0, 0.1f, spoke[i] + 0.7f, len[i], 0.9f, bone);
-		}
-		// Haut zwischen den Knochen, beult sich im Fluegelschlag leicht nach hinten
-		for (float x = 0; x < 15; x += 1f) {
-			float l = x < 4.5f ? 6 + x * 0.9f : x < 9 ? 10 + (x - 4.5f) * 0.45f : 12 - (x - 9) * 0.8f;
-			float bulge = (float) Math.sin(x / 15f * Math.PI) * 0.6f * flap;
-			m.add(x, 0.4f, 0.3f + bulge, x + 1f, Math.max(2, l - 0.5f), 0.6f + bulge, skin);
-		}
-		m.submit(sink, pose);
-	}
-
-	private static void butterflyWing(PoseStack pose, Sink sink, int light, float t) {
-		Mesh m = new Mesh(light);
-		float cell = 1.5f;
-		for (float x = 0; x < 13; x += cell) {
-			for (float y = -9; y < 9; y += cell) {
-				float cx = x + cell / 2;
-				float cy = y + cell / 2;
-				float up = sq((cx - 6.5f) / 6.5f) + sq((cy + 3) / 6f);
-				float lo = sq((cx - 4.5f) / 4.5f) + sq((cy - 4.5f) / 4.5f);
-				if (up > 1f && lo > 1f) {
-					continue;
-				}
-				float d = (float) Math.sqrt(sq(cx - 2) + sq(cy));
-				boolean edge = up <= 1f ? up > 0.72f : lo > 0.66f;
-				boolean spot = up <= 1f && sq(cx - 8) + sq(cy + 4) < 3.5f;
-				int c = edge ? 0xF0202028 : spot ? 0xF0FFFFFF : hsv(0.55f + d * 0.035f + t * 0.004f, 0.75f, 1f, 0xE0);
-				m.add(x, y, 0.2f, x + cell, y + cell, 0.6f, c);
-			}
-		}
-		m.add(0, -2, 0, 1, 6, 1, 0xFF202028);
-		m.submit(sink, pose);
-	}
-
-	private static void crystalWing(PoseStack pose, Sink sink, float t) {
-		Mesh m = new Mesh(FULL_BRIGHT);
-		float[][] shards = {{1, 0, 8}, {3.5f, -1, 12}, {6, -2, 14}, {8.5f, -2.5f, 12}, {11, -2, 9}, {13, -1.5f, 6}};
-		for (int i = 0; i < shards.length; i++) {
-			float x = shards[i][0], y = shards[i][1], len = shards[i][2];
-			float shine = 0.5f + 0.5f * wave(t * 0.12f - i * 0.8f, 1f);
-			int c = mix(0xA060D8FF, 0xE0E8FBFF, shine);
-			// Spitzer Splitter: nach unten schmaler werdend
-			for (int seg = 0; seg < 4; seg++) {
-				float w = 1.2f - seg * 0.25f;
-				float y0 = y + seg * len / 4, y1 = y + (seg + 1) * len / 4;
-				m.glow(x - w, y0, 0.1f, x + w, y1, 0.7f, c);
-			}
-		}
-		m.glow(0, -1.5f, 0, 14, -0.7f, 0.8f, 0xE0B8F0FF);
-		m.submit(sink, pose);
-	}
-
-	private static void mechaWing(PoseStack pose, Sink sink, int light, float t) {
-		Mesh m = new Mesh(light);
-		int metal = 0xFF5A6273, dark = 0xFF2E333D;
-		m.add(0, -1.2f, 0, 13, 0.8f, 1.2f, dark);
-		for (int i = 0; i < 4; i++) {
-			float x = 1 + i * 3.2f;
-			float len = 11 - i * 1.6f;
-			m.add(x, 0.8f, 0.2f, x + 2.6f, len, 0.9f, metal);
-			float pulse = 0.5f + 0.5f * wave(t * 0.25f - i * 0.9f, 1f);
-			m.glow(x + 1.1f, 1.5f, -0.05f, x + 1.5f, len - 0.8f, 0.25f, mix(0xFF1F6FFF, 0xFF7FE8FF, pulse));
-		}
-		m.glow(12.4f, -1.6f, 0.2f, 13.6f, -0.6f, 1, 0xFFFF4A4A); // Lampe
-		m.submit(sink, pose);
 	}
 
 	// ---- Umhaenge (feine Pixelbilder, 20 x 32) ----
