@@ -1845,7 +1845,7 @@ function hmBox(out, X0, Y0, Z0, X1, Y1, Z1, u, v, w, h, d, tw, th, inf) {
   face([[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], u, v + d, d, h);                 // rechte Seite
   face([[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], u + d + w, v + d, d, h);         // linke Seite
   face([[x1, y1, z1], [x0, y1, z1], [x0, y1, z0], [x1, y1, z0]], u + d, v, w, d);                 // oben
-  face([[x1, y0, z0], [x0, y0, z0], [x0, y0, z1], [x1, y0, z1]], u + d + w, v, w, d);             // unten
+  face([[x1, y0, z1], [x0, y0, z1], [x0, y0, z0], [x1, y0, z0]], u + d + w, v, w, d);             // unten (obere Texturkante = hinten)
 }
 function hmSkinQuads(slim, legacy) {
   const q = [], aw = slim ? 3 : 4, th = legacy ? 32 : 64, B = (...a) => hmBox(q, ...a);
