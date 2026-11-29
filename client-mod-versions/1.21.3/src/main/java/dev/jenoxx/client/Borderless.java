@@ -24,6 +24,8 @@ public final class Borderless {
 	}
 
 	private static int checkTimer;
+	/** Wie oft Borderless von selbst erneut angewendet wurde - begrenzt, damit es nie dauernd mit Windows/Treiber um die Fenstergroesse kaempft. */
+	private static int reapplied;
 
 	public static void tick(Minecraft mc) {
 		boolean want = Settings.BORDERLESS.enabled && !windowed;
@@ -33,10 +35,11 @@ public final class Borderless {
 		}
 		// Beim Spielstart (und z. B. nach Aufloesungs-Wechsel) setzt Minecraft Fenstergroesse/-rahmen
 		// selbst noch einmal - dann Borderless erneut anwenden, damit es nach jedem Neustart an bleibt.
-		if (active && ++checkTimer >= 20) {
+		if (active && reapplied < 5 && ++checkTimer >= 20) {
 			checkTimer = 0;
 			long h = mc.getWindow().getWindow();
 			if (GLFW.glfwGetWindowAttrib(h, GLFW.GLFW_ICONIFIED) == GLFW.GLFW_FALSE && !fitsMonitor(mc, h)) {
+				reapplied++;
 				apply(mc, true);
 			}
 		}
@@ -175,6 +178,7 @@ public final class Borderless {
 		}
 		// nur fuer diese Sitzung: ins Fenster und mit F11 wieder zurueck (Borderless bleibt an)
 		windowed = !windowed;
+		reapplied = 0;
 		tick(Minecraft.getInstance());
 		return true;
 	}

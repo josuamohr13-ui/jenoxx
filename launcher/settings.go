@@ -29,6 +29,7 @@ type launcherSettings struct {
 	DefaultJVMArgs    string `json:"defaultJvmArgs"`    // JVM-Argumente fuer neue Profile
 	DefaultFullscreen bool   `json:"defaultFullscreen"` // neue Profile im Vollbild
 	DownloadWorkers   int    `json:"downloadWorkers"`   // gleichzeitige Downloads
+	HidePreview       bool   `json:"hidePreview"`       // Startseite: 3D-Skin mit Cosmetics ausblenden
 }
 
 // workers: gleichzeitige Downloads (Assets bekommen die volle Zahl, der Rest die Haelfte).

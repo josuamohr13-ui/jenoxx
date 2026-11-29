@@ -544,6 +544,7 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
         <div class="card">
           <h3><span class="ic" data-i="play"></span>Spielstart &amp; neue Profile</h3>
           <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>3D-Skin auf der Startseite</b><span>Zeigt deinen Skin mit den getragenen Cosmetics.</span></div><label class="sw"><input type="checkbox" id="setPreview"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Hinweis bei Spielende</b><span>Meldung, wenn Minecraft beendet wurde.</span></div><label class="sw"><input type="checkbox" id="setNotify"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Neue Profile im Vollbild</b><span>Gilt für ab jetzt erstellte Profile.</span></div><label class="sw"><input type="checkbox" id="setFull"><span></span></label></div>
           <div class="setrow" style="flex-wrap:wrap"><div class="st"><b>JVM-Argumente für neue Profile</b><span>Standard: -XX:+UseG1GC (empfohlen).</span></div>
@@ -1736,7 +1737,7 @@ function renderSettings() {
   document.querySelectorAll("#chanSeg button").forEach(b => b.classList.toggle("on", b.dataset.c === CFG.channel));
   $("setAutoL").checked = !!CFG.autoUpdateLauncher; $("setAutoM").checked = !!CFG.autoUpdateMods; $("setAnim").checked = !!CFG.animations;
   $("setRam").value = CFG.defaultRam || 4096; $("defRamTxt").textContent = ram(+$("setRam").value);
-  $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setFull").checked = !!CFG.defaultFullscreen;
+  $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setFull").checked = !!CFG.defaultFullscreen; $("setPreview").checked = !CFG.hidePreview;
   $("setJvm").value = CFG.defaultJvmArgs || "-XX:+UseG1GC"; $("setDl").value = CFG.downloadWorkers || 16; $("dlTxt").textContent = (CFG.downloadWorkers || 16) + " gleichzeitig";
   $("setAccentPick").value = CFG.accent || "#3d8bff";
   const cs = $("colors"); cs.textContent = "";
@@ -1775,6 +1776,7 @@ $("setRam").oninput = () => { $("defRamTxt").textContent = ram(+$("setRam").valu
 $("setRam").onchange = () => saveCfg({ defaultRam: +$("setRam").value });
 $("setConsole").onchange = () => saveCfg({ consoleOnLaunch: $("setConsole").checked });
 $("setNotify").onchange = () => saveCfg({ notifyGameEnd: $("setNotify").checked });
+$("setPreview").onchange = () => { saveCfg({ hidePreview: !$("setPreview").checked }); hmRefresh(false); };
 $("setFull").onchange = () => saveCfg({ defaultFullscreen: $("setFull").checked });
 $("setJvmSave").onclick = async () => { const v = $("setJvm").value.trim() || "-XX:+UseG1GC"; try { CFG = await api("settings/save", Object.assign({}, CFG, { defaultJvmArgs: v })); toast("Gespeichert", "ok"); renderSettings(); } catch (e) { toast(e.message, "err"); } };
 $("setDl").oninput = () => { $("dlTxt").textContent = $("setDl").value + " gleichzeitig"; };
@@ -1785,7 +1787,7 @@ $("openMcDir").onclick = () => api("openfolder", { which: "minecraft" }).catch((
 $("setReset").onclick = async () => {
   const keep = { selected: CFG.selected, updateUrl: CFG.updateUrl };
   try { CFG = await api("settings/save", Object.assign({ channel: "beta", autoUpdateLauncher: true, autoUpdateMods: true, accent: "#3d8bff", animations: true, defaultRam: 4096,
-    notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, defaultFullscreen: false }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
+    notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, defaultFullscreen: false, hidePreview: false }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
   catch (e) { toast(e.message, "err"); }
 };
 $("accAdd").onclick = () => startLogin();
@@ -1886,7 +1888,7 @@ function hmParse(buf) {
 async function hmRefresh(force) {
   const cv = $("homeModel"); if (!cv) return;
   const acc = (A && A.accounts || []).find(a => a.active);
-  if (!A || !A.loggedIn || !acc) { cv.classList.add("hide"); return; }
+  if (!A || !A.loggedIn || !acc || (CFG && CFG.hidePreview)) { cv.classList.add("hide"); return; }
   if (!hmInit()) return;
   cv.classList.remove("hide"); hmStart();
   if (HM.busy || (!force && HM.key === acc.uuid && HM.skin && performance.now() - HM.fetched < 4000)) return;
