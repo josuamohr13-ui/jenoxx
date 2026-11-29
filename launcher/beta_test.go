@@ -141,7 +141,7 @@ func TestMultiAccount(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	a := &authState{}
 	a.mu.Lock()
-	a.clientID, a.refresh, a.name, a.uuid = "cid", "R1", "Steve", "u1"
+	a.mode, a.refresh, a.name, a.uuid = "live", "R1", "Steve", "u1"
 	_ = a.saveAccountLocked()
 	// zweites Konto kommt dazu (wie in finishLogin)
 	a.stashActiveLocked()
@@ -432,7 +432,7 @@ func TestLiveLoginEndToEnd(t *testing.T) {
 	}()
 
 	a := &authState{} // keine Client-ID eingetragen
-	if !a.info().ClientIDSet || a.info().OwnApp {
+	if !a.info().ClientIDSet {
 		t.Fatal("ohne Azure-App muss die Anmeldung trotzdem moeglich sein")
 	}
 	dc, err := a.startDeviceLogin()

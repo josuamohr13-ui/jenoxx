@@ -226,7 +226,6 @@ func (s *server) handler() http.Handler {
 		"api/profile/install":   s.profileInstall,
 		"api/profile/play":      s.profilePlay,
 		"api/profile/stop":      s.profileStop,
-		"api/account/clientid":  s.accountClientID,
 		"api/account/login":     s.accountLogin,
 		"api/account/logout":    s.accountLogout,
 		"api/openurl":           s.openURL,
@@ -675,63 +674,16 @@ func (s *server) accountState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, auth.info())
 }
 
-func (s *server) accountClientID(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		ClientID string `json:"clientId"`
-	}
-	if err := decode(r, &b); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	if err := auth.setClientID(b.ClientID); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	writeJSON(w, 200, auth.info())
-}
-
 func (s *server) accountLogin(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Device bool `json:"device"`
-	}
-	_ = decode(r, &b)
-	notice := ""
-	if inf := auth.info(); inf.OwnApp && !inf.Fixed {
-		auth.mu.Lock()
-		cid := auth.clientID
-		auth.mu.Unlock()
-		if clientIDRejected(cid) { // z. B. "unauthorized_client": eingetragene Azure-App gibt es nicht (mehr)
-			auth.dropClientID()
-			notice = "Die eingetragene Azure-App wird von Microsoft abgelehnt - sie wurde entfernt, es geht mit der normalen Anmeldung weiter."
-			ui.log(notice)
-		}
-	}
-	if b.Device || !auth.info().OwnApp { // Code-Anmeldung (ohne eigene Azure-App immer)
-		dc, err := auth.startDeviceLogin()
-		if err != nil {
-			fail(w, 400, err)
-			return
-		}
-		link := dc.VerificationURI
-		if !auth.info().OwnApp {
-			link = liveLinkURL + url.QueryEscape(dc.UserCode) // Code ist schon eingetragen
-		}
-		openBrowser(link)
-		writeJSON(w, 200, map[string]any{"mode": "code", "userCode": dc.UserCode, "uri": dc.VerificationURI, "link": link, "expiresIn": dc.ExpiresIn, "notice": notice})
-		return
-	}
-	err := auth.startBrowserLogin(func(u string) {
-		if runtime.GOOS == "windows" {
-			openAppWindow(u, 520, 760, freshLoginProfile())
-		} else {
-			fmt.Println("Anmeldung:", u)
-		}
-	})
+	// nur die normale Microsoft-Anmeldung (Code, der im Microsoft-Fenster schon eingetragen ist)
+	dc, err := auth.startDeviceLogin()
 	if err != nil {
 		fail(w, 400, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"mode": "browser"})
+	link := liveLinkURL + url.QueryEscape(dc.UserCode)
+	openBrowser(link)
+	writeJSON(w, 200, map[string]any{"mode": "code", "userCode": dc.UserCode, "uri": dc.VerificationURI, "link": link, "expiresIn": dc.ExpiresIn})
 }
 
 func (s *server) accountLogout(w http.ResponseWriter, r *http.Request) {

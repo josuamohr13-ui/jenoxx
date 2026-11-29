@@ -17,8 +17,7 @@ Edge-/Chrome-App-Fenster läuft.
 - **Screenshots** mit Vollbildansicht, **Welten**-Liste, **Zustandsprüfung** und **Absturzhilfe**
 - **Skins**: 3D-Vorschau (drehbar), Skin hochladen, klassisch/schmal, Umhänge wählen, Garderobe mit gespeicherten Skins
 - **Konten**: mehrere Microsoft-Konten, Wechsel mit einem Klick (Tokens per Windows-DPAPI verschlüsselt).
-  Anmeldung ohne eigene Azure-App per Code (login.live.com, öffentliche Minecraft-Client-ID);
-  mit eingetragener Azure-App (`client_id.txt`) wie bisher über login.microsoftonline.com
+  Anmeldung nur über das normale Microsoft-Konto per Code (login.live.com, öffentliche Minecraft-Client-ID) – keine Azure-App nötig
 - **Konsole**: Launcher- und Spielausgabe mit Filter und Suche
 - **Updates**: Launcher und JenoXx-Mod aktualisieren sich selbst (signiert, siehe unten)
 - **Einstellungen**: Akzentfarbe, Animationen, Standard-RAM, Update-Kanal Beta/Stabil
@@ -44,7 +43,6 @@ und unsignierte Manifeste werden abgelehnt.
 | Datei | Inhalt |
 |---|---|
 | `version.txt` | Versions-Anfang, z. B. `1.0.0-beta` – GitHub hängt die laufende Nummer an (`1.0.0-beta.7`) |
-| `client_id.txt` | Azure-Client-ID für die Microsoft-Anmeldung (optional, siehe Anleitung) |
 | `ui/index.html` | gesamte Oberfläche |
 | `main.go`, `install.go`, `versions.go`, `run.go` | Minecraft/Fabric/Java laden und starten |
 | `auth.go` | Microsoft → Xbox → Minecraft-Anmeldung, mehrere Konten |

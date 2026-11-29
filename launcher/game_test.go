@@ -3,8 +3,6 @@ package main
 import (
 	"archive/zip"
 	"crypto/sha1"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -250,21 +248,11 @@ func TestExtractNatives(t *testing.T) {
 	}
 }
 
-func TestClientIDValidationAndAccountStorage(t *testing.T) {
-	orig := clientIDRejected
-	clientIDRejected = func(string) bool { return false } // kein echter Microsoft-Aufruf im Test
-	defer func() { clientIDRejected = orig }()
+func TestAccountStorage(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", t.TempDir())
 	a := &authState{}
-	if err := a.setClientID("nicht-gueltig"); err == nil {
-		t.Error("ungueltige Client-ID akzeptiert")
-	}
-	id := "12345678-abcd-1234-abcd-1234567890ab"
-	if err := a.setClientID(id); err != nil {
-		t.Fatal(err)
-	}
 	a.mu.Lock()
-	a.refresh, a.name, a.uuid = "REFRESH-TOKEN", "Steve", "u-1"
+	a.refresh, a.name, a.uuid, a.mode = "REFRESH-TOKEN", "Steve", "u-1", "live"
 	err := a.saveAccountLocked()
 	a.mu.Unlock()
 	if err != nil {
@@ -272,7 +260,7 @@ func TestClientIDValidationAndAccountStorage(t *testing.T) {
 	}
 	b := &authState{}
 	b.load()
-	if b.clientID != id || b.refresh != "REFRESH-TOKEN" || b.name != "Steve" {
+	if b.refresh != "REFRESH-TOKEN" || b.name != "Steve" || b.mode != "live" {
 		t.Errorf("laden: %+v", b)
 	}
 	b.logout()
@@ -286,80 +274,36 @@ func TestClientIDValidationAndAccountStorage(t *testing.T) {
 	}
 }
 
+// Alte Azure-App-Einstellung und damit angemeldete Konten werden beim Start entfernt, normale bleiben.
+func TestAzureLeftoversRemoved(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	dir, _ := authDir()
+	a := &authState{}
+	a.mu.Lock()
+	a.refresh, a.name, a.uuid, a.mode = "AZ", "Azure", "u-az", ""
+	_ = a.saveAccountLocked()
+	a.others = []accountFile{{Name: "Live", UUID: "u-live", Refresh: "x", Mode: "live"}, {Name: "Alt", UUID: "u-old", Refresh: "y"}}
+	_ = a.saveOthersLocked()
+	a.mu.Unlock()
+	_ = os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"clientId":"12345678-abcd-1234-abcd-1234567890ab"}`), 0o600)
+
+	b := &authState{}
+	b.load()
+	if b.refresh != "" || len(b.others) != 1 || b.others[0].UUID != "u-live" {
+		t.Fatalf("Azure-Reste nicht entfernt: %+v", b.info())
+	}
+	if exists(filepath.Join(dir, "config.json")) || exists(filepath.Join(dir, "account.json")) {
+		t.Error("config.json / account.json noch vorhanden")
+	}
+	c := &authState{}
+	c.load()
+	if len(c.others) != 1 {
+		t.Errorf("nach Neustart: %+v", c.info())
+	}
+}
+
 func TestXSTSErrors(t *testing.T) {
 	if !strings.Contains(xstsError(2148916233, 401), "kein Xbox-Konto") || !strings.Contains(xstsError(2148916238, 401), "Kinderkonto") {
 		t.Error("XSTS-Fehlertexte")
-	}
-}
-
-func TestPKCEAndAuthorizeURL(t *testing.T) {
-	v, c := newPKCE()
-	sum := sha256.Sum256([]byte(v))
-	if c != base64.RawURLEncoding.EncodeToString(sum[:]) || len(v) < 43 {
-		t.Errorf("PKCE ungueltig: %s %s", v, c)
-	}
-	u := buildAuthorizeURL("cid-1", "http://localhost:5555", "st", c)
-	for _, want := range []string{"client_id=cid-1", "response_type=code", "code_challenge_method=S256", "redirect_uri=http%3A%2F%2Flocalhost%3A5555", "state=st"} {
-		if !strings.Contains(u, want) {
-			t.Errorf("%s fehlt in %s", want, u)
-		}
-	}
-}
-
-func TestLoginCallback(t *testing.T) {
-	a := &authState{}
-	var calls int
-	var gotOK bool
-	var gotMsg string
-	h := a.loginCallback("cid", "http://localhost:1", "STATE", "ver", func(ok bool, msg string) { calls++; gotOK, gotMsg = ok, msg })
-
-	// falscher Status -> 400, kein Abschluss
-	rec := httptest.NewRecorder()
-	h(rec, httptest.NewRequest("GET", "/?state=FALSCH&code=x", nil))
-	if rec.Code != 400 || calls != 0 {
-		t.Fatalf("code=%d calls=%d", rec.Code, calls)
-	}
-	// anderer Pfad (z. B. favicon) -> 404
-	rec = httptest.NewRecorder()
-	h(rec, httptest.NewRequest("GET", "/favicon.ico", nil))
-	if rec.Code != 404 || calls != 0 {
-		t.Fatalf("favicon: code=%d calls=%d", rec.Code, calls)
-	}
-	// Abbruch durch den Nutzer
-	rec = httptest.NewRecorder()
-	h(rec, httptest.NewRequest("GET", "/?state=STATE&error=access_denied&error_description=Abgebrochen", nil))
-	if calls != 1 || gotOK || !strings.Contains(gotMsg, "Abgebrochen") || !strings.Contains(rec.Body.String(), "fehlgeschlagen") {
-		t.Fatalf("calls=%d ok=%v msg=%q", calls, gotOK, gotMsg)
-	}
-	// zweiter Aufruf (Browser-Reload) loest keinen weiteren Abschluss aus
-	rec = httptest.NewRecorder()
-	h(rec, httptest.NewRequest("GET", "/?state=STATE&error=access_denied", nil))
-	if calls != 1 {
-		t.Errorf("onDone mehrfach: %d", calls)
-	}
-	// ohne Code
-	calls = 0
-	h2 := a.loginCallback("cid", "r", "S2", "v", func(ok bool, msg string) { calls++; gotMsg = msg })
-	h2(httptest.NewRecorder(), httptest.NewRequest("GET", "/?state=S2", nil))
-	if calls != 1 || !strings.Contains(gotMsg, "keinen Code") {
-		t.Errorf("ohne Code: calls=%d msg=%q", calls, gotMsg)
-	}
-}
-
-func TestEmbeddedClientIDWins(t *testing.T) {
-	t.Setenv("LOCALAPPDATA", t.TempDir())
-	t.Setenv("JENOXX_CLIENT_ID", "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
-	a := &authState{}
-	a.load()
-	info := a.info()
-	if !info.ClientIDSet || !info.Fixed {
-		t.Fatalf("%+v", info)
-	}
-	// feste ID laesst sich nicht ueberschreiben
-	if err := a.setClientID("11111111-2222-3333-4444-555555555555"); err != nil {
-		t.Fatal(err)
-	}
-	if a.clientID != "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" {
-		t.Errorf("feste ID ueberschrieben: %s", a.clientID)
 	}
 }

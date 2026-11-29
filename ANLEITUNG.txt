@@ -104,8 +104,6 @@ INHALT DIESES ORDNERS
   Funktioniert ohne Einrichtung: "Anmelden" klicken -> es oeffnet
   sich ein Microsoft-Fenster, der Code ist schon eingetragen ->
   mit dem Microsoft-Konto anmelden -> fertig.
-  (Wer eine eigene Azure-App hat, kann ihre ID in
-  launcher\client_id.txt eintragen.)
 
 
 -----------------------------------------------------------

@@ -2,21 +2,16 @@ package main
 
 import (
 	"bytes"
-	"crypto/rand"
-	"crypto/sha256"
-	_ "embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -26,10 +21,6 @@ import (
 // Ohne eigene Azure-App wird die einfache Microsoft-Konto-Anmeldung (live) genutzt.
 
 const (
-	msDeviceURL    = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"
-	msAuthorizeURL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
-	msTokenURL     = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
-	msScope        = "XboxLive.signin offline_access"
 
 	// Einfache Anmeldung ohne eigene Azure-App: Microsoft-Konto-Anmeldung (login.live.com)
 	// mit der oeffentlichen Minecraft-Client-ID und Geraete-Code (microsoft.com/link).
@@ -48,18 +39,7 @@ var (
 	mcProfURL     = "https://api.minecraftservices.com/minecraft/profile"
 )
 
-// Optional beim Bauen eingebettete Client-ID (client_id.txt). Dann muessen Nutzer nichts einrichten.
-//
-//go:embed client_id.txt
-var embeddedClientID string
-
-var reClientID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-
 // ---------- Konfiguration + gespeichertes Konto ----------
-
-type config struct {
-	ClientID string `json:"clientId"`
-}
 
 type accountFile struct {
 	Name    string `json:"name"`
@@ -70,14 +50,12 @@ type accountFile struct {
 
 type authState struct {
 	mu        sync.Mutex
-	clientID  string
 	name      string
 	uuid      string
 	refresh   string // MS-Refresh-Token (Klartext nur im Speicher)
 	mcToken   string
 	mcExpires time.Time
 	loggingIn bool
-	fixedID   bool          // Client-ID kommt vom Programm, nicht vom Nutzer
 	others    []accountFile // weitere gespeicherte Konten (Token verschluesselt)
 	mode      string        // Anmeldeart des aktiven Kontos
 }
@@ -93,38 +71,39 @@ func (a *authState) load() {
 	if err != nil {
 		return
 	}
-	if data, err := os.ReadFile(filepath.Join(dir, "config.json")); err == nil {
-		var c config
-		if json.Unmarshal(data, &c) == nil {
-			a.clientID = c.ClientID
-		}
-	}
-	// Reihenfolge: eingebettet < client_id.txt neben der .exe < Umgebungsvariable
-	if v := strings.TrimSpace(embeddedClientID); reClientID.MatchString(v) {
-		a.clientID, a.fixedID = v, true
-	}
-	if exe, err := os.Executable(); err == nil {
-		if b, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "client_id.txt")); err == nil {
-			if v := strings.TrimSpace(string(b)); reClientID.MatchString(v) {
-				a.clientID, a.fixedID = v, true
-			}
-		}
-	}
-	if v := strings.TrimSpace(os.Getenv("JENOXX_CLIENT_ID")); reClientID.MatchString(v) {
-		a.clientID, a.fixedID = v, true
+	// Frueher konnte eine eigene Azure-App eingetragen werden - jetzt gibt es nur noch die normale
+	// Microsoft-Anmeldung. Alte Einstellung und damit angemeldete Konten (ungueltig) entfernen.
+	azure := false
+	if err := os.Remove(filepath.Join(dir, "config.json")); err == nil {
+		azure = true
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "accounts.json")); err == nil {
 		var list []accountFile
 		if json.Unmarshal(b, &list) == nil {
-			a.others = list
+			for _, o := range list {
+				if o.Mode == "live" {
+					a.others = append(a.others, o)
+				} else {
+					azure = true
+				}
+			}
 		}
 	}
+	defer func() {
+		if azure {
+			_ = a.saveOthersLocked()
+		}
+	}()
 	data, err := os.ReadFile(filepath.Join(dir, "account.json"))
 	if err != nil {
 		return
 	}
 	var f accountFile
 	if json.Unmarshal(data, &f) != nil || f.Refresh == "" {
+		return
+	}
+	if f.Mode != "live" { // mit einer Azure-App angemeldet: neu anmelden
+		_ = os.Remove(filepath.Join(dir, "account.json"))
 		return
 	}
 	enc, err := base64.StdEncoding.DecodeString(f.Refresh)
@@ -158,84 +137,6 @@ func (a *authState) saveAccountLocked() error {
 	return os.WriteFile(path, out, 0o600)
 }
 
-func (a *authState) setClientID(id string) error {
-	id = strings.TrimSpace(id)
-	if a.fixedID {
-		return nil
-	}
-	if !reClientID.MatchString(id) {
-		return errors.New("Die Client-ID muss eine GUID sein (z. B. 12345678-abcd-1234-abcd-1234567890ab)")
-	}
-	if clientIDRejected(id) {
-		return errors.New("Microsoft kennt diese Client-ID nicht oder sie ist nicht fuer private Microsoft-Konten freigegeben (unauthorized_client). Ohne eigene Azure-App funktioniert die normale Anmeldung.")
-	}
-	dir, err := authDir()
-	if err != nil {
-		return err
-	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	out, _ := json.MarshalIndent(config{ClientID: id}, "", "  ")
-	if err := os.WriteFile(filepath.Join(dir, "config.json"), out, 0o600); err != nil {
-		return err
-	}
-	if a.clientID != "" && a.clientID != id { // andere App -> Azure-Konten ungueltig
-		if a.mode != "live" {
-			a.refresh, a.name, a.uuid, a.mcToken = "", "", "", ""
-		}
-		keep := a.others[:0]
-		for _, o := range a.others {
-			if o.Mode == "live" {
-				keep = append(keep, o)
-			}
-		}
-		a.others = keep
-		_ = a.saveOthersLocked()
-		_ = a.saveAccountLocked()
-	}
-	a.clientID = id
-	return nil
-}
-
-// clientIDRejected fragt Microsoft, ob es die Azure-App gibt und sie private Konten zulaesst.
-// Nur eine eindeutige Ablehnung zaehlt - ohne Internet o. Ae. gilt die ID weiter als gueltig.
-var clientIDRejected = func(id string) bool {
-	var r struct {
-		Error string `json:"error"`
-	}
-	code, err := postForm(msDeviceURL, url.Values{"client_id": {id}, "scope": {msScope}}, &r)
-	if err != nil || code == 200 {
-		return false
-	}
-	return r.Error == "unauthorized_client" || r.Error == "invalid_client"
-}
-
-// dropClientID entfernt eine vom Nutzer eingetragene (ungueltige) Azure-App: danach gilt wieder die normale
-// Anmeldung. Mit der alten App angemeldete Konten sind damit ungueltig und werden entfernt.
-func (a *authState) dropClientID() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.fixedID || a.clientID == "" {
-		return
-	}
-	if dir, err := authDir(); err == nil {
-		_ = os.Remove(filepath.Join(dir, "config.json"))
-	}
-	a.clientID = ""
-	if a.mode != "live" {
-		a.refresh, a.name, a.uuid, a.mcToken = "", "", "", ""
-		_ = a.saveAccountLocked()
-	}
-	keep := a.others[:0]
-	for _, o := range a.others {
-		if o.Mode == "live" {
-			keep = append(keep, o)
-		}
-	}
-	a.others = keep
-	_ = a.saveOthersLocked()
-}
-
 type accountBrief struct {
 	Name   string `json:"name"`
 	UUID   string `json:"uuid"`
@@ -248,9 +149,7 @@ type accountInfo struct {
 	Name        string         `json:"name"`
 	UUID        string         `json:"uuid"`
 	LoggingIn   bool           `json:"loggingIn"`
-	Fixed       bool           `json:"fixed"`
 	Accounts    []accountBrief `json:"accounts"`
-	OwnApp      bool           `json:"ownApp"` // eigene Azure-App eingetragen
 }
 
 func (a *authState) info() accountInfo {
@@ -263,7 +162,7 @@ func (a *authState) info() accountInfo {
 	for _, o := range a.others {
 		list = append(list, accountBrief{o.Name, o.UUID, false})
 	}
-	return accountInfo{ClientIDSet: true, OwnApp: a.clientID != "", LoggedIn: a.refresh != "", Name: a.name, UUID: a.uuid, LoggingIn: a.loggingIn, Fixed: a.fixedID, Accounts: list}
+	return accountInfo{ClientIDSet: true, LoggedIn: a.refresh != "", Name: a.name, UUID: a.uuid, LoggingIn: a.loggingIn, Accounts: list}
 }
 
 // logout meldet das aktive Konto ab; ein weiteres gespeichertes Konto wird aktiv.
@@ -437,7 +336,6 @@ type DeviceCode struct {
 // Microsoft-Konto-Anmeldung (live) genutzt - es muss nichts eingerichtet werden.
 func (a *authState) startDeviceLogin() (*DeviceCode, error) {
 	a.mu.Lock()
-	cid := a.clientID
 	if a.loggingIn {
 		a.mu.Unlock()
 		return nil, errors.New("Anmeldung laeuft bereits")
@@ -445,16 +343,8 @@ func (a *authState) startDeviceLogin() (*DeviceCode, error) {
 	a.loggingIn = true
 	a.mu.Unlock()
 
-	mode := ""
 	var dc DeviceCode
-	var code int
-	var err error
-	if cid == "" {
-		mode, cid = "live", liveClientID
-		code, err = postForm(liveDeviceURL, url.Values{"client_id": {cid}, "scope": {liveScope}, "response_type": {"device_code"}}, &dc)
-	} else {
-		code, err = postForm(msDeviceURL, url.Values{"client_id": {cid}, "scope": {msScope}}, &dc)
-	}
+	code, err := postForm(liveDeviceURL, url.Values{"client_id": {liveClientID}, "scope": {liveScope}, "response_type": {"device_code"}}, &dc)
 	if err != nil || code != 200 || dc.DeviceCode == "" {
 		a.setLoggingIn(false)
 		if err == nil {
@@ -465,16 +355,11 @@ func (a *authState) startDeviceLogin() (*DeviceCode, error) {
 	if dc.VerificationURI == "" {
 		dc.VerificationURI = "https://www.microsoft.com/link"
 	}
-	go a.pollDevice(cid, dc, mode)
+	go a.pollDevice(liveClientID, dc, "live")
 	return &dc, nil
 }
 
-func tokenURLFor(mode string) string {
-	if mode == "live" {
-		return liveTokenURL
-	}
-	return msTokenURL
-}
+func tokenURLFor(mode string) string { return liveTokenURL }
 
 func (a *authState) setLoggingIn(b bool) {
 	a.mu.Lock()
@@ -677,10 +562,7 @@ type session struct{ Name, UUID, Token string }
 
 func (a *authState) session() (session, error) {
 	a.mu.Lock()
-	cid, refresh, mode := a.clientID, a.refresh, a.mode
-	if mode == "live" {
-		cid = liveClientID
-	}
+	cid, refresh, mode := liveClientID, a.refresh, a.mode
 	if refresh == "" || cid == "" {
 		a.mu.Unlock()
 		return session{}, errors.New("Nicht angemeldet. Bitte zuerst mit Microsoft anmelden.")
@@ -698,10 +580,7 @@ func (a *authState) session() (session, error) {
 		Error        string `json:"error"`
 		ErrorDesc    string `json:"error_description"`
 	}
-	scope := msScope
-	if mode == "live" {
-		scope = liveScope
-	}
+	scope := liveScope
 	code, err := postForm(tokenURLFor(mode), url.Values{
 		"grant_type": {"refresh_token"}, "client_id": {cid}, "refresh_token": {refresh}, "scope": {scope},
 	}, &tok)
@@ -717,141 +596,4 @@ func (a *authState) session() (session, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return session{a.name, a.uuid, a.mcToken}, nil
-}
-
-// ---------- Anmeldung im Fenster (Authorization Code + PKCE, Loopback-Weiterleitung) ----------
-
-func randomURLString(n int) string {
-	b := make([]byte, n)
-	_, _ = rand.Read(b)
-	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-func newPKCE() (verifier, challenge string) {
-	verifier = randomURLString(32)
-	sum := sha256.Sum256([]byte(verifier))
-	return verifier, base64.RawURLEncoding.EncodeToString(sum[:])
-}
-
-func buildAuthorizeURL(cid, redirect, state, challenge string) string {
-	q := url.Values{
-		"client_id":             {cid},
-		"response_type":         {"code"},
-		"redirect_uri":          {redirect},
-		"response_mode":         {"query"},
-		"scope":                 {msScope},
-		"state":                 {state},
-		"code_challenge":        {challenge},
-		"code_challenge_method": {"S256"},
-		"prompt":                {"select_account"},
-	}
-	return msAuthorizeURL + "?" + q.Encode()
-}
-
-const callbackPage = `<!DOCTYPE html><html lang="de"><meta charset="utf-8"><title>JenoXx Client</title>
-<body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0e13;color:#e8edf3;font:16px 'Segoe UI',sans-serif;text-align:center">
-<div><div style="font-size:42px">%s</div><h2 style="margin:8px 0">%s</h2><p style="color:#8b98a9">%s</p></div>
-<script>setTimeout(function(){window.close()},1500)</script></body></html>`
-
-// loginCallback verarbeitet die Weiterleitung von Microsoft. onDone wird genau einmal aufgerufen.
-func (a *authState) loginCallback(cid, redirect, state, verifier string, onDone func(ok bool, msg string)) http.HandlerFunc {
-	var once sync.Once
-	var okFinal bool
-	var msgFinal string
-	return func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		q := r.URL.Query()
-		if q.Get("state") != state {
-			http.Error(w, "Ungueltiger Anmeldestatus", http.StatusBadRequest)
-			return
-		}
-		once.Do(func() {
-			switch {
-			case q.Get("error") != "":
-				okFinal, msgFinal = false, "Anmeldung abgebrochen: "+q.Get("error_description")
-				if q.Get("error_description") == "" {
-					msgFinal = "Anmeldung abgebrochen: " + q.Get("error")
-				}
-			case q.Get("code") == "":
-				okFinal, msgFinal = false, "Microsoft hat keinen Code geliefert"
-			default:
-				var tok struct {
-					AccessToken  string `json:"access_token"`
-					RefreshToken string `json:"refresh_token"`
-					Error        string `json:"error"`
-					ErrorDesc    string `json:"error_description"`
-				}
-				code, err := postForm(msTokenURL, url.Values{
-					"grant_type": {"authorization_code"}, "client_id": {cid}, "code": {q.Get("code")},
-					"redirect_uri": {redirect}, "code_verifier": {verifier}, "scope": {msScope},
-				}, &tok)
-				switch {
-				case err != nil:
-					okFinal, msgFinal = false, err.Error()
-				case code != 200 || tok.AccessToken == "":
-					okFinal, msgFinal = false, "Microsoft lehnt die Anmeldung ab: "+tok.Error+" "+tok.ErrorDesc
-				default:
-					if err := a.finishLogin(tok.AccessToken, tok.RefreshToken, ""); err != nil {
-						ui.log("Anmeldung fehlgeschlagen: " + err.Error())
-						okFinal, msgFinal = false, err.Error()
-					} else {
-						okFinal, msgFinal = true, a.info().Name
-					}
-				}
-			}
-			onDone(okFinal, msgFinal)
-		})
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if okFinal {
-			fmt.Fprintf(w, callbackPage, "&#10003;", "Angemeldet", "Du kannst dieses Fenster schliessen.")
-		} else {
-			fmt.Fprintf(w, callbackPage, "&#10005;", "Anmeldung fehlgeschlagen", msgFinal)
-		}
-	}
-}
-
-// startBrowserLogin oeffnet das Microsoft-Anmeldefenster (open) und wartet im Hintergrund auf die Weiterleitung.
-func (a *authState) startBrowserLogin(open func(u string)) error {
-	a.mu.Lock()
-	cid := a.clientID
-	if cid == "" {
-		a.mu.Unlock()
-		return errors.New("Zuerst die Client-ID deiner Azure-App eintragen")
-	}
-	if a.loggingIn {
-		a.mu.Unlock()
-		return errors.New("Anmeldung laeuft bereits")
-	}
-	a.loggingIn = true
-	a.mu.Unlock()
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		a.setLoggingIn(false)
-		return err
-	}
-	redirect := fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)
-	verifier, challenge := newPKCE()
-	state := randomURLString(16)
-
-	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second}
-	var closeOnce sync.Once
-	finish := func(ok bool, msg string) {
-		closeOnce.Do(func() {
-			a.setLoggingIn(false)
-			ui.emit(event{Type: "account", OK: ok, Text: msg})
-			go func() { time.Sleep(2 * time.Second); _ = srv.Close() }()
-		})
-	}
-	srv.Handler = a.loginCallback(cid, redirect, state, verifier, finish)
-	go func() { _ = srv.Serve(ln) }()
-	go func() {
-		time.Sleep(5 * time.Minute)
-		finish(false, "Zeitueberschreitung bei der Anmeldung. Bitte erneut versuchen.")
-	}()
-	open(buildAuthorizeURL(cid, redirect, state, challenge))
-	return nil
 }
