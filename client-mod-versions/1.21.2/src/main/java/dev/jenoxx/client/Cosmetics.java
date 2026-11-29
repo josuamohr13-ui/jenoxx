@@ -145,6 +145,88 @@ public final class Cosmetics {
 		Settings.save();
 	}
 
+	// ---------- Eigene Outfits ----------
+
+	/** Eigenes Outfit: selbst zusammengestellte Teile unter einem Namen (gespeichert in den Client-Einstellungen). */
+	public record Outfit(String name, Map<Slot, String> pieces) {}
+
+	public static final int MAX_OUTFITS = 9;
+
+	/** Gespeicherte Outfits; Format "Name=Code|Name=Code" (Code wie bei der Auswahl). */
+	public static List<Outfit> outfits() {
+		List<Outfit> out = new ArrayList<>();
+		for (String part : Settings.CO_OUTFITS.getText().split("\\|")) {
+			int eq = part.indexOf('=');
+			if (eq <= 0) {
+				continue;
+			}
+			Map<Slot, String> m = decode(part.substring(eq + 1));
+			if (!m.isEmpty() && out.size() < MAX_OUTFITS) {
+				out.add(new Outfit(part.substring(0, eq), m));
+			}
+		}
+		return out;
+	}
+
+	private static void storeOutfits(List<Outfit> list) {
+		StringBuilder sb = new StringBuilder();
+		for (Outfit o : list) {
+			if (sb.length() > 0) {
+				sb.append('|');
+			}
+			sb.append(o.name().replaceAll("[|=]", "")).append('=').append(encode(o.pieces()));
+		}
+		Settings.CO_OUTFITS.setText(sb.toString());
+		Settings.save();
+	}
+
+	/** Aktuelle Auswahl als neues Outfit speichern. @return false, wenn nichts angezogen ist oder kein Platz mehr frei ist. */
+	public static boolean saveOutfit() {
+		List<Outfit> list = outfits();
+		Map<Slot, String> cur = local();
+		if (cur.isEmpty() || list.size() >= MAX_OUTFITS) {
+			return false;
+		}
+		int n = 1;
+		while (true) {
+			String name = "Outfit " + n;
+			if (list.stream().noneMatch(o -> o.name().equals(name))) {
+				list.add(new Outfit(name, new EnumMap<>(cur)));
+				break;
+			}
+			n++;
+		}
+		storeOutfits(list);
+		return true;
+	}
+
+	/** Outfit mit der aktuellen Auswahl ueberschreiben. */
+	public static void updateOutfit(int index) {
+		List<Outfit> list = outfits();
+		if (index >= 0 && index < list.size() && !local().isEmpty()) {
+			list.set(index, new Outfit(list.get(index).name(), new EnumMap<>(local())));
+			storeOutfits(list);
+		}
+	}
+
+	public static void deleteOutfit(int index) {
+		List<Outfit> list = outfits();
+		if (index >= 0 && index < list.size()) {
+			list.remove(index);
+			storeOutfits(list);
+		}
+	}
+
+	public static boolean wearing(Outfit o) {
+		return local().equals(o.pieces());
+	}
+
+	/** Outfit anziehen (ersetzt die ganze Auswahl) bzw. ausziehen, wenn es schon getragen wird. */
+	public static void toggle(Outfit o) {
+		Settings.CO_LOADOUT.setText(wearing(o) ? "" : encode(o.pieces()));
+		Settings.save();
+	}
+
 	/** Auswahl anderer JenoXx-Spieler (Name klein geschrieben -> Auswahl), vom Freunde-Server. */
 	private static final Map<String, Map<Slot, String>> REMOTE = new ConcurrentHashMap<>();
 	private static String localCode;

@@ -23,7 +23,7 @@ public final class CosmeticsScreen extends Screen {
 	private static String[] categories() {
 		Cosmetics.Slot[] s = Cosmetics.Slot.values();
 		String[] out = new String[s.length + 1];
-		out[0] = "Sets";
+		out[0] = "Sets & Outfits";
 		for (int i = 0; i < s.length; i++) {
 			out[i + 1] = s[i].title;
 		}
@@ -120,7 +120,7 @@ public final class CosmeticsScreen extends Screen {
 	private int contentHeight() {
 		if (tab == 0) {
 			if (slot == null) {
-				int n = Cosmetics.SETS.size();
+				int n = setCards();
 				return (n + columns(SET_MIN_W) - 1) / columns(SET_MIN_W) * (SET_H + 5);
 			}
 			int n = Cosmetics.items(slot).size();
@@ -128,6 +128,30 @@ public final class CosmeticsScreen extends Screen {
 		}
 		int n = Emotes.ALL.size();
 		return (n + columns(92) - 1) / columns(92) * (EMO_H + 5);
+	}
+
+	/** Erste Karte der festen Sets (davor: eigene Outfits und ggf. "Outfit speichern"). */
+	private static int setBase() {
+		int o = Cosmetics.outfits().size();
+		return o + (o < Cosmetics.MAX_OUTFITS ? 1 : 0);
+	}
+
+	/** Karten im Sets-Tab: eigene Outfits, (falls Platz) "Outfit speichern" und die festen Sets. */
+	private static int setCards() {
+		int o = Cosmetics.outfits().size();
+		return Cosmetics.SETS.size() + o + (o < Cosmetics.MAX_OUTFITS ? 1 : 0);
+	}
+
+	/** Kurzliste der Teile eines Outfits ("Angel Wings, Galaxy, Crown ..."). */
+	private static String pieceNames(java.util.Map<Cosmetics.Slot, String> pieces) {
+		StringBuilder sb = new StringBuilder();
+		for (String id : pieces.values()) {
+			Cosmetics.Item it = Cosmetics.item(id);
+			if (it != null) {
+				sb.append(sb.length() > 0 ? ", " : "").append(it.name());
+			}
+		}
+		return sb.toString();
 	}
 
 	private void clampScroll() {
@@ -296,7 +320,7 @@ public final class CosmeticsScreen extends Screen {
 			// Sets: Karte mit Akzentfarbe, ein Klick legt alle Teile an
 			for (int i = 0; i < Cosmetics.SETS.size(); i++) {
 				Cosmetics.Set set = Cosmetics.SETS.get(i);
-				int[] r = card(i, SET_MIN_W, SET_H);
+				int[] r = card(setBase() + i, SET_MIN_W, SET_H);
 				int cy = r[1] - scroll;
 				boolean on = Cosmetics.wearing(set);
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
@@ -309,9 +333,38 @@ public final class CosmeticsScreen extends Screen {
 				String state = on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
 				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
 			}
+			// Eigene Outfits
+			List<Cosmetics.Outfit> outfits = Cosmetics.outfits();
+			int base = 0;
+			for (int i = 0; i < outfits.size(); i++) {
+				Cosmetics.Outfit o = outfits.get(i);
+				int[] r = card(base + i, SET_MIN_W, SET_H);
+				int cy = r[1] - scroll;
+				boolean on = Cosmetics.wearing(o);
+				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
+				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? 0x553D8BFF : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? 0xC03D8BFF : Ui.CARD_RING);
+				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, 0xFFE8E8F0);
+				Ui.text(g, f, Ui.fit(f, o.name(), r[2] - 34), r[0] + 11, cy + 5, Ui.TEXT);
+				Ui.text(g, f, Ui.fit(f, pieceNames(o.pieces()), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
+				String state = on ? "Wearing - click to take off" : hov ? "Click: wear - right-click: save current" : o.pieces().size() + " pieces - click to wear";
+				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, on ? Ui.BLUE_TEXT : Ui.MUTE);
+				// Loeschen (x oben rechts)
+				boolean xh = inList(mx, my) && Ui.in(mx, my, r[0] + r[2] - 18, cy + 3, 14, 14);
+				Ui.center(g, f, "x", r[0] + r[2] - 11, cy + 5, xh ? 0xFFFF6B6B : Ui.MUTE);
+			}
+			if (outfits.size() < Cosmetics.MAX_OUTFITS) {
+				int[] r = card(base + outfits.size(), SET_MIN_W, SET_H);
+				int cy = r[1] - scroll;
+				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
+				boolean empty = Cosmetics.local().isEmpty();
+				Ui.box(g, r[0], cy, r[2], r[3], 9, hov && !empty ? Ui.CARD_HOVER : 0x18FFFFFF, Ui.CARD_RING);
+				Ui.text(g, f, "+ Save current outfit", r[0] + 11, cy + 9, empty ? Ui.MUTE : Ui.TEXT);
+				Ui.text(g, f, Ui.fit(f, empty ? "Pick some cosmetics in the other tabs first" : "Saves everything you wear right now", r[2] - 18),
+						r[0] + 11, cy + 23, Ui.DIM);
+			}
 			g.disableScissor();
 			scrollbar(g);
-			Ui.text(g, f, Ui.fit(f, "One click equips the whole set. Mix pieces in the other tabs.", contentW()), contentX(), footerY(), Ui.MUTE);
+			Ui.text(g, f, Ui.fit(f, "Sets and your own outfits: one click equips everything.", contentW()), contentX(), footerY(), Ui.MUTE);
 			return;
 		}
 		List<Cosmetics.Item> items = Cosmetics.items(slot);
@@ -470,9 +523,35 @@ public final class CosmeticsScreen extends Screen {
 			}
 			if (slot == null) {
 				for (int i = 0; i < Cosmetics.SETS.size(); i++) {
-					int[] r = card(i, SET_MIN_W, SET_H);
+					int[] r = card(setBase() + i, SET_MIN_W, SET_H);
 					if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
 						Cosmetics.toggle(Cosmetics.SETS.get(i));
+						return true;
+					}
+				}
+				List<Cosmetics.Outfit> outfits = Cosmetics.outfits();
+				int base = 0;
+				for (int i = 0; i < outfits.size(); i++) {
+					int[] r = card(base + i, SET_MIN_W, SET_H);
+					int cy = r[1] - scroll;
+					if (Ui.in(mx, my, r[0] + r[2] - 18, cy + 3, 14, 14)) {
+						Cosmetics.deleteOutfit(i);
+						clampScroll();
+						return true;
+					}
+					if (Ui.in(mx, my, r[0], cy, r[2], r[3])) {
+						if (button == 1) {
+							Cosmetics.updateOutfit(i);
+						} else {
+							Cosmetics.toggle(outfits.get(i));
+						}
+						return true;
+					}
+				}
+				if (outfits.size() < Cosmetics.MAX_OUTFITS) {
+					int[] r = card(base + outfits.size(), SET_MIN_W, SET_H);
+					if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
+						Cosmetics.saveOutfit();
 						return true;
 					}
 				}

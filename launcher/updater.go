@@ -566,7 +566,7 @@ type updateStatus struct {
 }
 
 func buildUpdateStatus(m *updateManifest) updateStatus {
-	st := updateStatus{Version: launcherVersion(), Channel: settings.get().channel(), Configured: updateURL() != "" && updatePubKey() != nil,
+	st := updateStatus{Version: launcherVersion(), Channel: settings.get().channel(), Configured: updateURL() != "",
 		News: []newsItem{}, Servers: []serverItem{}, Mods: map[string]string{}, BuiltInMC: mcVersion}
 	upd.Lock()
 	st.Error, st.Working, st.Signed = upd.err, upd.working, upd.signed

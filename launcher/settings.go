@@ -23,6 +23,24 @@ type launcherSettings struct {
 	Selected           string `json:"selected,omitempty"` // zuletzt gewaehltes Profil
 	UpdateURL          string `json:"updateUrl,omitempty"`
 	ShowSnapshots      bool   `json:"showSnapshots"`
+	// Spielstart und neue Profile
+	ConsoleOnLaunch   bool   `json:"consoleOnLaunch"`   // beim Spielstart zur Konsole wechseln
+	NotifyGameEnd     bool   `json:"notifyGameEnd"`     // Hinweis, wenn Minecraft beendet wurde
+	DefaultJVMArgs    string `json:"defaultJvmArgs"`    // JVM-Argumente fuer neue Profile
+	DefaultFullscreen bool   `json:"defaultFullscreen"` // neue Profile im Vollbild
+	DownloadWorkers   int    `json:"downloadWorkers"`   // gleichzeitige Downloads
+}
+
+// workers: gleichzeitige Downloads (Assets bekommen die volle Zahl, der Rest die Haelfte).
+func (l launcherSettings) workers(full bool) int {
+	n := l.DownloadWorkers
+	if n < 2 || n > 32 {
+		n = 16
+	}
+	if !full {
+		n = (n + 1) / 2
+	}
+	return n
 }
 
 func (l launcherSettings) channel() string {
@@ -41,7 +59,8 @@ type settingsStore struct {
 var settings = &settingsStore{}
 
 func defaultSettings() launcherSettings {
-	return launcherSettings{Channel: "beta", AutoUpdateLauncher: true, AutoUpdateMods: true, Accent: "#3d8bff", Animations: true, DefaultRAM: 4096}
+	return launcherSettings{Channel: "beta", AutoUpdateLauncher: true, AutoUpdateMods: true, Accent: "#3d8bff", Animations: true, DefaultRAM: 4096,
+		NotifyGameEnd: true, DefaultJVMArgs: defaultJVMArgs, DownloadWorkers: 16}
 }
 
 func settingsPath() (string, error) {
@@ -103,6 +122,17 @@ func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.DefaultRAM < 1024 || b.DefaultRAM > 65536 {
 		b.DefaultRAM = 4096
+	}
+	b.DefaultJVMArgs = strings.TrimSpace(b.DefaultJVMArgs)
+	if err := validateJVMArgs(b.DefaultJVMArgs); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if b.DefaultJVMArgs == "" {
+		b.DefaultJVMArgs = defaultJVMArgs
+	}
+	if b.DownloadWorkers < 2 || b.DownloadWorkers > 32 {
+		b.DownloadWorkers = 16
 	}
 	b.UpdateURL = strings.TrimSpace(b.UpdateURL)
 	if b.UpdateURL != "" {

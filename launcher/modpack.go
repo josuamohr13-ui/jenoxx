@@ -309,7 +309,7 @@ func installPackMods(p Profile, mcDir string) (int, error) {
 		return 0, err
 	}
 	logln(fmt.Sprintf("Lade %d Modpack-Dateien...", len(tasks)))
-	if err := fetchAll(tasks, 8, "Modpack"); err != nil {
+	if err := fetchAll(tasks, settings.get().workers(false), "Modpack"); err != nil {
 		return 0, err
 	}
 	return len(tasks), nil

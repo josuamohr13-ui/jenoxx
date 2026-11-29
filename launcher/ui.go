@@ -465,7 +465,8 @@ func (s *server) profileCreate(w http.ResponseWriter, r *http.Request) {
 	if ram < 1024 {
 		ram = 4096
 	}
-	p := Profile{ID: newProfileID(name), Name: name, MC: b.MC, RAM: ram, Kind: kind, Icon: icon, Created: time.Now().Format(time.RFC3339)}
+	p := Profile{ID: newProfileID(name), Name: name, MC: b.MC, RAM: ram, Kind: kind, Icon: icon, Created: time.Now().Format(time.RFC3339),
+		Fullscreen: settings.get().DefaultFullscreen}
 	if err := profiles.add(p); err != nil {
 		fail(w, 500, err)
 		return
@@ -888,6 +889,19 @@ func (s *server) openFolder(w http.ResponseWriter, r *http.Request) {
 		Which string `json:"which"` // mods (Standard) | crash | game
 	}
 	_ = decode(r, &b)
+	// Ordner ohne Profil: Launcher-Daten bzw. .minecraft
+	if b.Which == "launcher" || b.Which == "minecraft" {
+		dir, err := workDir()
+		if b.Which == "minecraft" {
+			dir, err = minecraftDir()
+		}
+		if err == nil && runtime.GOOS == "windows" {
+			_ = os.MkdirAll(dir, 0o755)
+			_ = exec.Command("explorer.exe", dir).Start()
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
+		return
+	}
 	p, err := profileByID(b.ID)
 	if err != nil {
 		writeJSON(w, 200, map[string]bool{"ok": true})

@@ -745,6 +745,7 @@ public final class Settings {
 	public static final Setting CO_EMOTES_OTHERS = CLIENT.toggle("emotes_others", "Show emotes of other players", true);
 	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
+	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
 	public static final Setting CO_WHEEL = CLIENT.data("emote_wheel", "wave,clap,dab,floss,cheer,facepalm,heart,dance");
 	public static final Setting CL_H_FRIENDS = CLIENT.header("Friends");
 	public static final Setting FR_ON = CLIENT.toggle("friends", "Use friends and groups", true);

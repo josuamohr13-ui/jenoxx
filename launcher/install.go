@@ -224,7 +224,7 @@ func installLibraries(mcDir string, v *version, versionID string) error {
 		}
 	}
 	logln(fmt.Sprintf("Lade %d Bibliotheken...", len(tasks)))
-	if err := fetchAll(tasks, 8, "Bibliotheken"); err != nil {
+	if err := fetchAll(tasks, settings.get().workers(false), "Bibliotheken"); err != nil {
 		return err
 	}
 	nativesDir := filepath.Join(mcDir, "versions", versionID, "natives")
@@ -302,7 +302,7 @@ func installAssets(mcDir string, v *version) error {
 			filepath.Join(mcDir, "assets", "objects", o.Hash[:2], o.Hash), o.Hash, o.Size})
 	}
 	logln(fmt.Sprintf("Pruefe/lade %d Assets (Sounds, Texturen)...", len(tasks)))
-	return fetchAll(tasks, 16, "Assets")
+	return fetchAll(tasks, settings.get().workers(true), "Assets")
 }
 
 // ---------- Java-Laufzeit (von Mojang) ----------
@@ -378,7 +378,7 @@ func ensureRuntime(mcDir, component string) (string, error) {
 		}
 	}
 	logln(fmt.Sprintf("Lade Java-Laufzeit %s (%d Dateien)...", component, len(tasks)))
-	if err := fetchAll(tasks, 8, "Java"); err != nil {
+	if err := fetchAll(tasks, settings.get().workers(false), "Java"); err != nil {
 		return "", err
 	}
 	if !exists(javaExeIn(dir)) {

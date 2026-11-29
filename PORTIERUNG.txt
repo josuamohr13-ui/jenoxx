@@ -66,7 +66,7 @@ BEKANNTE KLEINIGKEITEN
   - 1.21.11: Bei offenem F3 kann die Mod-HUD teilweise ueber dem
     F3-Text liegen.
 
-26.1.2 (client-mod-versions\26.1.2)
+26.1, 26.1.1 und 26.1.2 (client-mod-versions\26.1 bis \26.1.2, gleicher Code)
   - Minecraft ist ab 26.1 nicht mehr verschleiert: keine Mappings,
     Loom-Plugin "net.fabricmc.fabric-loom" 1.19, Gradle 9.8.
   - Braucht Java 25. Gradle laedt es selbst (gradle\gradle-daemon-jvm.properties

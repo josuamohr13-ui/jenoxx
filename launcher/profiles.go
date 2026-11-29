@@ -20,7 +20,21 @@ import (
 
 // ---------- Profile ----------
 
-const defaultJVMArgs = "-XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 -XX:G1ReservedPercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M"
+// defaultJVMArgs: steht in jedem neuen Profil. Frueher stand hier zusaetzlich "-XX:G1ReservedPercent=20" - die Option
+// heisst richtig G1ReservePercent; Java 25 (Minecraft 26.x) startet damit gar nicht.
+const defaultJVMArgs = "-XX:+UseG1GC"
+
+// fixJVMArgs: leere oder alte, fehlerhafte Argumente durch lauffaehige ersetzen.
+func fixJVMArgs(a string) string {
+	a = strings.TrimSpace(strings.ReplaceAll(a, "G1ReservedPercent", "G1ReservePercent"))
+	if a == "" {
+		if d := strings.TrimSpace(settings.get().DefaultJVMArgs); d != "" && validateJVMArgs(d) == nil {
+			return strings.ReplaceAll(d, "G1ReservedPercent", "G1ReservePercent")
+		}
+		return defaultJVMArgs
+	}
+	return a
+}
 
 // Profile ist eine eigene Minecraft-Instanz (Version, Mods, Einstellungen).
 type Profile struct {
@@ -53,10 +67,7 @@ func (p Profile) javaArgs() string {
 	if ram < 512 {
 		ram = 4096
 	}
-	args := strings.TrimSpace(p.JVMArgs)
-	if args == "" {
-		args = defaultJVMArgs
-	}
+	args := fixJVMArgs(p.JVMArgs)
 	return fmt.Sprintf("-Xmx%dM %s", ram, args)
 }
 
@@ -93,7 +104,7 @@ type store struct {
 var profiles = &store{}
 
 func defaultProfile() Profile {
-	return Profile{ID: "client", Name: "JenoXx", MC: mcVersion, RAM: 4096}
+	return Profile{ID: "client", Name: "JenoXx", MC: mcVersion, RAM: 4096, JVMArgs: defaultJVMArgs}
 }
 
 func (s *store) load() error {
@@ -114,6 +125,9 @@ func (s *store) load() error {
 			return fmt.Errorf("profiles.json nicht lesbar: %w", err)
 		}
 		s.list = f.Profiles
+		for i := range s.list { // alte Profile: JVM-Argumente reparieren und sichtbar eintragen
+			s.list[i].JVMArgs = fixJVMArgs(s.list[i].JVMArgs)
+		}
 	case errors.Is(err, fs.ErrNotExist):
 		s.list = []Profile{defaultProfile()}
 		return s.saveLocked()
@@ -153,6 +167,7 @@ func (s *store) get(id string) (Profile, bool) {
 func (s *store) add(p Profile) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	p.JVMArgs = fixJVMArgs(p.JVMArgs)
 	s.list = append(s.list, p)
 	return s.saveLocked()
 }
