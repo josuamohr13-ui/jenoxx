@@ -467,21 +467,38 @@ func (a *authState) pollDevice(cid string, dc DeviceCode, mode string) {
 		}
 		switch tok.Error {
 		case "":
+			before := a.info()
 			if err := a.finishLogin(tok.AccessToken, tok.RefreshToken, mode); err != nil {
-				ui.emit(event{Type: "account", OK: false, Text: err.Error()})
+				loginFailed(err.Error())
 			} else {
-				ui.emit(event{Type: "account", OK: true, Text: a.info().Name})
+				loginDone(before)
 			}
 			return
 		case "authorization_pending":
 		case "slow_down":
 			interval += 5 * time.Second
 		default:
-			ui.emit(event{Type: "account", OK: false, Text: tok.Error + ": " + tok.ErrorDesc})
+			loginFailed(tok.Error + ": " + tok.ErrorDesc)
 			return
 		}
 	}
-	ui.emit(event{Type: "account", OK: false, Text: "Der Code ist abgelaufen. Bitte erneut anmelden."})
+	loginFailed("Der Code ist abgelaufen. Bitte erneut anmelden.")
+}
+
+// loginFailed meldet einen Anmeldefehler in der Oberflaeche und im Protokoll (Konsole).
+func loginFailed(msg string) {
+	ui.log("Anmeldung fehlgeschlagen: " + msg)
+	ui.emit(event{Type: "account", OK: false, Text: msg})
+}
+
+// loginDone meldet eine erfolgreiche Anmeldung - und sagt es deutlich, wenn es dasselbe Konto wie vorher war.
+func loginDone(before accountInfo) {
+	now := auth.info()
+	if before.LoggedIn && before.UUID == now.UUID {
+		ui.emit(event{Type: "account", OK: true, Text: now.Name, Same: true})
+		return
+	}
+	ui.emit(event{Type: "account", OK: true, Text: now.Name})
 }
 
 // finishLogin: MS-Token -> Xbox -> XSTS -> Minecraft; speichert Konto.
@@ -736,6 +753,7 @@ func (a *authState) loginCallback(cid, redirect, state, verifier string, onDone 
 					okFinal, msgFinal = false, "Microsoft lehnt die Anmeldung ab: "+tok.Error+" "+tok.ErrorDesc
 				default:
 					if err := a.finishLogin(tok.AccessToken, tok.RefreshToken, ""); err != nil {
+						ui.log("Anmeldung fehlgeschlagen: " + err.Error())
 						okFinal, msgFinal = false, err.Error()
 					} else {
 						okFinal, msgFinal = true, a.info().Name

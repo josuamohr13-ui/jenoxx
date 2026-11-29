@@ -44,6 +44,7 @@ type event struct {
 	Text    string  `json:"text,omitempty"`
 	Percent float64 `json:"percent"`
 	OK      bool    `json:"ok,omitempty"`
+	Same    bool    `json:"same,omitempty"` // account: dasselbe Konto wie vorher wurde angemeldet
 }
 
 type hub struct {
@@ -710,7 +711,7 @@ func (s *server) accountLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	err := auth.startBrowserLogin(func(u string) {
 		if runtime.GOOS == "windows" {
-			openAppWindow(u, 520, 760, "login-profile")
+			openAppWindow(u, 520, 760, freshLoginProfile())
 		} else {
 			fmt.Println("Anmeldung:", u)
 		}
@@ -969,6 +970,24 @@ func exists(p string) bool {
 	return err == nil
 }
 
+// freshLoginProfile: jede Anmeldung bekommt ein leeres Browser-Profil. Sonst meldet Microsoft automatisch
+// wieder das zuletzt benutzte Konto an - ein zweites Konto liesse sich dann nicht hinzufuegen.
+// Alte Anmelde-Profile werden dabei weggeraeumt (gesperrte, noch offene werden beim naechsten Mal entfernt).
+func freshLoginProfile() string {
+	if wd, err := workDir(); err == nil {
+		if entries, err := os.ReadDir(wd); err == nil {
+			for _, e := range entries {
+				if e.IsDir() && (e.Name() == "login-profile" || strings.HasPrefix(e.Name(), "login-profile-")) {
+					_ = os.RemoveAll(filepath.Join(wd, e.Name()))
+				}
+			}
+		}
+	}
+	b := make([]byte, 4)
+	_, _ = rand.Read(b)
+	return "login-profile-" + hex.EncodeToString(b)
+}
+
 // openWindow oeffnet die Oberflaeche als App-Fenster (Edge/Chrome), sonst im Standardbrowser.
 func openWindow(u string) { openAppWindow(u, 1280, 800, "window-profile") }
 
@@ -1158,7 +1177,7 @@ func (s *server) profileDuplicate(w http.ResponseWriter, r *http.Request) {
 // openBrowser oeffnet die Microsoft-Anmeldeseite in einem kleinen eigenen Fenster.
 func openBrowser(u string) {
 	if runtime.GOOS == "windows" {
-		openAppWindow(u, 520, 760, "login-profile")
+		openAppWindow(u, 520, 760, freshLoginProfile())
 	} else {
 		fmt.Println("Anmeldung:", u)
 	}

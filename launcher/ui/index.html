@@ -2010,7 +2010,7 @@ function connect() {
       case "progress": if (ready) setProgress(e.percent, e.text); break;
       case "account":
         if (!ready) break;
-        if (e.ok) { hideModal("mLogin"); toast("Angemeldet als " + e.text, "ok"); refreshAccount().then(() => { const a = pendingAction; pendingAction = null; if (a && a.id) playProfile(a.id, a.server); }); }
+        if (e.ok) { hideModal("mLogin"); toast(e.same ? e.text + " ist schon angemeldet. Für ein weiteres Konto im Microsoft-Fenster ein anderes Konto wählen." : "Angemeldet als " + e.text, e.same ? "" : "ok"); refreshAccount().then(() => { const a = pendingAction; pendingAction = null; if (a && a.id) playProfile(a.id, a.server); }); }
         else { $("loginStatus").textContent = e.text; $("loginStatus2").textContent = "Fehlgeschlagen - bitte erneut versuchen"; toast(e.text, "err"); }
         break;
       case "game":
