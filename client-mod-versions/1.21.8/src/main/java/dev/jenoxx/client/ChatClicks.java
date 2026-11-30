@@ -20,7 +20,7 @@ public final class ChatClicks {
 			return ChatMenu.click(mx, my, button);
 		}
 		if (button == 1) {
-			return ChatMenu.tryOpen(mx, my);
+			return ChatMenu.tryOpen(mx, my) || ChatPick.click(mx, my);
 		}
 		if (button == 0) {
 			Style style = mc.gui.getChat().getClickedComponentStyleAt(mx, my);
@@ -33,7 +33,8 @@ public final class ChatClicks {
 			}
 			// Linksklick ohne Link: wie Rechtsklick das kleine Menue (Spieler hinzufuegen, schreiben ...)
 			if (style == null || style.getClickEvent() == null) {
-				return ChatMenu.tryOpen(mx, my);
+				// sonst: Spieler in der Welt unter der Maus
+				return ChatMenu.tryOpen(mx, my) || ChatPick.click(mx, my);
 			}
 		}
 		return false;

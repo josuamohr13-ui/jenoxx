@@ -87,7 +87,10 @@ public class JenoXxClient implements ClientModInitializer {
 		// Klicks auf die Musik-Knoepfe (wenn ein Bildschirm mit freier Maus offen ist, z. B. Chat/Inventar)
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
-				ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> ChatMenu.render(g, mx, my));
+				ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
+					ChatPick.update(mx, my);
+					ChatMenu.render(g, mx, my);
+				});
 				ScreenEvents.remove(screen).register(s -> ChatMenu.close());
 			}
 		});

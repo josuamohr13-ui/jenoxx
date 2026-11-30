@@ -29,6 +29,7 @@ import java.util.concurrent.CompletableFuture;
  */
 public final class SkinTools {
 	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+			.version(HttpClient.Version.HTTP_1_1) // HTTP/2 bricht bei Mojang oft mit "GOAWAY" ab
 			.followRedirects(HttpClient.Redirect.NORMAL).build();
 	private static final String SKINS_API = "https://api.minecraftservices.com/minecraft/profile/skins";
 
@@ -41,8 +42,18 @@ public final class SkinTools {
 
 	private SkinTools() {}
 
+	/** Anfrage mit einem zweiten Versuch (Mojang schliesst Verbindungen manchmal mitten drin). */
+	private static <T> HttpResponse<T> send(HttpRequest req, HttpResponse.BodyHandler<T> body) throws Exception {
+		try {
+			return HTTP.send(req, body);
+		} catch (java.io.IOException e) {
+			Thread.sleep(500);
+			return HTTP.send(req, body);
+		}
+	}
+
 	private static String get(String url) throws Exception {
-		HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15))
+		HttpResponse<String> r = send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15))
 				.header("User-Agent", "JenoXxClient").build(), HttpResponse.BodyHandlers.ofString());
 		if (r.statusCode() == 404 || r.statusCode() == 204) {
 			throw new IllegalArgumentException("not found");
@@ -88,7 +99,7 @@ public final class SkinTools {
 				JsonObject skin = tex.getAsJsonObject("SKIN");
 				String url = skin.get("url").getAsString().replace("http://", "https://");
 				boolean slim = skin.has("metadata") && "slim".equals(skin.getAsJsonObject("metadata").get("model").getAsString());
-				byte[] png = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).build(),
+				byte[] png = send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).build(),
 						HttpResponse.BodyHandlers.ofByteArray()).body();
 				return decode(realName, url, slim, png);
 			} catch (RuntimeException e) {
@@ -155,7 +166,7 @@ public final class SkinTools {
 		return CompletableFuture.supplyAsync(() -> {
 			try {
 				String body = "{\"variant\":\"" + (slim ? "slim" : "classic") + "\",\"url\":\"" + url.replace("\"", "") + "\"}";
-				return check(HTTP.send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(20))
+				return check(send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(20))
 						.header("Authorization", "Bearer " + token()).header("Content-Type", "application/json")
 						.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()));
 			} catch (RuntimeException e) {
@@ -181,7 +192,7 @@ public final class SkinTools {
 				System.arraycopy(head, 0, body, 0, head.length);
 				System.arraycopy(png, 0, body, head.length, png.length);
 				System.arraycopy(tail, 0, body, head.length + png.length, tail.length);
-				return check(HTTP.send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(30))
+				return check(send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(30))
 						.header("Authorization", "Bearer " + token())
 						.header("Content-Type", "multipart/form-data; boundary=" + boundary)
 						.POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(), HttpResponse.BodyHandlers.ofString()));
@@ -197,7 +208,7 @@ public final class SkinTools {
 	public static CompletableFuture<String> reset() {
 		return CompletableFuture.supplyAsync(() -> {
 			try {
-				check(HTTP.send(HttpRequest.newBuilder(URI.create(SKINS_API + "/active")).timeout(Duration.ofSeconds(20))
+				check(send(HttpRequest.newBuilder(URI.create(SKINS_API + "/active")).timeout(Duration.ofSeconds(20))
 						.header("Authorization", "Bearer " + token()).DELETE().build(), HttpResponse.BodyHandlers.ofString()));
 				return "Your skin was reset to the default skin.";
 			} catch (RuntimeException e) {

@@ -40,7 +40,7 @@ public final class TintBuffers {
 
 		@Override
 		public VertexConsumer setUv2(int u, int v) {
-			d.setUv2(u, v);
+			d.setUv2(0xF0, 0xF0); // leuchtet (volle Helligkeit), damit die Farbe gut zu sehen ist
 			return this;
 		}
 

@@ -96,15 +96,20 @@ public final class ShieldStatus {
 
 	/** Fuer Versionen ohne Render-State: eingefaerbte Kopien und ihre Farbe. */
 	public static final Map<ItemStack, Integer> TINTED = new java.util.WeakHashMap<>();
+	/** Ab 1.21.9: eingefaerbtes Schild leuchtet (volle Helligkeit). */
+	public static int light(int light) {
+		return renderTint != 0 ? 0xF000F0 : light;
+	}
+
 	/** Ab 1.21.9: Farbe des Schildes, das gerade eingereicht wird (0 = keins). */
 	public static int renderTint;
 
 	/** Faktor fuer die Vertex-Farben: Wunschfarbe, etwas aufgehellt, damit das Holz noch erkennbar ist. */
 	public static int multiplier(int color) {
 		int r = (color >> 16) & 0xFF, g = (color >> 8) & 0xFF, b = color & 0xFF;
-		r = r + (255 - r) * 30 / 100;
-		g = g + (255 - g) * 30 / 100;
-		b = b + (255 - b) * 30 / 100;
+		r = r + (255 - r) * 12 / 100;
+		g = g + (255 - g) * 12 / 100;
+		b = b + (255 - b) * 12 / 100;
 		return 0xFF000000 | (r << 16) | (g << 8) | b;
 	}
 

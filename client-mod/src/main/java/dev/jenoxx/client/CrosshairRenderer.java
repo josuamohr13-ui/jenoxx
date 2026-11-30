@@ -258,8 +258,8 @@ public final class CrosshairRenderer {
 					for (int sx = -1; sx <= 1; sx += 2) {
 						for (int sy = -1; sy <= 1; sy += 2) {
 							for (int a = 0; a < 3; a++) {
-								set(p, c + sx * (7 - a), c + sy * 7);
-								set(p, c + sx * 7, c + sy * (7 - a));
+								set(p, c + sx * (4 - a), c + sy * 4);
+								set(p, c + sx * 4, c + sy * (4 - a));
 							}
 						}
 					}

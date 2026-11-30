@@ -77,6 +77,9 @@ public class HostWorldScreen extends Screen {
 				HostWorld.stop();
 				onClose();
 			}));
+			// OP-Rechte der Mitspieler (auch waehrend die Welt laeuft)
+			addRenderableWidget(new GlassButton(px + 16, py + ph - 32, 90, 20, "Operators", 0,
+					b -> minecraft.setScreen(new HostOpsScreen(this))));
 		}
 	}
 
@@ -128,7 +131,8 @@ public class HostWorldScreen extends Screen {
 			renderHosting(g, mouseX, mouseY);
 		}
 		if (System.currentTimeMillis() < messageUntil) {
-			Ui.text(g, font, Ui.fit(font, message, pw - 160), px + 18, py + ph - 26, Ui.BLUE_TEXT);
+			Ui.text(g, font, Ui.fit(font, message, HostWorld.active() ? pw - 36 : pw - 160), px + 18,
+					HostWorld.active() ? py + ph - 44 : py + ph - 26, Ui.BLUE_TEXT);
 		}
 	}
 

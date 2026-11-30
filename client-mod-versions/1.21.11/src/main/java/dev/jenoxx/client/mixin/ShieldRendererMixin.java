@@ -14,4 +14,10 @@ public abstract class ShieldRendererMixin {
 	private int jx$tint(int tint) {
 		return ShieldStatus.renderTint != 0 ? ShieldStatus.multiplier(ShieldStatus.renderTint) : tint;
 	}
+
+	@ModifyArg(method = "submit(Lnet/minecraft/core/component/DataComponentMap;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IIZI)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModelPart"), index = 3)
+	private int jx$light(int light) {
+		return ShieldStatus.light(light); // eingefaerbt: leuchtet
+	}
 }

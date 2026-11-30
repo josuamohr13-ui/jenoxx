@@ -376,12 +376,17 @@ public final class CosmeticsScreen extends Screen {
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
 			Ui.text(g, f, Ui.fit(f, it.name(), r[2] - 14), r[0] + 7, cy + 5, Ui.TEXT);
-			Ui.text(g, f, Ui.fit(f, on ? "Equipped - click to remove" : it.desc(), r[2] - 14), r[0] + 7, cy + 17,
+			String desc = on ? "Equipped - click to remove" : it.desc();
+			if (it.slot() == Cosmetics.Slot.MINIME && (on || hov)) {
+				desc = "Skin: " + MiniMe.localName() + " - right-click";
+			}
+			Ui.text(g, f, Ui.fit(f, desc, r[2] - 14), r[0] + 7, cy + 17,
 					on ? Ui.BLUE_TEXT : Ui.DIM);
 		}
 		g.disableScissor();
 		scrollbar(g);
-		Ui.text(g, f, Ui.fit(f, "All free. JenoXx players near you see them too.", contentW()), contentX(), footerY(), Ui.MUTE);
+		Ui.text(g, f, Ui.fit(f, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has."
+				: "All free. JenoXx players near you see them too.", contentW()), contentX(), footerY(), Ui.MUTE);
 	}
 
 	private void renderEmotes(GuiGraphics g, int mx, int my) {
@@ -557,7 +562,20 @@ public final class CosmeticsScreen extends Screen {
 			for (int i = 0; i < items.size(); i++) {
 				int[] r = card(i, 120, COS_H);
 				if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
-					Cosmetics.toggle(items.get(i));
+					Cosmetics.Item it = items.get(i);
+					if (button == 1 && it.slot() == Cosmetics.Slot.MINIME) {
+						// Rechtsklick: welcher Spieler (Skin) der Mini Me ist
+						minecraft.setScreen(new NamePromptScreen(this, "MINI ME", "Type a player name - the Mini Me gets their skin.",
+								MiniMe.localName(), name -> {
+									MiniMe.setLocalName(name);
+									MiniMe.forget(MiniMe.localName());
+									if (!Cosmetics.equipped(it)) {
+										Cosmetics.toggle(it);
+									}
+								}));
+						return true;
+					}
+					Cosmetics.toggle(it);
 					return true;
 				}
 			}

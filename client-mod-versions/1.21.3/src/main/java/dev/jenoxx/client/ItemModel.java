@@ -13,6 +13,7 @@ public final class ItemModel {
 	/** Direkt bevor das Item gezeichnet wird (Pose steht schon an der Item-Position). */
 	public static void apply(AbstractClientPlayer player, InteractionHand hand, PoseStack pose) {
 		Hooks.itemModel = true;
+		lowShield(player, hand, pose);
 		if (!Settings.ITEM_MODEL.enabled) {
 			return;
 		}
@@ -36,6 +37,24 @@ public final class ItemModel {
 			pose.mulPose(Axis.ZP.rotationDegrees(side * Settings.IM_RZ.get()));
 		}
 		float s = Settings.IM_SCALE.get() / 100f;
+		if (s != 1f) {
+			pose.scale(s, s, s);
+		}
+	}
+
+	/** Low Shield: Schild in der ersten Person kleiner, tiefer und zur Seite. */
+	private static void lowShield(AbstractClientPlayer player, InteractionHand hand, PoseStack pose) {
+		if (!player.getItemInHand(hand).is(net.minecraft.world.item.Items.SHIELD)) {
+			return;
+		}
+		Hooks.shield = true;
+		if (!Settings.LOW_SHIELD.enabled) {
+			return;
+		}
+		boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == (hand == InteractionHand.MAIN_HAND);
+		float side = right ? 1f : -1f;
+		pose.translate(side * Settings.SHIELD_SIDE.get() / 100f, -Settings.SHIELD_LOWER.get() / 100f, 0f);
+		float s = Settings.SHIELD_SIZE.get() / 100f;
 		if (s != 1f) {
 			pose.scale(s, s, s);
 		}

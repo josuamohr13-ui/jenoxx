@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Cosmetics {
 	public enum Slot {
-		WINGS("Wings"), CAPE("Capes"), HAT("Hats"), HEADBAND("Head"), SHOES("Shoes"), ARMBAND("Armbands"), AURA("Auras"), PET("Pets");
+		WINGS("Wings"), CAPE("Capes"), HAT("Hats"), HEADBAND("Head"), SHOES("Shoes"), ARMBAND("Armbands"), AURA("Auras"), PET("Pets"), MINIME("Mini Me");
 
 		public final String title;
 
@@ -102,7 +102,12 @@ public final class Cosmetics {
 			new Item("penguin", Slot.PET, "Penguin", "Waddles in the air"),
 			new Item("owl", Slot.PET, "Owl", "Blinks and looks around"),
 			new Item("jellyfish", Slot.PET, "Jellyfish", "Glows and floats"),
-			new Item("ufo", Slot.PET, "Mini UFO", "Spinning lights"));
+			new Item("ufo", Slot.PET, "Mini UFO", "Spinning lights"),
+			new Item("panda", Slot.PET, "Panda", "Little panda munching bamboo"),
+			// ---- Mini Me: kleiner Spieler mit dem Skin eines beliebigen Namens ----
+			new Item("minime_shoulder", Slot.MINIME, "Mini Me Shoulder", "Sits on your shoulder"),
+			new Item("minime_hand", Slot.MINIME, "Mini Me Hand", "Hangs on your hand"),
+			new Item("minime_head", Slot.MINIME, "Mini Me Head", "Sits on your head"));
 
 	/** Komplett-Sets: alle Teile mit einem Klick. color = Akzentfarbe fuer das Menue. */
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
@@ -282,7 +287,12 @@ public final class Cosmetics {
 	}
 
 	public static String localCode() {
-		return encode(local());
+		String code = encode(local());
+		String mini = local().get(Slot.MINIME);
+		if (mini != null) {
+			code = code.replace("minime:" + mini, "minime:" + mini + "@" + MiniMe.localName());
+		}
+		return code;
 	}
 
 	public static String encode(Map<Slot, String> m) {
@@ -311,9 +321,13 @@ public final class Cosmetics {
 			}
 			try {
 				Slot s = Slot.valueOf(part.substring(0, c).trim().toUpperCase(Locale.ROOT));
-				Item it = item(part.substring(c + 1).trim());
+				String val = part.substring(c + 1).trim();
+				int at = val.indexOf('@');
+				Item it = item(at > 0 ? val.substring(0, at) : val);
 				if (it != null && it.slot() == s) {
-					m.put(s, it.id());
+					// Mini Me: "id@Spielername" (welcher Skin)
+					String who = at > 0 && s == Slot.MINIME ? MiniMe.cleanName(val.substring(at + 1)) : "";
+					m.put(s, who.isEmpty() ? it.id() : it.id() + "@" + who);
 				}
 			} catch (IllegalArgumentException ignored) {
 				// unbekannter Platz (neuere Version)
@@ -474,6 +488,7 @@ public final class Cosmetics {
 			ModelPart part = switch (e.getKey()) {
 				case HEADBAND, HAT -> head;
 				case ARMBAND -> rightArm;
+				case MINIME -> MiniMe.part(e.getValue(), head, rightArm, body);
 				default -> body;
 			};
 			if (part == null || !part.visible) {
@@ -498,6 +513,7 @@ public final class Cosmetics {
 				case ARMBAND -> armband(id, pose, sink, t, light);
 				case AURA -> aura(id, pose, sink, t);
 				case PET -> pet(id, pose, sink, t, walk, light);
+				case MINIME -> MiniMe.render(entityId, id, pose, sink, t, walk, light);
 				default -> { }
 			}
 			pose.popPose();
@@ -1548,6 +1564,7 @@ public final class Cosmetics {
 			case "morpho" -> morphoPet(pose, sink, t, light);
 			case "sakura_fox" -> fox(pose, sink, t, light);
 			case "void_cat" -> voidCat(pose, sink, t, light);
+			case "panda" -> panda(pose, sink, t, light);
 			default -> cube(pose, sink, t, light);
 		}
 	}
@@ -1840,6 +1857,42 @@ public final class Cosmetics {
 			new Mesh(light).add(-w, -w, 0, w, w, 1.4f, i == 3 ? pink : fur).submit(sink, pose);
 			pose.translate(0, 0, 1.3f * PX);
 		}
+		pose.popPose();
+	}
+
+	/** Panda: sitzt und knabbert an einem Bambus. */
+	private static void panda(PoseStack pose, Sink sink, float t, int light) {
+		int white = 0xFFF2F2EE, black = 0xFF1E1E22, green = 0xFF6FBF3A;
+		Mesh m = new Mesh(light);
+		m.add(-2.1f, -4.2f, -1.4f, 2.1f, -0.4f, 2.6f, white);              // Koerper (sitzend)
+		m.add(-2.2f, -4.3f, -1.5f, 2.2f, -3.2f, 1.2f, black);              // schwarzes Band ueber den Schultern
+		m.add(-2.1f, -1.2f, -2.4f, -0.7f, 0f, -0.9f, black);               // Beine nach vorn
+		m.add(0.7f, -1.2f, -2.4f, 2.1f, 0f, -0.9f, black);
+		m.add(-2.2f, -1.4f, 1.2f, -1f, 0f, 2.4f, black);                   // Hinterbeine
+		m.add(1f, -1.4f, 1.2f, 2.2f, 0f, 2.4f, black);
+		m.add(-2.2f, -7.8f, -2.6f, 2.2f, -4.2f, 0.8f, white);              // Kopf
+		m.add(-2.4f, -8.6f, -1.2f, -1.3f, -7.5f, -0.2f, black);            // Ohren
+		m.add(1.3f, -8.6f, -1.2f, 2.4f, -7.5f, -0.2f, black);
+		m.add(-1.7f, -6.6f, -2.65f, -0.5f, -5.4f, -2.6f, black);           // Augenflecken
+		m.add(0.5f, -6.6f, -2.65f, 1.7f, -5.4f, -2.6f, black);
+		if (!blink(t, 9)) {
+			m.add(-1.2f, -6.3f, -2.7f, -0.8f, -5.9f, -2.65f, 0xFFFFFFFF);  // Augen
+			m.add(0.8f, -6.3f, -2.7f, 1.2f, -5.9f, -2.65f, 0xFFFFFFFF);
+		}
+		m.add(-0.9f, -5.3f, -3.2f, 0.9f, -4.3f, -2.6f, white);             // Schnauze
+		m.add(-0.35f, -5.3f, -3.3f, 0.35f, -4.9f, -3.15f, black);          // Nase
+		m.submit(sink, pose);
+		// Arme halten den Bambus vor den Mund, kauen = auf und ab
+		float chew = Math.max(0, wave(t, 0.25f)) * 0.6f;
+		pose.pushPose();
+		pose.translate(0, -chew * PX, 0);
+		Mesh b = new Mesh(light);
+		b.add(-2f, -3.8f, -2.6f, -0.9f, -2.6f, -0.6f, black);              // Arme
+		b.add(0.9f, -3.8f, -2.6f, 2f, -2.6f, -0.6f, black);
+		b.add(-0.3f, -6.4f, -3.4f, 0.3f, -1.2f, -2.8f, green);             // Bambus
+		b.add(-0.35f, -4.2f, -3.45f, 0.35f, -4f, -2.75f, 0xFF4E9A28);       // Knoten
+		b.add(0.3f, -6.6f, -3.3f, 1.6f, -6.2f, -3.1f, 0xFF8FDA50);         // Blatt
+		b.submit(sink, pose);
 		pose.popPose();
 	}
 

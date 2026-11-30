@@ -761,6 +761,7 @@ public final class Settings {
 	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
+	public static final Setting CO_MINIME_NAME = CLIENT.data("minime_name", "");
 	public static final Setting CO_WHEEL = CLIENT.data("emote_wheel", "wave,clap,dab,floss,cheer,facepalm,heart,dance");
 	public static final Setting CL_H_FRIENDS = CLIENT.header("Friends");
 	public static final Setting FR_ON = CLIENT.toggle("friends", "Use friends and groups", true);
@@ -774,6 +775,7 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_MSG_ALL = CLIENT.toggle("allow_messages_all", "Anyone can write to me (not only friends)", false)
 			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Open chat + click a player: add friend, message", true);
 	public static final Setting FR_REQUESTS = CLIENT.toggle("allow_requests", "Anyone can send me friend requests", true)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_GROUPS = CLIENT.toggle("allow_groups", "Friends can invite me to groups", true)

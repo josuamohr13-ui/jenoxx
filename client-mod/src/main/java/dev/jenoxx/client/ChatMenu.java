@@ -106,6 +106,38 @@ public final class ChatMenu {
 		return true;
 	}
 
+	/** Menue fuer einen Spieler in der Welt (Chat offen, Klick auf den Spieler). */
+	public static boolean openPlayer(String name, double x, double y) {
+		Minecraft mc = Minecraft.getInstance();
+		entries = new ArrayList<>();
+		title = name;
+		if (Settings.FR_ON.bool() && FriendClient.connected()) {
+			if (!FriendClient.isFriend(name)) {
+				entries.add(new Entry("Add friend", () -> {
+					FriendClient.addFriend(name);
+					FriendClient.notify(Component.literal("Friend request sent to " + name + "."), true);
+				}));
+			}
+			// Ob er Nachrichten annimmt (nur Freunde / alle), entscheidet der Freunde-Server
+			entries.add(new Entry("JenoXx message", () -> mc.setScreen(new ChatScreen("/jxmsg " + name + " "))));
+		}
+		entries.add(new Entry("Message " + shorten(name), () -> {
+			String cmd = Settings.CHAT_UTILS_CMD.getText().trim();
+			if (cmd.isEmpty()) {
+				cmd = "/msg";
+			}
+			if (!cmd.startsWith("/")) {
+				cmd = "/" + cmd;
+			}
+			mc.setScreen(new ChatScreen(cmd + " " + name + " "));
+		}));
+		entries.add(new Entry("Copy name", () -> copy(mc, name, "Name copied.")));
+		mx = (int) x + 6;
+		my = (int) y;
+		open = true;
+		return true;
+	}
+
 	private static String shorten(String s) {
 		return s.length() > 12 ? s.substring(0, 11) + "." : s;
 	}
