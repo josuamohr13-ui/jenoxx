@@ -12,6 +12,9 @@ public class CrosshairEditorScreen extends Screen {
 	private static final String[] MIRROR = {"No mirror", "Mirror", "4-way"};
 
 	private final Screen parent;
+	/** true = Zielform des Indicators malen (beim Zielen auf einen Spieler). */
+	private final boolean target;
+	private int template = -1;
 	private final boolean[] cells = new boolean[G * G];
 	private int tool = 0;
 	private int mirror = 2;
@@ -19,11 +22,17 @@ public class CrosshairEditorScreen extends Screen {
 	private int cell;
 
 	public CrosshairEditorScreen(Screen parent) {
+		this(parent, false);
+	}
+
+	public CrosshairEditorScreen(Screen parent, boolean target) {
 		super(Component.literal("Crosshair editor"));
 		this.parent = parent;
-		String d = Settings.CH_DATA.getText();
+		this.target = target;
+		String d = (target ? Settings.CH_IND_DATA : Settings.CH_DATA).getText();
 		if (d.length() < G * G || d.indexOf('1') < 0) {
-			d = CrosshairRenderer.presetToData(Settings.CH_PRESET.get());
+			d = target ? CrosshairRenderer.shapeToData(CrosshairRenderer.targetShape(6))
+					: CrosshairRenderer.presetToData(Settings.CH_PRESET.get());
 		}
 		for (int i = 0; i < G * G && i < d.length(); i++) {
 			cells[i] = d.charAt(i) == '1';
@@ -35,13 +44,32 @@ public class CrosshairEditorScreen extends Screen {
 		mc.setScreen(new CrosshairEditorScreen(mc.screen));
 	}
 
+	/** Zielform des Indicators selbst malen. */
+	public static void openIndicator() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.setScreen(new CrosshairEditorScreen(mc.screen, true));
+	}
+
+	private static final String[] TEMPLATE_NAMES = {"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners"};
+
 	@Override
 	protected void init() {
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
 		cell = 12;
 		addRenderableWidget(new GlassButton(px + 220, py + 120, 94, 18, "Clear", 0, b -> java.util.Arrays.fill(cells, false)));
-		addRenderableWidget(new GlassButton(px + 220, py + 142, 94, 18, "From preset", 0, b -> {
+		if (target) {
+			// Vorlage: jede Zielform als Startpunkt zum Weitermalen (Klick = naechste)
+			addRenderableWidget(new GlassButton(px + 220, py + 142, 94, 18,
+					template < 0 ? "Template..." : Ui.fit(font, TEMPLATE_NAMES[template], 86), 0, b -> {
+				template = (template + 1) % CrosshairRenderer.TEMPLATES;
+				String d = CrosshairRenderer.shapeToData(CrosshairRenderer.targetShape(template));
+				for (int i = 0; i < G * G; i++) {
+					cells[i] = d.charAt(i) == '1';
+				}
+				rebuildWidgets();
+			}));
+		} else addRenderableWidget(new GlassButton(px + 220, py + 142, 94, 18, "From preset", 0, b -> {
 			String d = CrosshairRenderer.presetToData(Settings.CH_PRESET.get() == 8 ? 0 : Settings.CH_PRESET.get());
 			for (int i = 0; i < G * G; i++) {
 				cells[i] = d.charAt(i) == '1';
@@ -59,8 +87,13 @@ public class CrosshairEditorScreen extends Screen {
 		for (boolean b : cells) {
 			sb.append(b ? '1' : '0');
 		}
-		Settings.CH_DATA.setText(sb.toString());
-		Settings.CH_PRESET.set(8);
+		if (target) {
+			Settings.CH_IND_DATA.setText(sb.toString());
+			Settings.CH_IND_SHAPE.set(7); // "Custom (drawn)"
+		} else {
+			Settings.CH_DATA.setText(sb.toString());
+			Settings.CH_PRESET.set(8);
+		}
 		Settings.save();
 		onClose();
 	}
@@ -76,7 +109,7 @@ public class CrosshairEditorScreen extends Screen {
 		Ui.shadow(g, px, py, pw, ph, 14);
 		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
 		ModIcons.draw(g, "crosshair", px + 16, py + 12, 14, 0xFFFFFFFF);
-		Ui.textScaled(g, font, "Draw your crosshair", Ui.BOLD, px + 36, py + 13, 0xFFFFFFFF, 1.15f);
+		Ui.textScaled(g, font, target ? "Draw the target shape" : "Draw your crosshair", Ui.BOLD, px + 36, py + 13, 0xFFFFFFFF, 1.15f);
 		g.fill(px + 16, py + 32, px + pw - 16, py + 33, Ui.LINE);
 	}
 
@@ -114,7 +147,8 @@ public class CrosshairEditorScreen extends Screen {
 		for (int y = 0; y < G; y++) {
 			for (int x = 0; x < G; x++) {
 				if (cells[y * G + x]) {
-					g.fill(cx - c + x, cy - c + y, cx - c + x + 1, cy - c + y + 1, Settings.CH_COLOR.argb());
+					g.fill(cx - c + x, cy - c + y, cx - c + x + 1, cy - c + y + 1,
+							target && Settings.CH_IND_MODE.get() != 0 ? Settings.CH_IND_COLOR.argb() : Settings.CH_COLOR.argb());
 				}
 			}
 		}

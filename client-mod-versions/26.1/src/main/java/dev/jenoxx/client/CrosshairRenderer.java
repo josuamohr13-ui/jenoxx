@@ -96,7 +96,18 @@ public final class CrosshairRenderer {
 	}
 
 	/** Zielform des Indicators (Auswahl -> Form-Nummer in pattern()). */
-	private static final int[] TARGET_SHAPES = {9, 10, 3, 4, 6, 1, 12};
+	private static final int[] TARGET_SHAPES = {9, 10, 3, 4, 6, 1, 12, 13};
+	/** Vorlagen fuer den Zielform-Editor (ohne "selbst gemalt"). */
+	public static final int TEMPLATES = 7;
+
+	public static int targetShape(int i) {
+		return TARGET_SHAPES[Math.floorMod(i, TARGET_SHAPES.length)];
+	}
+
+	/** Gemaltes Muster: 13 = selbst gemalte Zielform, sonst das normale. */
+	private static String dataFor(int preset) {
+		return preset == 13 ? Settings.CH_IND_DATA.getText() : Settings.CH_DATA.getText();
+	}
 
 	/** Auswahl "Style" -> Form-Nummer in pattern() (9 = Vanilla). */
 	public static int shapeOf(int preset) {
@@ -118,7 +129,7 @@ public final class CrosshairRenderer {
 
 	private static String key(int preset) {
 		return preset + "|" + Settings.CH_SIZE.get() + "|" + Settings.CH_GAP.get() + "|"
-				+ Settings.CH_THICK.get() + "|" + Settings.CH_OUTLINE.bool() + "|" + Settings.CH_DATA.getText();
+				+ Settings.CH_THICK.get() + "|" + Settings.CH_OUTLINE.bool() + "|" + dataFor(preset);
 	}
 
 	private static void ensureTexture() {
@@ -129,7 +140,7 @@ public final class CrosshairRenderer {
 		}
 		builtFor = k;
 		boolean[][] p = pattern(preset, Settings.CH_SIZE.get(), Settings.CH_GAP.get(),
-				Settings.CH_THICK.get(), Settings.CH_DATA.getText());
+				Settings.CH_THICK.get(), dataFor(preset));
 		if (texture == null) {
 			texture = new DynamicTexture("jenoxx_crosshair", N, N, false);
 			Minecraft.getInstance().getTextureManager().register(tex(), texture);
@@ -316,7 +327,12 @@ public final class CrosshairRenderer {
 
 	/** Raster des Editors (CUSTOM x CUSTOM) aus einem Preset. */
 	public static String presetToData(int preset) {
-		boolean[][] p = pattern(preset == 8 ? 0 : shapeOf(preset), Math.min(6, Settings.CH_SIZE.get()), Math.min(3, Settings.CH_GAP.get()),
+		return shapeToData(preset == 8 ? 0 : shapeOf(preset));
+	}
+
+	/** Raster des Editors aus einer Form-Nummer (z. B. einer Zielform als Vorlage). */
+	public static String shapeToData(int shape) {
+		boolean[][] p = pattern(shape, Math.min(6, Settings.CH_SIZE.get()), Math.min(3, Settings.CH_GAP.get()),
 				Settings.CH_THICK.get(), "");
 		StringBuilder sb = new StringBuilder();
 		int c = N / 2;

@@ -519,7 +519,9 @@ public final class Settings {
 	public static final Setting CH_IND_MODE = CROSSHAIR.choice("indicator_mode", "Indicator shows", 0,
 			"New shape", "New colour", "Shape + colour").visibleIf(() -> CH_IND.bool());
 	public static final Setting CH_IND_SHAPE = CROSSHAIR.choice("indicator_shape", "Target shape", 0,
-			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners")
+			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners", "Custom (drawn)")
+			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
+	public static final Setting CH_IND_EDIT = CROSSHAIR.button("Custom target shape", "Draw...", CrosshairEditorScreen::openIndicator)
 			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
 	public static final Setting CH_IND_COLOR = CROSSHAIR.color("indicator_colour", "Indicator colour", 0xFF4040)
 			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 0);
@@ -529,6 +531,7 @@ public final class Settings {
 	public static final Setting CH_THIRD = CROSSHAIR.toggle("third_person", "Show in third person", false);
 	public static final Setting CH_ATTACK = CROSSHAIR.toggle("attack_indicator", "Keep the attack cooldown indicator", true);
 	public static final Setting CH_DATA = CROSSHAIR.data("pattern", "");
+	public static final Setting CH_IND_DATA = CROSSHAIR.data("indicator_pattern", "");
 
 	// ===================== Glint Colorizer =====================
 	public static final ClientModule GLINT = new ClientModule(
