@@ -232,7 +232,7 @@ public final class InventoryTools {
 			g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, (a << 24) | 0x0B0E16);
 		}
 		if (locked) {
-			g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x283D8BFF);
+			g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, Ui.blue(0x28));
 			Ui.icon(g, "lock", slot.x + 9, slot.y, 7, 0xFFFFD25A);
 		}
 		g.pose().popMatrix();

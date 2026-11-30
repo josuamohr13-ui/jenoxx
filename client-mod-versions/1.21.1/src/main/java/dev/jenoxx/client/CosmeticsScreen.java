@@ -342,7 +342,7 @@ public final class CosmeticsScreen extends Screen {
 				int cy = r[1] - scroll;
 				boolean on = Cosmetics.wearing(o);
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
-				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? 0x553D8BFF : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? 0xC03D8BFF : Ui.CARD_RING);
+				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
 				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, 0xFFE8E8F0);
 				Ui.text(g, f, Ui.fit(f, o.name(), r[2] - 34), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, pieceNames(o.pieces()), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
@@ -374,7 +374,7 @@ public final class CosmeticsScreen extends Screen {
 			int cy = r[1] - scroll;
 			boolean on = Cosmetics.equipped(it);
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
-			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? 0x553D8BFF : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? 0xC03D8BFF : Ui.CARD_RING);
+			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
 			Ui.text(g, f, Ui.fit(f, it.name(), r[2] - 14), r[0] + 7, cy + 5, Ui.TEXT);
 			Ui.text(g, f, Ui.fit(f, on ? "Equipped - click to remove" : it.desc(), r[2] - 14), r[0] + 7, cy + 17,
 					on ? Ui.BLUE_TEXT : Ui.DIM);
@@ -398,8 +398,8 @@ public final class CosmeticsScreen extends Screen {
 			int cy = r[1] - scroll;
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 			boolean playing = e == cur;
-			Ui.box(g, r[0], cy, r[2], r[3], 11, playing ? 0x553D8BFF : (hov ? Ui.CARD_HOVER : Ui.CARD),
-					playing ? 0xC03D8BFF : Ui.CARD_RING);
+			Ui.box(g, r[0], cy, r[2], r[3], 11, playing ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD),
+					playing ? Ui.blue(0xC0) : Ui.CARD_RING);
 			Ui.text(g, f, Ui.fit(f, e.name(), r[2] - 30), r[0] + 9, cy + 7, Ui.TEXT);
 			boolean star = Emotes.onWheel(e);
 			boolean starHov = hov && Ui.in(mx, my, r[0] + r[2] - 20, cy + 2, 18, 18);

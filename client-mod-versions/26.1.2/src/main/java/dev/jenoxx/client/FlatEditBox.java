@@ -34,7 +34,7 @@ public class FlatEditBox extends EditBox {
 		boolean hover = isMouseOver(mouseX, mouseY);
 		int r = Math.min(oh / 2, 8);
 		Ui.box(g, ox, oy, ow, oh, r, focus ? 0x50000000 : 0x38000000,
-				focus ? 0xC03D8BFF : (hover ? 0x40FFFFFF : 0x1CFFFFFF));
+				focus ? Ui.blue(0xC0) : (hover ? 0x40FFFFFF : 0x1CFFFFFF));
 		super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
 	}
 }

@@ -94,7 +94,7 @@ public class CrosshairEditorScreen extends Screen {
 				int sy = gy + y * cell;
 				boolean on = cells[y * G + x];
 				boolean hov = Ui.in(mouseX, mouseY, sx, sy, cell, cell);
-				int bg = (x == c || y == c) ? 0x1A3D8BFF : 0x0CFFFFFF;
+				int bg = (x == c || y == c) ? Ui.blue(0x1A) : 0x0CFFFFFF;
 				g.fill(sx + 1, sy + 1, sx + cell, sy + cell, on ? 0xFFFFFFFF : (hov ? 0x40FFFFFF : bg));
 			}
 		}

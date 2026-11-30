@@ -117,7 +117,7 @@ public class F3EditorScreen extends Screen {
 		g.enableScissor(x - 2, top(), x + w + 2, bottom());
 		for (int bi = 0; bi < blocks.size(); bi++) {
 			List<String> b = blocks.get(bi);
-			Ui.fill(g, x, y, w, ROW + 2, 6, 0x183D8BFF);
+			Ui.fill(g, x, y, w, ROW + 2, 6, Ui.blue(0x18));
 			Ui.text(g, font, Ui.fit(font, "Block: " + BetterF3.key(b.get(0)), w - 50), Ui.BOLD, x + 6, y + 5, 0xFFFFFFFF);
 			Ui.iconButton(g, "chevron_down", x + w - 40, y + 1, 16, Ui.in(mx, my, x + w - 40, y + 1, 16, 16), 0x40FFFFFF, Ui.DIM);
 			g.pose().pushMatrix();

@@ -121,7 +121,7 @@ public final class EmoteWheelScreen extends Screen {
 			boolean hov = i == hovered;
 			String name = w.get(i).name();
 			int bw = Math.max(64, Ui.width(font, name) + 16);
-			Ui.box(g, x - bw / 2, y - 12, bw, 24, 12, hov ? 0xE03D8BFF : 0xC0101420, hov ? 0xB0FFFFFF : 0x40FFFFFF);
+			Ui.box(g, x - bw / 2, y - 12, bw, 24, 12, hov ? Ui.blue(0xE0) : 0xC0101420, hov ? 0xB0FFFFFF : 0x40FFFFFF);
 			Ui.center(g, font, name, x, y - 4, 0xFFFFFFFF);
 		}
 		Ui.box(g, cx - 22, cy - 22, 44, 44, 22, stopHovered ? 0xE0D2494F : 0xC0101420, 0x50FFFFFF);
@@ -130,9 +130,9 @@ public final class EmoteWheelScreen extends Screen {
 		// Seiten
 		int pages = Emotes.wheelPages().size();
 		if (pages > 1) {
-			Ui.box(g, cx - R - 66, cy - 12, 24, 24, 12, arrowHovered == -1 ? 0xE03D8BFF : 0xC0101420, 0x50FFFFFF);
+			Ui.box(g, cx - R - 66, cy - 12, 24, 24, 12, arrowHovered == -1 ? Ui.blue(0xE0) : 0xC0101420, 0x50FFFFFF);
 			Ui.center(g, font, "<", cx - R - 54, cy - 4, 0xFFFFFFFF);
-			Ui.box(g, cx + R + 42, cy - 12, 24, 24, 12, arrowHovered == 1 ? 0xE03D8BFF : 0xC0101420, 0x50FFFFFF);
+			Ui.box(g, cx + R + 42, cy - 12, 24, 24, 12, arrowHovered == 1 ? Ui.blue(0xE0) : 0xC0101420, 0x50FFFFFF);
 			Ui.center(g, font, ">", cx + R + 54, cy - 4, 0xFFFFFFFF);
 		}
 		boolean fav = Emotes.hasFavourites() && page == 0;

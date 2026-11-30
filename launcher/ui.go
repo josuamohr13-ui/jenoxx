@@ -243,6 +243,7 @@ func (s *server) handler() http.Handler {
 		"api/quit":              s.quit,
 		"api/account/switch":    s.accountSwitch,
 		"api/account/remove":    s.accountRemove,
+		"api/account/reopen":    s.accountReopen,
 		"api/update/launcher":   s.updateLauncherHandler,
 		"api/update/mods":       s.updateModsHandler,
 		"api/settings/save":     s.settingsSet,
@@ -682,8 +683,28 @@ func (s *server) accountLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	link := liveLinkURL + url.QueryEscape(dc.UserCode)
+	loginLinkMu.Lock()
+	loginLink = link
+	loginLinkMu.Unlock()
 	openBrowser(link)
 	writeJSON(w, 200, map[string]any{"mode": "code", "userCode": dc.UserCode, "uri": dc.VerificationURI, "link": link, "expiresIn": dc.ExpiresIn})
+}
+
+// Zuletzt geoeffnete Anmeldeseite (fuer "Fenster erneut oeffnen" - wieder privat, nicht im Standardbrowser).
+var (
+	loginLinkMu sync.Mutex
+	loginLink   string
+)
+
+func (s *server) accountReopen(w http.ResponseWriter, r *http.Request) {
+	loginLinkMu.Lock()
+	link := loginLink
+	loginLinkMu.Unlock()
+	if link == "" {
+		link = "https://www.microsoft.com/link"
+	}
+	openBrowser(link)
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func (s *server) accountLogout(w http.ResponseWriter, r *http.Request) {
@@ -952,10 +973,12 @@ func freshLoginProfile() string {
 }
 
 // openWindow oeffnet die Oberflaeche als App-Fenster (Edge/Chrome), sonst im Standardbrowser.
-func openWindow(u string) { openAppWindow(u, 1280, 800, "window-profile") }
+func openWindow(u string) { openAppWindow(u, 1280, 800, "window-profile", false) }
 
 // openAppWindow oeffnet u als eigenes App-Fenster (Edge/Chrome ohne Adressleiste).
-func openAppWindow(u string, width, height int, profileName string) {
+// private = InPrivate/Inkognito: Edge meldet sonst automatisch das Windows-Microsoft-Konto an
+// (auch in einem leeren Profil) - dann koennte man bei der Anmeldung kein anderes Konto waehlen.
+func openAppWindow(u string, width, height int, profileName string, private bool) {
 	if runtime.GOOS != "windows" {
 		fmt.Println("Oeffne im Browser:", u)
 		return
@@ -982,6 +1005,13 @@ func openAppWindow(u string, width, height int, profileName string) {
 		args := []string{"--app=" + u, fmt.Sprintf("--window-size=%d,%d", width, height), "--no-first-run", "--no-default-browser-check"}
 		if profile != "" {
 			args = append(args, "--user-data-dir="+profile)
+		}
+		if private {
+			if strings.Contains(strings.ToLower(c), "edge") {
+				args = append(args, "--inprivate")
+			} else {
+				args = append(args, "--incognito")
+			}
 		}
 		if exec.Command(c, args...).Start() == nil {
 			return
@@ -1140,7 +1170,7 @@ func (s *server) profileDuplicate(w http.ResponseWriter, r *http.Request) {
 // openBrowser oeffnet die Microsoft-Anmeldeseite in einem kleinen eigenen Fenster.
 func openBrowser(u string) {
 	if runtime.GOOS == "windows" {
-		openAppWindow(u, 520, 760, freshLoginProfile())
+		openAppWindow(u, 520, 760, freshLoginProfile(), true)
 	} else {
 		fmt.Println("Anmeldung:", u)
 	}

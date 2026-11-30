@@ -112,7 +112,7 @@ public class HostWorldScreen extends Screen {
 		Ui.shadow(g, px, py, pw, ph, 14);
 		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + 50, py, 130, 0x283D8BFF);
+		Ui.glow(g, px + 50, py, 130, Ui.blue(0x28));
 		g.disableScissor();
 		Ui.icon(g, "globe", px + 16, py + 13, 13, Ui.BLUE_TEXT);
 		Ui.textScaled(g, font, HostWorld.active() ? "Your world is online" : "Host World", Ui.BOLD, px + 36, py + 13, 0xFFFFFFFF, 1.2f);

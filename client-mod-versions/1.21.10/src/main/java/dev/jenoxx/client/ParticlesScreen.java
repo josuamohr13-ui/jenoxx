@@ -85,7 +85,7 @@ public class ParticlesScreen extends Screen {
 		Ui.shadow(g, px, py, pw, ph, 14);
 		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + 60, py, 140, 0x283D8BFF);
+		Ui.glow(g, px + 60, py, 140, Ui.blue(0x28));
 		g.disableScissor();
 
 		boolean back = Ui.in(mouseX, mouseY, px + 14, py + 14, 20, 20);
@@ -101,7 +101,7 @@ public class ParticlesScreen extends Screen {
 		Ui.center(g, font, "Reset all", rx + rw / 2, py + 20, 0xFFFFFFFF);
 		int sw = 130;
 		int sx = rx - 8 - sw;
-		Ui.box(g, sx, py + 15, sw, 18, 9, 0x40000000, searchFocus ? 0xA03D8BFF : 0x1EFFFFFF);
+		Ui.box(g, sx, py + 15, sw, 18, 9, 0x40000000, searchFocus ? Ui.blue(0xA0) : 0x1EFFFFFF);
 		Ui.icon(g, "search", sx + 7, py + 19, 9, Ui.MUTE);
 		String shown = search.isEmpty() && !searchFocus ? "Search" : search + (searchFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 		Ui.text(g, font, Ui.fit(font, shown, sw - 28), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);

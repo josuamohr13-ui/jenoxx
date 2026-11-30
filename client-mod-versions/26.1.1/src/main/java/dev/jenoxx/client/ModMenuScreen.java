@@ -216,7 +216,7 @@ public class ModMenuScreen extends Screen {
 		int sx = searchX();
 		int sw = searchW();
 		int sy = searchY();
-		Ui.box(g, sx, sy, sw, 20, 10, 0x40000000, searchFocused ? 0xA03D8BFF : 0x1EFFFFFF);
+		Ui.box(g, sx, sy, sw, 20, 10, 0x40000000, searchFocused ? Ui.blue(0xA0) : 0x1EFFFFFF);
 		Ui.icon(g, "search", sx + 8, sy + 5, 10, searchFocused ? 0xFFFFFFFF : Ui.MUTE);
 		if (searchText.isEmpty() && !searchFocused) {
 			Ui.text(g, font, "Search mods", sx + 24, sy + 6, Ui.MUTE);
@@ -233,10 +233,10 @@ public class ModMenuScreen extends Screen {
 	private void renderTile(GuiGraphicsExtractor g, ClientModule m, int x, int y, int w, int mouseX, int mouseY) {
 		boolean hover = in(mouseX, mouseY, x, y, w, TILE_H);
 		Ui.fill(g, x, y, w, TILE_H, 10, hover ? Ui.TILE_HOVER : Ui.TILE);
-		Ui.ring(g, x, y, w, TILE_H, 10, m.enabled ? 0x603D8BFF : 0x10FFFFFF);
+		Ui.ring(g, x, y, w, TILE_H, 10, m.enabled ? Ui.blue(0x60) : 0x10FFFFFF);
 
 		// Symbol
-		Ui.fill(g, x + 6, y + 6, 28, 28, 8, m.enabled ? 0x383D8BFF : 0x12FFFFFF);
+		Ui.fill(g, x + 6, y + 6, 28, 28, 8, m.enabled ? Ui.blue(0x38) : 0x12FFFFFF);
 		ModIcons.draw(g, m.id, x + 10, y + 10, 20, m.enabled ? 0xFFFFFFFF : 0xFFC9D2E2);
 
 		// Name + Zustand

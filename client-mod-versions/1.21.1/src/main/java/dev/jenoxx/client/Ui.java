@@ -18,8 +18,8 @@ public final class Ui {
 	public static final int CARD_HOVER = 0x2AFFFFFF;
 	public static final int CARD_RING = 0x22FFFFFF;
 	public static final int FIELD = 0x30000000;
-	public static final int ACCENT = 0xFF5CB8FF;
-	public static final int ACCENT_DEEP = 0xFF2F7FE0;
+	public static int ACCENT = 0xFF5CB8FF;
+	public static int ACCENT_DEEP = 0xFF2F7FE0;
 	public static final int TEXT = 0xFFF4F7FC;
 	public static final int DIM = 0xFFA3ACBF;
 	public static final int MUTE = 0xFF6E778B;
@@ -49,12 +49,22 @@ public final class Ui {
 	public static final int LINE = 0x14FFFFFF;
 	public static final int TILE = 0x0FFFFFFF;
 	public static final int TILE_HOVER = 0x1CFFFFFF;
-	public static final int BLUE = 0xFF3D8BFF;
-	public static final int BLUE_HI = 0xFF5C9DFF;
-	public static final int BLUE_SOFT = 0x333D8BFF;
-	public static final int BLUE_TEXT = 0xFF8CBBFF;
+	public static int BLUE = 0xFF3D8BFF;
+	public static int BLUE_HI = 0xFF5C9DFF;
+	public static int BLUE_SOFT = 0x333D8BFF;
+	public static int BLUE_TEXT = 0xFF8CBBFF;
 
 	private Ui() {}
+
+	/** Akzentfarbe (einstellbar, siehe Accent) mit eigenem Alpha, z. B. blue(0xA0). */
+	public static int blue(int alpha) {
+		return (alpha << 24) | (BLUE & 0xFFFFFF);
+	}
+
+	/** Dunklere Akzentfarbe mit eigenem Alpha. */
+	public static int deep(int alpha) {
+		return (alpha << 24) | (ACCENT_DEEP & 0xFFFFFF);
+	}
 
 	private static ResourceLocation tex(String name) {
 		return ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/gui/ui/" + name + ".png");

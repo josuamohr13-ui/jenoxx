@@ -387,6 +387,8 @@ public final class Settings {
 	public static final Setting HB_COLOR_MODE = HITBOX.choice("color_mode", "Colors", 0, "By entity type", "One color");
 	public static final Setting HB_COLOR = HITBOX.color("colour", "Colour", 0x5599FF)
 			.visibleIf(() -> HB_COLOR_MODE.get() == 1);
+	public static final Setting HB_PLAYER_COLOR = HITBOX.color("player_colour", "Player colour", 0x4DA6FF)
+			.visibleIf(() -> HB_COLOR_MODE.get() == 0);
 	public static final Setting HB_ALPHA = HITBOX.slider("opacity", "Opacity", 20, 100, 5, 90, Setting.PCT);
 	public static final Setting HB_FILL_ALPHA = HITBOX.slider("fill_opacity", "Fill opacity", 5, 60, 5, 20, Setting.PCT)
 			.visibleIf(() -> HB_STYLE.get() != 0);
@@ -395,6 +397,11 @@ public final class Settings {
 			.visibleIf(() -> HB_TARGET.bool());
 	public static final Setting HB_EYE = HITBOX.toggle("eye_line", "Eye height line", false);
 	public static final Setting HB_LOOK = HITBOX.toggle("look_line", "Look direction line", false);
+	public static final Setting HB_H_TEAMS = HITBOX.header("Teams");
+	public static final Setting HB_TEAMS_ON = HITBOX.toggle("teams", "Team colours (players in a team get its colour)", true);
+	public static final Setting HB_TEAMS_EDIT = HITBOX.button("Teams", "Edit teams...", HitboxTeamsScreen::open)
+			.visibleIf(() -> HB_TEAMS_ON.bool());
+	public static final Setting HB_TEAMS = HITBOX.data("team_list", "").maxLength(20000);
 
 	// ===================== Light Overlay =====================
 	public static final ClientModule LIGHT_OVERLAY = new ClientModule(
@@ -494,16 +501,17 @@ public final class Settings {
 			"crosshair", "Crosshair", "Your own crosshair: presets or draw one yourself.", false, ClientModule.none())
 			.needsHook(() -> Hooks.crosshair, "join a world in first person");
 	public static final Setting CH_PRESET = CROSSHAIR.choice("preset", "Style", 0,
-			"Cross", "Cross + dot", "Dot", "Circle", "Circle + dot", "T-shape", "Square", "Arrow", "Custom (drawn)");
+			"Cross", "Cross + dot", "Dot", "Circle", "Circle + dot", "T-shape", "Square", "Arrow", "Custom (drawn)", "Vanilla");
 	public static final Setting CH_EDIT = CROSSHAIR.button("Custom crosshair", "Draw...", CrosshairEditorScreen::open);
 	public static final Setting CH_COLOR = CROSSHAIR.color("colour", "Colour", 0xFFFFFF);
 	public static final Setting CH_SIZE = CROSSHAIR.slider("size", "Size", 1, 12, 1, 5, Setting.PX)
-			.visibleIf(() -> CH_PRESET.get() != 8 && CH_PRESET.get() != 2);
+			.visibleIf(() -> CH_PRESET.get() != 8 && CH_PRESET.get() != 2 && CH_PRESET.get() != 9);
 	public static final Setting CH_GAP = CROSSHAIR.slider("gap", "Gap", 0, 8, 1, 2, Setting.PX)
 			.visibleIf(() -> CH_PRESET.get() <= 1 || CH_PRESET.get() == 5);
 	public static final Setting CH_THICK = CROSSHAIR.slider("thickness", "Thickness", 1, 4, 1, 1, Setting.PX)
-			.visibleIf(() -> CH_PRESET.get() != 8);
-	public static final Setting CH_OUTLINE = CROSSHAIR.toggle("outline", "Dark outline", true);
+			.visibleIf(() -> CH_PRESET.get() != 8 && CH_PRESET.get() != 9);
+	public static final Setting CH_OUTLINE = CROSSHAIR.toggle("outline", "Dark outline", true)
+			.visibleIf(() -> CH_PRESET.get() != 9);
 	public static final Setting CH_INVERT = CROSSHAIR.toggle("invert", "Invert colours (like vanilla)", false);
 	public static final Setting CH_SCALE = CROSSHAIR.slider("scale", "Scale", 50, 300, 10, 100, Setting.PCT);
 	public static final Setting CH_H_IND = CROSSHAIR.header("Indicator");
@@ -511,7 +519,7 @@ public final class Settings {
 	public static final Setting CH_IND_MODE = CROSSHAIR.choice("indicator_mode", "Indicator shows", 0,
 			"New shape", "New colour", "Shape + colour").visibleIf(() -> CH_IND.bool());
 	public static final Setting CH_IND_SHAPE = CROSSHAIR.choice("indicator_shape", "Target shape", 0,
-			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot")
+			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners")
 			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
 	public static final Setting CH_IND_COLOR = CROSSHAIR.color("indicator_colour", "Indicator colour", 0xFF4040)
 			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 0);
@@ -582,6 +590,8 @@ public final class Settings {
 	public static final Setting SL_BODY = SKIN_LAYERS.toggle("body", "Jacket", true);
 	public static final Setting SL_ARMS = SKIN_LAYERS.toggle("arms", "Sleeves", true);
 	public static final Setting SL_LEGS = SKIN_LAYERS.toggle("legs", "Pants", true);
+	public static final Setting SL_FIRST_PERSON = SKIN_LAYERS.toggle("first_person", "Sleeves in first person (your hand)", true)
+			.visibleIf(() -> SL_ARMS.bool());
 
 	// ===================== Inventory =====================
 	public static final ClientModule INVENTORY = new ClientModule(
@@ -731,6 +741,11 @@ public final class Settings {
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
+	public static final Setting CL_ACCENT_LAUNCHER = CLIENT.toggle("accent_launcher", "Same accent colour as the launcher", true);
+	public static final Setting CL_ACCENT = CLIENT.color("accent", "Accent colour", Accent.DEFAULT)
+			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
+	public static final Setting CL_ACCENT_COPY = CLIENT.button("Launcher colour", "Same colour as client", Accent::copyLauncher)
+			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
 	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true);

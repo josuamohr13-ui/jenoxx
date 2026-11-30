@@ -64,8 +64,8 @@ public final class MenuFrame {
 		Ui.shadow(g, px, py, pw, ph, 14);
 		Ui.fill(g, px, py, pw, ph, 14, Ui.BG);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + SIDE_W + 70, py + 6, 150, 0x2A3D8BFF);
-		Ui.glow(g, px + pw - 30, py + ph, 120, 0x163D8BFF);
+		Ui.glow(g, px + SIDE_W + 70, py + 6, 150, Ui.blue(0x2A));
+		Ui.glow(g, px + pw - 30, py + ph, 120, Ui.blue(0x16));
 		g.disableScissor();
 		// Seitenleiste (links abgerundet, rechts gerade)
 		g.enableScissor(px, py, px + SIDE_W, py + ph);

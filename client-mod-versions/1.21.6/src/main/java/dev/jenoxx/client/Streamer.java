@@ -299,7 +299,7 @@ public final class Streamer {
 				if (bits != null && !bits.isEmpty()) {
 					alert("Bits", name + " cheered " + bits + " bits!", 0xFFB06CFF);
 				} else if ("1".equals(tags.get("first-msg"))) {
-					alert("New chatter", name + " is new in the chat - say hi!", 0xFF5CB8FF);
+					alert("New chatter", name + " is new in the chat - say hi!", Ui.ACCENT);
 				}
 			}
 			case "USERNOTICE" -> {

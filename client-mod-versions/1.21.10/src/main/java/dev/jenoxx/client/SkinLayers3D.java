@@ -301,6 +301,34 @@ public final class SkinLayers3D extends RenderLayer<AvatarRenderState, PlayerMod
 		return ((x & 0xFFFFF) << 40) | ((y & 0xFFFFF) << 20) | (z & 0xFFFFF);
 	}
 
+	// ---- Erste Person (Hand) ----
+
+	/** Soll der Aermel an der Hand in der ersten Person 3D sein - und ist das Modell dafuer schon fertig? */
+	public static boolean firstPersonReady(ResourceLocation tex) {
+		if (!Settings.SKIN_LAYERS.enabled || !Settings.SL_ARMS.bool() || !Settings.SL_FIRST_PERSON.bool() || tex == null) {
+			return false;
+		}
+		Hooks.skinLayers = true;
+		return mesh(tex, slimSelf()) != null;
+	}
+
+	/** Zeichnet den 3D-Aermel an der Hand (nach dem Vanilla-Arm, gleiche Pose wie der Arm). */
+	public static void firstPersonSleeve(PoseStack pose, SubmitNodeCollector collector, int light, ResourceLocation tex,
+										 ModelPart arm, boolean right) {
+		List<float[]>[] mesh = mesh(tex, slimSelf());
+		if (mesh == null || arm == null) {
+			return;
+		}
+		part(pose, collector, RenderType.entityTranslucent(tex), arm, mesh[right ? RIGHT_ARM : LEFT_ARM], light,
+				net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+	}
+
+	/** Schmale Arme (Alex-Modell) beim eigenen Spieler? */
+	private static boolean slimSelf() {
+		var p = Minecraft.getInstance().player;
+		return p != null && p.getSkin().model() == net.minecraft.world.entity.player.PlayerModelType.SLIM;
+	}
+
 	/** Nach Skin-Wechseln / Einstellungen neu bauen. */
 	public static void clearCache() {
 		MESHES.clear();

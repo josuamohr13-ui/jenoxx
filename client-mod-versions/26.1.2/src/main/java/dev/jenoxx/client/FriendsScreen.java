@@ -182,7 +182,7 @@ public class FriendsScreen extends Screen {
 		int fy = f.cy + 58;
 		int bw = Ui.width(font, mode == 0 ? "Add" : "Create") + 24;
 		int fw = w() - bw - 6;
-		Ui.box(g, x(), fy, fw, 20, 10, 0x40000000, addFocus ? 0xA03D8BFF : 0x1EFFFFFF);
+		Ui.box(g, x(), fy, fw, 20, 10, 0x40000000, addFocus ? Ui.blue(0xA0) : 0x1EFFFFFF);
 		Ui.icon(g, mode == 0 ? "plus" : "friends", x() + 8, fy + 5, 10, Ui.MUTE);
 		String hint = mode == 0 ? "Add a friend by Minecraft name" : "Name of a new group";
 		String shown = addText.isEmpty() && !addFocus ? hint : addText + (addFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
@@ -621,7 +621,7 @@ public class FriendsScreen extends Screen {
 		int iy = inputY();
 		int sendW = 24;
 		int fw = w() - sendW - 6;
-		Ui.box(g, x(), iy, fw, 22, 11, 0x40000000, 0xA03D8BFF);
+		Ui.box(g, x(), iy, fw, 22, 11, 0x40000000, Ui.blue(0xA0));
 		String shown = chatText.isEmpty() ? "Write a message..." : chatText;
 		while (Ui.width(font, shown) > fw - 22 && shown.length() > 1) {
 			shown = shown.substring(1);

@@ -20,7 +20,6 @@ import net.minecraft.world.phys.Vec3;
 
 /** Hitbox: zeichnet die Hitboxen von Entitys - frei einstellbar. */
 public final class HitboxRenderer {
-	private static final float[] PLAYER = {0.30f, 0.65f, 1f};
 	private static final float[] HOSTILE = {1f, 0.25f, 0.25f};
 	private static final float[] PASSIVE = {0.3f, 1f, 0.4f};
 	private static final float[] ITEM = {1f, 0.9f, 0.3f};
@@ -67,13 +66,26 @@ public final class HitboxRenderer {
 			return new float[]{((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f};
 		}
 		return switch (cat) {
-			case 0 -> PLAYER;
+			case 0 -> rgb(Settings.HB_PLAYER_COLOR.argb());
 			case 1 -> HOSTILE;
 			case 2 -> PASSIVE;
 			case 3 -> ITEM;
 			case 4 -> PROJECTILE;
 			default -> OTHER;
 		};
+	}
+
+	private static float[] rgb(int c) {
+		return new float[]{((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f};
+	}
+
+	/** Team-Farbe des Spielers (Hitbox-Teams) oder null. */
+	private static float[] teamColor(Entity e) {
+		if (!(e instanceof Player) || !Settings.HB_TEAMS_ON.bool()) {
+			return null;
+		}
+		int c = HitboxTeams.colorOf(e.getName().getString());
+		return c < 0 ? null : rgb(c);
 	}
 
 	public static void render(WorldCtx ctx) {
@@ -120,6 +132,10 @@ public final class HitboxRenderer {
 			}
 			AABB box = e.getBoundingBox().move(dx - e.getX(), dy - e.getY(), dz - e.getZ());
 			float[] c = baseColor(cat);
+			float[] team = teamColor(e);
+			if (team != null) {
+				c = team;
+			}
 			if (Settings.HB_TARGET.bool() && e == mc.crosshairPickEntity) {
 				int tc = Settings.HB_TARGET_COLOR.argb();
 				c = new float[]{((tc >> 16) & 255) / 255f, ((tc >> 8) & 255) / 255f, (tc & 255) / 255f};

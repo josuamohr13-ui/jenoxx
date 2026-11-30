@@ -37,6 +37,7 @@ public class JenoXxClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Settings.load();
+		Accent.tick();
 		Hooks.check();
 
 		menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -44,6 +45,7 @@ public class JenoXxClient implements ClientModInitializer {
 
 		ClientTickEvents.START_CLIENT_TICK.register(ToggleSprint::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
+		ClientTickEvents.END_CLIENT_TICK.register(client -> Accent.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
 		WorldRenderEvents.AFTER_ENTITIES.register(HitboxRenderer::render);

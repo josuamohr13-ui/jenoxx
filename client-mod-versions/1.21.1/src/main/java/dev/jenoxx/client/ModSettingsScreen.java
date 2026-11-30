@@ -249,7 +249,7 @@ public class ModSettingsScreen extends Screen {
 		int hx = f.cx;
 		boolean backHover = !popup && Ui.in(mouseX, mouseY, hx, f.cy + 2, 20, 20);
 		Ui.iconButton(g, "chevron_left", hx, f.cy + 2, 20, backHover, 0x40FFFFFF, Ui.TEXT);
-		Ui.fill(g, hx + 28, f.cy, 24, 24, 7, module.enabled ? 0x383D8BFF : 0x14FFFFFF);
+		Ui.fill(g, hx + 28, f.cy, 24, 24, 7, module.enabled ? Ui.blue(0x38) : 0x14FFFFFF);
 		ModIcons.draw(g, module.id, hx + 31, f.cy + 3, 18, 0xFFFFFFFF);
 		String sub;
 		int subColor = Ui.MUTE;
@@ -365,8 +365,8 @@ public class ModSettingsScreen extends Screen {
 							inList(mouseX, mouseY) ? mouseX : -1, mouseY);
 				} else {
 					boolean open = dropFor == s;
-					Ui.box(g, c[0], c[1], c[2], c[3], 8, open ? 0x403D8BFF : (hover ? 0x30FFFFFF : 0x1CFFFFFF),
-							open ? 0xA03D8BFF : 0x14FFFFFF);
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, open ? Ui.blue(0x40) : (hover ? 0x30FFFFFF : 0x1CFFFFFF),
+							open ? Ui.blue(0xA0) : 0x14FFFFFF);
 					Ui.text(g, font, Ui.fit(font, s.display(), c[2] - 26), c[0] + 9, c[1] + 4, Ui.TEXT);
 					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
 				}
@@ -471,7 +471,7 @@ public class ModSettingsScreen extends Screen {
 	}
 
 	private void pillField(GuiGraphics g, int[] c, String text, boolean hover, boolean active, boolean bright) {
-		Ui.box(g, c[0], c[1], c[2], c[3], 8, active ? 0x703D8BFF : (hover ? 0x30FFFFFF : 0x1CFFFFFF),
+		Ui.box(g, c[0], c[1], c[2], c[3], 8, active ? Ui.blue(0x70) : (hover ? 0x30FFFFFF : 0x1CFFFFFF),
 				active ? 0xB0FFFFFF : 0);
 		Ui.center(g, font, Ui.fit(font, text, c[2] - 10), c[0] + c[2] / 2, c[1] + 4, active ? 0xFFFFFFFF : (bright ? Ui.TEXT : Ui.MUTE));
 	}

@@ -39,7 +39,7 @@ public class ToDoTab {
 		// Eingabe
 		boolean full = items.size() >= ToDo.MAX;
 		int fw = w() - 30;
-		Ui.box(g, x(), fieldY(), fw, 22, 11, 0x40000000, inputFocus && editing < 0 ? 0xA03D8BFF : 0x1EFFFFFF);
+		Ui.box(g, x(), fieldY(), fw, 22, 11, 0x40000000, inputFocus && editing < 0 ? Ui.blue(0xA0) : 0x1EFFFFFF);
 		String shown = full ? "The list is full (10 tasks)" : input.isEmpty() && !(inputFocus && editing < 0) ? "Add a task..." : input
 				+ (inputFocus && editing < 0 && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 		Ui.text(g, font, Ui.fit(font, shown, fw - 20), x() + 10, fieldY() + 7, input.isEmpty() ? Ui.MUTE : Ui.TEXT);
@@ -54,7 +54,7 @@ public class ToDoTab {
 			Ui.fill(g, x(), y, w(), ROW_H, 9, hov ? Ui.TILE_HOVER : Ui.TILE);
 			int tw = w() - 80;
 			if (editing == i) {
-				Ui.box(g, x() + 6, y + 3, tw, 18, 8, 0x40000000, 0xA03D8BFF);
+				Ui.box(g, x() + 6, y + 3, tw, 18, 8, 0x40000000, Ui.blue(0xA0));
 				String t = editText + ((System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 				Ui.text(g, font, Ui.fit(font, t, tw - 12), x() + 12, y + 8, Ui.TEXT);
 			} else {

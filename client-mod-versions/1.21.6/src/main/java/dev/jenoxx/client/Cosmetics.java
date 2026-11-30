@@ -108,7 +108,7 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
-			new Set("blue_butterfly", "Blue Butterfly Set", "Wings, cape, antennae, sneakers, swarm and Morpho", 0xFF3D8BFF,
+			new Set("blue_butterfly", "Blue Butterfly Set", "Wings, cape, antennae, sneakers, swarm and Morpho", Ui.blue(0xFF),
 					Map.of(Slot.WINGS, "blue_morpho", Slot.CAPE, "butterfly_cape", Slot.HAT, "butterfly_clip",
 							Slot.SHOES, "butterfly_sneakers", Slot.AURA, "butterflies", Slot.PET, "morpho")),
 			new Set("sakura", "Sakura Set", "Wings, cape, flower crown, slippers, petals and fox", 0xFFF28AB4,
@@ -522,7 +522,8 @@ public final class Cosmetics {
 		}
 		pose.pushPose();
 		arm.translateAndRotate(pose);
-		armband(id, pose, sink, System.currentTimeMillis() / 50f, light);
+		// Zeit klein halten: als float waere currentTimeMillis()/50 so gross, dass sich die Animation kaum bewegt
+		armband(id, pose, sink, (System.currentTimeMillis() % 86_400_000L) / 50f, light);
 		pose.popPose();
 	}
 
@@ -963,7 +964,7 @@ public final class Cosmetics {
 				return c;
 			}
 			default -> { // jenoxx: Logo mit Neon-Rand und Glanz
-				int c = mix(0xFF2F7FE0, 0xFF163A7A, v);
+				int c = mix(Ui.deep(0xFF), 0xFF163A7A, v);
 				int jx = cx - 5, jy = cy - 8;
 				if (jx >= 0 && jy >= 0 && jy / 2 < J_BIG.length && jx / 1 < 10 && J_BIG[jy / 2].charAt(Math.min(9, jx)) == 'X') {
 					lastGlow = true;
@@ -1201,7 +1202,7 @@ public final class Cosmetics {
 			case "party_hat" -> {
 				for (int i = 0; i < 6; i++) {
 					float w = 3.4f - i * 0.55f;
-					int c = i % 2 == 0 ? 0xFF3D8BFF : 0xFFFFD54A;
+					int c = i % 2 == 0 ? Ui.blue(0xFF) : 0xFFFFD54A;
 					m.add(-w, -9 - (i + 1) * 1.1f, -w, w, -9 - i * 1.1f, w, c);
 				}
 				m.add(-3.6f, -9f, -3.6f, 3.6f, -8f, 3.6f, 0xFFFF5A8C);
@@ -1345,7 +1346,7 @@ public final class Cosmetics {
 		}
 		ring(m, -4.8f, 4.8f, -4.8f, 4.8f, 0.45f, -6.2f, -4.8f, c, false);
 		if (id.equals("sport")) {
-			m.add(-4.85f, -5.65f, -4.85f, 4.85f, -5.35f, -4.75f, 0xFF2F7FE0);
+			m.add(-4.85f, -5.65f, -4.85f, 4.85f, -5.35f, -4.75f, Ui.deep(0xFF));
 		}
 		m.submit(sink, pose);
 		if (id.equals("ninja")) {

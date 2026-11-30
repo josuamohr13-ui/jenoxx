@@ -94,14 +94,24 @@ public final class CrosshairRenderer {
 	}
 
 	/** Zielform des Indicators (Auswahl -> Form-Nummer in pattern()). */
-	private static final int[] TARGET_SHAPES = {9, 10, 3, 4, 6, 1};
+	private static final int[] TARGET_SHAPES = {9, 10, 3, 4, 6, 1, 12};
+
+	/** Auswahl "Style" -> Form-Nummer in pattern() (9 = Vanilla). */
+	public static int shapeOf(int preset) {
+		return preset == 9 ? 11 : preset;
+	}
+
+	/** Vanilla-Formen: ohne dunklen Rand (wie im Original). */
+	private static boolean vanillaShape(int shape) {
+		return shape == 11 || shape == 12;
+	}
 
 	/** Form, die gerade gezeichnet wird: beim Zielen auf einen Spieler die Zielform (Indicator), sonst die normale. */
 	private static int currentPreset() {
 		if (Settings.CH_IND_MODE.get() != 1 && onTarget()) {
 			return TARGET_SHAPES[Math.floorMod(Settings.CH_IND_SHAPE.get(), TARGET_SHAPES.length)];
 		}
-		return Settings.CH_PRESET.get();
+		return shapeOf(Settings.CH_PRESET.get());
 	}
 
 	private static String key(int preset) {
@@ -126,7 +136,7 @@ public final class CrosshairRenderer {
 		if (img == null) {
 			return;
 		}
-		boolean outline = Settings.CH_OUTLINE.bool();
+		boolean outline = Settings.CH_OUTLINE.bool() && !vanillaShape(preset);
 		for (int y = 0; y < N; y++) {
 			for (int x = 0; x < N; x++) {
 				int c = 0;
@@ -239,6 +249,22 @@ public final class CrosshairRenderer {
 				}
 				dot(p, c, 1);
 			}
+			case 11, 12 -> { // Vanilla-Fadenkreuz (15x15-Sprite: Kreuz mit 4 px langen Armen), 12 = mit Ecken (Indicator)
+				for (int d = -4; d <= 4; d++) {
+					set(p, c + d, c);
+					set(p, c, c + d);
+				}
+				if (preset == 12) {
+					for (int sx = -1; sx <= 1; sx += 2) {
+						for (int sy = -1; sy <= 1; sy += 2) {
+							for (int a = 0; a < 3; a++) {
+								set(p, c + sx * (7 - a), c + sy * 7);
+								set(p, c + sx * 7, c + sy * (7 - a));
+							}
+						}
+					}
+				}
+			}
 			default -> { // selbst gemalt
 				int half = CUSTOM / 2;
 				for (int i = 0; i < Math.min(data.length(), CUSTOM * CUSTOM); i++) {
@@ -288,7 +314,7 @@ public final class CrosshairRenderer {
 
 	/** Raster des Editors (CUSTOM x CUSTOM) aus einem Preset. */
 	public static String presetToData(int preset) {
-		boolean[][] p = pattern(preset == 8 ? 0 : preset, Math.min(6, Settings.CH_SIZE.get()), Math.min(3, Settings.CH_GAP.get()),
+		boolean[][] p = pattern(preset == 8 ? 0 : shapeOf(preset), Math.min(6, Settings.CH_SIZE.get()), Math.min(3, Settings.CH_GAP.get()),
 				Settings.CH_THICK.get(), "");
 		StringBuilder sb = new StringBuilder();
 		int c = N / 2;

@@ -167,7 +167,7 @@ public class HudEditorScreen extends Screen {
 			boolean act = m == focus;
 			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, act ? 0xE0FFFFFF : 0x40FFFFFF);
 			if (act) {
-				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, 0x143D8BFF);
+				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, Ui.blue(0x14));
 			}
 		}
 

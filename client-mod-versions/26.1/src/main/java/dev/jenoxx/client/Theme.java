@@ -15,18 +15,18 @@ public final class Theme {
 	public static final int CARD_OFF_TOP = 0xD2182339;
 	public static final int CARD_OFF_BOTTOM = 0xD20D1524;
 	public static final int CARD_OFF_BORDER = 0xFF283955;
-	public static final int CARD_ON_TOP = 0xD2235A98;
-	public static final int CARD_ON_BOTTOM = 0xD2112B50;
-	public static final int CARD_ON_BORDER = 0xFF56ADFF;
+	public static int CARD_ON_TOP = 0xD2235A98;
+	public static int CARD_ON_BOTTOM = 0xD2112B50;
+	public static int CARD_ON_BORDER = 0xFF56ADFF;
 
 	public static final int FIELD = 0xFF0A101C;
 	public static final int FIELD_HOVER = 0xFF1A2842;
 	public static final int ROW = 0x9E111A2C;
 
 	// Akzent + Text
-	public static final int ACCENT = 0xFF5CB8FF;
-	public static final int ACCENT_DIM = 0xFF2F6FB5;
-	public static final int ACCENT_SOFT = 0xFFA9D6FF;
+	public static int ACCENT = 0xFF5CB8FF;
+	public static int ACCENT_DIM = 0xFF2F6FB5;
+	public static int ACCENT_SOFT = 0xFFA9D6FF;
 	public static final int TEXT = 0xFFF4F7FC;
 	public static final int TEXT_DIM = 0xFFA3ACBF;
 	public static final int TEXT_MUTE = 0xFF6E778B;

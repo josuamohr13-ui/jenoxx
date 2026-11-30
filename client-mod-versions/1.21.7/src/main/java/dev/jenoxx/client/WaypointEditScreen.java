@@ -128,7 +128,7 @@ public class WaypointEditScreen extends Screen {
 		Ui.shadow(g, px, py, pw, ph, 14);
 		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + 40, py, 120, 0x283D8BFF);
+		Ui.glow(g, px + 40, py, 120, Ui.blue(0x28));
 		g.disableScissor();
 		Ui.icon(g, "pin", px + 16, py + 13, 12, Ui.BLUE_TEXT);
 		Ui.textScaled(g, font, editing == null ? "New waypoint" : "Edit waypoint", Ui.BOLD, px + 34, py + 13, 0xFFFFFFFF, 1.2f);

@@ -27,7 +27,7 @@ public final class GlassButton extends Button {
 		if (kind == 5) { // runder Glas-Knopf mit Symbol (label = Symbolname)
 			boolean hov = isHoveredOrFocused() && active;
 			Ui.shadow(g, getX(), getY(), getWidth(), getHeight(), getHeight() / 2);
-			Ui.box(g, getX(), getY(), getWidth(), getHeight(), getHeight() / 2, hov ? 0xC02F7FE0 : 0x9E101420,
+			Ui.box(g, getX(), getY(), getWidth(), getHeight(), getHeight() / 2, hov ? Ui.deep(0xC0) : 0x9E101420,
 					hov ? 0xB0FFFFFF : 0x50FFFFFF);
 			int is = getHeight() - 10;
 			Ui.icon(g, label, getX() + (getWidth() - is) / 2, getY() + 5, is, 0xFFFFFFFF);
@@ -45,7 +45,7 @@ public final class GlassButton extends Button {
 			boolean hov = isHoveredOrFocused() && active;
 			var font = Minecraft.getInstance().font;
 			Ui.shadow(g, getX(), getY(), getWidth(), getHeight(), 12);
-			Ui.box(g, getX(), getY(), getWidth(), getHeight(), 12, hov ? 0xC02F7FE0 : 0x9E101420,
+			Ui.box(g, getX(), getY(), getWidth(), getHeight(), 12, hov ? Ui.deep(0xC0) : 0x9E101420,
 					hov ? 0xB0FFFFFF : 0x50FFFFFF);
 			Ui.center(g, font, label, getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, 0xFFFFFFFF);
 			return;
