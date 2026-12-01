@@ -564,7 +564,7 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
         <div class="card">
           <h3><span class="ic" data-i="cube"></span>Mod-Quellen</h3>
           <div class="setrow"><div class="st"><b>Modrinth</b><span>Immer verfügbar - keine Einrichtung nötig.</span></div><span class="chip green"><span class="dot"></span>Aktiv</span></div>
-          <div class="setrow"><div class="st"><b>CurseForge</b><span id="cfState">Eigener API-Schlüssel nötig.</span></div><button class="btn sm" id="cfSetup">Einrichten</button></div>
+          <div class="setrow"><div class="st"><b>CurseForge</b><span id="cfState">Automatisch über JenoXx.</span></div><button class="btn sm" id="cfSetup">Einrichten</button></div>
         </div>
         <div class="card">
           <h3><span class="ic" data-i="info"></span>Über</h3>
@@ -1736,7 +1736,7 @@ function renderSettings() {
   const cs = $("colors"); cs.textContent = "";
   for (const c of ACCENTS) cs.append(h("button", { class: c === CFG.accent ? "on" : "", style: "background:" + c, title: c, onclick: () => { saveCfg({ accent: c }); renderSettings(); } }));
   renderUpdCard(); renderAccounts();
-  api("cf/status").then(r => { $("cfState").textContent = r.hasKey ? "Verbunden." : "Eigener API-Schlüssel nötig."; $("cfSetup").textContent = r.hasKey ? "Ändern" : "Einrichten"; }).catch(() => {});
+  api("cf/status").then(r => { $("cfState").textContent = r.ownKey ? "Eigener Schlüssel verbunden." : r.hasKey ? "Automatisch über JenoXx - nichts einzurichten." : "Eigener API-Schlüssel nötig."; $("cfSetup").textContent = r.ownKey ? "Ändern" : "Eigener Schlüssel"; }).catch(() => {});
   $("aboutVer").textContent = "Version " + (S.version || U.version || "?") + " · Kanal " + (CFG.channel === "stable" ? "Stabil" : "Beta") + " · JenoXx-Mod für " + S.ownMC;
 }
 function renderUpdCard() {

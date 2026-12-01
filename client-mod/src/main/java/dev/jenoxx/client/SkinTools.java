@@ -161,6 +161,15 @@ public final class SkinTools {
 		throw new IllegalStateException("Mojang refused the skin (HTTP " + r.statusCode() + reason(r.body()) + ").");
 	}
 
+	/** Adresse des aktiven Skins aus der Mojang-Antwort (https), sonst "". */
+	static String activeSkinUrl(String body) {
+		if (body == null) {
+			return "";
+		}
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"(https?://textures\\.minecraft\\.net/texture/[0-9a-f]+)\"").matcher(body);
+		return m.find() ? m.group(1).replaceFirst("^http:", "https:") : "";
+	}
+
 	/** Grund aus der Mojang-Antwort ("errorMessage"), falls vorhanden. */
 	private static String reason(String body) {
 		if (body == null) {
@@ -211,10 +220,18 @@ public final class SkinTools {
 				System.arraycopy(head, 0, body, 0, head.length);
 				System.arraycopy(png, 0, body, head.length, png.length);
 				System.arraycopy(tail, 0, body, head.length + png.length, tail.length);
-				return check(send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(30))
+				HttpResponse<String> r = send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(30))
 						.header("Authorization", "Bearer " + token())
 						.header("Content-Type", "multipart/form-data; boundary=" + boundary)
-						.POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(), HttpResponse.BodyHandlers.ofString()));
+						.POST(HttpRequest.BodyPublishers.ofByteArray(body)).build(), HttpResponse.BodyHandlers.ofString());
+				String msg = check(r);
+				// JenoXx-Spieler sehen den neuen Skin sofort (Skin-Sync ueber den Freunde-Server)
+				String url = activeSkinUrl(r.body());
+				if (!url.isEmpty()) {
+					SkinSync.setMine(url, slim);
+					return "Done! Your new skin is active - JenoXx players see it right away, others after you rejoin.";
+				}
+				return msg;
 			} catch (RuntimeException e) {
 				throw e;
 			} catch (Exception e) {
@@ -228,6 +245,7 @@ public final class SkinTools {
 			try {
 				check(send(HttpRequest.newBuilder(URI.create(SKINS_API + "/active")).timeout(Duration.ofSeconds(20))
 						.header("Authorization", "Bearer " + token()).DELETE().build(), HttpResponse.BodyHandlers.ofString()));
+				SkinSync.setMine("", false);
 				return "Your skin was reset to the default skin.";
 			} catch (RuntimeException e) {
 				throw e;

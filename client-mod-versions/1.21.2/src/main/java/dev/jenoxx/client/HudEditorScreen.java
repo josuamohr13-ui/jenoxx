@@ -52,6 +52,9 @@ public class HudEditorScreen extends Screen {
 				b -> minecraft.setScreen(new FriendsScreen(this))));
 		addRenderableWidget(new GlassButton((width - w) / 2 - 6 - 24, height / 2 - 4, 24, 24, "shirt", 5,
 				b -> minecraft.setScreen(new CosmeticsScreen(this))));
+		// JXC+: Stern-Knopf mittig unter dem Mods-Knopf
+		addRenderableWidget(new GlassButton(width / 2 - 12, height / 2 + 26, 24, 24, "star", 5,
+				b -> PlusScreen.open(this)));
 	}
 
 	@Override

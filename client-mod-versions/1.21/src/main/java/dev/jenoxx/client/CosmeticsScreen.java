@@ -133,13 +133,13 @@ public final class CosmeticsScreen extends Screen {
 	/** Erste Karte der festen Sets (davor: eigene Outfits und ggf. "Outfit speichern"). */
 	private static int setBase() {
 		int o = Cosmetics.outfits().size();
-		return o + (o < Cosmetics.MAX_OUTFITS ? 1 : 0);
+		return o + (o < Cosmetics.maxOutfits() ? 1 : 0);
 	}
 
 	/** Karten im Sets-Tab: eigene Outfits, (falls Platz) "Outfit speichern" und die festen Sets. */
 	private static int setCards() {
 		int o = Cosmetics.outfits().size();
-		return Cosmetics.SETS.size() + o + (o < Cosmetics.MAX_OUTFITS ? 1 : 0);
+		return Cosmetics.SETS.size() + o + (o < Cosmetics.maxOutfits() ? 1 : 0);
 	}
 
 	/** Kurzliste der Teile eines Outfits ("Angel Wings, Galaxy, Crown ..."). */
@@ -182,6 +182,16 @@ public final class CosmeticsScreen extends Screen {
 			nameBox.setResponder(s -> lastName = s);
 			addRenderableWidget(nameBox);
 			addRenderableWidget(new GlassButton(contentX() + contentW() - 78, y, 78, 20, "Find skin", 1, b -> search()));
+			if (found != null) {
+				int dy = contentY() + 26;
+				addRenderableWidget(new GlassButton(contentX() + 120, dy + 7, 110, 20, "Use this skin", 2, b -> useFound()));
+				boolean fav = SkinGallery.isFavourite(found.owner());
+				addRenderableWidget(new GlassButton(contentX() + 236, dy + 7, Math.max(60, Math.min(110, contentW() - 240)), 20,
+						fav ? "★ Favourite" : "☆ Favourite", fav ? 1 : 0, b -> {
+					SkinGallery.toggleFavourite(found.owner());
+					rebuildWidgets();
+				}));
+			}
 			int by = footerY() - 24;
 			int bw = (contentW() - 8) / 3;
 			addRenderableWidget(new GlassButton(contentX(), by, bw, 20, "Upload PNG", 0, b -> uploadFile()));
@@ -190,11 +200,63 @@ public final class CosmeticsScreen extends Screen {
 				rebuildWidgets();
 			}));
 			addRenderableWidget(new GlassButton(contentX() + 2 * (bw + 4), by, bw, 20, "Reset skin", 3, b -> run(SkinTools.reset())));
-			if (found != null) {
-				addRenderableWidget(new GlassButton(contentX() + 64, contentY() + 58, Math.min(150, contentW() - 64), 20,
-						"Use this skin", 2, b -> run(SkinTools.applyUrl(found.url(), found.slim()))));
-			}
 		}
+	}
+
+	private void useFound() {
+		if (found == null) {
+			return;
+		}
+		SkinGallery.addRecent(found.owner());
+		run(SkinTools.applyUrl(found.url(), found.slim()));
+	}
+
+	// ---------- Skin-Galerie ----------
+
+	private static final String[] SKIN_LISTS = {"Popular", "Favourites", "Recent"};
+	private static int skinList = 0;
+	private static int skinScroll = 0;
+	private static final int SKIN_W = 64;
+
+	/** Vorschau-Groesse: in kleinen Fenstern einfach, sonst doppelt. */
+	private int skinScale() {
+		return galleryBottom() - galleryY() >= 96 ? 2 : 1;
+	}
+
+	private int skinH() {
+		return skinScale() * 32 + 20;
+	}
+
+	private int galleryY() {
+		return contentY() + 82;
+	}
+
+	private int galleryBottom() {
+		return footerY() - 30;
+	}
+
+	private int skinCols() {
+		return Math.max(1, (contentW() + 6) / (SKIN_W + 6));
+	}
+
+	private java.util.List<String> galleryNames() {
+		return switch (skinList) {
+			case 1 -> SkinGallery.favourites();
+			case 2 -> SkinGallery.recent();
+			default -> SkinGallery.POPULAR;
+		};
+	}
+
+	private int[] skinCard(int i) {
+		int cols = skinCols();
+		int cw = (contentW() - (cols - 1) * 6) / cols;
+		return new int[]{contentX() + (i % cols) * (cw + 6), galleryY() + (i / cols) * (skinH() + 6) - skinScroll, cw, skinH()};
+	}
+
+	private void clampSkinScroll() {
+		int rows = (galleryNames().size() + skinCols() - 1) / skinCols();
+		int max = Math.max(0, rows * (skinH() + 6) - (galleryBottom() - galleryY()));
+		skinScroll = Math.max(0, Math.min(skinScroll, max));
 	}
 
 	// ---------- Skins ----------
@@ -213,6 +275,7 @@ public final class CosmeticsScreen extends Screen {
 				setStatus(SkinTools.message(err), true);
 			} else {
 				found = skin;
+				SkinGallery.put(skin);
 				setStatus("", false);
 			}
 			rebuildWidgets();
@@ -288,7 +351,7 @@ public final class CosmeticsScreen extends Screen {
 		switch (tab) {
 			case 0 -> renderCosmetics(g, mouseX, mouseY);
 			case 1 -> renderEmotes(g, mouseX, mouseY);
-			default -> renderSkins(g);
+			default -> renderSkins(g, mouseX, mouseY);
 		}
 	}
 
@@ -330,8 +393,10 @@ public final class CosmeticsScreen extends Screen {
 				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, accent);
 				Ui.text(g, f, Ui.fit(f, set.name(), r[2] - 18), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, set.desc(), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
-				String state = on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
-				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
+				boolean locked = !Cosmetics.owns(set);
+				String state = locked ? "★ " + Plus.euro(Plus.price("set:" + set.id())) + " - click to buy"
+						: on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
+				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, locked ? 0xFFFFD27A : on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
 			}
 			// Eigene Outfits
 			List<Cosmetics.Outfit> outfits = Cosmetics.outfits();
@@ -352,7 +417,7 @@ public final class CosmeticsScreen extends Screen {
 				boolean xh = inList(mx, my) && Ui.in(mx, my, r[0] + r[2] - 18, cy + 3, 14, 14);
 				Ui.center(g, f, "x", r[0] + r[2] - 11, cy + 5, xh ? 0xFFFF6B6B : Ui.MUTE);
 			}
-			if (outfits.size() < Cosmetics.MAX_OUTFITS) {
+			if (outfits.size() < Cosmetics.maxOutfits()) {
 				int[] r = card(base + outfits.size(), SET_MIN_W, SET_H);
 				int cy = r[1] - scroll;
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
@@ -376,17 +441,19 @@ public final class CosmeticsScreen extends Screen {
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
 			Ui.text(g, f, Ui.fit(f, it.name(), r[2] - 14), r[0] + 7, cy + 5, Ui.TEXT);
-			String desc = on ? "Equipped - click to remove" : it.desc();
+			boolean locked = !Plus.owns(it.id());
+			String desc = locked ? "★ " + Plus.euro(Plus.price("item:" + it.id())) + " - " + it.desc()
+					: on ? "Equipped - click to remove" : it.desc();
 			if (it.slot() == Cosmetics.Slot.MINIME && (on || hov)) {
 				desc = "Skin: " + MiniMe.localName() + " - right-click";
 			}
 			Ui.text(g, f, Ui.fit(f, desc, r[2] - 14), r[0] + 7, cy + 17,
-					on ? Ui.BLUE_TEXT : Ui.DIM);
+					locked ? 0xFFFFD27A : on ? Ui.BLUE_TEXT : Ui.DIM);
 		}
 		g.disableScissor();
 		scrollbar(g);
 		Ui.text(g, f, Ui.fit(f, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has."
-				: "All free. JenoXx players near you see them too.", contentW()), contentX(), footerY(), Ui.MUTE);
+				: "★ = in the shop. JenoXx players near you see your cosmetics too.", contentW()), contentX(), footerY(), Ui.MUTE);
 	}
 
 	private void renderEmotes(GuiGraphics g, int mx, int my) {
@@ -417,28 +484,57 @@ public final class CosmeticsScreen extends Screen {
 		Ui.text(g, f, Ui.fit(f, foot, contentW()), contentX(), footerY(), cur != null ? Ui.BLUE_TEXT : Ui.MUTE);
 	}
 
-	private void renderSkins(GuiGraphics g) {
+	private void renderSkins(GuiGraphics g, int mx, int my) {
 		var f = font;
+		int dy = contentY() + 26;
+		Ui.fill(g, contentX(), dy, contentW(), 34, 8, 0x22FFFFFF);
+		int statusColor = statusError ? 0xFFFF7A7A : 0xFF8CE0A8;
 		if (found != null) {
-			int sx = contentX(), sy = contentY() + 28;
-			int sc = ph < 260 ? 2 : 3;
-			drawSkinFront(g, found, sx, sy, sc);
-			Ui.text(g, f, Ui.fit(f, found.owner(), contentW() - 64), contentX() + 64, sy + 2, Ui.TEXT);
-			Ui.text(g, f, found.slim() ? "Slim arms" : "Classic arms", contentX() + 64, sy + 14, Ui.DIM);
+			drawSkinFront(g, found, contentX() + 8, dy + 1, 1);
+			Ui.text(g, f, Ui.fit(f, found.owner(), 86), contentX() + 30, dy + 7, Ui.TEXT);
+			if (!status.isEmpty()) {
+				Ui.text(g, f, Ui.fit(f, status, 86), contentX() + 30, dy + 19, statusColor);
+			} else {
+				Ui.text(g, f, found.slim() ? "Slim arms" : "Classic arms", contentX() + 30, dy + 19, Ui.DIM);
+			}
 		} else {
-			List<net.minecraft.util.FormattedCharSequence> help = f.split(Component.literal(
-					"Type a player's name to copy their skin, or upload your own 64x64 PNG."), contentW());
-			for (int i = 0; i < help.size(); i++) {
-				g.drawString(f, help.get(i), contentX(), contentY() + 30 + i * 10, Ui.DIM, false);
+			String info = !status.isEmpty() ? status : "Pick a skin below or type a name - JenoXx players see your new skin right away.";
+			List<net.minecraft.util.FormattedCharSequence> lines = f.split(Component.literal(info), contentW() - 16);
+			for (int i = 0; i < Math.min(2, lines.size()); i++) {
+				g.drawString(f, lines.get(i), contentX() + 8, dy + 7 + i * 10, !status.isEmpty() ? statusColor : Ui.DIM, false);
 			}
 		}
-		if (!status.isEmpty()) {
-			List<net.minecraft.util.FormattedCharSequence> lines = f.split(Component.literal(status), contentW());
-			int y = footerY() - 30 - lines.size() * 10;
-			for (int i = 0; i < lines.size(); i++) {
-				g.drawString(f, lines.get(i), contentX(), y + i * 10, statusError ? 0xFFFF7A7A : 0xFF8CE0A8, false);
+		int lw = Ui.segmentedWidth(f, SKIN_LISTS);
+		Ui.segmented(g, f, contentX(), contentY() + 64, lw, 16, SKIN_LISTS, skinList, mx, my);
+		java.util.List<String> names = galleryNames();
+		if (names.isEmpty()) {
+			Ui.text(g, f, Ui.fit(f, skinList == 1 ? "No favourites yet - pick a skin and click the star." : "Skins you use show up here.", contentW()),
+					contentX(), galleryY() + 6, Ui.MUTE);
+			return;
+		}
+		g.enableScissor(contentX() - 2, galleryY(), contentX() + contentW() + 2, galleryBottom());
+		for (int i = 0; i < names.size(); i++) {
+			int[] r = skinCard(i);
+			if (r[1] + r[3] < galleryY() || r[1] > galleryBottom()) {
+				continue;
+			}
+			String n = names.get(i);
+			boolean sel = found != null && found.owner().equalsIgnoreCase(n);
+			boolean hov = Ui.in(mx, my, r[0], r[1], r[2], r[3]) && my >= galleryY() && my < galleryBottom();
+			Ui.box(g, r[0], r[1], r[2], r[3], 8, sel ? Ui.blue(0x55) : hov ? Ui.CARD_HOVER : Ui.CARD, sel ? Ui.blue(0xC0) : Ui.CARD_RING);
+			SkinTools.Skin sk = SkinGallery.get(n);
+			if (sk != null) {
+				int sc = skinScale();
+				drawSkinFront(g, sk, r[0] + r[2] / 2 - 8 * sc, r[1] + 5, sc);
+			} else {
+				Ui.center(g, f, SkinGallery.failed(n) ? "?" : "...", r[0] + r[2] / 2, r[1] + 34, Ui.MUTE);
+			}
+			Ui.center(g, f, Ui.fit(f, n, r[2] - 6), r[0] + r[2] / 2, r[1] + r[3] - 12, Ui.TEXT);
+			if (SkinGallery.isFavourite(n)) {
+				Ui.text(g, f, "★", r[0] + r[2] - 11, r[1] + 3, 0xFFFFD27A);
 			}
 		}
+		g.disableScissor();
 	}
 
 	/** Vorderansicht eines Skins aus einzelnen Pixeln (keine Textur noetig - gleich in jeder Version). */
@@ -489,7 +585,9 @@ public final class CosmeticsScreen extends Screen {
 			clampScroll();
 			return true;
 		}
-		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+		skinScroll -= (int) Math.round(scrollY * 24);
+		clampSkinScroll();
+		return true;
 	}
 
 	@Override
@@ -509,6 +607,35 @@ public final class CosmeticsScreen extends Screen {
 			rebuildWidgets();
 			return true;
 		}
+		if (tab == 2) {
+			int lw = Ui.segmentedWidth(font, SKIN_LISTS);
+			int seg = Ui.segmentAt(font, contentX(), contentY() + 64, lw, 16, SKIN_LISTS, mx, my);
+			if (seg >= 0) {
+				skinList = seg;
+				skinScroll = 0;
+				return true;
+			}
+			if (my >= galleryY() && my < galleryBottom()) {
+				java.util.List<String> names = galleryNames();
+				for (int i = 0; i < names.size(); i++) {
+					int[] r = skinCard(i);
+					if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+						SkinTools.Skin sk = SkinGallery.get(names.get(i));
+						if (sk != null) {
+							found = sk;
+							lastName = sk.owner();
+							setStatus("", false);
+							if (button == 1) {
+								SkinGallery.toggleFavourite(sk.owner());
+							}
+							rebuildWidgets();
+						}
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 		if (tab == 0) {
 			List<int[]> chips = chips();
 			for (int i = 0; i < categories().length; i++) {
@@ -526,7 +653,12 @@ public final class CosmeticsScreen extends Screen {
 				for (int i = 0; i < Cosmetics.SETS.size(); i++) {
 					int[] r = card(setBase() + i, SET_MIN_W, SET_H);
 					if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
-						Cosmetics.toggle(Cosmetics.SETS.get(i));
+						Cosmetics.Set set = Cosmetics.SETS.get(i);
+						if (!Cosmetics.owns(set)) {
+							minecraft.setScreen(new BuyScreen(this, "set:" + set.id(), set.name(), set.desc()));
+						} else {
+							Cosmetics.toggle(set);
+						}
 						return true;
 					}
 				}
@@ -549,7 +681,7 @@ public final class CosmeticsScreen extends Screen {
 						return true;
 					}
 				}
-				if (outfits.size() < Cosmetics.MAX_OUTFITS) {
+				if (outfits.size() < Cosmetics.maxOutfits()) {
 					int[] r = card(base + outfits.size(), SET_MIN_W, SET_H);
 					if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
 						Cosmetics.saveOutfit();
@@ -573,6 +705,10 @@ public final class CosmeticsScreen extends Screen {
 										Cosmetics.toggle(it);
 									}
 								}));
+						return true;
+					}
+					if (!Plus.owns(it.id())) {
+						minecraft.setScreen(new BuyScreen(this, "item:" + it.id(), it.name(), it.desc()));
 						return true;
 					}
 					Cosmetics.toggle(it);

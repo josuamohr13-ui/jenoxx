@@ -838,6 +838,8 @@ public final class Settings {
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
 	public static final Setting CO_MINIME_NAME = CLIENT.data("minime_name", "");
+	public static final Setting CO_SKIN_FAVS = CLIENT.data("skin_favourites", "");
+	public static final Setting CO_SKIN_RECENT = CLIENT.data("skin_recent", "");
 	public static final Setting CO_WHEEL = CLIENT.data("emote_wheel", "wave,clap,dab,floss,cheer,facepalm,heart,dance");
 	public static final Setting CL_H_FRIENDS = CLIENT.header("Friends");
 	public static final Setting FR_ON = CLIENT.toggle("friends", "Use friends and groups", true);
@@ -862,6 +864,10 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for messages and invites", true)
 			.visibleIf(() -> FR_ON.bool());
+	public static final Setting CL_H_PLUS = CLIENT.header("JXC+");
+	public static final Setting PLUS_OPEN = CLIENT.button("JXC+ menu", "Open", () -> PlusScreen.open(null));
+	public static final Setting PLUS_MUSIC = CLIENT.toggle("plus_music", "Others see what I am listening to (JXC+)", false);
+	public static final Setting CL_BRAND = CLIENT.toggle("brand_corner", "JenoXx logo bottom right in menus", true);
 	public static final Setting CL_H_HOST = CLIENT.header("World hosting");
 	public static final Setting HO_UPNP = CLIENT.toggle("upnp", "Open the port on the router automatically (UPnP)", true);
 	public static final Setting HO_RELAY = CLIENT.toggle("relay", "JenoXx friends can join without an open port (relay)", true);

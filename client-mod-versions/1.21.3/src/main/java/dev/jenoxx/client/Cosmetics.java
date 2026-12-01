@@ -55,6 +55,21 @@ public final class Cosmetics {
 			new Item("dark_boots", Slot.SHOES, "Dark Boots", "Glowing purple soles"),
 			new Item("shadow", Slot.AURA, "Shadow Aura", "Smoke and purple embers"),
 			new Item("void_cat", Slot.PET, "Void Cat", "Black cat with glowing eyes"),
+			// ---- Shop: Frost Set (4,50 EUR), Celestial Set (9,50 EUR) und Einzelteile (2 / 6 EUR) ----
+			new Item("frost_crown", Slot.HAT, "Frost Crown", "Ice spikes that shimmer"),
+			new Item("frost_cape", Slot.CAPE, "Frost Cape", "Northern lights over the pines"),
+			new Item("frost_aura", Slot.AURA, "Snowfall", "Spinning snowflakes, cold mist"),
+			new Item("frost_boots", Slot.SHOES, "Frost Boots", "Fur, ice spikes, glowing soles"),
+			new Item("celestial_wings", Slot.WINGS, "Celestial Wings", "Feathers made of night sky"),
+			new Item("celestial_cape", Slot.CAPE, "Celestial Cape", "Moon and glowing constellations"),
+			new Item("celestial_halo", Slot.HEADBAND, "Orbit Halo", "Little planets circle your head"),
+			new Item("celestial_aura", Slot.AURA, "Starfall", "Shooting stars and two moons"),
+			new Item("moon_pet", Slot.PET, "Little Moon", "A sleepy crescent moon"),
+			new Item("fairy_wings", Slot.WINGS, "Fairy Wings", "See-through, buzzing, shimmering"),
+			new Item("comet_cape", Slot.CAPE, "Comet Cape", "A comet streaks across the sky"),
+			new Item("ember_dragon", Slot.PET, "Ember Dragon", "Circles you and breathes fire"),
+			new Item("slime_pet", Slot.PET, "Slime Buddy", "Bouncy and squishy"),
+			new Item("bubble_aura", Slot.AURA, "Bubble Aura", "Bubbles rise and pop"),
 			// ---- Einzelteile ----
 			new Item("angel", Slot.WINGS, "Angel Wings", "Soft white feathers"),
 			new Item("dragon", Slot.WINGS, "Dragon Wings", "Dark bones, red skin"),
@@ -113,6 +128,11 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
+			new Set("frost", "Frost Set", "Crown, cape, snowfall and boots", 0xFF8FD0FF,
+					Map.of(Slot.HAT, "frost_crown", Slot.CAPE, "frost_cape", Slot.AURA, "frost_aura", Slot.SHOES, "frost_boots")),
+			new Set("celestial", "Celestial Set", "Wings, cape, orbit halo, starfall and a little moon", 0xFF9FB4FF,
+					Map.of(Slot.WINGS, "celestial_wings", Slot.CAPE, "celestial_cape", Slot.HEADBAND, "celestial_halo",
+							Slot.AURA, "celestial_aura", Slot.PET, "moon_pet")),
 			new Set("blue_butterfly", "Blue Butterfly Set", "Wings, cape, antennae, sneakers, swarm and Morpho", Ui.blue(0xFF),
 					Map.of(Slot.WINGS, "blue_morpho", Slot.CAPE, "butterfly_cape", Slot.HAT, "butterfly_clip",
 							Slot.SHOES, "butterfly_sneakers", Slot.AURA, "butterflies", Slot.PET, "morpho")),
@@ -136,6 +156,9 @@ public final class Cosmetics {
 
 	/** Set anlegen (ersetzt die Teile auf diesen Plaetzen) bzw. ablegen, wenn es schon komplett getragen wird. */
 	public static void toggle(Set set) {
+		if (!owns(set)) {
+			return;
+		}
 		Map<Slot, String> m = new EnumMap<>(Slot.class);
 		m.putAll(local());
 		boolean all = wearing(set);
@@ -155,7 +178,24 @@ public final class Cosmetics {
 	/** Eigenes Outfit: selbst zusammengestellte Teile unter einem Namen (gespeichert in den Client-Einstellungen). */
 	public record Outfit(String name, Map<Slot, String> pieces) {}
 
-	public static final int MAX_OUTFITS = 9;
+	/** Outfit-Plaetze: 10, mit JXC+ 50. */
+	public static int maxOutfits() {
+		return Plus.active() ? 50 : 10;
+	}
+
+	/** Bezahlte Cosmetics, die man (nicht mehr) besitzt, ablegen. */
+	public static void dropUnowned() {
+		Map<Slot, String> m = new EnumMap<>(Slot.class);
+		m.putAll(local());
+		if (m.values().removeIf(id -> !Plus.owns(id))) {
+			Settings.CO_LOADOUT.setText(encode(m));
+			Settings.save();
+		}
+	}
+
+	public static boolean owns(Set set) {
+		return set.pieces().values().stream().allMatch(Plus::owns);
+	}
 
 	/** Gespeicherte Outfits; Format "Name=Code|Name=Code" (Code wie bei der Auswahl). */
 	public static List<Outfit> outfits() {
@@ -166,7 +206,7 @@ public final class Cosmetics {
 				continue;
 			}
 			Map<Slot, String> m = decode(part.substring(eq + 1));
-			if (!m.isEmpty() && out.size() < MAX_OUTFITS) {
+			if (!m.isEmpty() && out.size() < 50) {
 				out.add(new Outfit(part.substring(0, eq), m));
 			}
 		}
@@ -189,7 +229,7 @@ public final class Cosmetics {
 	public static boolean saveOutfit() {
 		List<Outfit> list = outfits();
 		Map<Slot, String> cur = local();
-		if (cur.isEmpty() || list.size() >= MAX_OUTFITS) {
+		if (cur.isEmpty() || list.size() >= maxOutfits()) {
 			return false;
 		}
 		int n = 1;
@@ -228,7 +268,10 @@ public final class Cosmetics {
 
 	/** Outfit anziehen (ersetzt die ganze Auswahl) bzw. ausziehen, wenn es schon getragen wird. */
 	public static void toggle(Outfit o) {
-		Settings.CO_LOADOUT.setText(wearing(o) ? "" : encode(o.pieces()));
+		Map<Slot, String> owned = new EnumMap<>(Slot.class);
+		owned.putAll(o.pieces());
+		owned.values().removeIf(id -> !Plus.owns(id));
+		Settings.CO_LOADOUT.setText(wearing(o) ? "" : encode(owned));
 		Settings.save();
 	}
 
@@ -275,6 +318,9 @@ public final class Cosmetics {
 
 	/** An- bzw. ablegen (pro Platz eines). */
 	public static void toggle(Item it) {
+		if (!Plus.owns(it.id())) {
+			return;
+		}
 		Map<Slot, String> m = new EnumMap<>(Slot.class);
 		m.putAll(local());
 		if (it.id().equals(m.get(it.slot()))) {
@@ -631,14 +677,20 @@ public final class Cosmetics {
 		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
 		boolean membrane = id.equals("dragon") || id.equals("bat");
 		boolean hover = id.equals("crystal") || id.equals("mecha");
-		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, hover);
+		boolean fairy = id.equals("fairy_wings");
+		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, hover, fairy);
 		float ph = st.phase;
 		float amp = st.amp;
 		// schneller Schlag, langsames Ausholen; die Spitzen haengen der Bewegung hinterher
 		float flap = (float) Math.sin(ph + 0.4f * Math.sin(ph));
 		float lag = (float) Math.cos(ph - 0.5f);
 		float open, lift, bend;
-		if (butterfly) {
+		if (fairy) {
+			// schnelles Summen, Fluegel bleiben halb offen und zittern
+			open = 28 + st.sweep * 0.5f + 12 * amp * flap;
+			lift = 6 + 3 * amp * flap + st.lift * 0.5f;
+			bend = 0.5f * amp * lag;
+		} else if (butterfly) {
 			// 0 Grad = ganz offen (flach zur Seite), ~88 Grad = zu, die Fluegel beruehren sich hinter dem Ruecken
 			float center = 40 + st.sweep * 0.5f;
 			open = center + 40 * amp * flap;
@@ -654,13 +706,18 @@ public final class Cosmetics {
 			lift = 4 + 2 * flap + st.lift * 0.5f;
 			bend = 0;
 		} else {
-			open = 24 + st.sweep + 17 * amp * flap;
-			lift = 5 + 7 * amp * flap + st.lift;
-			bend = 1.4f - 2.6f * amp * lag;
+			// Federfluegel: in Ruhe an den Koerper gelegt, beim Laufen halb, in der Luft weit offen; die Spitzen
+			// schwingen dem Schlag hinterher, beim Gleiten liegen sie fast still
+			float folded = 64 - 44 * st.spread;
+			open = folded + st.sweep + 17 * amp * flap;
+			lift = 2 + 8 * st.spread + 7 * amp * flap + st.lift;
+			bend = 1.4f - 2.6f * amp * lag - st.glide * 0.8f;
 		}
 		float scale = switch (id) {
 			case "bat" -> 0.72f;
 			case "blue_morpho" -> 1.12f;
+			case "celestial_wings" -> 0.84f;
+			case "fairy_wings" -> 0.9f;
 			case "butterfly" -> 0.98f;
 			case "crystal", "mecha" -> 0.8f;
 			default -> 0.78f;
@@ -668,7 +725,8 @@ public final class Cosmetics {
 		float drop = switch (id) {
 			case "blue_morpho" -> 2.2f;
 			case "butterfly" -> 1.6f;
-			case "angel", "sakura_wings", "dark_wings", "phoenix" -> 4.5f;
+			case "angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings" -> 4.5f;
+			case "fairy_wings" -> 1.2f;
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
 		};
@@ -794,6 +852,17 @@ public final class Cosmetics {
 					float x = 3 + rnd(i * 11) * 16;
 					fx.dot(x, -2 + life * 16, 0.8f, 0.18f, alpha(0xFFFFF6D8, 1 - life), true);
 				}
+				case "celestial_wings" -> {
+					float x = 4 + rnd(i * 13) * 18, y = 12 - life * 26;
+					float tw = 0.5f + 0.5f * wave(t * 0.3f + i * 2, 1f);
+					fx.dot(x, y, 0.9f, 0.18f + tw * 0.12f, alpha(i % 2 == 0 ? 0xFFFFFFFF : 0xFFB8C6FF, 1 - life), true);
+				}
+				case "fairy_wings" -> {
+					if (i < 5) {
+						float x = 2 + rnd(i * 17) * 12, y = 6 + life * 10;
+						fx.dot(x + wave(t * 0.2f + i, 1f), y, 0.5f, 0.15f, alpha(hsv(rnd(i) + t * 0.004f, 0.4f, 1f, 0xFF), 1 - life), true);
+					}
+				}
 				case "crystal" -> {
 					if (i < 4) {
 						float x = 7 + i * 3.5f, y = -8 + i * 3 + wave(t * 0.05f + i * 1.7f, 1f) * 1.5f;
@@ -866,6 +935,8 @@ public final class Cosmetics {
 		return switch (id) {
 			case "sakura" -> 0xFF3A1E36;
 			case "butterfly_cape" -> 0xFF0E1A3A;
+			case "frost_cape" -> 0xFF0A1A2A;
+			case "comet_cape", "celestial_cape" -> 0xFF080A1A;
 			case "void_cape", "matrix" -> 0xFF0B0812;
 			case "flame", "lava" -> 0xFF2A0E08;
 			case "rainbow", "checker" -> 0xFF202028;
@@ -890,6 +961,15 @@ public final class Cosmetics {
 			}
 			case "void_cape" -> {
 				return voidScene(cx, cy, u, v, t);
+			}
+			case "frost_cape" -> {
+				return frostScene(cx, cy, u, v, t);
+			}
+			case "comet_cape" -> {
+				return cometScene(cx, cy, u, v, t);
+			}
+			case "celestial_cape" -> {
+				return celestialScene(cx, cy, u, v, t);
 			}
 			case "galaxy" -> {
 				float n = fbm(cx * 0.18f + t * 0.004f, cy * 0.18f - t * 0.003f);
@@ -1220,6 +1300,7 @@ public final class Cosmetics {
 							(float) Math.cos(a) * 3 + 0.2f, -10.6f - life * 5, (float) Math.sin(a) * 3 + 0.2f, alpha(0xFFC08AFF, 1 - life));
 				}
 			}
+			case "frost_crown" -> frostCrown(m, t);
 			case "cat_ears", "bunny_ears", "horns" -> {
 				ears(id, pose, sink, t, light);
 				return;
@@ -1335,6 +1416,7 @@ public final class Cosmetics {
 				m.add(-0.5f, 9.4f, -3.5f, 0.5f, 11.6f, -3.3f, 0xFFF28AB4);
 				m.add(-0.35f, 10.2f, -3.55f, 0.35f, 10.8f, -3.45f, 0xFFFFD54A);
 			}
+			case "frost_boots" -> frostBoots(m, t, side);
 			default -> { // dark_boots
 				m.add(-2.2f, 6.8f, -2.4f, 2.2f, 12.1f, 2.2f, 0xFF15111C);
 				m.add(-2.25f, 10.2f, -3f, 2.25f, 12.1f, 2.25f, 0xFF1D1726);       // Kappe
@@ -1350,6 +1432,10 @@ public final class Cosmetics {
 	// ---- Stirnbaender ----
 
 	private static void headband(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (id.equals("celestial_halo")) {
+			orbitHalo(pose, sink, t);
+			return;
+		}
 		Mesh m = new Mesh(light);
 		if (id.equals("halo")) {
 			float bob = wave(t, 0.1f) * 0.4f;
@@ -1541,6 +1627,9 @@ public final class Cosmetics {
 					m.dot(x, 13 - life * 24, z, 0.25f, alpha(0xFFB87AFF, 1 - life), true);
 				}
 			}
+			case "bubble_aura" -> bubbleAura(m, t);
+			case "frost_aura" -> frostAura(m, t);
+			case "celestial_aura" -> starfallAura(m, t);
 			default -> { // rings
 				for (int ringI = 0; ringI < 2; ringI++) {
 					double tilt = Math.toRadians(ringI == 0 ? 25 : -25);
@@ -1556,6 +1645,351 @@ public final class Cosmetics {
 			}
 		}
 		m.submit(sink, pose);
+	}
+
+	// ---- Neue Cosmetics (JXC+ Shop): Frost, Celestial, Comet, Slime, Ember Dragon, Bubbles ----
+
+	/** Frost-Umhang: Polarlicht ueber verschneiten Tannen, Schnee faellt. */
+	private static int frostScene(int cx, int cy, float u, float v, float t) {
+		int c = mix(0xFF061226, 0xFF0E2E4A, v);
+		// Polarlicht: weiche Baender, die sich langsam bewegen
+		float band = (float) Math.sin(u * 5 + t * 0.03f + (float) Math.sin(v * 7 + t * 0.02f) * 1.4f);
+		float aur = Math.max(0, 1 - Math.abs(v * 3.2f - 0.9f - band * 0.35f)) * (v < 0.6f ? 1 : 0);
+		if (aur > 0) {
+			c = mix(c, mix(0xFF3AF0B0, 0xFF8A6AFF, u + 0.3f * (float) Math.sin(t * 0.01f)), aur * 0.75f);
+			lastGlow = aur > 0.6f;
+		}
+		// Tannen-Silhouetten unten
+		float tree = (cx % 7) - 3;
+		float top = 22 - (rnd(cx / 7 + 3) * 4) + Math.abs(tree) * 1.6f;
+		if (cy > top) {
+			c = cy > 28 ? 0xFFE4F0FF : 0xFF0A1A24;
+			lastGlow = false;
+		}
+		// fallender Schnee
+		float fall = (t * (0.15f + rnd(cx) * 0.1f) + rnd(cx + 40) * 40) % 40;
+		if (rnd(cx * 7) > 0.55f && Math.abs(fall - cy) < 0.6f) {
+			lastGlow = true;
+			return 0xFFFFFFFF;
+		}
+		return c;
+	}
+
+	/** Kometen-Umhang: dunkler Himmel, ein Komet mit langem Schweif zieht schraeg vorbei. */
+	private static int cometScene(int cx, int cy, float u, float v, float t) {
+		int c = mix(0xFF05040C, 0xFF14102A, v);
+		if (rnd(cx * 131 + cy * 17) > 0.96f) {
+			float tw = 0.5f + 0.5f * wave(t * 0.2f + cx + cy * 3, 1f);
+			c = mix(c, 0xFFFFFFFF, tw * 0.8f);
+		}
+		float cycle = (t * 0.35f) % 70; // Komet fliegt immer wieder durch
+		float hx = 24 - cycle * 0.55f, hy = -6 + cycle * 0.75f;
+		float dx = cx - hx, dy = cy - hy;
+		// entlang des Schweifs (nach oben rechts) messen
+		float along = dx * 0.59f - dy * 0.81f, across = dx * 0.81f + dy * 0.59f;
+		if (along >= -0.8f && along < 14) {
+			float w = 0.7f + along * 0.18f;
+			if (Math.abs(across) < w) {
+				float f = 1 - along / 14f;
+				lastGlow = true;
+				int tail = mix(0xFF3A6AFF, 0xFFBFE4FF, f);
+				return along < 1.2f ? 0xFFFFFFFF : mix(c, tail, f * (1 - Math.abs(across) / w));
+			}
+		}
+		return c;
+	}
+
+	/** Celestial-Umhang: Nebel, Mond und Sternbilder, deren Linien nacheinander aufleuchten. */
+	private static final int[][] CONSTELLATION = {{3, 6}, {6, 4}, {9, 7}, {13, 5}, {16, 9}, {12, 13}, {7, 12}, {4, 18}, {9, 21}, {15, 19}, {11, 26}, {5, 28}};
+
+	private static int celestialScene(int cx, int cy, float u, float v, float t) {
+		float n = fbm(cx * 0.14f + t * 0.003f, cy * 0.14f);
+		int c = mix(0xFF070A20, mix(0xFF2A1868, 0xFF0F3A7A, n), smooth((n - 0.4f) * 2.5f));
+		// Mond oben rechts
+		float md = (float) Math.hypot(cx - 15.5f, cy - 4.5f);
+		if (md < 2.6f) {
+			float shade = (float) Math.hypot(cx - 14.4f, cy - 3.8f);
+			lastGlow = true;
+			return shade < 2.2f ? 0xFF0A0E26 : 0xFFF4F0D8;
+		}
+		// Linien zwischen den Sternen (leuchten der Reihe nach)
+		int lit = (int) (t * 0.05f) % CONSTELLATION.length;
+		for (int i = 0; i + 1 < CONSTELLATION.length; i++) {
+			int[] a = CONSTELLATION[i], b = CONSTELLATION[i + 1];
+			float ex = b[0] - a[0], ey = b[1] - a[1];
+			float l2 = ex * ex + ey * ey;
+			float s = Math.max(0, Math.min(1, ((cx - a[0]) * ex + (cy - a[1]) * ey) / l2));
+			float d = (float) Math.hypot(a[0] + ex * s - cx, a[1] + ey * s - cy);
+			if (d < 0.45f) {
+				boolean on = i <= lit;
+				lastGlow = on;
+				return mix(c, 0xFF9FB4FF, on ? 0.75f : 0.25f);
+			}
+		}
+		for (int[] st : CONSTELLATION) {
+			if (st[0] == cx && st[1] == cy) {
+				lastGlow = true;
+				return mix(0xFFB8C6FF, 0xFFFFFFFF, 0.5f + 0.5f * wave(t * 0.25f + cx, 1f));
+			}
+		}
+		if (rnd(cx * 61 + cy * 7) > 0.97f) {
+			return mix(c, 0xFFFFFFFF, 0.4f + 0.4f * wave(t * 0.18f + cx * 2 + cy, 1f));
+		}
+		return c;
+	}
+
+	/** Frostkrone: Eiszacken, die schimmern, und Schneeflocken, die herabrieseln. */
+	private static void frostCrown(Mesh m, float t) {
+		int ice = 0xC8BFE8FF;
+		ring(m, -4.3f, 4.3f, -4.3f, 4.3f, 0.5f, -9.6f, -8f, new int[]{0xE0D8F2FF, 0xE0D8F2FF, 0xE0D8F2FF, 0xE0D8F2FF}, false);
+		for (int i = 0; i < 12; i++) {
+			double a = i * Math.PI * 2 / 12;
+			float x = (float) Math.cos(a) * 4.1f, z = (float) Math.sin(a) * 4.1f;
+			float h = (i % 3 == 0 ? 4.2f : i % 3 == 1 ? 2.4f : 3.1f);
+			float sh = 0.5f + 0.5f * wave(t * 0.12f + i * 0.8f, 1f);
+			int col = mix(ice, 0xF0FFFFFF, sh);
+			m.glow(x - 0.4f, -9.6f - h, z - 0.4f, x + 0.4f, -9.6f, z + 0.4f, col);
+			m.glow(x - 0.22f, -9.6f - h - 0.9f, z - 0.22f, x + 0.22f, -9.6f - h, z + 0.22f, col);
+		}
+		m.glow(-0.7f, -10.4f, -4.6f, 0.7f, -9f, -4.3f, mix(0xFF6AD8FF, 0xFFE0FAFF, 0.5f + 0.5f * wave(t, 0.1f)));
+		for (int i = 0; i < 5; i++) {
+			float life = (t * 0.02f + i * 0.2f) % 1f;
+			double a = i * 1.3 + t * 0.01;
+			m.glow((float) Math.cos(a) * 5 - 0.15f, -14 + life * 10, (float) Math.sin(a) * 5 - 0.15f,
+					(float) Math.cos(a) * 5 + 0.15f, -13.7f + life * 10, (float) Math.sin(a) * 5 + 0.15f, alpha(0xFFFFFFFF, 1 - life));
+		}
+	}
+
+	/** Orbit-Halo: schraeger Ring mit kleinen Planeten, die um den Kopf kreisen. */
+	private static void orbitHalo(PoseStack pose, Sink sink, float t) {
+		pose.pushPose();
+		pose.translate(0, -10.6f * PX, 0);
+		pose.mulPose(Axis.ZP.rotationDegrees(14));
+		pose.mulPose(Axis.XP.rotationDegrees(10 * wave(t, 0.03f)));
+		Mesh m = new Mesh(FULL_BRIGHT);
+		for (int i = 0; i < 28; i++) {
+			double a = i * Math.PI * 2 / 28;
+			float x = (float) Math.cos(a) * 5.6f, z = (float) Math.sin(a) * 5.6f;
+			m.add(x - 0.18f, -0.12f, z - 0.18f, x + 0.18f, 0.12f, z + 0.18f, 0x909FB4FF);
+		}
+		int[] planets = {0xFFFFC46A, 0xFF6AD8FF, 0xFFE07AFF};
+		float[] size = {0.75f, 0.55f, 0.45f};
+		for (int i = 0; i < 3; i++) {
+			double a = t * (0.05 - i * 0.012) + i * 2.1;
+			float x = (float) Math.cos(a) * 5.6f, z = (float) Math.sin(a) * 5.6f;
+			m.dot(x, 0, z, size[i], planets[i], true);
+			if (i == 0) { // Saturn-Ring
+				m.add(x - 1.3f, -0.08f, z - 0.25f, x + 1.3f, 0.08f, z + 0.25f, 0xC0FFE0A0);
+			}
+		}
+		m.submit(sink, pose);
+		pose.popPose();
+	}
+
+	private static void frostBoots(Mesh m, float t, int side) {
+		m.add(-2.25f, 7.4f, -2.5f, 2.25f, 12.1f, 2.25f, 0xFFD8ECFF);
+		m.add(-2.3f, 10.4f, -3.05f, 2.3f, 12.1f, 2.3f, 0xFFBFDFFF);       // Kappe
+		m.add(-2.35f, 7f, -2.6f, 2.35f, 7.8f, 2.35f, 0xFFFFFFFF);          // Fellrand
+		for (int i = 0; i < 3; i++) {                                       // Eiszacken an der Seite
+			float y = 8.2f + i * 1.2f;
+			m.glow(2.25f, y, -0.3f + i * 0.4f, 2.9f, y + 0.5f, 0.2f + i * 0.4f, 0xD0A8D8FF);
+			m.glow(-2.9f, y, -0.3f + i * 0.4f, -2.25f, y + 0.5f, 0.2f + i * 0.4f, 0xD0A8D8FF);
+		}
+		float pulse = 0.5f + 0.5f * wave(t * 0.15f + side, 1f);
+		m.glow(-2.35f, 12.1f, -3.1f, 2.35f, 12.5f, 2.35f, mix(0xFF4AA8FF, 0xFFCFF0FF, pulse)); // Eis-Sohle
+	}
+
+	private static void bubbleAura(Mesh m, float t) {
+		for (int i = 0; i < 12; i++) {
+			float speed = 0.008f + rnd(i) * 0.006f;
+			float life = (t * speed + rnd(i + 9)) % 1f;
+			double a = rnd(i + 21) * Math.PI * 2;
+			float r = 7 + rnd(i + 33) * 5;
+			float x = (float) Math.cos(a) * r + wave(t * 0.06f + i, 1f) * 1.2f;
+			float z = (float) Math.sin(a) * r;
+			float y = 14 - life * 28;
+			float s = 0.5f + rnd(i + 5) * 0.6f;
+			if (life > 0.93f) { // Blase platzt: kleiner Ring
+				float k = (life - 0.93f) / 0.07f;
+				float rr = s * (1 + k * 1.5f);
+				int col = alpha(0xFFDFF6FF, 1 - k);
+				m.add(x - rr, y - 0.08f, z - 0.08f, x + rr, y + 0.08f, z + 0.08f, col);
+				m.add(x - 0.08f, y - rr, z - 0.08f, x + 0.08f, y + rr, z + 0.08f, col);
+				continue;
+			}
+			// durchsichtige Blase mit hellem Glanzpunkt, wackelt beim Steigen
+			float sq = 1 + 0.12f * wave(t * 0.4f + i, 1f);
+			m.add(x - s * sq, y - s / sq, z - s, x + s * sq, y + s / sq, z + s, 0x55A8E0FF);
+			m.dot(x - s * 0.45f, y - s * 0.45f, z - s, 0.14f, 0xE0FFFFFF, true);
+		}
+	}
+
+	private static void frostAura(Mesh m, float t) {
+		for (int i = 0; i < 14; i++) {
+			double a = rnd(i) * Math.PI * 2 + t * 0.004;
+			float r = 6 + rnd(i + 50) * 7;
+			float fall = (t * (0.05f + rnd(i + 3) * 0.04f) + rnd(i + 99) * 26) % 26;
+			float x = (float) Math.cos(a) * r + wave(t * 0.04f + i, 1f) * 1.5f;
+			float z = (float) Math.sin(a) * r;
+			float y = -12 + fall;
+			float s = 0.5f + rnd(i + 7) * 0.4f;
+			// Schneeflocke: Kreuz + Diagonale, dreht sich
+			boolean diag = ((int) (t * 0.05f + i) % 2) == 0;
+			int col = 0xF0E8F6FF;
+			m.add(x - s, y - 0.08f, z - 0.08f, x + s, y + 0.08f, z + 0.08f, col);
+			m.add(x - 0.08f, y - s, z - 0.08f, x + 0.08f, y + s, z + 0.08f, col);
+			if (diag) {
+				m.add(x - 0.08f, y - 0.08f, z - s, x + 0.08f, y + 0.08f, z + s, col);
+			}
+			m.dot(x, y, z, 0.12f, 0xFFFFFFFF, true);
+		}
+		// kalter Nebel am Boden
+		for (int i = 0; i < 6; i++) {
+			double a = i * Math.PI / 3 + t * 0.01;
+			float x = (float) Math.cos(a) * 6, z = (float) Math.sin(a) * 6;
+			float puff = 1.2f + 0.4f * wave(t * 0.05f + i, 1f);
+			m.add(x - puff * 2, 22.5f, z - puff, x + puff * 2, 23.5f, z + puff, 0x30DDEEFF);
+		}
+	}
+
+	private static void starfallAura(Mesh m, float t) {
+		// Sternschnuppen fallen schraeg herab und ziehen einen Schweif
+		for (int i = 0; i < 5; i++) {
+			float life = (t * 0.018f + rnd(i) ) % 1f;
+			double a = rnd(i + 13) * Math.PI * 2;
+			float r = 6 + rnd(i + 7) * 6;
+			float x = (float) Math.cos(a) * r + (1 - life) * 6, z = (float) Math.sin(a) * r;
+			float y = -18 + life * 34;
+			for (int k = 0; k < 6; k++) {
+				float f = 1 - k / 6f;
+				m.dot(x + k * 0.7f, y - k * 1.1f, z, 0.32f * f, alpha(k == 0 ? 0xFFFFFFFF : 0xFFB8C6FF, f * (1 - life * 0.5f)), true);
+			}
+		}
+		// zwei kleine Monde kreisen
+		for (int i = 0; i < 2; i++) {
+			double a = t * (i == 0 ? 0.03 : -0.022) + i * Math.PI;
+			float x = (float) Math.cos(a) * 11, z = (float) Math.sin(a) * 11;
+			m.dot(x, 2 + i * 6, z, 0.9f - i * 0.25f, i == 0 ? 0xFFF4F0D8 : 0xFF9FB4FF, true);
+		}
+	}
+
+	/** Schleim-Freund: huepft, wird beim Landen platt, hat einen dunklen Kern und blinzelt. */
+	private static void slimePet(PoseStack pose, Sink sink, float t, int light) {
+		float ph = (t * 0.09f) % 1f;
+		float jump = ph < 0.6f ? (float) Math.sin(ph / 0.6f * Math.PI) : 0;
+		float land = ph >= 0.6f ? (float) Math.sin((ph - 0.6f) / 0.4f * Math.PI) : 0;
+		float squash = 1 - land * 0.28f + jump * 0.12f;
+		pose.pushPose();
+		pose.translate(0, -jump * 3.2f * PX, 0);
+		pose.scale(1f / (float) Math.sqrt(squash), squash, 1f / (float) Math.sqrt(squash));
+		Mesh m = new Mesh(light);
+		m.add(-2.6f, -5.2f, -2.6f, 2.6f, 0, 2.6f, 0x9A62D84A);              // durchsichtige Huelle
+		m.add(-1.4f, -3.4f, -1.4f, 1.4f, -1f, 1.4f, 0xFF2F8A24);            // Kern
+		if (blink(t, 4)) {
+			m.add(-1.6f, -3.6f, -2.65f, -0.5f, -3.3f, -2.6f, 0xFF143A10);
+			m.add(0.5f, -3.6f, -2.65f, 1.6f, -3.3f, -2.6f, 0xFF143A10);
+		} else {
+			m.add(-1.6f, -4.1f, -2.65f, -0.6f, -3f, -2.6f, 0xFF143A10);
+			m.add(0.6f, -4.1f, -2.65f, 1.6f, -3f, -2.6f, 0xFF143A10);
+		}
+		m.add(-0.5f, -1.9f, -2.65f, 0.5f, -1.5f, -2.6f, 0xFF143A10);          // Mund
+		m.submit(sink, pose);
+		pose.popPose();
+	}
+
+	/** Glutdrache: kreist um dich, schlaegt kraeftig mit den Fluegeln, Glut faellt herab, ab und zu Feuer. */
+	private static void emberDragon(PoseStack pose, Sink sink, float t, int light) {
+		double a = t * 0.035;
+		pose.pushPose();
+		pose.translate((float) Math.cos(a) * 9 * PX, (float) Math.sin(t * 0.07f) * 1.5f * PX, (float) Math.sin(a) * 9 * PX);
+		pose.mulPose(Axis.YP.rotation((float) (-a)));
+		pose.mulPose(Axis.ZP.rotationDegrees(-18)); // in die Kurve legen
+		Mesh m = new Mesh(light);
+		int red = 0xFFB0281E, dark = 0xFF6A1410, belly = 0xFFFFB04A;
+		m.add(-1.2f, -2.4f, -2.8f, 1.2f, -0.2f, 2.4f, red);
+		m.add(-0.9f, -0.6f, -2.4f, 0.9f, 0, 2f, belly);
+		m.add(-1f, -3.6f, -5.2f, 1f, -1.6f, -2.8f, red);                    // Kopf
+		m.add(-0.6f, -2.7f, -6.4f, 0.6f, -1.8f, -5.2f, dark);               // Schnauze
+		m.add(-0.9f, -4.6f, -3.6f, -0.5f, -3.6f, -3f, 0xFF2A0C08);           // Hoerner
+		m.add(0.5f, -4.6f, -3.6f, 0.9f, -3.6f, -3f, 0xFF2A0C08);
+		m.glow(-1.05f, -3.2f, -5.25f, -0.55f, -2.8f, -5.15f, 0xFFFFE070);    // Augen
+		m.glow(0.55f, -3.2f, -5.25f, 1.05f, -2.8f, -5.15f, 0xFFFFE070);
+		for (int i = 0; i < 4; i++) {                                         // Rueckenzacken
+			m.add(-0.25f, -3.1f, -2 + i * 1.2f, 0.25f, -2.4f, -1.4f + i * 1.2f, dark);
+		}
+		float puff = (t % 80) / 80f;
+		if (puff < 0.22f) {
+			for (int k = 0; k < 4; k++) {
+				float d = puff * 18 + k * 0.9f;
+				m.glow(-0.35f - k * 0.15f, -2.6f - k * 0.1f, -6.6f - d, 0.35f + k * 0.15f, -1.9f + k * 0.1f, -6f - d,
+						mix(0xFFFFF0A0, 0xFFFF3A0A, k / 3f + puff * 2));
+			}
+		}
+		for (int i = 0; i < 3; i++) {                                         // Glut faellt herab
+			float life = (t * 0.03f + i / 3f) % 1f;
+			m.dot((rnd(i + (int) (t * 0.03f)) - 0.5f) * 3, life * 7, 1 + (rnd(i * 5) - 0.5f) * 2, 0.15f, alpha(0xFFFF8A2A, 1 - life), true);
+		}
+		m.submit(sink, pose);
+		// Schwanz
+		pose.pushPose();
+		pose.translate(0, -1.3f * PX, 2.4f * PX);
+		for (int i = 0; i < 4; i++) {
+			pose.mulPose(Axis.YP.rotationDegrees(16 * wave(t * 0.15f - i * 0.6f, 1f)));
+			pose.mulPose(Axis.XP.rotationDegrees(6));
+			new Mesh(light).add(-0.45f + i * 0.08f, -0.4f, 0, 0.45f - i * 0.08f, 0.4f, 1.3f, i == 3 ? dark : red).submit(sink, pose);
+			pose.translate(0, 0, 1.2f * PX);
+		}
+		pose.popPose();
+		// Fluegel: kraeftiger Abschlag, langsames Hochziehen
+		float ph = t * 0.32f;
+		float flap = (float) Math.sin(ph + 0.45f * Math.sin(ph));
+		for (int s = -1; s <= 1; s += 2) {
+			pose.pushPose();
+			pose.translate(s * 1.2f * PX, -2.2f * PX, -0.6f * PX);
+			pose.mulPose(Axis.ZP.rotationDegrees(s * (-10 + flap * 40)));
+			pose.scale(s, 1, 1);
+			Mesh w = new Mesh(light);
+			w.add(0, -0.25f, -0.3f, 5.5f, 0.15f, 0.3f, dark);               // Knochen
+			w.add(0, -0.15f, 0.3f, 5f, 0.1f, 2.6f, 0xD8D0402A);              // Haut
+			w.add(5f, -0.15f, 0.3f, 6.2f, 0.1f, 1.4f, 0xD8D0402A);
+			w.submit(sink, pose);
+			pose.popPose();
+		}
+		pose.popPose();
+	}
+
+	/** Kleiner Mond: Sichel mit schlaefrigem Gesicht, dreht sich langsam, Sterne kreisen. */
+	private static void moonPet(PoseStack pose, Sink sink, float t) {
+		pose.pushPose();
+		pose.mulPose(Axis.ZP.rotationDegrees(12 * wave(t, 0.03f)));
+		Mesh m = new Mesh(FULL_BRIGHT);
+		int moon = 0xFFF4EFCF, shade = 0xFFD8D0A8;
+		// Sichel aus Bloecken (Kreis minus versetzter Kreis)
+		for (int y = -6; y <= 6; y++) {
+			for (int x = -6; x <= 6; x++) {
+				float d = (float) Math.hypot(x, y);
+				float cut = (float) Math.hypot(x - 3.2f, y + 1.2f);
+				if (d <= 6 && cut > 4.6f) {
+					m.add(x * 0.5f - 0.25f, y * 0.5f - 4.25f, -0.6f, x * 0.5f + 0.25f, y * 0.5f - 3.75f, 0.6f, d > 4.8f ? shade : moon);
+				}
+			}
+		}
+		boolean sleep = (t % 160) < 120;
+		if (sleep) { // geschlossene Augen + Zzz
+			m.add(-1.9f, -4.6f, -0.65f, -1.1f, -4.4f, -0.6f, 0xFF6A6250);
+			float z = (t % 40) / 40f;
+			m.dot(1.5f + z * 2, -7 - z * 4, 0, 0.25f, alpha(0xFF9FB4FF, 1 - z), true);
+		} else {
+			m.add(-1.9f, -4.8f, -0.65f, -1.3f, -4.2f, -0.6f, 0xFF3A3428);
+		}
+		m.add(-1.6f, -3.2f, -0.65f, -0.9f, -3f, -0.6f, 0xFFE89A9A);          // Waengchen
+		for (int i = 0; i < 3; i++) {
+			double a = t * 0.06 + i * Math.PI * 2 / 3;
+			float tw = 0.5f + 0.5f * wave(t * 0.3f + i, 1f);
+			m.dot((float) Math.cos(a) * 4.5f, -4 + (float) Math.sin(a) * 1.2f, (float) Math.sin(a) * 4.5f, 0.2f + tw * 0.15f, 0xFFFFFFFF, true);
+		}
+		m.submit(sink, pose);
+		pose.popPose();
 	}
 
 	// ---- Haustiere (schweben neben dir) ----
@@ -1579,6 +2013,9 @@ public final class Cosmetics {
 			case "sakura_fox" -> fox(pose, sink, t, light);
 			case "void_cat" -> voidCat(pose, sink, t, light);
 			case "panda" -> panda(pose, sink, t, light);
+			case "slime_pet" -> slimePet(pose, sink, t, light);
+			case "ember_dragon" -> emberDragon(pose, sink, t, light);
+			case "moon_pet" -> moonPet(pose, sink, t);
 			default -> cube(pose, sink, t, light);
 		}
 	}

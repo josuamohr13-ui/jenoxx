@@ -27,6 +27,9 @@ final class WingPhysics {
 		float turnV;
 		float prevYaw = Float.NaN;
 		boolean air;
+		float spread = 0.4f; // Feder: 0 = angelegt, 1 = weit ausgebreitet
+		float spreadV;
+		float glide;         // 0..1: im Fall gleiten statt schlagen
 	}
 
 	private static final Map<Integer, State> STATES = new ConcurrentHashMap<>();
@@ -35,6 +38,10 @@ final class WingPhysics {
 
 	/** Geschwindigkeit eines Spielers (oder 0, z. B. in der Vorschau). */
 	static State update(int entityId, float t, boolean butterfly, boolean membrane, boolean hover) {
+		return update(entityId, t, butterfly, membrane, hover, false);
+	}
+
+	static State update(int entityId, float t, boolean butterfly, boolean membrane, boolean hover, boolean fairy) {
 		State s = STATES.computeIfAbsent(entityId, k -> new State());
 		if (STATES.size() > 256) {
 			STATES.keySet().removeIf(k -> k != entityId);
@@ -71,7 +78,12 @@ final class WingPhysics {
 
 		// ---- Schlagrhythmus ----
 		float rate, amp;
-		if (butterfly) {
+		boolean falling = air && vy < -0.25f;
+		if (fairy) {
+			// Feen-Fluegel summen schnell wie bei einer Libelle, in der Luft noch schneller
+			rate = 0.9f + move * 0.4f + (air ? 0.5f : 0);
+			amp = 0.45f + move * 0.25f + (air ? 0.3f : 0);
+		} else if (butterfly) {
 			// in Ruhe: langsam oeffnen und schliessen, ab und zu ein kurzes Flattern
 			float burst = Cosmetics.noise(t * 0.012f, entityId * 0.37f);
 			burst = Math.max(0, Math.min(1, (burst - 0.55f) * 4));
@@ -91,6 +103,10 @@ final class WingPhysics {
 			rate = 0.08f + move * 0.12f + (air ? 0.12f : 0);
 			amp = 0.55f + move * 0.35f + (air ? 0.35f : 0);
 		}
+		// Gleiten: beim Fallen breiten Voegel die Fluegel aus und schlagen kaum
+		float glideTarget = falling && !butterfly && !fairy && !hover ? 1 : 0;
+		s.glide += (glideTarget - s.glide) * (1 - (float) Math.exp(-dt * 0.12f));
+		amp *= 1 - 0.75f * s.glide;
 		amp = Math.min(1.15f, amp);
 		float k = 1 - (float) Math.exp(-dt * 0.08f);
 		s.rate += (rate - s.rate) * k;
@@ -112,6 +128,11 @@ final class WingPhysics {
 		float[] lf = spring(s.lift, s.liftV, liftTarget, 0.05f, 0.18f, dt);
 		s.lift = lf[0];
 		s.liftV = lf[1];
+		// angelegt in Ruhe, halb offen beim Laufen, ganz offen in der Luft
+		float spreadTarget = crouch ? 0.05f : air ? 1f : 0.25f + move * 0.5f;
+		float[] sp = spring(s.spread, s.spreadV, spreadTarget, 0.04f, 0.28f, dt);
+		s.spread = Math.max(-0.1f, Math.min(1.15f, sp[0]));
+		s.spreadV = sp[1];
 		float[] tr = spring(s.turn, s.turnV, Math.max(-14, Math.min(14, yawRate * 0.9f)), 0.06f, 0.3f, dt);
 		s.turn = tr[0];
 		s.turnV = tr[1];

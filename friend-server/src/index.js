@@ -14,6 +14,7 @@
  */
 
 import { verifyKeyAuth } from "./auth.js";
+import { CATALOG, PAID_ITEMS, PLUS_FX, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY } from "./shop.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -26,6 +27,8 @@ const MAX_RELAY_STREAMS = 16;
 // Privatsphaere-Bits (Reihenfolge wie in der Mod): Server zeigen, Welt-Einladungen, Nachrichten, Anfragen, Gruppen, unsichtbar
 const P_SHOW = 0, P_INVITES = 1, P_MESSAGES = 2, P_REQUESTS = 3, P_GROUPS = 4, P_INVISIBLE = 5, P_MSG_ALL = 6;
 const DEFAULT_PRIVACY = "111110";
+const MAX_FRIENDS = 100, MAX_FRIENDS_PLUS = 500;
+const SKIN_URL_RE = /^https:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]{32,80}$/;
 
 /**
  * Prueft bei Mojang, ob der Spieler wirklich dieses Konto ist (wie ein normaler Minecraft-Server).
@@ -83,6 +86,8 @@ export default {
 			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/status");
 			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 		}
+		const shop = await shopRoute(request, env, url, path);
+		if (shop) return shop;
 		return text("Nicht gefunden", 404);
 	},
 };
@@ -135,6 +140,10 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY AUTOINCREMENT, conv TEXT NOT NULL, sender TEXT NOT NULL, time INTEGER, text TEXT);
 			CREATE INDEX IF NOT EXISTS messages_conv ON messages (conv, seq);
 			CREATE TABLE IF NOT EXISTS relays (code TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
+			CREATE TABLE IF NOT EXISTS perks (uid TEXT PRIMARY KEY, plus_until INTEGER NOT NULL DEFAULT 0, items TEXT NOT NULL DEFAULT '', discord TEXT, discord_name TEXT, role INTEGER NOT NULL DEFAULT 0, style TEXT);
+			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
+			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
+			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
 		`);
 	}
 
@@ -311,6 +320,31 @@ export class FriendHub {
 			const n = new Set(this.ctx.getWebSockets().map((w) => this.info(w)).filter((i) => i.authed).map((i) => i.uid)).size;
 			return Response.json({ name: "JenoXx Friend Server", ok: true, online: n, version: 2 });
 		}
+		if (url.pathname === "/tokeninfo") {
+			const t = url.searchParams.get("t") || "";
+			this.sql.exec("DELETE FROM tokens WHERE created < ?", Date.now() - 30 * 60 * 1000);
+			const r = this.one("SELECT uid FROM tokens WHERE token = ?", t);
+			return Response.json(r ? { uid: r.uid, name: this.display(r.uid) } : {});
+		}
+		if (url.pathname === "/grant" && request.method === "POST") {
+			const b = await request.json();
+			if (this.one("SELECT 1 AS x FROM payments WHERE ref = ?", b.ref)) return Response.json({ ok: true, dup: true });
+			this.sql.exec("INSERT INTO payments (ref, uid, item, buyer, time) VALUES (?, ?, ?, ?, ?)", b.ref, lc(b.uid), b.item, lc(b.buyer || ""), Date.now());
+			await this.grant(lc(b.uid), b.item);
+			if (b.buyer && lc(b.buyer) !== lc(b.uid)) this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
+			this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
+			return Response.json({ ok: true });
+		}
+		if (url.pathname === "/discordlink" && request.method === "POST") {
+			const b = await request.json();
+			const uid = lc(b.uid);
+			this.ensurePerks(uid);
+			this.sql.exec("UPDATE perks SET discord = ?, discord_name = ?, role = 0 WHERE uid = ?", String(b.id), String(b.name || ""), uid);
+			await this.syncRole(uid);
+			this.sendPerks(uid);
+			this.notice(uid, "Discord linked: " + (b.name || b.id));
+			return Response.json({ ok: true });
+		}
 		if (url.pathname === "/relaycheck") {
 			const code = url.searchParams.get("code") || "";
 			const r = this.one("SELECT uid FROM relays WHERE code = ?", code);
@@ -421,9 +455,53 @@ export class FriendHub {
 			}
 			case "FREQ":
 				return this.friendRequest(ws, me, p[1]);
+			case "PERKS":
+				return this.sendPerks(me);
+			case "TOKEN": {
+				// einmaliger Link fuer Kauf / Discord (30 Minuten gueltig), purpose = buy | discord
+				const t = randomHex(16);
+				this.sql.exec("INSERT INTO tokens (token, uid, created) VALUES (?, ?, ?)", t, me, Date.now());
+				return this.send(ws, "TOKEN", (p[1] || "").replace(/[^a-z]/g, "").slice(0, 12), t);
+			}
+			case "STYLE": {
+				// Namens-Effekte (JXC+): {fx:[...max 3], l2:"zweite Zeile"}
+				let st = {};
+				try {
+					st = JSON.parse(unb64(p[1] || "") || "{}");
+				} catch (e) {
+					st = {};
+				}
+				const fx = (Array.isArray(st.fx) ? st.fx : []).filter((x) => PLUS_FX.includes(x)).slice(0, 3);
+				const l2 = clean(String(st.l2 || ""), 32);
+				this.ensurePerks(me);
+				this.sql.exec("UPDATE perks SET style = ? WHERE uid = ?", JSON.stringify({ fx, l2 }), me);
+				return this.sendPerks(me);
+			}
+			case "MUSIC": {
+				// Was ich gerade hoere (JXC+, nur wenn der Spieler es freigibt): b64(json {t, a}) oder leer
+				let m = null;
+				try {
+					const j = JSON.parse(unb64(p[1] || "") || "null");
+					if (j && j.t) m = { t: clean(String(j.t), 60), a: clean(String(j.a || ""), 60) };
+				} catch (e) {
+					m = null;
+				}
+				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), music: m });
+				return;
+			}
+			case "SKIN": {
+				// neuer Skin: andere JenoXx-Spieler sehen ihn sofort (ohne neu beizutreten)
+				const u = p[1] || "";
+				const skin = SKIN_URL_RE.test(u) ? { u, slim: p[2] === "1" } : null;
+				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), skin });
+				return;
+			}
+			case "ADMIN":
+				return this.admin(ws, me, p);
 			case "FACCEPT": {
 				const other = lc(p[1]);
 				if (!this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", other, me)) return this.error(ws, "No request from " + p[1] + ".");
+				if (this.friendIds(me).length >= this.maxFriends(me)) return this.error(ws, "You have reached your friend limit (" + this.maxFriends(me) + ").");
 				this.makeFriends(me, other);
 				this.notice(other, this.display(me) + " accepted your friend request.");
 				return this.syncAround(me), this.syncAround(other);
@@ -558,11 +636,26 @@ export class FriendHub {
 					const pres = this.presence(lc(n));
 					if (pres && pres.cos) cos.push(n + "=" + pres.cos);
 				}
-				return this.send(ws, "JXCOS", cos.join(";"));
+				this.send(ws, "JXCOS", cos.join(";"));
+				const extra = {};
+				for (const n of users) {
+					const uid = lc(n);
+					const pres = this.presence(uid);
+					const e = {};
+					if (this.hasPlus(uid)) {
+						e.p = 1;
+						const st = this.styleOf(uid);
+						if (st && (st.fx.length || st.l2)) e.s = st;
+						if (pres && pres.music) e.m = pres.music;
+					}
+					if (pres && pres.skin) e.k = pres.skin;
+					if (Object.keys(e).length) extra[n] = e;
+				}
+				return this.send(ws, "JXEXTRA", JSON.stringify(extra));
 			}
 			case "COS": {
 				// eigene Cosmetics (z. B. "wings:angel,cape:galaxy"), gilt fuer alle Verbindungen des Spielers
-				const code = (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,]/g, "").slice(0, 200);
+				const code = this.filterCos(me, (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,@]/g, "").slice(0, 240));
 				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), cos: code });
 				return;
 			}
@@ -636,6 +729,8 @@ export class FriendHub {
 		this.setInfo(ws, { authed: true, uid, name, where: "", host: "", mode: 0 });
 		this.send(ws, "WELCOME", b64(name));
 		this.sync(uid);
+		this.sendPerks(uid);
+		this.ensureAlarm();
 		if (!wasOnline) this.syncAround(uid);
 	}
 
@@ -654,11 +749,200 @@ export class FriendHub {
 			return this.syncAround(other);
 		}
 		if (!this.allows(other, P_REQUESTS)) return this.error(ws, this.display(other) + " does not accept friend requests.");
+		if (this.friendIds(me).length >= this.maxFriends(me)) return this.error(ws, "You have reached your friend limit (" + this.maxFriends(me) + "). JXC+ raises it to " + MAX_FRIENDS_PLUS + ".");
 		if (this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", me, other)) return this.error(ws, "Request already sent.");
 		this.sql.exec("INSERT INTO requests (src, dst, time) VALUES (?, ?, ?)", me, other, Date.now());
 		this.notice(other, this.display(me) + " sent you a friend request.");
 		this.notice(me, "Friend request sent to " + this.display(other) + ".");
 		return this.sync(me, other);
+	}
+
+	maxFriends(uid) {
+		return this.hasPlus(uid) ? MAX_FRIENDS_PLUS : MAX_FRIENDS;
+	}
+
+	// ---------- JXC+, Cosmetics, Besitzer ----------
+	ownerId() {
+		return lc(this.env.OWNER || "JenoXx_");
+	}
+
+	ensurePerks(uid) {
+		this.sql.exec("INSERT OR IGNORE INTO perks (uid) VALUES (?)", uid);
+		return this.one("SELECT * FROM perks WHERE uid = ?", uid);
+	}
+
+	perkRow(uid) {
+		return this.one("SELECT * FROM perks WHERE uid = ?", uid);
+	}
+
+	hasPlus(uid) {
+		if (uid === this.ownerId()) return true;
+		const r = this.perkRow(uid);
+		return !!r && (r.plus_until === -1 || r.plus_until > Date.now());
+	}
+
+	ownedItems(uid) {
+		const r = this.perkRow(uid);
+		return new Set(r && r.items ? r.items.split(",").filter(Boolean) : []);
+	}
+
+	freeItems() {
+		return new Set(this.all("SELECT item FROM freebies").map((r) => r.item));
+	}
+
+	owns(uid, item) {
+		return !PAID_ITEMS.has(item) || uid === this.ownerId() || this.ownedItems(uid).has(item) || this.freeItems().has(item);
+	}
+
+	/** Nur Cosmetics behalten, die der Spieler benutzen darf ("slot:id" oder "slot:id@name"). */
+	filterCos(uid, code) {
+		return code.split(",").filter((part) => {
+			const id = (part.split(":")[1] || "").split("@")[0];
+			return !id || this.owns(uid, id);
+		}).join(",");
+	}
+
+	styleOf(uid) {
+		const r = this.perkRow(uid);
+		try {
+			const st = r && r.style ? JSON.parse(r.style) : null;
+			return st ? { fx: st.fx || [], l2: st.l2 || "" } : null;
+		} catch (e) {
+			return null;
+		}
+	}
+
+	perksJson(uid) {
+		const r = this.perkRow(uid) || {};
+		const owner = uid === this.ownerId();
+		return {
+			plus: this.hasPlus(uid),
+			until: owner ? -1 : r.plus_until || 0,
+			items: [...this.ownedItems(uid)],
+			free: [...this.freeItems()],
+			owner,
+			maxFriends: this.maxFriends(uid),
+			style: this.styleOf(uid) || { fx: [], l2: "" },
+			discord: r.discord_name || (r.discord ? "linked" : ""),
+			shop: !!this.env.STRIPE_SECRET_KEY,
+			discordReady: discordReady(this.env),
+			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
+		};
+	}
+
+	sendPerks(uid) {
+		if (this.online(uid)) this.sendUser(uid, "PERKS", JSON.stringify(this.perksJson(uid)));
+	}
+
+	/** Kauf oder Geschenk freischalten (plus_month, plus_year, item:x, set:x). days ueberschreibt die Dauer (-1 = fuer immer). */
+	async grant(uid, key, days) {
+		const r = this.ensurePerks(uid);
+		const d = days !== undefined ? days : plusDays(key);
+		if (d) {
+			const base = r.plus_until === -1 ? -1 : Math.max(Date.now(), r.plus_until || 0);
+			const until = d < 0 || base === -1 ? -1 : base + d * DAY;
+			this.sql.exec("UPDATE perks SET plus_until = ? WHERE uid = ?", until, uid);
+		}
+		const add = itemsOf(key);
+		if (add.length) {
+			const set = this.ownedItems(uid);
+			add.forEach((i) => set.add(i));
+			this.sql.exec("UPDATE perks SET items = ? WHERE uid = ?", [...set].join(","), uid);
+		}
+		await this.syncRole(uid);
+		this.sendPerks(uid);
+		this.syncAround(uid);
+	}
+
+	/** Discord-Rolle an JXC+ anpassen. */
+	async syncRole(uid) {
+		const r = this.perkRow(uid);
+		if (!r || !r.discord) return;
+		const want = this.hasPlus(uid) ? 1 : 0;
+		if (want === r.role) return;
+		if (await discordRole(this.env, r.discord, !!want)) this.sql.exec("UPDATE perks SET role = ? WHERE uid = ?", want, uid);
+	}
+
+	ensureAlarm() {
+		this.ctx.storage.getAlarm().then((a) => {
+			if (!a) this.ctx.storage.setAlarm(Date.now() + 6 * 60 * 60 * 1000);
+		}).catch(() => {});
+	}
+
+	/** Alle 6 Stunden: abgelaufenes JXC+ -> Discord-Rolle entfernen. */
+	async alarm() {
+		const now = Date.now();
+		for (const r of this.all("SELECT uid FROM perks WHERE role = 1 AND plus_until >= 0 AND plus_until < ?", now)) {
+			await this.syncRole(r.uid);
+			this.sendPerks(r.uid);
+		}
+		this.ctx.storage.setAlarm(now + 6 * 60 * 60 * 1000);
+	}
+
+	/** Nur der Besitzer: JXC+ / Cosmetics vergeben oder fuer alle freigeben. */
+	async admin(ws, me, p) {
+		if (me !== this.ownerId()) return this.error(ws, "Only the owner can do that.");
+		const op = (p[1] || "").toUpperCase();
+		const target = lc(p[2] || "");
+		const done = (msg) => this.notice(me, msg);
+		const keyOf = (raw) => {
+			const id = lc(raw || "").replace(/[^a-z0-9_]/g, "");
+			return CATALOG["set:" + id] ? "set:" + id : "item:" + id;
+		};
+		if (op === "PLUS") {
+			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
+			const days = Number(p[3]);
+			if (!Number.isFinite(days)) return;
+			this.ensurePerks(target);
+			if (days === 0) {
+				this.sql.exec("UPDATE perks SET plus_until = 0 WHERE uid = ?", target);
+				await this.syncRole(target);
+				this.sendPerks(target);
+				this.syncAround(target);
+				return done("JXC+ removed from " + p[2] + ".");
+			}
+			await this.grant(target, "", days < 0 ? -1 : days);
+			this.notice(target, "You got JXC+ " + (days < 0 ? "forever" : "for " + days + " days") + " from JenoXx!");
+			return done("JXC+ given to " + p[2] + (days < 0 ? " (forever)." : " (" + days + " days)."));
+		}
+		if (op === "ITEM" || op === "UNITEM") {
+			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
+			const key = keyOf(p[3]);
+			const list = itemsOf(key);
+			if (!list.length) return this.error(ws, "Unknown cosmetic or set: " + (p[3] || ""));
+			if (op === "ITEM") {
+				await this.grant(target, key, 0);
+				this.notice(target, "You got " + CATALOG[key].name + " from JenoXx!");
+				return done(CATALOG[key].name + " given to " + p[2] + ".");
+			}
+			this.ensurePerks(target);
+			const set = this.ownedItems(target);
+			list.forEach((i) => set.delete(i));
+			this.sql.exec("UPDATE perks SET items = ? WHERE uid = ?", [...set].join(","), target);
+			this.sendPerks(target);
+			return done(CATALOG[key].name + " taken from " + p[2] + ".");
+		}
+		if (op === "FREE" || op === "UNFREE") {
+			const key = keyOf(p[2]);
+			const list = itemsOf(key);
+			if (!list.length) return this.error(ws, "Unknown cosmetic or set: " + (p[2] || ""));
+			for (const i of list) {
+				if (op === "FREE") this.sql.exec("INSERT OR IGNORE INTO freebies (item) VALUES (?)", i);
+				else this.sql.exec("DELETE FROM freebies WHERE item = ?", i);
+			}
+			for (const w of this.ctx.getWebSockets("conn")) {
+				const i = this.info(w);
+				if (i.authed) this.send(w, "PERKS", JSON.stringify(this.perksJson(i.uid)));
+			}
+			return done(CATALOG[key].name + (op === "FREE" ? " is now free for everyone." : " costs money again."));
+		}
+		if (op === "INFO") {
+			if (!this.user(target)) return this.error(ws, (p[2] || "?") + " has never used JenoXx.");
+			const pj = this.perksJson(target);
+			const until = pj.until === -1 ? "forever" : pj.until > Date.now() ? "until " + new Date(pj.until).toISOString().slice(0, 10) : "no";
+			return done(this.display(target) + ": JXC+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
+		}
+		return this.error(ws, "Unknown admin command.");
 	}
 
 	makeFriends(a, b) {

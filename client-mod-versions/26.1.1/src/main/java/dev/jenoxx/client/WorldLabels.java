@@ -28,6 +28,7 @@ public final class WorldLabels {
 		}
 		Waypoints.renderWorld(g, mc, cam);
 		Pings.render(g, mc, cam, partialTick);
+		PlusLabels.render(g, mc, cam, partialTick);
 		if (!Settings.TNT_TIMER.enabled) {
 			return;
 		}

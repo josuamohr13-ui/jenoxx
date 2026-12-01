@@ -621,6 +621,7 @@ public final class FriendClient {
 				connectedTo = addr;
 				Hooks.friends = true;
 				status = "Connected as " + unb64(p[1]);
+				Plus.onConnected();
 			}
 			case "SYNC" -> {
 				State s = GSON.fromJson(p[1], State.class);
@@ -693,6 +694,9 @@ public final class FriendClient {
 						Component.literal(from + " invited you to their world.").append(join), true);
 			}
 			case "JXCOS" -> Cosmetics.setRemote(p.length > 1 ? p[1] : "");
+			case "JXEXTRA" -> Plus.onExtra(p.length > 1 ? p[1] : "{}");
+			case "PERKS" -> Plus.onPerks(p.length > 1 ? p[1] : "{}");
+			case "TOKEN" -> Plus.onToken(p.length > 1 ? p[1] : "", p.length > 2 ? p[2] : "");
 			case "MARK" -> {
 				if (p.length > 1) {
 					Pings.onRemote(p[1], p);

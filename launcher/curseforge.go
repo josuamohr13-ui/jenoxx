@@ -18,9 +18,9 @@ import (
 	"time"
 )
 
-// CurseForge als zweite Mod-Quelle. Jeder Nutzer braucht einen eigenen API-Schluessel
-// (console.curseforge.com). Er wird mit Windows DPAPI verschluesselt gespeichert und
-// laut CurseForge-Bedingungen nicht in die EXE eingebaut oder weitergegeben.
+// CurseForge als zweite Mod-Quelle. Standard: ueber den JenoXx-Server (dort liegt der Schluessel des
+// Besitzers als Cloudflare-Secret, nie in der EXE) - damit geht CurseForge fuer alle ohne Einrichtung.
+// Wer moechte, kann weiterhin einen eigenen Schluessel hinterlegen (mit Windows DPAPI verschluesselt).
 
 var cfBase = "https://api.curseforge.com/v1"
 
@@ -98,10 +98,15 @@ func saveCFKey(k string) error {
 
 // cfRequestKey sendet eine GET-Anfrage an die CurseForge-API (nur freigegebene Pfade).
 func cfRequestKey(key, path string, q url.Values) (int, []byte, error) {
+	return cfRequestAt(cfBase, key, path, q)
+}
+
+// cfRequestAt: wie cfRequestKey, aber an eine bestimmte Adresse (key "" = ohne Schluessel, z. B. ueber den Proxy).
+func cfRequestAt(base, key, path string, q url.Values) (int, []byte, error) {
 	if !reCFPath.MatchString(path) {
 		return 0, nil, errors.New("diese CurseForge-Anfrage ist nicht erlaubt")
 	}
-	target := cfBase + path
+	target := base + path
 	if len(q) > 0 {
 		target += "?" + q.Encode()
 	}
@@ -117,7 +122,9 @@ func cfRequestKey(key, path string, q url.Values) (int, []byte, error) {
 		}
 		req.Header.Set("User-Agent", userAgent)
 		req.Header.Set("Accept", "application/json")
-		req.Header.Set("x-api-key", key)
+		if key != "" {
+			req.Header.Set("x-api-key", key)
+		}
 		resp, err := c.Do(req)
 		if err == nil {
 			data, rerr := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
@@ -136,9 +143,31 @@ func cfRequestKey(key, path string, q url.Values) (int, []byte, error) {
 func cfRequest(path string, q url.Values) (int, []byte, error) {
 	key := loadCFKey()
 	if key == "" {
-		return 0, nil, errNoCFKey
+		proxy := cfProxyBase()
+		if proxy == "" {
+			return 0, nil, errNoCFKey
+		}
+		return cfRequestAt(proxy, "", path, q)
 	}
 	return cfRequestKey(key, path, q)
+}
+
+// cfProxyBase: Adresse des CurseForge-Proxys auf dem JenoXx-Server (aus der Update-Adresse), sonst "".
+func cfProxyBase() string {
+	u := strings.TrimSpace(updateURLTxt)
+	if s := strings.TrimSpace(settings.get().UpdateURL); s != "" {
+		u = s
+	}
+	i := strings.Index(u, "{channel}")
+	if i <= 0 || !strings.HasPrefix(u, "https://") {
+		return ""
+	}
+	return strings.TrimRight(u[:i], "/") + "/cf"
+}
+
+// cfAvailable: CurseForge nutzbar (eigener Schluessel oder JenoXx-Server).
+func cfAvailable() bool {
+	return loadCFKey() != "" || cfProxyBase() != ""
 }
 
 // ---------- Datenmodell ----------
@@ -246,7 +275,7 @@ func cfDownload(rawURL, dest, wantSHA1 string) error {
 		return errors.New("Download-Adresse von CurseForge ist nicht erlaubt")
 	}
 	key := loadCFKey()
-	if key == "" {
+	if key == "" && !cfAvailable() {
 		return errNoCFKey
 	}
 	var lastErr error
@@ -260,7 +289,9 @@ func cfDownload(rawURL, dest, wantSHA1 string) error {
 			return err
 		}
 		req.Header.Set("User-Agent", userAgent)
-		req.Header.Set("x-api-key", key)
+		if key != "" {
+			req.Header.Set("x-api-key", key) // das CDN braucht keinen Schluessel
+		}
 		resp, err := c.Do(req)
 		if err == nil {
 			data, rerr := io.ReadAll(io.LimitReader(resp.Body, 600<<20))
@@ -376,7 +407,7 @@ func duplicateModID(dir, file string) string {
 // ---------- HTTP-Handler ----------
 
 func (s *server) cfStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]bool{"hasKey": loadCFKey() != ""})
+	writeJSON(w, 200, map[string]bool{"hasKey": cfAvailable(), "ownKey": loadCFKey() != ""})
 }
 
 func (s *server) cfSetKey(w http.ResponseWriter, r *http.Request) {

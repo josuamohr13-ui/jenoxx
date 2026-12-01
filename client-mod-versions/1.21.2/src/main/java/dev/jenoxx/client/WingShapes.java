@@ -15,7 +15,7 @@ final class WingShapes {
 
 	// Animations-Arten (pro Pixel gespeichert)
 	static final int K_STATIC = 0, K_SHIMMER = 1, K_HUE = 2, K_FIRE = 3, K_SPARKLE = 4, K_PULSE = 5, K_TIP = 6,
-			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10;
+			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10, K_STARRY = 11, K_IRIDESCENT = 12;
 
 	/** Wird von animate() gesetzt: soll das Pixel leuchten? */
 	static boolean glow;
@@ -105,6 +105,8 @@ final class WingShapes {
 			case "blue_morpho" -> morpho();
 			case "crystal" -> crystal();
 			case "mecha" -> mecha();
+			case "celestial_wings" -> plume(4);
+			case "fairy_wings" -> fairy();
 			default -> null;
 		};
 		CACHE.put(id, s);
@@ -302,7 +304,7 @@ final class WingShapes {
 	private static Sprite plume(int style) {
 		float[] arc = switch (style) {
 			case 2 -> new float[]{0.5f, -0.5f, 3.5f, -14.5f, 15.5f, -10f};
-			case 3 -> new float[]{0.5f, -0.5f, 2.5f, -13.5f, 15f, -12f};
+			case 3, 4 -> new float[]{0.5f, -0.5f, 2.5f, -13.5f, 15f, -12f};
 			default -> new float[]{0.5f, -0.5f, 2.5f, -12.5f, 14f, -11f};
 		};
 		float sharp = style == 2 ? 0.95f : style == 3 ? 0.9f : 0.55f;
@@ -310,7 +312,7 @@ final class WingShapes {
 		float wave = style == 3 ? 0.55f : 0;
 		Row small = new Row(arc, 11, 0.06f, 0.97f, 8, 74, new float[]{2.6f, 3f, 3f, 2.6f}, 1.45f, 0.2f);
 		Row cov = new Row(arc, 10, 0.08f, 0.97f, 4, 76, new float[]{5.5f, 6.5f, 6.5f, 5.5f, 4f}, 1.75f, 0.6f);
-		float[] flLen = style == 3 ? new float[]{16, 17.5f, 18, 17, 15, 12, 9}
+		float[] flLen = style == 3 || style == 4 ? new float[]{16, 17.5f, 18, 17, 15, 12, 9}
 				: style == 2 ? new float[]{14, 16, 17, 16.5f, 14.5f, 11.5f, 8}
 				: new float[]{14, 15.5f, 16, 15, 13, 10.5f, 7.5f};
 		Row fl = new Row(arc, 12, 0.07f, 1f, -6, 80, flLen, style == 3 ? 1.45f : 1.8f, 0.9f);
@@ -338,6 +340,7 @@ final class WingShapes {
 					case 1 -> d < thick * 0.4f ? 0xFFFFF4F8 : 0xFFF3C6D7;
 					case 2 -> d < thick * 0.4f ? 0xFF2A2236 : 0xFF100C16;
 					case 3 -> 0;
+					case 4 -> d < thick * 0.4f ? 0xFFFFFFFF : 0xFFC6D2FF;
 					default -> d < thick * 0.4f ? 0xFFFFFFFF : 0xFFDCE3EE;
 				};
 				if (style == 3) {
@@ -420,6 +423,17 @@ final class WingShapes {
 				}
 				return param(0xFF, heat, layer, true, K_FIRE);
 			}
+			case 4 -> { // Celestial: Nachthimmel mit funkelnden Sternen, leuchtender Saum
+				if (edge) {
+					return px(row == 0 ? 0xFF9FB4FF : 0xFFC4D0FF, layer, true, K_STATIC);
+				}
+				int c = row == 0 ? mix(0xFF0B1033, 0xFF4B2FA0, t * 0.95f) : mix(0xFF101A48, 0xFF2D3F9A, t);
+				c = mix(c, 0xFF04050F, shade * 1.3f);
+				if (shaft) {
+					c = mix(c, 0xFFB8C6FF, 0.35f);
+				}
+				return px(c, layer, false, K_STARRY);
+			}
 			default -> { // Engel
 				if (edge) {
 					return px(row == 0 ? 0xFFAAB5CB : 0xFFC0CADB, layer, false, K_STATIC);
@@ -432,6 +446,32 @@ final class WingShapes {
 				return px(c, layer, false, row == 0 ? K_SHEEN : K_STATIC);
 			}
 		}
+	}
+
+	// ---- Feen-Fluegel: zwei schmale, durchsichtige Fluegelpaare mit Adern, schillern in allen Farben ----
+
+	private static Sprite fairy() {
+		return paint(-1f, -17f, 17.5f, 14f, 0.5f, (u, v) -> {
+			float up = ell(u, v, 7.2f, -8.4f, 8.6f, 2.5f, -40);
+			float lo = ell(u, v, 5.4f, 4.6f, 6.4f, 1.9f, 32);
+			float e = Math.min(up, lo);
+			if (e > 1) {
+				return 0;
+			}
+			boolean upper = up <= lo;
+			if (e > 0.78f) {
+				return px(0xF0F4FAFF, 1, true, K_STATIC); // heller Rand
+			}
+			// Adern: Mittelader + feines Netz
+			double ang = upper ? Math.toRadians(-40) : Math.toRadians(32);
+			float cx = upper ? 7.2f : 5.4f, cy = upper ? -8.4f : 4.6f;
+			float along = (float) ((u - cx) * Math.cos(ang) + (v - cy) * Math.sin(ang));
+			float across = (float) (-(u - cx) * Math.sin(ang) + (v - cy) * Math.cos(ang));
+			if (Math.abs(across) < 0.28f || Math.abs((along * 0.9f + across * 2.2f) % 2.4f) < 0.22f) {
+				return px(0xC8E8F4FF, 1, false, K_STATIC);
+			}
+			return param(0x78, e, 0, false, K_IRIDESCENT);
+		});
 	}
 
 	// ---- Hautfluegel (Drache, Fledermaus) ----
@@ -774,6 +814,26 @@ final class WingShapes {
 				float f = 0.5f + 0.5f * (float) Math.sin(t * 0.09f + u * 1.3f + v);
 				glow = f > 0.93f;
 				return mix(base, 0xFFFFFFFF, f * 0.3f);
+			}
+			case K_STARRY -> {
+				int c = base;
+				// langsamer Nebel-Schimmer
+				float neb = fbm(u * 0.25f + t * 0.004f, v * 0.25f);
+				c = mix(c, 0xFF6A3AC8, Math.max(0, neb - 0.55f) * 1.4f);
+				// Sterne funkeln an festen Stellen
+				int cell = (int) (u * 2) * 977 + (int) (v * 2) * 131;
+				if (rnd(cell) > 0.93f) {
+					float tw = 0.5f + 0.5f * (float) Math.sin(t * 0.2f + rnd(cell + 7) * 20);
+					glow = tw > 0.55f;
+					return mix(c, 0xFFFFFFFF, 0.35f + tw * 0.65f);
+				}
+				return c;
+			}
+			case K_IRIDESCENT -> {
+				float h = 0.5f + 0.22f * (float) Math.sin(t * 0.05f + u * 0.35f - v * 0.25f) + p * 0.1f;
+				float sh = 0.5f + 0.5f * (float) Math.sin(t * 0.14f - u * 0.5f + v * 0.2f);
+				glow = sh > 0.92f;
+				return hsv(h, 0.35f + 0.2f * (1 - sh), 1f, Math.min(255, alpha + (int) (sh * 60)));
 			}
 			case K_SHEEN -> {
 				float s = (float) Math.sin(u * 0.3f + v * 0.1f - t * 0.07f);

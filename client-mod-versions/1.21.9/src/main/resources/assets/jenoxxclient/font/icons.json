@@ -6,7 +6,16 @@
    "ascent": 8,
    "height": 9,
    "chars": [
-    "\ue000"
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jenoxxclient:font/logo_plus.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    ""
    ]
   },
   {
