@@ -486,8 +486,23 @@ func TestCFPickFileAndKey(t *testing.T) {
 	if _, _, err := cfRequestKey(key, "/mods/search/../../x", nil); err == nil {
 		t.Error("unerlaubter Pfad akzeptiert")
 	}
+	// ohne eigenen Schluessel und ohne JenoXx-Server: Fehler; mit Server: ueber den Proxy
+	oldURL := updateURLTxt
+	defer func() { updateURLTxt = oldURL }()
+	updateURLTxt = ""
 	if _, _, err := cfRequest("/mods/search", nil); err != errNoCFKey {
 		t.Errorf("ohne Schluessel: %v", err)
+	}
+	updateURLTxt = "https://client.example.dev/{channel}/update.json\n"
+	if got := cfProxyBase(); got != "https://client.example.dev/cf" {
+		t.Errorf("Proxy-Adresse: %q", got)
+	}
+	if !cfAvailable() {
+		t.Error("CurseForge sollte ueber den Server verfuegbar sein")
+	}
+	updateURLTxt = "http://unsicher.example/{channel}/update.json"
+	if cfProxyBase() != "" {
+		t.Error("Proxy nur ueber https")
 	}
 }
 
