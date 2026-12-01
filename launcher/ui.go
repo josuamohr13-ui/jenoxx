@@ -983,16 +983,22 @@ func openAppWindow(u string, width, height int, profileName string, private bool
 		fmt.Println("Oeffne im Browser:", u)
 		return
 	}
-	var cands []string
+	var edge, chrome []string
 	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles"} {
 		if b := os.Getenv(env); b != "" {
-			cands = append(cands, filepath.Join(b, "Microsoft", "Edge", "Application", "msedge.exe"))
+			edge = append(edge, filepath.Join(b, "Microsoft", "Edge", "Application", "msedge.exe"))
 		}
 	}
 	for _, env := range []string{"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"} {
 		if b := os.Getenv(env); b != "" {
-			cands = append(cands, filepath.Join(b, "Google", "Chrome", "Application", "chrome.exe"))
+			chrome = append(chrome, filepath.Join(b, "Google", "Chrome", "Application", "chrome.exe"))
 		}
+	}
+	cands := append(edge, chrome...)
+	if private {
+		// Anmeldung lieber in Chrome: Edge meldet ein neues Profil still mit dem Windows-Microsoft-Konto an
+		// (auch mit --inprivate), dann waehlt login.live.com immer dieses Konto. Chrome tut das nicht.
+		cands = append(chrome, edge...)
 	}
 	profile := ""
 	if wd, err := workDir(); err == nil {
@@ -1007,10 +1013,9 @@ func openAppWindow(u string, width, height int, profileName string, private bool
 			args = append(args, "--user-data-dir="+profile)
 		}
 		if private {
+			// Chrome: das frische, leere Profil reicht (Inkognito wuerde das App-Fenster zum normalen Tab machen)
 			if strings.Contains(strings.ToLower(c), "edge") {
-				args = append(args, "--inprivate")
-			} else {
-				args = append(args, "--incognito")
+				args = append(args, "--inprivate", "--disable-sync")
 			}
 		}
 		if exec.Command(c, args...).Start() == nil {

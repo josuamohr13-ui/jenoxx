@@ -80,3 +80,18 @@ func utf16le(s string) []byte {
 	}
 	return out
 }
+func TestShortcutIconFile(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "icon-deadbeef.ico"), []byte("alt"), 0o644)
+	p := shortcutIcon(dir)
+	b, err := os.ReadFile(p)
+	if err != nil || !bytes.Equal(b, iconICO) {
+		t.Fatal("Symbol-Datei fehlt oder ist falsch")
+	}
+	if exists(filepath.Join(dir, "icon-deadbeef.ico")) {
+		t.Fatal("altes Symbol nicht entfernt")
+	}
+	if shortcutIcon(dir) != p {
+		t.Fatal("Name muss gleich bleiben")
+	}
+}

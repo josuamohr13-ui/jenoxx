@@ -23,6 +23,8 @@ var (
 	procCoInitializeEx   = ole32.NewProc("CoInitializeEx")
 	procCoUninitialize   = ole32.NewProc("CoUninitialize")
 	procCoCreateInstance = ole32.NewProc("CoCreateInstance")
+	shell32              = syscall.NewLazyDLL("shell32.dll")
+	procSHChangeNotify   = shell32.NewProc("SHChangeNotify")
 
 	clsidShellLink  = comGUID{0x00021401, 0, 0, [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
 	iidIShellLinkW  = comGUID{0x000214F9, 0, 0, [8]byte{0xC0, 0, 0, 0, 0, 0, 0, 0x46}}
@@ -92,4 +94,16 @@ func createShortcut(lnkPath, target, workDir, iconPath, description string) erro
 		return fmt.Errorf("Verknuepfung nicht gespeichert (0x%X)", hr)
 	}
 	return nil
+}
+
+// refreshShellIcons sagt dem Explorer, dass sich Verknuepfungen/Symbole geaendert haben (wie es Installer tun).
+func refreshShellIcons(paths []string) {
+	const shcneUpdateItem, shcneAssocChanged = 0x00002000, 0x08000000
+	const shcnfPathW, shcnfIDList = 0x0005, 0x0000
+	for _, p := range paths {
+		pp := wstr(p)
+		procSHChangeNotify.Call(shcneUpdateItem, shcnfPathW, uintptr(unsafe.Pointer(pp)), 0)
+		runtime.KeepAlive(pp)
+	}
+	procSHChangeNotify.Call(shcneAssocChanged, shcnfIDList, 0, 0)
 }

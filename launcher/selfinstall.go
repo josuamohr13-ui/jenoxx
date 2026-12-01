@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"os"
 	"path/filepath"
@@ -109,18 +111,56 @@ func shortcutDirs() []string {
 	return dirs
 }
 
-// ensureShortcuts legt fehlende "JenoXx Client"-Verknuepfungen an (ueber IShellLink, siehe shortcut_windows.go).
+// shortcutIcon schreibt das aktuelle Symbol als eigene Datei (Name enthaelt eine Pruefsumme). Aendert sich das
+// Symbol, aendert sich auch der Pfad - Windows kann dann kein altes Bild aus seinem Zwischenspeicher zeigen.
+func shortcutIcon(dir string) string {
+	sum := sha256.Sum256(iconICO)
+	name := "icon-" + hex.EncodeToString(sum[:4]) + ".ico"
+	p := filepath.Join(dir, name)
+	if !exists(p) {
+		if err := os.WriteFile(p, iconICO, 0o644); err != nil {
+			return ""
+		}
+	}
+	if old, err := filepath.Glob(filepath.Join(dir, "icon-*.ico")); err == nil {
+		for _, o := range old {
+			if filepath.Base(o) != name {
+				_ = os.Remove(o)
+			}
+		}
+	}
+	return p
+}
+
+// ensureShortcuts legt fehlende "JenoXx Client"-Verknuepfungen an (ueber IShellLink, siehe shortcut_windows.go)
+// und erneuert vorhandene, wenn sich das Symbol geaendert hat (sonst zeigt der Desktop noch das alte).
 func ensureShortcuts(target string) {
+	icon := shortcutIcon(filepath.Dir(target))
+	if icon == "" {
+		icon = target
+	}
+	stamp := filepath.Join(filepath.Dir(target), "shortcut-icon.txt")
+	old, _ := os.ReadFile(stamp)
+	renew := string(old) != filepath.Base(icon)
+	var changed []string
 	for _, d := range shortcutDirs() {
 		if !exists(d) {
 			continue
 		}
 		lnk := filepath.Join(d, appName+".lnk")
-		if exists(lnk) {
+		if exists(lnk) && !renew {
 			continue
 		}
-		if err := createShortcut(lnk, target, filepath.Dir(target), target, appName); err != nil {
+		if err := createShortcut(lnk, target, filepath.Dir(target), icon, appName); err != nil {
 			logln("Verknuepfung konnte nicht angelegt werden: " + err.Error())
+			continue
 		}
+		changed = append(changed, lnk)
+	}
+	if renew {
+		_ = os.WriteFile(stamp, []byte(filepath.Base(icon)), 0o644)
+	}
+	if len(changed) > 0 {
+		refreshShellIcons(changed)
 	}
 }
