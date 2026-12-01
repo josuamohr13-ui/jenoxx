@@ -105,6 +105,11 @@ export async function verifyStripe(secret, header, body, now = Date.now()) {
 	return sigs.some((s) => safeEqual(s, expected));
 }
 
+function payError(e) {
+	console.error("Stripe: " + e.message);
+	return html("Payment is not available right now", "The shop could not start the payment. Nothing was charged. Please try again later.", 502);
+}
+
 async function checkout(request, env, url) {
 	if (!env.STRIPE_SECRET_KEY) return html("Payments are not set up yet", "The owner has not connected the payment provider yet. Please try again later.", 503);
 	const token = url.searchParams.get("t") || "";
@@ -117,7 +122,7 @@ async function checkout(request, env, url) {
 	if (!who || !who.uid) return html("Link expired", "Open the shop in the game again and click buy.", 403);
 	const site = url.origin;
 	const target = forName ? forName.toLowerCase() : who.uid;
-	const session = await stripe(env, "checkout/sessions", {
+	const form = {
 		mode: "payment",
 		"line_items[0][quantity]": "1",
 		"line_items[0][price_data][currency]": "eur",
@@ -129,7 +134,19 @@ async function checkout(request, env, url) {
 		client_reference_id: target,
 		success_url: site + "/pay/done?ok=1",
 		cancel_url: site + "/pay/done?ok=0",
-	});
+	};
+	let session;
+	try {
+		session = await stripe(env, "checkout/sessions", form);
+	} catch (e) {
+		// Keine Zahlungsarten im Dashboard freigeschaltet: wenigstens Karte versuchen
+		if (!/payment method/i.test(e.message)) return payError(e);
+		try {
+			session = await stripe(env, "checkout/sessions", { ...form, "payment_method_types[0]": "card" });
+		} catch (e2) {
+			return payError(e2);
+		}
+	}
 	return Response.redirect(session.url, 303);
 }
 
