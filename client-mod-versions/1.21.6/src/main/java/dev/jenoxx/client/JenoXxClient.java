@@ -87,6 +87,12 @@ public class JenoXxClient implements ClientModInitializer {
 					}
 				});
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ConfirmDisconnect.onScreen(screen));
+		// Freunde-Meldungen auch in Menues ausserhalb einer Welt (in der Welt zeichnet sie das HUD)
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
+			if (client.level == null) {
+				FriendToasts.render(g);
+			}
+		}));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
@@ -125,7 +131,8 @@ public class JenoXxClient implements ClientModInitializer {
 			}
 			ScreenMouseEvents.allowMouseClick(screen).register((s, mx, my, button) ->
 					!(ChatClicks.onClick(s, mx, my, button) || MusicHud.handleClick(mx, my, button)
-							|| TimerHud.handleClick(mx, my, button) || StopwatchHud.handleClick(mx, my, button)));
+							|| TimerHud.handleClick(mx, my, button) || StopwatchHud.handleClick(mx, my, button)
+							|| Calculator.handleClick(mx, my, button)));
 		});
 
 		// Waypoints teilen: geteilte Waypoints im Chat in einen klickbaren Link verwandeln

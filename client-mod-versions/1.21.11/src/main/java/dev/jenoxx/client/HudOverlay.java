@@ -128,6 +128,9 @@ public final class HudOverlay {
 		if (Settings.HEIGHT_LIMIT.enabled) {
 			HeightLimitHud.render(g, mc);
 		}
+		if (Settings.CALCULATOR.enabled && Settings.CALC_SHOW_HUD.bool()) {
+			Calculator.renderHud(g, mc);
+		}
 		if (Settings.SPEED.enabled) {
 			InfoHuds.renderSpeed(g, mc);
 		}
@@ -165,6 +168,7 @@ public final class HudOverlay {
 			Streamer.render(g, mc);
 		}
 		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
+		FriendToasts.render(g);
 	}
 
 	private static void renderClock(GuiGraphics g, Minecraft mc) {

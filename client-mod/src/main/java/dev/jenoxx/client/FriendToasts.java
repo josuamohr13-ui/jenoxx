@@ -1,0 +1,70 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Kleine Benachrichtigungen oben rechts (Freunde online/offline, Server, Nachrichten, Einladungen). */
+public final class FriendToasts {
+	public static final int GREEN = 0xFF3DDC84, GREY = 0xFF8A94A6, BLUE = 0xFF4C8DFF, GOLD = 0xFFFFB84D, RED = 0xFFFF5C5C;
+
+	private record Toast(String title, String text, String letter, int color, long start) {}
+
+	private static final List<Toast> TOASTS = new ArrayList<>();
+	private static final long SHOW = 5000, SLIDE = 260;
+	private static final int W = 170, H = 33, GAP = 4;
+
+	private FriendToasts() {}
+
+	/** Neue Meldung (thread-sicher). letter = Anfangsbuchstabe im Kreis (z. B. Name des Freundes). */
+	public static void show(String title, String text, String who, int color) {
+		String letter = who == null || who.isEmpty() ? "!" : who.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
+		synchronized (TOASTS) {
+			TOASTS.add(new Toast(title, text, letter, color, System.currentTimeMillis()));
+			while (TOASTS.size() > 5) {
+				TOASTS.remove(0);
+			}
+		}
+	}
+
+	private static float ease(float t) {
+		t = Math.max(0, Math.min(1, t));
+		return 1 - (1 - t) * (1 - t) * (1 - t);
+	}
+
+	public static void render(GuiGraphics g) {
+		List<Toast> list;
+		long now = System.currentTimeMillis();
+		synchronized (TOASTS) {
+			TOASTS.removeIf(t -> now - t.start() > SHOW + SLIDE);
+			if (TOASTS.isEmpty()) {
+				return;
+			}
+			list = new ArrayList<>(TOASTS);
+		}
+		var font = Minecraft.getInstance().font;
+		int sw = g.guiWidth();
+		int y = 6;
+		for (int i = list.size() - 1; i >= 0; i--) { // neueste oben
+			Toast t = list.get(i);
+			long age = now - t.start();
+			float in = ease(age / (float) SLIDE);
+			float out = age > SHOW ? ease((age - SHOW) / (float) SLIDE) : 0;
+			int x = sw - 6 - W + Math.round((1 - in) * (W + 10)) + Math.round(out * (W + 10));
+			Ui.shadow(g, x, y, W, H, 8);
+			Ui.box(g, x, y, W, H, 8, 0xF2101521, 0x30FFFFFF);
+			Ui.fill(g, x + 1, y + 6, 3, H - 12, 1, t.color());
+			// Kreis mit Anfangsbuchstabe
+			Ui.fill(g, x + 9, y + 7, 18, 18, 9, (t.color() & 0x00FFFFFF) | 0x40000000);
+			Ui.center(g, font, t.letter(), x + 18, y + 12, 0xFFFFFFFF);
+			Ui.text(g, font, Ui.fit(font, t.title(), W - 40), Ui.BOLD, x + 33, y + 6, 0xFFFFFFFF);
+			Ui.text(g, font, Ui.fit(font, t.text(), W - 40), x + 33, y + 17, 0xFFB4BDCC);
+			// Restzeit als duenner Balken
+			float left = 1 - Math.min(1, age / (float) SHOW);
+			Ui.fill(g, x + 33, y + H - 3, Math.max(1, Math.round((W - 42) * left)), 1, 0, (t.color() & 0x00FFFFFF) | 0x90000000);
+			y += Math.round((H + GAP) * (1 - out));
+		}
+	}
+}

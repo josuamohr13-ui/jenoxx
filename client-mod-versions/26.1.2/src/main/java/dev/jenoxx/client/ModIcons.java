@@ -33,7 +33,7 @@ public final class ModIcons {
 			case "pings" -> CAT_GAMEPLAY;
 			case "zoom", "freelook", "fullbright", "motion_blur", "low_fire", "low_shield", "time_changer",
 				 "weather_changer", "no_hurtcam", "fov_changer" -> CAT_CAMERA;
-			case "toggle_sneak", "inventory", "shulker_tooltip", "tab_editor", "nick", "chat", "drop_stack", "todo", "borderless", "confirm_disconnect", "chest_search", "sound_muffler", "kill_sound" -> CAT_GAMEPLAY;
+			case "toggle_sneak", "inventory", "shulker_tooltip", "tab_editor", "nick", "chat", "drop_stack", "todo", "borderless", "confirm_disconnect", "chest_search", "sound_muffler", "kill_sound", "calculator" -> CAT_GAMEPLAY;
 			default -> CAT_VISUAL;
 		};
 	}

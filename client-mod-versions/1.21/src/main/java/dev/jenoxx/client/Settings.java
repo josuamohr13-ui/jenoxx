@@ -380,6 +380,15 @@ public final class Settings {
 	public static final Setting KS_MOBS = KILL_SOUND.toggle("mobs", "Also for mobs (not only players)", false);
 	public static final Setting KS_CUSTOM = KILL_SOUND.text("custom", "Own sound id (resource packs, optional)", "").maxLength(120);
 
+	// ===================== Calculator =====================
+	public static final ClientModule CALCULATOR = new ClientModule(
+			"calculator", "Calculator", "A pocket calculator - as a window and as a HUD you can click while the chat is open.",
+			false, ClientModule.none());
+	public static final Setting CALC_OPEN = CALCULATOR.button("Calculator window", "Open", CalculatorScreen::open);
+	public static final Setting CALC_KEY = CALCULATOR.keyBind("key_open", "Open the calculator window", CalculatorScreen::open);
+	public static final Setting CALC_SHOW_HUD = CALCULATOR.toggle("hud", "Show as HUD (click it with the chat open)", true);
+	public static final HudSettings CALC_HUD = HudSettings.attach(CALCULATOR, HudSettings.BOTTOM_RIGHT, 4, 40, false);
+
 	// ===================== Toggle Sneak / Sprint =====================
 	public static final ClientModule TOGGLE_SNEAK = new ClientModule(
 			"toggle_sneak", "Toggle Sneak / Sprint",
@@ -849,9 +858,9 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_INVISIBLE = CLIENT.toggle("appear_offline", "Appear offline", false)
 			.visibleIf(() -> FR_ON.bool());
-	public static final Setting FR_CHAT = CLIENT.toggle("notify_chat", "New messages in the game chat", true)
+	public static final Setting FR_CHAT = CLIENT.choice("notify_where", "Friend notifications", 0, "Pop-up top right", "In the chat", "Both")
 			.visibleIf(() -> FR_ON.bool());
-	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for new messages", true)
+	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for messages and invites", true)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting CL_H_HOST = CLIENT.header("World hosting");
 	public static final Setting HO_UPNP = CLIENT.toggle("upnp", "Open the port on the router automatically (UPnP)", true);

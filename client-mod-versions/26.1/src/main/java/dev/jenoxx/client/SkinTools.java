@@ -158,28 +158,47 @@ public final class SkinTools {
 		if (r.statusCode() == 429) {
 			throw new IllegalStateException("Too many skin changes - wait a minute and try again.");
 		}
-		throw new IllegalStateException("Mojang refused the skin (HTTP " + r.statusCode() + ").");
+		throw new IllegalStateException("Mojang refused the skin (HTTP " + r.statusCode() + reason(r.body()) + ").");
 	}
 
-	/** Skin-URL (z. B. eines anderen Spielers) als eigenen Skin setzen. */
+	/** Grund aus der Mojang-Antwort ("errorMessage"), falls vorhanden. */
+	private static String reason(String body) {
+		if (body == null) {
+			return "";
+		}
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"(errorMessage|developerMessage|error)\"\\s*:\\s*\"([^\"]+)\"").matcher(body);
+		return m.find() ? ": " + m.group(2) : "";
+	}
+
+	/**
+	 * Skin eines anderen Spielers als eigenen Skin setzen. Mojang lehnt Links zu fremden Skins oft ab (HTTP 403),
+	 * deshalb laden wir das Bild herunter und schicken es wie eine eigene PNG-Datei.
+	 */
 	public static CompletableFuture<String> applyUrl(String url, boolean slim) {
 		return CompletableFuture.supplyAsync(() -> {
+			byte[] png;
 			try {
-				String body = "{\"variant\":\"" + (slim ? "slim" : "classic") + "\",\"url\":\"" + url.replace("\"", "") + "\"}";
-				return check(send(HttpRequest.newBuilder(URI.create(SKINS_API)).timeout(Duration.ofSeconds(20))
-						.header("Authorization", "Bearer " + token()).header("Content-Type", "application/json")
-						.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()));
+				HttpResponse<byte[]> r = send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET().build(),
+						HttpResponse.BodyHandlers.ofByteArray());
+				if (r.statusCode() != 200) {
+					throw new IllegalStateException("Could not download that skin (HTTP " + r.statusCode() + ").");
+				}
+				png = r.body();
 			} catch (RuntimeException e) {
 				throw e;
 			} catch (Exception e) {
-				throw new IllegalStateException("Could not reach Mojang (" + e.getMessage() + ").");
+				throw new IllegalStateException("Could not download that skin (" + e.getMessage() + ").");
 			}
+			return uploadNow(png, slim);
 		});
 	}
 
 	/** Eigene PNG-Datei hochladen. */
 	public static CompletableFuture<String> upload(byte[] png, boolean slim) {
-		return CompletableFuture.supplyAsync(() -> {
+		return CompletableFuture.supplyAsync(() -> uploadNow(png, slim));
+	}
+
+	private static String uploadNow(byte[] png, boolean slim) {
 			try {
 				decode("you", "", slim, png); // Groesse/Format pruefen
 				String boundary = "----JenoXx" + UUID.randomUUID().toString().replace("-", "");
@@ -201,7 +220,6 @@ public final class SkinTools {
 			} catch (Exception e) {
 				throw new IllegalStateException("Could not reach Mojang (" + e.getMessage() + ").");
 			}
-		});
 	}
 
 	/** Zurueck zum Standard-Skin. */

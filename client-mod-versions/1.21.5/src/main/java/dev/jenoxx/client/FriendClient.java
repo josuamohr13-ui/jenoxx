@@ -629,8 +629,21 @@ public final class FriendClient {
 					state = s;
 					for (Friend f : s.friends) {
 						for (Friend o : old.friends) {
-							if (o.name.equals(f.name) && !o.online && f.online) {
-								notify(Component.literal(f.name + " is now online."), false);
+							if (!o.name.equals(f.name)) {
+								continue;
+							}
+							if (!o.online && f.online) {
+								notify("Friend online", f.name + " joined the game", f.name, FriendToasts.GREEN,
+										Component.literal(f.name + " is now online."), false);
+							} else if (o.online && !f.online) {
+								notify("Friend offline", f.name + " left the game", f.name, FriendToasts.GREY,
+										Component.literal(f.name + " is now offline."), false);
+							} else if (f.online && !String.valueOf(o.where).equals(String.valueOf(f.where))) {
+								String now = f.where == null ? "" : f.where;
+								String was = o.where == null ? "" : o.where;
+								String text = now.isEmpty() ? f.name + " left " + was : f.name + " joined " + now;
+								notify(now.isEmpty() ? "Left a server" : "Joined a server", text, f.name, FriendToasts.BLUE,
+										Component.literal(text + "."), false);
 							}
 						}
 					}
@@ -649,7 +662,8 @@ public final class FriendClient {
 				}
 				if (!m.from().equalsIgnoreCase(state.me) && !conv.equals(openConv)) {
 					String where = conv.startsWith("g:") ? groupName(conv.substring(2)) + " · " : "";
-					notify(Component.literal(where + m.from() + ": ").withStyle(ChatFormatting.AQUA)
+					notify(where + m.from(), m.text(), m.from(), FriendToasts.BLUE,
+							Component.literal(where + m.from() + ": ").withStyle(ChatFormatting.AQUA)
 							.append(Component.literal(m.text()).withStyle(ChatFormatting.WHITE)), true);
 				}
 			}
@@ -675,7 +689,8 @@ public final class FriendClient {
 				}
 				Component join = Component.literal(" [Join]").withStyle(Style.EMPTY.withColor(ChatFormatting.GREEN).withBold(true)
 						.withClickEvent(new ClickEvent.RunCommand("/jenoxx-join " + address)));
-				notify(Component.literal(from + " invited you to their world.").append(join), true);
+				notify("World invite", from + " invited you - open Friends to join", from, FriendToasts.GOLD,
+						Component.literal(from + " invited you to their world.").append(join), true);
 			}
 			case "JXCOS" -> Cosmetics.setRemote(p.length > 1 ? p[1] : "");
 			case "MARK" -> {
@@ -707,7 +722,7 @@ public final class FriendClient {
 					}
 					lastError = msg;
 				}
-				notify(Component.literal(msg).withStyle(ChatFormatting.RED), false);
+				notify("JenoXx Friends", msg, "!", FriendToasts.RED, Component.literal(msg).withStyle(ChatFormatting.RED), false);
 			}
 			default -> {
 				// PONG und Unbekanntes
@@ -725,10 +740,19 @@ public final class FriendClient {
 	}
 
 	static void notify(Component text, boolean sound) {
+		notify("JenoXx Friends", text.getString(), "!", FriendToasts.BLUE, text, sound);
+	}
+
+	/** Meldung: als kleines Fenster oben rechts und/oder im Chat (Einstellung "Friend notifications"). */
+	static void notify(String title, String text, String who, int color, Component chat, boolean sound) {
 		Minecraft mc = Minecraft.getInstance();
+		int where = Settings.FR_CHAT.get(); // 0 = oben rechts, 1 = Chat, 2 = beides
+		if (where != 1) {
+			FriendToasts.show(title, text, who, color);
+		}
 		mc.execute(() -> {
-			if (mc.player != null && Settings.FR_CHAT.bool()) {
-				mc.player.displayClientMessage(Component.literal("[JenoXx Friends] ").withStyle(ChatFormatting.BLUE).append(text), false);
+			if (mc.player != null && where != 0) {
+				mc.player.displayClientMessage(Component.literal("[JenoXx Friends] ").withStyle(ChatFormatting.BLUE).append(chat), false);
 			}
 			if (sound && Settings.FR_SOUND.bool()) {
 				mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F, 0.6F));
