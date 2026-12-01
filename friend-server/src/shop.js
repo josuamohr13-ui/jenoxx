@@ -142,7 +142,7 @@ async function checkout(request, env, url) {
 		// Keine Zahlungsarten im Dashboard freigeschaltet: wenigstens Karte versuchen
 		if (!/payment method/i.test(e.message)) return payError(e);
 		try {
-			session = await stripe(env, "checkout/sessions", { ...form, "payment_method_types[0]": "card" });
+			session = await stripe(env, "checkout/sessions", { ...form, "allowed_payment_method_types[0]": "card" });
 		} catch (e2) {
 			return payError(e2);
 		}
