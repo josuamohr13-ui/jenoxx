@@ -37,6 +37,16 @@ echo "Mods auf der Webseite: $mods"
 cd friend-server
 if [ -n "${DRY_RUN:-}" ]; then npx --yes wrangler@4 deploy --dry-run --outdir "$root/dist/worker"; else npx --yes wrangler@4 deploy; fi
 
+# Schluessel fuer Shop (Stripe), Discord und CurseForge aus den GitHub-Secrets an den Worker geben.
+# Nur gesetzte Werte; sie landen nie im Code, in der EXE oder im Log.
+if [ -z "${DRY_RUN:-}" ]; then
+  node "$root/ci/secrets.js" "$root/dist/secrets.json"
+  if [ "$(cat "$root/dist/secrets.json")" != "{}" ]; then
+    npx --yes wrangler@4 secret bulk "$root/dist/secrets.json"
+  fi
+  rm -f "$root/dist/secrets.json"
+fi
+
 {
   echo "## JenoXx $version ist online"
   echo

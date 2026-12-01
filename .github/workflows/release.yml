@@ -92,6 +92,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ needs.setup.outputs.account }}
           JENOXX_UPDATE_KEY: ${{ secrets.JENOXX_UPDATE_KEY }}
+          # Shop, Discord und CurseForge: gehen als Cloudflare-Secrets an den Server (nur wenn gesetzt)
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
+          DISCORD_CLIENT_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+          DISCORD_PLUS_ROLE_ID: ${{ secrets.DISCORD_PLUS_ROLE_ID }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: JenoXxClient-${{ needs.setup.outputs.version }}
