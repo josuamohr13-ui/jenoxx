@@ -326,6 +326,60 @@ public final class Settings {
 	public static final HudSettings DC_HUD = HudSettings.attach(
 			DAY_COUNTER, HudSettings.TOP_CENTER, 0, 4, true);
 
+	// ===================== HUD: Height Limit =====================
+	public static final ClientModule HEIGHT_LIMIT = new ClientModule(
+			"height_limit", "Height Limit", "Shows the build height limit and how far above you it is.",
+			false, ClientModule.none());
+	public static final Setting HL_MODE = HEIGHT_LIMIT.choice("mode", "Limit", 0, "World build limit", "Custom limit");
+	public static final Setting HL_CUSTOM = HEIGHT_LIMIT.slider("custom", "Custom limit (Y)", -64, 512, 1, 100, String::valueOf)
+			.visibleIf(() -> HL_MODE.get() == 1);
+	public static final Setting HL_TITLE = HEIGHT_LIMIT.toggle("title", "Show title", true);
+	public static final Setting HL_NEAR = HEIGHT_LIMIT.toggle("only_near", "Only show near the limit", false);
+	public static final Setting HL_NEAR_AT = HEIGHT_LIMIT.slider("near_at", "Show when closer than", 1, 64, 1, 12, v -> v + " blocks")
+			.visibleIf(() -> HL_NEAR.bool());
+	public static final Setting HL_RED = HEIGHT_LIMIT.slider("red_at", "Red at", 0, 32, 1, 3, v -> v + " blocks or less");
+	public static final HudSettings HL_HUD = HudSettings.attach(HEIGHT_LIMIT, HudSettings.TOP_LEFT, 4, 104, true);
+
+	// ===================== Chest Item Search =====================
+	public static final ClientModule CHEST_SEARCH = new ClientModule(
+			"chest_search", "Chest Item Search", "Search for items: chests, barrels and shulkers nearby that hold them glow green.",
+			false, ClientModule.none())
+			.withStatus(ChestSearch::status);
+	public static final Setting CS_ITEMS = CHEST_SEARCH.text("items", "Items to find (e.g. diamond, totem)", "diamond").maxLength(400);
+	public static final Setting CS_ADD = CHEST_SEARCH.button("Item in your hand", "Add / remove", ChestSearch::toggleHeld);
+	public static final Setting CS_EXACT = CHEST_SEARCH.toggle("exact", "Exact names only (diamond = not diamond_sword)", false);
+	public static final Setting CS_RANGE = CHEST_SEARCH.slider("range", "Range", 8, 96, 4, 32, v -> v + " blocks");
+	public static final Setting CS_COLOR = CHEST_SEARCH.color("color", "Colour", 0x3DFF6E);
+	public static final Setting CS_SHULKER = CHEST_SEARCH.toggle("in_shulkers", "Also look inside shulker boxes in chests", true);
+	public static final Setting CS_H_SERVER = CHEST_SEARCH.header("On servers");
+	public static final Setting CS_INFO = CHEST_SEARCH.header("Servers do not send chest contents: open a chest once and it is remembered.");
+	public static final Setting CS_FORGET = CHEST_SEARCH.button("Remembered chests", "Forget all", ChestSearch::forget);
+
+	// ===================== Extreme Sound Muffler =====================
+	public static final ClientModule SOUND_MUFFLER = new ClientModule(
+			"sound_muffler", "Extreme Sound Muffler", "Make chosen mobs quieter only in areas you mark (e.g. your zombie farm).",
+			false, ClientModule.none())
+			.withStatus(SoundMuffler::status);
+	public static final Setting SM_EDIT = SOUND_MUFFLER.button("Areas", "Edit areas...", SoundMufflerScreen::open);
+	public static final Setting SM_KEY = SOUND_MUFFLER.keyBind("key_menu", "Open the areas menu", SoundMufflerScreen::open);
+	public static final Setting SM_SHOW = SOUND_MUFFLER.toggle("show", "Show areas in the world", true);
+	public static final Setting SM_DATA = SOUND_MUFFLER.data("zones", "");
+
+	// ===================== Kill Sound =====================
+	public static final ClientModule KILL_SOUND = new ClientModule(
+			"kill_sound", "Kill Sound", "Plays a sound when you kill someone.", false, ClientModule.none());
+	public static final Setting KS_SOUND = KILL_SOUND.slider("sound", "Sound", 0, KillSound.SOUNDS.length - 1, 1, 0,
+			v -> KillSound.SOUNDS[Math.max(0, Math.min(KillSound.SOUNDS.length - 1, v))].name());
+	public static final Setting KS_PICK = KILL_SOUND.button("All sounds", "Choose & listen...", KillSoundScreen::open);
+	public static final Setting KS_TEST = KILL_SOUND.button("Selected sound", "Play", KillSound::test);
+	public static final Setting KS_VOLUME = KILL_SOUND.slider("volume", "Volume", 5, 100, 5, 80, Setting.PCT);
+	public static final Setting KS_PITCH = KILL_SOUND.slider("pitch", "Pitch", 50, 200, 5, 100, Setting.PCT);
+	public static final Setting KS_WHO = KILL_SOUND.choice("who", "Play for", 0, "Only my kills", "My kills + kills near me");
+	public static final Setting KS_RANGE = KILL_SOUND.slider("range", "Near me = within", 4, 64, 2, 16, v -> v + " blocks")
+			.visibleIf(() -> KS_WHO.get() == 1);
+	public static final Setting KS_MOBS = KILL_SOUND.toggle("mobs", "Also for mobs (not only players)", false);
+	public static final Setting KS_CUSTOM = KILL_SOUND.text("custom", "Own sound id (resource packs, optional)", "").maxLength(120);
+
 	// ===================== Toggle Sneak / Sprint =====================
 	public static final ClientModule TOGGLE_SNEAK = new ClientModule(
 			"toggle_sneak", "Toggle Sneak / Sprint",
@@ -634,7 +688,7 @@ public final class Settings {
 
 	// ===================== Item Model =====================
 	public static final ClientModule ITEM_MODEL = new ClientModule(
-			"item_model", "Item Model", "Position, size and rotation of the item in your hand.", false, ClientModule.none())
+			"item_model", "Item Model", "Position, size and rotation of the item in your hand - and how big items on the ground are.", false, ClientModule.none())
 			.needsHook(() -> Hooks.itemModel, "look at your hand in first person");
 	private static final java.util.function.IntFunction<String> OFF = v -> String.format(java.util.Locale.ROOT, "%+.2f", v / 100.0);
 	private static final java.util.function.IntFunction<String> DEG = v -> v + "\u00b0";
@@ -656,6 +710,16 @@ public final class Settings {
 	public static final Setting IM_H_MORE = ITEM_MODEL.header("More");
 	public static final Setting IM_OFFHAND = ITEM_MODEL.toggle("offhand", "Also for the off hand (mirrored)", true);
 	public static final Setting IM_NO_EQUIP = ITEM_MODEL.toggle("no_equip", "No dip when switching items", false);
+	public static final Setting IM_H_GROUND = ITEM_MODEL.header("Items on the ground");
+	public static final Setting IM_GROUND = ITEM_MODEL.toggle("ground", "Bigger items on the ground (easier to find)", false);
+	public static final Setting IM_GROUND_ITEMS = ITEM_MODEL.text("ground_items", "Item = size (e.g. totem_of_undying = 250)",
+			"totem_of_undying = 250").maxLength(600).visibleIf(() -> IM_GROUND.bool());
+	public static final Setting IM_GROUND_SIZE = ITEM_MODEL.slider("ground_size", "Size when adding", 50, 400, 10, 200, Setting.PCT)
+			.visibleIf(() -> IM_GROUND.bool());
+	public static final Setting IM_GROUND_ADD = ITEM_MODEL.button("Item in your hand", "Add / remove", ItemModel::toggleGround)
+			.visibleIf(() -> IM_GROUND.bool());
+	public static final Setting IM_GROUND_ALL = ITEM_MODEL.slider("ground_all", "All other items", 50, 400, 10, 100, Setting.PCT)
+			.visibleIf(() -> IM_GROUND.bool());
 	public static final Setting IM_RESET = ITEM_MODEL.button("Everything", "Reset", () -> {
 		for (Setting x : new Setting[]{IM_X, IM_Y, IM_Z, IM_RX, IM_RY, IM_RZ}) {
 			x.set(0);

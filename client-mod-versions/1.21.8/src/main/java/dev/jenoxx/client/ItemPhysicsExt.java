@@ -9,4 +9,9 @@ public interface ItemPhysicsExt {
 	boolean jenoxx$inWater();
 
 	void jenoxx$setInWater(boolean value);
+
+	/** Item Model: Groesse auf dem Boden (1 = normal). */
+	float jenoxx$scale();
+
+	void jenoxx$setScale(float value);
 }

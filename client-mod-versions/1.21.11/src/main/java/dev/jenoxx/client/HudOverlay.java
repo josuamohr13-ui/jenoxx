@@ -125,6 +125,9 @@ public final class HudOverlay {
 		if (Settings.DAY_COUNTER.enabled) {
 			DayCounterHud.render(g, mc);
 		}
+		if (Settings.HEIGHT_LIMIT.enabled) {
+			HeightLimitHud.render(g, mc);
+		}
 		if (Settings.SPEED.enabled) {
 			InfoHuds.renderSpeed(g, mc);
 		}

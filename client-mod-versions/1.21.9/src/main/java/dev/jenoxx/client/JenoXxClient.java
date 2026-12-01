@@ -37,6 +37,7 @@ public class JenoXxClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Settings.load();
+		ChatHistory.startup();
 		Accent.tick();
 		Hooks.check();
 
@@ -49,6 +50,25 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
 		// Hitboxen, Block-Overlay und Licht-Overlay: ab 1.21.9 ueber LevelRendererMixin (Fabric API ohne WorldRenderEvents)
+		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level.isClientSide()) {
+				KillSound.attacked(entity);
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (level.isClientSide()) {
+				ChestSearch.clicked(hit.getBlockPos());
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
+		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			if (!overlay) {
+				KillSound.chat(message);
+			}
+		});
 
 		// Update 7: Shulker-Vorschau, Treffer-Partikel, 3D Skin Layers, Inventar-Suche
 		net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback.EVENT.register(data ->
@@ -76,6 +96,8 @@ public class JenoXxClient implements ClientModInitializer {
 				ChatHistory.restore(client, handler.registryAccess()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChatHistory.save());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChatHistory.save());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChestSearch.save());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChestSearch.save());
 		// Ab 1.21.9 kommt F3 nach dem Spiel-HUD: als letztes HUD-Element registrieren, damit der F3-Text oben liegt
 		net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID, "hud"), HudOverlay::render);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(Features::reset);

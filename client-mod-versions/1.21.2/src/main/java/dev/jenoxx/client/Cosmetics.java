@@ -501,7 +501,7 @@ public final class Cosmetics {
 			part.translateAndRotate(pose);
 			String id = e.getValue();
 			switch (e.getKey()) {
-				case WINGS -> wings(id, pose, sink, t, walk, hasCape, light);
+				case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
 				case CAPE -> cape(id, pose, sink, t, walk, cape == null ? CapeMotion.NONE : cape, light);
 				case HAT -> {
 					// ueber der Hut-Ebene des Skins (die steht 0,5 px ueber dem Kopf)
@@ -623,7 +623,7 @@ public final class Cosmetics {
 	 * Fluegel aus feinen Pixeln (Form aus WingShapes). Jede Art bewegt sich anders: Federn schlagen und die Spitzen
 	 * schwingen nach, Haut schlaegt langsam und kraeftig, Schmetterlinge flattern schnell, Kristall/Metall schweben.
 	 */
-	private static void wings(String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
+	private static void wings(int entityId, String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
 		WingShapes.Sprite sp = WingShapes.get(id);
 		if (sp == null) {
 			return;
@@ -631,54 +631,68 @@ public final class Cosmetics {
 		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
 		boolean membrane = id.equals("dragon") || id.equals("bat");
 		boolean hover = id.equals("crystal") || id.equals("mecha");
-		float speed = butterfly ? 0.3f : membrane ? 0.09f + walk * 0.12f : hover ? 0.05f : 0.11f + walk * 0.12f;
-		float ph = (t * speed) % ((float) Math.PI * 2);
-		// schneller Abschlag, langsames Ausholen
-		float flap = (float) Math.sin(ph + 0.35f * Math.sin(ph));
-		float lag = (float) Math.cos(ph); // Spitzen haengen der Bewegung hinterher
+		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, hover);
+		float ph = st.phase;
+		float amp = st.amp;
+		// schneller Schlag, langsames Ausholen; die Spitzen haengen der Bewegung hinterher
+		float flap = (float) Math.sin(ph + 0.4f * Math.sin(ph));
+		float lag = (float) Math.cos(ph - 0.5f);
 		float open, lift, bend;
 		if (butterfly) {
-			open = 24 + 26 * flap;
-			lift = 3 * flap;
-			bend = 0.4f * flap;
+			// 0 Grad = ganz offen (flach zur Seite), ~88 Grad = zu, die Fluegel beruehren sich hinter dem Ruecken
+			float center = 40 + st.sweep * 0.5f;
+			open = center + 40 * amp * flap;
+			open = Math.max(2, Math.min(88, open));
+			lift = 4 * amp * flap + st.lift * 0.6f;
+			bend = 1.6f * amp * lag;
 		} else if (membrane) {
-			open = 24 + 20 * flap;
-			lift = 4 + 9 * flap;
-			bend = 1.6f - 2.4f * lag;
+			open = 24 + st.sweep + 20 * amp * flap;
+			lift = 4 + 9 * amp * flap + st.lift;
+			bend = 1.6f - 2.4f * amp * lag;
 		} else if (hover) {
-			open = 30 + 5 * flap;
-			lift = 4 + 2 * flap;
+			open = 30 + st.sweep * 0.5f + 5 * flap;
+			lift = 4 + 2 * flap + st.lift * 0.5f;
 			bend = 0;
 		} else {
-			open = 24 + 17 * flap;
-			lift = 5 + 7 * flap;
-			bend = 1.4f - 2.6f * lag;
+			open = 24 + st.sweep + 17 * amp * flap;
+			lift = 5 + 7 * amp * flap + st.lift;
+			bend = 1.4f - 2.6f * amp * lag;
 		}
 		float scale = switch (id) {
 			case "bat" -> 0.72f;
-			case "butterfly", "blue_morpho" -> 0.85f;
+			case "blue_morpho" -> 1.12f;
+			case "butterfly" -> 0.98f;
 			case "crystal", "mecha" -> 0.8f;
 			default -> 0.78f;
 		};
 		float drop = switch (id) {
-			case "blue_morpho" -> 5.5f;
-			case "butterfly" -> 4f;
+			case "blue_morpho" -> 2.2f;
+			case "butterfly" -> 1.6f;
 			case "angel", "sakura_wings", "dark_wings", "phoenix" -> 4.5f;
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
 		};
 		Mesh mesh = wingMesh(sp, t, bend, light);
-		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang seitlich an dessen Kanten,
-		// damit der Umhang dazwischen haengt und die Fluegel trotzdem am Koerper sitzen
-		float z = 2.3f;
+		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang hinter dem Umhang
+		float z = butterfly && hasCape ? 3.3f : 2.3f;
 		for (int s = -1; s <= 1; s += 2) {
+			float o = open - s * st.turn; // beim Drehen bleibt der aeussere Fluegel zurueck
+			float hinge;
+			if (butterfly) {
+				// offen: etwas nach aussen, damit man den Umhang dazwischen sieht; zu: in der Mitte, damit sie sich treffen
+				float spread = 1 - Math.max(0, Math.min(1, o / 88f));
+				hinge = 0.3f + spread * (hasCape ? 4.2f : 1.1f);
+				o = Math.max(2, Math.min(89, o));
+			} else {
+				hinge = hasCape ? 4.6f : 1.2f;
+				o += hasCape ? 6 : 0;
+			}
 			pose.pushPose();
-			// mit Umhang weiter auseinander, damit man den Umhang zwischen den Fluegeln sieht
-			pose.translate(s * (hasCape ? 4.6f : 1.2f) * PX, 2.0f * PX, z * PX);
+			pose.translate(s * hinge * PX, 2.0f * PX, z * PX);
 			// negative Drehung um Y fuer die rechte Seite (s=+1 zeigt nach +x) dreht die Spitze nach HINTEN
-			pose.mulPose(Axis.YP.rotationDegrees(-s * (open + (hasCape ? 6 : 0))));
+			pose.mulPose(Axis.YP.rotationDegrees(-s * o));
 			pose.mulPose(Axis.ZP.rotationDegrees(-s * lift));
-			pose.mulPose(Axis.XP.rotationDegrees(3)); // ganz leicht nach hinten gekippt
+			pose.mulPose(Axis.XP.rotationDegrees(butterfly ? 8 + st.sweep * 0.3f : 3)); // leicht nach hinten gekippt
 			pose.scale(s * scale, scale, scale);
 			pose.translate(0, drop * PX, 0);
 			mesh.submit(sink, pose);
@@ -1860,38 +1874,41 @@ public final class Cosmetics {
 		pose.popPose();
 	}
 
-	/** Panda: sitzt und knabbert an einem Bambus. */
+	/** Panda: sitzt auf dem Po, Beine nach vorn gestreckt, und knabbert an einem Bambus. */
 	private static void panda(PoseStack pose, Sink sink, float t, int light) {
-		int white = 0xFFF2F2EE, black = 0xFF1E1E22, green = 0xFF6FBF3A;
+		int white = 0xFFF2F2EE, black = 0xFF1E1E22, green = 0xFF6FBF3A, pad = 0xFF3A3436;
 		Mesh m = new Mesh(light);
-		m.add(-2.1f, -4.2f, -1.4f, 2.1f, -0.4f, 2.6f, white);              // Koerper (sitzend)
-		m.add(-2.2f, -4.3f, -1.5f, 2.2f, -3.2f, 1.2f, black);              // schwarzes Band ueber den Schultern
-		m.add(-2.1f, -1.2f, -2.4f, -0.7f, 0f, -0.9f, black);               // Beine nach vorn
-		m.add(0.7f, -1.2f, -2.4f, 2.1f, 0f, -0.9f, black);
-		m.add(-2.2f, -1.4f, 1.2f, -1f, 0f, 2.4f, black);                   // Hinterbeine
-		m.add(1f, -1.4f, 1.2f, 2.2f, 0f, 2.4f, black);
-		m.add(-2.2f, -7.8f, -2.6f, 2.2f, -4.2f, 0.8f, white);              // Kopf
-		m.add(-2.4f, -8.6f, -1.2f, -1.3f, -7.5f, -0.2f, black);            // Ohren
-		m.add(1.3f, -8.6f, -1.2f, 2.4f, -7.5f, -0.2f, black);
-		m.add(-1.7f, -6.6f, -2.65f, -0.5f, -5.4f, -2.6f, black);           // Augenflecken
-		m.add(0.5f, -6.6f, -2.65f, 1.7f, -5.4f, -2.6f, black);
+		m.add(-2.3f, -1.8f, -1.2f, 2.3f, 0f, 2.4f, white);                 // Po (breit auf dem Boden)
+		m.add(-2.0f, -4.6f, -0.6f, 2.0f, -1.6f, 2.2f, white);              // Bauch, aufrecht
+		m.add(-2.1f, -4.8f, -0.7f, 2.1f, -3.7f, 2.3f, black);              // schwarzes Band ueber den Schultern
+		m.add(-2.1f, -1.3f, -3.4f, -0.7f, 0f, -1.1f, black);               // Beine nach vorn gestreckt
+		m.add(0.7f, -1.3f, -3.4f, 2.1f, 0f, -1.1f, black);
+		m.add(-1.9f, -1.1f, -3.45f, -0.9f, -0.2f, -3.4f, pad);             // Fusssohlen
+		m.add(0.9f, -1.1f, -3.45f, 1.9f, -0.2f, -3.4f, pad);
+		m.add(-2.2f, -8.2f, -1.9f, 2.2f, -4.6f, 1.5f, white);              // Kopf
+		m.add(-2.4f, -9.0f, -0.6f, -1.3f, -7.9f, 0.4f, black);             // Ohren
+		m.add(1.3f, -9.0f, -0.6f, 2.4f, -7.9f, 0.4f, black);
+		m.add(-1.7f, -7.0f, -1.95f, -0.5f, -5.8f, -1.9f, black);           // Augenflecken
+		m.add(0.5f, -7.0f, -1.95f, 1.7f, -5.8f, -1.9f, black);
 		if (!blink(t, 9)) {
-			m.add(-1.2f, -6.3f, -2.7f, -0.8f, -5.9f, -2.65f, 0xFFFFFFFF);  // Augen
-			m.add(0.8f, -6.3f, -2.7f, 1.2f, -5.9f, -2.65f, 0xFFFFFFFF);
+			m.add(-1.2f, -6.7f, -2.0f, -0.8f, -6.3f, -1.95f, 0xFFFFFFFF);  // Augen
+			m.add(0.8f, -6.7f, -2.0f, 1.2f, -6.3f, -1.95f, 0xFFFFFFFF);
 		}
-		m.add(-0.9f, -5.3f, -3.2f, 0.9f, -4.3f, -2.6f, white);             // Schnauze
-		m.add(-0.35f, -5.3f, -3.3f, 0.35f, -4.9f, -3.15f, black);          // Nase
+		m.add(-0.9f, -5.7f, -2.5f, 0.9f, -4.7f, -1.9f, white);             // Schnauze
+		m.add(-0.35f, -5.7f, -2.6f, 0.35f, -5.3f, -2.45f, black);          // Nase
 		m.submit(sink, pose);
 		// Arme halten den Bambus vor den Mund, kauen = auf und ab
 		float chew = Math.max(0, wave(t, 0.25f)) * 0.6f;
 		pose.pushPose();
 		pose.translate(0, -chew * PX, 0);
 		Mesh b = new Mesh(light);
-		b.add(-2f, -3.8f, -2.6f, -0.9f, -2.6f, -0.6f, black);              // Arme
-		b.add(0.9f, -3.8f, -2.6f, 2f, -2.6f, -0.6f, black);
-		b.add(-0.3f, -6.4f, -3.4f, 0.3f, -1.2f, -2.8f, green);             // Bambus
-		b.add(-0.35f, -4.2f, -3.45f, 0.35f, -4f, -2.75f, 0xFF4E9A28);       // Knoten
-		b.add(0.3f, -6.6f, -3.3f, 1.6f, -6.2f, -3.1f, 0xFF8FDA50);         // Blatt
+		b.add(-2.2f, -4.4f, -2.0f, -1.0f, -3.2f, 0.2f, black);             // Arme
+		b.add(1.0f, -4.4f, -2.0f, 2.2f, -3.2f, 0.2f, black);
+		b.add(-1.0f, -4.0f, -3.0f, -0.3f, -3.1f, -1.9f, black);             // Pfoten am Bambus
+		b.add(0.3f, -4.0f, -3.0f, 1.0f, -3.1f, -1.9f, black);
+		b.add(-0.3f, -6.6f, -2.9f, 0.3f, -1.4f, -2.3f, green);             // Bambus
+		b.add(-0.35f, -3.9f, -2.95f, 0.35f, -3.7f, -2.25f, 0xFF4E9A28);     // Knoten
+		b.add(0.3f, -6.8f, -2.8f, 1.6f, -6.4f, -2.6f, 0xFF8FDA50);         // Blatt
 		b.submit(sink, pose);
 		pose.popPose();
 	}

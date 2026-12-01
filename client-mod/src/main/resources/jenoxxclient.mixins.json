@@ -6,6 +6,7 @@
 	"mixins": [],
 	"client": [
 		"AbstractClientPlayerMixin",
+		"AbstractSoundInstanceMixin",
 		"AbstractContainerScreenAccessor",
 		"AbstractContainerScreenMixin",
 		"ButtonAccessor",

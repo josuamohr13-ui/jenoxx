@@ -23,6 +23,7 @@ public final class ItemPhysics {
 		public float bobOffset;
 		public boolean onGround;
 		public boolean inWater;
+		public float scale = 1f;
 	}
 
 	private static final State STATE = new State();
@@ -37,6 +38,7 @@ public final class ItemPhysics {
 		st.bobOffset = e.bobOffs;
 		st.onGround = e.onGround();
 		st.inWater = e.isInWater();
+		st.scale = ItemModel.groundScale(st.item);
 		current = st;
 	}
 
@@ -75,8 +77,22 @@ public final class ItemPhysics {
 		return !rest && Settings.IP_TUMBLE.bool();
 	}
 
+	/** Item Model: Groesse des gerade gezeichneten Items auf dem Boden (1 = normal). */
+	private static float scaleNow() {
+		return current == null ? 1f : current.scale;
+	}
+
 	/** Ersatz fuer das "translate" des Renderers (Hoehe ueber dem Boden). */
 	public static void translate(PoseStack pose, float x, float y, float z) {
+		translateRaw(pose, x, y, z);
+		float k = scaleNow();
+		if (k != 1f && !(active() && lying(current))) {
+			// groesser gezeichnet: so weit anheben, dass es nicht im Boden steckt
+			pose.translate(0f, (k - 1f) * 0.125f, 0f);
+		}
+	}
+
+	private static void translateRaw(PoseStack pose, float x, float y, float z) {
 		if (!active()) {
 			pose.translate(x, y, z);
 			return;
@@ -104,6 +120,14 @@ public final class ItemPhysics {
 
 	/** Ersatz fuer die Drehung des Renderers. */
 	public static void rotate(PoseStack pose, Quaternionf vanillaSpin) {
+		rotateRaw(pose, vanillaSpin);
+		float k = scaleNow();
+		if (k != 1f) {
+			pose.scale(k, k, k);
+		}
+	}
+
+	private static void rotateRaw(PoseStack pose, Quaternionf vanillaSpin) {
 		if (!active()) {
 			pose.mulPose(vanillaSpin);
 			return;

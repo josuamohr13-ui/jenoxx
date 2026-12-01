@@ -132,6 +132,9 @@ public final class LightOverlay {
 	}
 
 	public static void render(WorldRenderContext ctx) {
+		if (ctx.matrixStack() != null && ctx.consumers() != null) {
+			WorldBoxes.render(ctx.matrixStack(), ctx.consumers(), ctx.camera().getPosition());
+		}
 		if (!Settings.LIGHT_OVERLAY.enabled || count == 0) {
 			return;
 		}
@@ -165,6 +168,23 @@ public final class LightOverlay {
 		if (src instanceof MultiBufferSource.BufferSource buffer) {
 			buffer.endBatch(RenderType.lines());
 			buffer.endBatch(RenderType.debugFilledBox());
+		}
+	}
+
+	/** Fuer andere Welt-Markierungen (Chest Item Search, Sound Muffler). */
+	static void fill(PoseStack pose, MultiBufferSource src, double x1, double y1, double z1, double x2, double y2, double z2,
+					 float r, float g, float b, float a) {
+		DebugRenderer.renderFilledBox(pose, src, x1, y1, z1, x2, y2, z2, r, g, b, a);
+	}
+
+	static VertexConsumer lines(MultiBufferSource src) {
+		return src.getBuffer(RenderType.lines());
+	}
+
+	static void flush(MultiBufferSource src) {
+		if (src instanceof MultiBufferSource.BufferSource buffer) {
+			buffer.endBatch(RenderType.debugFilledBox());
+			buffer.endBatch(RenderType.lines());
 		}
 	}
 

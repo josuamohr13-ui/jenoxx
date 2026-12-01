@@ -37,6 +37,7 @@ public class JenoXxClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Settings.load();
+		ChatHistory.startup();
 		Accent.tick();
 		Hooks.check();
 
@@ -48,6 +49,25 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Accent.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level.isClientSide()) {
+				KillSound.attacked(entity);
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
+		net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+			if (level.isClientSide()) {
+				ChestSearch.clicked(hit.getBlockPos());
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
+		net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+			if (!overlay) {
+				KillSound.chat(message);
+			}
+		});
 		WorldRenderEvents.AFTER_ENTITIES.register(HitboxRenderer::render);
 		WorldRenderEvents.BLOCK_OUTLINE.register(BlockOverlay::onOutline);
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(LightOverlay::render);
@@ -78,6 +98,8 @@ public class JenoXxClient implements ClientModInitializer {
 				ChatHistory.restore(client, handler.registryAccess()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChatHistory.save());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChatHistory.save());
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ChestSearch.save());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ChestSearch.save());
 		// Ab 1.21.6: als HUD-Element vor der F3-Anzeige, damit der F3-Text wie bisher oben liegt
 		net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.attachElementBefore(
 				net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.DEBUG, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID, "hud"), HudOverlay::render);

@@ -12,6 +12,18 @@ public abstract class ItemEntityRenderStateMixin implements ItemPhysicsExt {
 	private boolean jenoxx$ground;
 	@Unique
 	private boolean jenoxx$water;
+	@Unique
+	private float jenoxx$scale = 1f;
+
+	@Override
+	public float jenoxx$scale() {
+		return jenoxx$scale;
+	}
+
+	@Override
+	public void jenoxx$setScale(float value) {
+		jenoxx$scale = value;
+	}
 
 	@Override
 	public boolean jenoxx$onGround() {

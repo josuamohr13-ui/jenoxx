@@ -108,6 +108,74 @@ public final class ItemModel {
 		mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(msg), true);
 	}
 
+	// ---------- Groesse von Items auf dem Boden ----------
+
+	private static String groundText;
+	private static java.util.Map<String, Integer> groundMap = new java.util.HashMap<>();
+
+	private static java.util.Map<String, Integer> groundSizes() {
+		String text = Settings.IM_GROUND_ITEMS.getText();
+		if (!text.equals(groundText)) {
+			java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>();
+			for (String part : text.split(",")) {
+				String[] kv = part.split("=");
+				String id = kv[0].trim().toLowerCase(java.util.Locale.ROOT);
+				if (id.isEmpty()) {
+					continue;
+				}
+				int pct = Settings.IM_GROUND_SIZE.get();
+				if (kv.length > 1) {
+					try {
+						pct = Integer.parseInt(kv[1].trim().replace("%", ""));
+					} catch (NumberFormatException ignored) {
+						// keine Zahl: Standardgroesse
+					}
+				}
+				m.put(id.contains(":") ? id : "minecraft:" + id, Math.max(10, Math.min(1000, pct)));
+			}
+			groundMap = m;
+			groundText = text;
+		}
+		return groundMap;
+	}
+
+	/** Groesse eines Items auf dem Boden (1 = normal). */
+	public static float groundScale(net.minecraft.world.item.ItemStack stack) {
+		if (!Settings.ITEM_MODEL.enabled || !Settings.IM_GROUND.bool() || stack.isEmpty()) {
+			return 1f;
+		}
+		Integer pct = groundSizes().get(idOf(stack.getItem()));
+		return (pct != null ? pct : Settings.IM_GROUND_ALL.get()) / 100f;
+	}
+
+	/** Knopf: Item in der Hand mit der eingestellten Groesse zur Boden-Liste hinzufuegen bzw. entfernen. */
+	public static void toggleGround() {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.player == null || mc.player.getMainHandItem().isEmpty()) {
+			return;
+		}
+		String id = idOf(mc.player.getMainHandItem().getItem());
+		java.util.Map<String, Integer> m = new java.util.LinkedHashMap<>(groundSizes());
+		String msg;
+		if (m.remove(id) != null) {
+			msg = "Item Model: " + id + " normal size on the ground";
+		} else {
+			m.put(id, Settings.IM_GROUND_SIZE.get());
+			msg = "Item Model: " + id + " " + Settings.IM_GROUND_SIZE.get() + "% on the ground";
+		}
+		StringBuilder sb = new StringBuilder();
+		for (var e : m.entrySet()) {
+			if (sb.length() > 0) {
+				sb.append(", ");
+			}
+			String k = e.getKey().startsWith("minecraft:") ? e.getKey().substring(10) : e.getKey();
+			sb.append(k).append(" = ").append(e.getValue());
+		}
+		Settings.IM_GROUND_ITEMS.setText(sb.toString());
+		Settings.save();
+		mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(msg), true);
+	}
+
 	public static float equip(float progress) {
 		return Settings.ITEM_MODEL.enabled && Settings.IM_NO_EQUIP.bool() ? 0f : progress;
 	}

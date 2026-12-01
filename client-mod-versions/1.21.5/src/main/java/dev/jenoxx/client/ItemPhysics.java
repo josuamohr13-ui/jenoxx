@@ -52,8 +52,22 @@ public final class ItemPhysics {
 		return !rest && Settings.IP_TUMBLE.bool();
 	}
 
+	/** Item Model: Groesse des gerade gezeichneten Items auf dem Boden (1 = normal). */
+	private static float scaleNow() {
+		return current == null ? 1f : ((ItemPhysicsExt) current).jenoxx$scale();
+	}
+
 	/** Ersatz fuer das "translate" des Renderers (Hoehe ueber dem Boden). */
 	public static void translate(PoseStack pose, float x, float y, float z) {
+		translateRaw(pose, x, y, z);
+		float k = scaleNow();
+		if (k != 1f && !(active() && lying(current))) {
+			// groesser gezeichnet: so weit anheben, dass es nicht im Boden steckt
+			pose.translate(0f, (k - 1f) * 0.125f, 0f);
+		}
+	}
+
+	private static void translateRaw(PoseStack pose, float x, float y, float z) {
 		if (!active()) {
 			pose.translate(x, y, z);
 			return;
@@ -82,6 +96,14 @@ public final class ItemPhysics {
 
 	/** Ersatz fuer die Drehung des Renderers. */
 	public static void rotate(PoseStack pose, org.joml.Quaternionfc vanillaSpin) {
+		rotateRaw(pose, vanillaSpin);
+		float k = scaleNow();
+		if (k != 1f) {
+			pose.scale(k, k, k);
+		}
+	}
+
+	private static void rotateRaw(PoseStack pose, org.joml.Quaternionfc vanillaSpin) {
 		if (!active()) {
 			pose.mulPose(vanillaSpin);
 			return;

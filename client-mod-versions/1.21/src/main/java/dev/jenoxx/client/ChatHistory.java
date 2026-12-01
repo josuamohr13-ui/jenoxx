@@ -13,14 +13,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Keep Chat History: der Chat bleibt nach dem Ausloggen erhalten (auch auf anderen Servern). */
+/** Keep Chat History: der Chat bleibt nach dem Ausloggen erhalten (auch auf anderen Servern), bis das Spiel geschlossen wird. */
 public final class ChatHistory {
 	/** true, solange gespeicherte Nachrichten wieder in den Chat eingefuegt werden. */
 	public static boolean restoring;
 
 	private static final List<Component> LIVE = new ArrayList<>();
 	private static boolean dirty;
-	private static int saveTimer;
 
 	private ChatHistory() {}
 
@@ -60,61 +59,29 @@ public final class ChatHistory {
 	}
 
 	public static void tick() {
-		if (dirty && ++saveTimer >= 600) {
-			save();
-		}
 	}
 
+	/** Nur fuer diese Spielsitzung: nach einem kompletten Neustart ist der Chat leer. */
 	public static void save() {
-		saveTimer = 0;
-		if (!dirty || !on()) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		HolderLookup.Provider reg = mc.getConnection() != null ? mc.getConnection().registryAccess() : null;
-		if (reg == null) {
-			return;
-		}
-		StringBuilder sb = new StringBuilder();
-		for (Component c : LIVE) {
-			try {
-				sb.append(Component.Serializer.toJson(c, reg)).append('\n');
-			} catch (RuntimeException e) {
-				// diese Nachricht laesst sich nicht speichern: ueberspringen
-			}
-		}
+		dirty = false;
+	}
+
+	/** Beim Spielstart: alte gespeicherte Datei (aeltere Versionen) entfernen. */
+	public static void startup() {
 		try {
-			Files.writeString(file(), sb.toString(), StandardCharsets.UTF_8);
-			dirty = false;
+			Files.deleteIfExists(file());
 		} catch (IOException e) {
-			JenoXxClient.LOGGER.warn("Chat-Verlauf konnte nicht gespeichert werden", e);
+			// egal
 		}
 	}
 
-	/** Beim Betreten einer Welt / eines Servers: alte Nachrichten wieder anzeigen. */
+	/** Beim Betreten einer Welt / eines Servers: Nachrichten dieser Sitzung wieder anzeigen. */
 	public static void restore(Minecraft mc, HolderLookup.Provider reg) {
+		List<Component> list = new ArrayList<>(LIVE);
 		LIVE.clear();
 		dirty = false;
 		if (!on()) {
 			return;
-		}
-		List<Component> list = new ArrayList<>();
-		try {
-			Path f = file();
-			if (Files.exists(f)) {
-				for (String line : Files.readAllLines(f, StandardCharsets.UTF_8)) {
-					if (line.isBlank()) {
-						continue;
-					}
-					try {
-						list.add(Component.Serializer.fromJson(line, reg));
-					} catch (RuntimeException e) {
-						// kaputte Zeile ueberspringen
-					}
-				}
-			}
-		} catch (IOException e) {
-			JenoXxClient.LOGGER.warn("Chat-Verlauf konnte nicht gelesen werden", e);
 		}
 		int max = Settings.CHAT_HISTORY_LINES.get();
 		while (list.size() > max) {

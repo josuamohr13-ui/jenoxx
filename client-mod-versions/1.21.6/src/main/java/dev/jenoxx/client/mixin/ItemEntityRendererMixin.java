@@ -26,6 +26,7 @@ public abstract class ItemEntityRendererMixin {
 		ItemPhysicsExt ext = (ItemPhysicsExt) state;
 		ext.jenoxx$setOnGround(entity.onGround());
 		ext.jenoxx$setInWater(entity.isInWater());
+		ext.jenoxx$setScale(dev.jenoxx.client.ItemModel.groundScale(entity.getItem()));
 	}
 
 	@Inject(method = RENDER, at = @At("HEAD"), require = 0)
