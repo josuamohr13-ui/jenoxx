@@ -23,17 +23,17 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class Plus {
 	/** Namens-Effekte (Reihenfolge wie im Menue, in Gruppen: Bewegung, Licht, Farbe, Form). */
 	public static final String[] FX = {
-			"wave", "bounce", "jump", "shake", "spin", "wobble", "glitch",
+			"wave", "hop", "ripple", "float", "drop", "zigzag", "bounce", "jump", "shake", "spin", "wobble", "glitch",
 			"pulse", "heartbeat", "blink", "glow", "sparkle", "shimmer", "typewriter", "neon",
 			"rainbow", "aurora", "ocean", "sunset", "fire", "frost", "toxic", "candy", "gold", "metallic", "chromatic",
 			"outline", "slant"};
 	public static final String[] FX_NAMES = {
-			"Wave", "Bounce", "Jump", "Shake", "Spin", "Wobble", "Glitch",
+			"Wave", "Hop", "Ripple", "Float", "Drop", "Zigzag", "Bounce", "Jump", "Shake", "Spin", "Wobble", "Glitch",
 			"Pulse", "Heartbeat", "Blink", "Glow", "Sparkle", "Shimmer", "Typewriter", "Neon",
 			"Rainbow", "Aurora", "Ocean", "Sunset", "Fire", "Frost", "Toxic", "Candy", "Gold", "Metallic", "Chroma",
 			"Bold", "Italic"};
 	/** Wo im FX-Feld eine neue Gruppe beginnt, und ihr Name. */
-	public static final int[] FX_GROUP_START = {0, 7, 15, 26};
+	public static final int[] FX_GROUP_START = {0, 12, 20, 31};
 	public static final String[] FX_GROUP_NAMES = {"MOTION", "LIGHT", "COLOUR", "SHAPE"};
 	/** So viele Effekte gleichzeitig. */
 	public static final int MAX_FX = 4;

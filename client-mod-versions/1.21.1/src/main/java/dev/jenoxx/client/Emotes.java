@@ -20,7 +20,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Emotes {
 	/** Koerperteile des Modells. */
-	public record Parts(ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg) {}
+	/**
+	 * root = ganzer Koerper (um die Fuesse): {Kippen nach vorne/hinten, seitlich, Anheben in Pixeln}.
+	 * So koennen Emotes den Spieler z. B. umfallen oder wippen lassen.
+	 */
+	public record Parts(ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg, float[] root) {}
 
 	public interface Anim {
 		void apply(Parts p, float t);
@@ -46,7 +50,7 @@ public final class Emotes {
 		return s(PI * Math.max(0, Math.min(1, t / len)));
 	}
 
-	public static final List<Emote> ALL = List.of(
+	private static final List<Emote> SOLO = List.of(
 			new Emote("wave", "Wave", 60, (p, t) -> {
 				p.rightArm().zRot = 2.6f + s(t * 0.5f) * 0.35f;
 				p.head().zRot = 0.05f;
@@ -364,6 +368,17 @@ public final class Emotes {
 				p.head().xRot = 0.35f + 0.03f * s(t * 0.2f);
 			}));
 
+	/** Alle Emotes im Rad: die normalen plus die Duo-Emotes (laden den Spieler neben dir ein). */
+	public static final List<Emote> ALL = withDuo();
+
+	private static List<Emote> withDuo() {
+		List<Emote> out = new ArrayList<>(SOLO);
+		for (int i = 0; i < DuoEmotes.KINDS.length; i++) {
+			out.add(new Emote("duo_" + DuoEmotes.KINDS[i], DuoEmotes.NAMES[i] + " (2P)", 1, (p, t) -> { }));
+		}
+		return List.copyOf(out);
+	}
+
 	/** Laufendes Emote: start = Beginn, end = Beginn des Ausblendens (-1 = laeuft noch). */
 	private record Active(Emote emote, long start, long end) {
 		float ticks() {
@@ -396,9 +411,10 @@ public final class Emotes {
 		}
 	}
 
+	/** Weiches Ein-/Ausblenden (smootherstep: startet und endet ohne Ruck). */
 	private static float smooth(float x) {
 		x = Math.max(0, Math.min(1, x));
-		return x * x * (3 - 2 * x);
+		return x * x * x * (x * (x * 6 - 15) + 10);
 	}
 
 	private static Active local;
@@ -414,7 +430,18 @@ public final class Emotes {
 				return e;
 			}
 		}
+		for (Emote e : DuoEmotes.ROLES) {
+			if (e.id().equals(id)) {
+				return e;
+			}
+		}
 		return null;
+	}
+
+	/** Ticks des laufenden Emotes eines Spielers, wenn seine ID mit prefix beginnt (sonst -1). */
+	public static float ticksOf(int entityId, String prefix) {
+		Active a = activeFor(entityId);
+		return a != null && a.emote().id().startsWith(prefix) ? a.ticks() : -1;
 	}
 
 	/** Gerade gespieltes eigenes Emote (null, wenn keins laeuft oder es schon ausblendet). */
@@ -422,8 +449,18 @@ public final class Emotes {
 		return local != null && local.end() < 0 ? local.emote() : null;
 	}
 
-	/** Emote abspielen (eigener Spieler). */
+	/** Emote abspielen (eigener Spieler); Duo-Emotes laden stattdessen den Spieler neben dir ein. */
 	public static void play(String id) {
+		String kind = DuoEmotes.kindOf(id);
+		if (java.util.Arrays.asList(DuoEmotes.KINDS).contains(kind)) {
+			DuoEmotes.request(kind);
+			return;
+		}
+		playDirect(id);
+	}
+
+	/** Emote sofort abspielen (auch die Rollen der Duo-Emotes). */
+	static void playDirect(String id) {
 		Emote e = find(id);
 		Minecraft mc = Minecraft.getInstance();
 		if (e == null || mc.player == null) {
@@ -442,6 +479,7 @@ public final class Emotes {
 		if (local == null || local.end() >= 0) {
 			return;
 		}
+		DuoEmotes.localStopped(local.emote().id());
 		local = local.ending();
 		FriendClient.sendEmote("");
 		restoreCamera();
@@ -475,6 +513,7 @@ public final class Emotes {
 			}
 		}
 		REMOTE.values().removeIf(a -> a.ticks() > 6000 || a.done());
+		DuoEmotes.tick(mc);
 	}
 
 	/** Freunde-Server: ein anderer Spieler hat ein Emote gestartet ("" = beendet). */
@@ -525,7 +564,8 @@ public final class Emotes {
 			parts[i].yRot = 0;
 			parts[i].zRot = 0;
 		}
-		a.emote().anim().apply(new Parts(head, body, rightArm, leftArm, rightLeg, leftLeg), a.ticks());
+		float[] root = new float[3];
+		a.emote().anim().apply(new Parts(head, body, rightArm, leftArm, rightLeg, leftLeg, root), a.ticks());
 		if (w < 1) {
 			for (int i = 0; i < 6; i++) {
 				parts[i].xRot = base[i * 3] + (parts[i].xRot - base[i * 3]) * w;
@@ -534,7 +574,26 @@ public final class Emotes {
 			}
 		}
 		followBody(head, body, rightArm, leftArm);
+		if (root[0] != 0 || root[1] != 0 || root[2] != 0) {
+			applyRoot(parts, root[0] * w, root[1] * w, root[2] * w);
+		}
 		return true;
+	}
+
+	/** Ganzen Koerper um die Fuesse kippen (pitch = vor/zurueck, roll = seitlich) und anheben (lift, Pixel). */
+	private static void applyRoot(ModelPart[] parts, float pitch, float roll, float lift) {
+		org.joml.Matrix3f r = new org.joml.Matrix3f().rotationZYX(roll, 0, pitch);
+		org.joml.Vector3f euler = new org.joml.Vector3f();
+		for (ModelPart m : parts) {
+			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m.x, m.y - 24, m.z));
+			m.x = off.x;
+			m.y = 24 + off.y - lift;
+			m.z = off.z;
+			new org.joml.Matrix3f(r).mul(new org.joml.Matrix3f().rotationZYX(m.zRot, m.yRot, m.xRot)).getEulerAnglesZYX(euler);
+			m.xRot = euler.x;
+			m.yRot = euler.y;
+			m.zRot = euler.z;
+		}
 	}
 
 	/**

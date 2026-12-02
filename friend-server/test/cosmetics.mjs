@@ -63,6 +63,15 @@ a.send("EMOTE", "");
 const stop = await b.wait((p) => p[0] === "EMOTE");
 ok(stop && stop[1] === "CosAlice" && stop[2] === "", "Emote beendet");
 
+// Duo-Emote: Einladung nur an den genannten Spieler, und nur wenn er mich in der Naehe hat
+a.send("DUO", "CosBob", "invite", "boxing");
+const duo = await b.wait((p) => p[0] === "DUO");
+ok(duo && duo[1] === "CosAlice" && duo[2] === "invite" && duo[3] === "boxing", "DUO-Einladung an Spieler in der Naehe");
+a.send("DUO", "CosCarl", "invite", "hug");
+ok(!(await c.wait((p) => p[0] === "DUO", 500)), "DUO nicht an Spieler ohne Alice in der Naehe");
+a.send("DUO", "CosBob", "hack", "hug");
+ok(!(await b.wait((p) => p[0] === "DUO", 500)), "DUO mit unbekannter Aktion wird verworfen");
+
 // Pings: Bob hat Alice in der Naehe -> bekommt den Ping, Carl nicht
 a.send("MARK", "1a2b3c", "10.5", "64", "-20.5", "-1", Buffer.from("Grass Block").toString("base64url"), "15", "5cb8ff", "0");
 const pg = await b.wait((p) => p[0] === "MARK");

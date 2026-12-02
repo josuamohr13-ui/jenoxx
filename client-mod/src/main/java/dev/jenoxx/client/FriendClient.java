@@ -333,6 +333,13 @@ public final class FriendClient {
 		return false;
 	}
 
+	/** Duo-Emote: Einladung / Zusage / Abbruch an einen Spieler in der Naehe. */
+	public static void sendDuo(String name, String action, String kind) {
+		if (connected && webSocket != null) {
+			send("DUO", name, action, kind);
+		}
+	}
+
 	/** Eigenes Emote an die JenoXx-Spieler in der Naehe ("" = beendet). */
 	public static void sendEmote(String id) {
 		if (connected && webSocket != null) {
@@ -700,6 +707,11 @@ public final class FriendClient {
 			case "MARK" -> {
 				if (p.length > 1) {
 					Pings.onRemote(p[1], p);
+				}
+			}
+			case "DUO" -> {
+				if (p.length > 3) {
+					DuoEmotes.onRemote(p[1], p[2], p[3]);
 				}
 			}
 			case "EMOTE" -> {

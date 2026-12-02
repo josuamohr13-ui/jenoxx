@@ -12,7 +12,10 @@ import net.minecraft.resources.ResourceLocation;
  * Ausserdem der Stern vor dem Namen: weiss, eine Farbe, Verlauf (laeuft von links unten nach rechts oben) oder Regenbogen.
  */
 public final class NameStyle {
+	/** Verschobene Schriften: Index 0 = 4 Pixel tiefer ... 6 = 2 Pixel hoeher (hoeher geht bei Bitmap-Schriften nicht). */
 	private static final ResourceLocation[] SHIFT = {
+			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "shift_d4"),
+			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "shift_d3"),
 			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "shift_d2"),
 			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "shift_d1"),
 			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "shift_0"),
@@ -28,6 +31,11 @@ public final class NameStyle {
 
 	private static float time() {
 		return (System.currentTimeMillis() % 1_000_000L) / 50f; // Ticks
+	}
+
+	/** Weicher Hopser 0..1..0 (Parabel) fuer p in 0..1, sonst 0. */
+	private static float arc(float p) {
+		return p <= 0 || p >= 1 ? 0 : 4 * p * (1 - p);
 	}
 
 	public static MutableComponent build(String name, Plus.Style st) {
@@ -118,7 +126,27 @@ public final class NameStyle {
 						}
 					}
 					// ---- Bewegung ----
-					case "wave" -> y += Math.round(1.6f * (float) Math.sin(t * 0.3f - i * 0.7f));
+					case "wave" -> y += Math.round(2.2f * (float) Math.sin(t * 0.24f - i * 0.42f));
+					case "hop" -> {
+						// ein Buchstabe nach dem anderen springt schnell hoch und wieder runter, dann kurze Pause
+						float cyc = (t * 0.9f) % (n * 1.6f + 10);
+						y += Math.round(2.4f * arc((cyc - i * 1.6f) / 3.2f));
+					}
+					case "ripple" -> {
+						// Welle laeuft von der Mitte nach aussen
+						float d = Math.abs(i - (n - 1) / 2f);
+						y += Math.round(2.2f * (float) Math.sin(t * 0.32f - d * 0.9f));
+					}
+					case "float" -> y += Math.round(1.5f * (float) Math.sin(t * 0.12f));
+					case "drop" -> {
+						// Buchstaben fallen nacheinander nach unten und federn zurueck
+						float cyc = (t * 0.8f) % (n * 1.4f + 14);
+						float p = (cyc - i * 1.4f) / 6f;
+						if (p > 0 && p < 1) {
+							y -= Math.round(4f * (p < 0.35f ? p / 0.35f : (float) Math.cos((p - 0.35f) / 0.65f * Math.PI / 2)));
+						}
+					}
+					case "zigzag" -> y += (i % 2 == 0 ? 1 : -1) * Math.round(2f * (float) Math.sin(t * 0.2f));
 					case "bounce" -> y += Math.round(1.8f * Math.abs((float) Math.sin(t * 0.22f - i * 0.45f)));
 					case "jump" -> {
 						int at = (int) (t / 2.5f) % (n + 5);
@@ -140,9 +168,9 @@ public final class NameStyle {
 					default -> { }
 				}
 			}
-			y = Math.max(-2, Math.min(2, y));
+			y = Math.max(-4, Math.min(2, y));
 			final int c = color;
-			final ResourceLocation font = SHIFT[y + 2];
+			final ResourceLocation font = SHIFT[y + 4];
 			final boolean b = bold;
 			final boolean it = italic;
 			out.append(Component.literal(String.valueOf(name.charAt(i))).withStyle(s0 -> {

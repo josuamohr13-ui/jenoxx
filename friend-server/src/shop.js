@@ -49,7 +49,7 @@ export function plusDays(key) {
 	return (CATALOG[key] && CATALOG[key].days) || 0;
 }
 
-export const PLUS_FX = ["shake", "wave", "bounce", "spin", "wobble", "jump", "glitch", "pulse", "blink", "glow", "sparkle", "shimmer",
+export const PLUS_FX = ["shake", "wave", "hop", "ripple", "float", "drop", "zigzag", "bounce", "spin", "wobble", "jump", "glitch", "pulse", "blink", "glow", "sparkle", "shimmer",
 	"heartbeat", "typewriter", "neon", "rainbow", "metallic", "fire", "chromatic", "aurora", "ocean", "sunset", "frost", "toxic", "candy", "gold",
 	"outline", "slant", "gradient"];
 export const MAX_FX = 4;

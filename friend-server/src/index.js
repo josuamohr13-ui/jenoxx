@@ -706,6 +706,18 @@ export class FriendHub {
 				}
 				return;
 			}
+			case "DUO": {
+				// Duo-Emote (Handschlag, Umarmung, Boxkampf): Einladung/Zusage/Abbruch an einen Spieler in der Naehe
+				const target = (p[1] || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16);
+				const action = ["invite", "accept", "cancel"].includes(p[2]) ? p[2] : "";
+				const kind = (p[3] || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 16);
+				if (!target || !action || !kind || target === me) return;
+				for (const w of this.sockets(target)) {
+					const near = this.nearby().get(w);
+					if (near && near.has(me)) this.send(w, "DUO", this.display(me), action, kind);
+				}
+				return;
+			}
 			case "RELAY": {
 				// Code fuer den Hosting-Tunnel; gilt, solange der Host verbunden ist
 				this.sql.exec("DELETE FROM relays WHERE uid = ?", me);

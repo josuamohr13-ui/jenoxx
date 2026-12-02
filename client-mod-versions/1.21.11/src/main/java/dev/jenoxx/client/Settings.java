@@ -340,6 +340,13 @@ public final class Settings {
 	public static final Setting HL_RED = HEIGHT_LIMIT.slider("red_at", "Red at", 0, 32, 1, 3, v -> v + " blocks or less");
 	public static final HudSettings HL_HUD = HudSettings.attach(HEIGHT_LIMIT, HudSettings.TOP_LEFT, 4, 104, true);
 
+	// ===================== Skin Totem =====================
+	public static final ClientModule SKIN_TOTEM = new ClientModule(
+			"skin_totem", "Skin Totem", "Your totem of undying becomes a little figure of a skin - yours or any player's. Works like a texture pack, made by the client.",
+			false, ClientModule.none())
+			.withStatus(SkinTotem::status);
+	public static final Setting TT_NAME = SKIN_TOTEM.text("name", "Player name (empty = your own skin)", "").maxLength(16);
+
 	// ===================== Chest Item Search =====================
 	public static final ClientModule CHEST_SEARCH = new ClientModule(
 			"chest_search", "Item Radar", "Find items: chests, barrels and shulkers nearby that hold them get marked with brackets and a light beam.",

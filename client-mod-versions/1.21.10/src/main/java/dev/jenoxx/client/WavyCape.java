@@ -39,9 +39,12 @@ public final class WavyCape {
 		float segH = 16f / n;
 		float strength = Settings.WC_STRENGTH.get() / 100f;
 		float speed = Settings.WC_SPEED.get() / 100f;
-		float move = Mth.clamp(st.capeLean / 60f, 0f, 1.2f);
+		// Federn: Aufwehen mit Traegheit, seitliches Nachschwingen beim Drehen, schnellere Wellen beim Rennen
+		CapePhysics.State ph = CapePhysics.update(st.id, st.ageInTicks, Mth.clamp(st.capeLean / 60f, 0f, 1.2f), speed);
+		float move = Mth.clamp(ph.lean, 0f, 1.3f);
 		float base = (Settings.WC_WIND.bool() ? 0.35f : 0f) + move;
-		float t = st.ageInTicks * 0.22f * speed;
+		float t = ph.phase;
+		float sway = ph.sway * strength;
 
 		pose.pushPose();
 		root.translateAndRotate(pose);
@@ -51,14 +54,14 @@ public final class WavyCape {
 			PoseStack ps = new PoseStack();
 			ps.last().pose().set(p.pose());
 			ps.last().normal().set(p.normal());
-			strips(ps, vc, light, overlay, n, segH, strength, move, base, t);
+			strips(ps, vc, light, overlay, n, segH, strength, move, base, t, sway);
 		});
 		pose.popPose();
 		return true;
 	}
 
 	private static void strips(PoseStack pose, VertexConsumer vc, int light, int overlay, int n, float segH, float strength,
-							   float move, float base, float t) {
+							   float move, float base, float t, float sway) {
 		float[][] uv = BoxMesh.uvs(0, 0, 10, 16, 1);
 		float cum = 0f;
 		for (int i = 0; i < n; i++) {
@@ -74,6 +77,8 @@ public final class WavyCape {
 				cum += d;
 				// lokale X-Achse ist durch die 180-Grad-Drehung des Umhangs gespiegelt: negativ = nach hinten
 				pose.mulPose(Axis.XP.rotationDegrees(-d));
+				// seitlich nachschwingen, unten mehr als oben
+				pose.mulPose(Axis.ZP.rotationDegrees(sway / n * (0.6f + f)));
 			}
 			float[][] c = BoxMesh.corners(-5, 0, -1, 5, segH, 0);
 			float v1 = 1 + i * segH;

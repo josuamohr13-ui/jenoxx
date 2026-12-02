@@ -24,6 +24,7 @@ public abstract class CapeLayerMixin {
 	private void jenoxx$state(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
 							  float a, float b, float partialTick, float d, float e, float f, CallbackInfo ci) {
 		WavyCape.active = true;
+		WavyCape.entityId = player.getId();
 		WavyCape.lean = 0f;
 		WavyCape.age = player.tickCount + partialTick;
 	}

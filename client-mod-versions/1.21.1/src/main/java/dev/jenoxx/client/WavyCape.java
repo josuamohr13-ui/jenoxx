@@ -12,6 +12,7 @@ public final class WavyCape {
 	public static float lean;
 	public static float age;
 	public static boolean active;
+	public static int entityId;
 
 	private WavyCape() {}
 
@@ -25,9 +26,12 @@ public final class WavyCape {
 		float segH = 16f / n;
 		float strength = Settings.WC_STRENGTH.get() / 100f;
 		float speed = Settings.WC_SPEED.get() / 100f;
-		float move = Mth.clamp(lean / 60f, 0f, 1.2f);
+		// Federn: Aufwehen mit Traegheit, seitliches Nachschwingen beim Drehen, schnellere Wellen beim Rennen
+		CapePhysics.State ph = CapePhysics.update(entityId, age, Mth.clamp(lean / 60f, 0f, 1.2f), speed);
+		float move = Mth.clamp(ph.lean, 0f, 1.3f);
 		float base = (Settings.WC_WIND.bool() ? 0.35f : 0f) + move;
-		float t = age * 0.22f * speed;
+		float t = ph.phase;
+		float sway = ph.sway * strength;
 
 		pose.pushPose();
 		cape.translateAndRotate(pose);
@@ -46,6 +50,8 @@ public final class WavyCape {
 				cum += d;
 				// lokale X-Achse ist durch die 180-Grad-Drehung des Umhangs gespiegelt: negativ = nach hinten
 				pose.mulPose(Axis.XP.rotationDegrees(-d));
+				// seitlich nachschwingen, unten mehr als oben
+				pose.mulPose(Axis.ZP.rotationDegrees(sway / n * (0.6f + f)));
 			}
 			float[][] c = BoxMesh.corners(-5, 0, -1, 5, segH, 0);
 			float v1 = 1 + i * segH;
