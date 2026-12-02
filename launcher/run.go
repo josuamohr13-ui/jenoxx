@@ -165,6 +165,7 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	jvm, game := buildArgs(v, vars)
 	args := append([]string(nil), strings.Fields(p.javaArgs())...)
 	args = append(args, jvm...)
+	args = append(args, subPackJVM(p)...) // Mods der Unterpacks zusaetzlich laden
 	args = append(args, v.MainClass)
 	args = append(args, game...)
 	args = append(args, extraGameArgs(p)...)

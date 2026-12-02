@@ -125,6 +125,10 @@ func (s *server) profileOfficial(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, err)
 		return
 	}
+	if p.isSub() {
+		fail(w, 400, errors.New("Unterpacks gibt es nur im JenoXx-Launcher"))
+		return
+	}
 	mcDir, err := minecraftDir()
 	if err != nil {
 		fail(w, 500, err)

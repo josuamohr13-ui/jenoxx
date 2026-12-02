@@ -228,6 +228,7 @@ func (s *server) handler() http.Handler {
 		"api/profile/install":   s.profileInstall,
 		"api/profile/play":      s.profilePlay,
 		"api/profile/stop":      s.profileStop,
+		"api/profile/subs":      s.profileSubs,
 		"api/friends/auth":      s.friendsAuth,
 		"api/account/login":     s.accountLogin,
 		"api/account/logout":    s.accountLogout,
@@ -388,7 +389,7 @@ type profileView struct {
 }
 
 func viewOf(mcDir string, p Profile) profileView {
-	v := profileView{Profile: p, Installed: installedOnDisk(mcDir, p), OwnMod: !p.isVanilla() && ownModSupported(p.MC) && p.Pack == "", Running: isRunning(p.ID)}
+	v := profileView{Profile: p, Installed: installedOnDisk(mcDir, p), OwnMod: !p.isVanilla() && !p.isSub() && ownModSupported(p.MC) && p.Pack == "", Running: isRunning(p.ID)}
 	v.RunningAs, v.RunningIDs = runningAs(p.ID)
 	if v.OwnMod {
 		if dir, err := modsDirOf(p); err == nil {
@@ -461,7 +462,13 @@ func (s *server) profileCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := ""
-	if b.Kind == "vanilla" || !fabricSupported(b.MC) {
+	if b.Kind == kindSub {
+		if !fabricSupported(b.MC) {
+			fail(w, 400, errors.New("Unterpacks gibt es nur fuer Minecraft-Versionen mit Fabric"))
+			return
+		}
+		kind = kindSub
+	} else if b.Kind == "vanilla" || !fabricSupported(b.MC) {
 		kind = "vanilla"
 	}
 	icon, err := validateIcon(b.Icon)
@@ -478,6 +485,11 @@ func (s *server) profileCreate(w http.ResponseWriter, r *http.Request) {
 	if err := profiles.add(p); err != nil {
 		fail(w, 500, err)
 		return
+	}
+	if p.isSub() {
+		if dir, err := modsDirOf(p); err == nil {
+			_ = os.MkdirAll(dir, 0o755)
+		}
 	}
 	mcDir, _ := minecraftDir()
 	writeJSON(w, 200, viewOf(mcDir, p))
@@ -574,6 +586,9 @@ func (s *server) profileDelete(w http.ResponseWriter, r *http.Request) {
 		_ = os.Remove(pf)
 	}
 	clearCrash(p.ID)
+	if p.isSub() {
+		dropSub(p.ID)
+	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -586,8 +601,11 @@ func (s *server) profileInstall(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err)
 		return
 	}
-	if _, err := profileByID(b.ID); err != nil {
+	if ip, err := profileByID(b.ID); err != nil {
 		fail(w, 404, err)
+		return
+	} else if ip.isSub() {
+		fail(w, 400, errors.New("Unterpacks werden nicht installiert - haeng es in ein Profil ein"))
 		return
 	}
 	if !s.setBusy(true) {
@@ -623,6 +641,10 @@ func (s *server) profilePlay(w http.ResponseWriter, r *http.Request) {
 	p, err := profileByID(b.ID)
 	if err != nil {
 		fail(w, 404, err)
+		return
+	}
+	if p.isSub() {
+		fail(w, 400, errors.New("Ein Unterpack kann man nicht starten - haeng es in ein Profil ein und starte das Profil"))
 		return
 	}
 	if b.Server != "" {

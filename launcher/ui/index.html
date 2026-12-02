@@ -205,6 +205,18 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .pcard:hover .qplay, .pcard .qplay.show { opacity: 1; transform: none; }
 .pcard.new { display: grid; place-items: center; text-align: center; color: var(--dim); border-style: dashed; min-height: 150px; }
 .pcard.new .ic { width: 28px; height: 28px; margin: 0 auto 8px; color: var(--accent-text); }
+.subhead { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; }
+.subhead h3 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.subhead h3 .ic { width: 16px; height: 16px; color: var(--accent-text); }
+.subhead .sp { flex: 1; }
+.pcard.sub { min-height: 0; }
+.pcard.new.sm { min-height: 120px; }
+.subrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.subrow:first-of-type { border-top: 0; }
+.subrow .t { flex: 1; min-width: 0; }
+.subrow .t b { display: block; font-size: 13px; }
+.subrow .t span { font-size: 11.5px; color: var(--mute); }
+.item.subpack .ii { color: var(--accent-text); background: var(--accent-soft); }
 .picon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 6px 16px rgba(0,0,0,.3); }
 .picon .ic { width: 22px; height: 22px; }
 .picon.big { width: 64px; height: 64px; border-radius: 17px; }
@@ -571,6 +583,9 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
         <button class="btn primary" id="btnNew"><span class="ic" data-i="plus" style="width:16px;height:16px"></span>Neues Profil</button>
       </div>
       <div class="grid pgrid" id="pgrid"></div>
+      <div class="subhead"><h3><span class="ic" data-i="layers"></span>Unterpacks</h3><span class="small muted">Mod-Sammlungen, die du in Profile einhängst - das Hauptpack bleibt übersichtlich.</span><span class="sp"></span>
+        <button class="btn sm" id="btnNewSub"><span class="ic" data-i="plus" style="width:14px;height:14px"></span>Neues Unterpack</button></div>
+      <div class="grid pgrid" id="sgrid"></div>
     </section>
 
     <!-- Profil-Details -->
@@ -713,11 +728,11 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 
 <!-- Dialoge -->
 <div class="overlay" id="mNew"><div class="modal">
-  <h2>Neues Profil</h2>
-  <p>Ein Profil ist eine eigene Minecraft-Installation mit eigenen Mods, Welten und Einstellungen.</p>
+  <h2 id="nTitle">Neues Profil</h2>
+  <p id="nDesc">Ein Profil ist eine eigene Minecraft-Installation mit eigenen Mods, Welten und Einstellungen.</p>
   <label class="lbl">NAME</label><input class="field" id="nName" maxlength="40" placeholder="z. B. PvP, Survival, Modpack">
   <label class="lbl" style="margin-top:14px">SYMBOL</label><div class="iconpick" id="nIcons"></div>
-  <label class="lbl" style="margin-top:14px">ART</label>
+  <label class="lbl" style="margin-top:14px" id="nKindL">ART</label>
   <div class="seg" id="nKind"><button data-k="fabric" class="on"><span class="ic" data-i="cube"></span>Fabric (Mods)</button><button data-k="vanilla"><span class="ic" data-i="grass"></span>Vanilla</button></div>
   <div class="row" style="margin:14px 0 6px"><label class="lbl" style="margin:0">VERSION</label><span class="sp" style="flex:1"></span><label class="small dim row" style="gap:6px;cursor:pointer"><input type="checkbox" id="nOnlyJ"> nur mit JenoXx-Mod</label></div>
   <div class="vlist" id="nVers"><div class="muted small">Lade Versionen...</div></div>
@@ -975,13 +990,22 @@ let pendingAction = null; // nach Login/Installation: {id, server}
 let installingID = null;
 
 const cur = () => S.profiles.find(p => p.id === sel);
+const isSub = p => !!p && p.kind === "sub";
+const mains = () => S.profiles.filter(p => !isSub(p));
+const subs = () => S.profiles.filter(isSub);
+// homeP: das Profil für Start-Seite und Spielen-Knopf (nie ein Unterpack)
+function homeP() { const p = cur(); return p && !isSub(p) ? p : mains().find(x => x.id === S.selected) || mains()[0] || null; }
 async function refresh() {
   try { S = await api("state"); } catch (e) { return; }
-  if (!sel || !S.profiles.find(p => p.id === sel)) sel = (S.profiles.find(p => p.id === S.selected) || S.profiles[0] || {}).id || null;
+  if (!sel || !S.profiles.find(p => p.id === sel)) sel = (homeP() || {}).id || null;
   installingID = S.busy ? S.busyID : installingID;
   renderAll();
 }
-function selectProfile(id) { if (sel === id) return; sel = id; api("select", { id }).catch(() => {}); resetBrowse(); renderAll(); }
+function selectProfile(id) {
+  if (sel === id) return; sel = id; resetBrowse();
+  if (!isSub(cur())) api("select", { id }).catch(() => {});
+  renderAll();
+}
 function renderAll() {
   renderHome(); renderProfiles();
   if (page === "profile" || page === "mods") renderProfileHead();
@@ -992,7 +1016,8 @@ function renderAll() {
 const TITLES = { home: "Start", profiles: "Profile", profile: "", mods: "", skins: "Skins", console: "Konsole", settings: "Einstellungen" };
 function go(p, opts) {
   opts = opts || {};
-  if (p === "mods") { if (!cur()) { go("profiles"); toast("Lege zuerst ein Profil an.", ""); return; } p = "profile"; opts.tab = "mods"; }
+  if (p === "mods") { if (!homeP()) { go("profiles"); toast("Lege zuerst ein Profil an.", ""); return; } if (isSub(cur())) sel = homeP().id; p = "profile"; opts.tab = "mods"; }
+  if (p !== "profile" && isSub(cur())) { const m = homeP(); sel = m ? m.id : null; resetBrowse(); }
   page = p;
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.p === p || (p === "profile" && b.dataset.p === (opts.tab === "mods" ? "mods" : "profiles"))));
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
@@ -1074,7 +1099,7 @@ function typeChips(p) {
 function renderHome() {
   hmRefresh(false);
   $("homeEmpty").classList.toggle("hide", !!A.loggedIn);
-  const p = cur();
+  const p = homeP();
   // Profil-Wahl rechts am Spielen-Knopf
   const pk = $("picker"); pk.textContent = "";
   if (p) pk.append(profileIcon(p, "sm"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps ell" }, p.mc + " · " + (p.pack ? "Modpack" : p.kind === "vanilla" ? "Vanilla" : "Fabric") + (p.ownMod ? " · JenoXx" : ""))), h("span", { class: "chev" }, icon("chevD", 16)));
@@ -1132,10 +1157,10 @@ function fillNews() {
     h("div", { class: "nt" }, n.title), h("div", { class: "nx" }, n.text))));
 }
 function fillPlay() {
-  const d = $("playDrop"); d.textContent = ""; const p = cur(); let i = 0;
+  const d = $("playDrop"); d.textContent = ""; const p = homeP(); let i = 0;
   d.append(h("div", { class: "ddh" }, "PROFIL WÄHLEN"));
-  const list = [...S.profiles].sort((a, b) => (b.lastPlayed || "").localeCompare(a.lastPlayed || ""));
-  for (const q of list) d.append(h("div", { class: "row2" + (q.id === sel ? " on" : ""), style: "--i:" + i++, onclick: () => { selectProfile(q.id); closeDD(); } },
+  const list = mains().sort((a, b) => (b.lastPlayed || "").localeCompare(a.lastPlayed || ""));
+  for (const q of list) d.append(h("div", { class: "row2" + (p && q.id === p.id ? " on" : ""), style: "--i:" + i++, onclick: () => { selectProfile(q.id); closeDD(); } },
     profileIcon(q, "sm"), h("div", { class: "t" }, h("b", {}, q.name), h("span", {}, q.mc + (q.ownMod ? " · JenoXx" : q.kind === "vanilla" ? " · Vanilla" : " · Fabric") + (q.running ? " · läuft" : ""))),
     q.running ? h("span", { class: "dot2 on" }) : null));
   // Gleiches Profil mit einem anderen Konto starten
@@ -1153,10 +1178,10 @@ function fillPlay() {
   d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); openNew(); } }, h("div", { class: "picon sm", style: "background:rgba(255,255,255,.08);display:grid;place-items:center" }, icon("plus")), h("div", { class: "t" }, h("b", {}, "Neues Profil"))));
 }
 $("playBtn").onclick = () => {
-  const p = cur(); if (!p) { openNew(); return; }
+  const p = homeP(); if (!p) { openNew(); return; }
   playProfile(p.id);
 };
-$("stopBtn").onclick = () => { const p = cur(); if (p) stopProfile(p.id); };
+$("stopBtn").onclick = () => { const p = homeP(); if (p) stopProfile(p.id); };
 
 /* ---------- Server (zuletzt gespielt, Aufklapp-Liste oben links) ---------- */
 const SRV = { list: [], loaded: false, loading: false };
@@ -1167,7 +1192,7 @@ async function loadServers(force) {
   SRV.loaded = true; SRV.loading = false; renderServers();
 }
 function renderServers() {
-  const box = $("srvList"); box.textContent = ""; const p = cur();
+  const box = $("srvList"); box.textContent = ""; const p = homeP();
   const saved = SRV.list.length && SRV.list.every(s => s.saved);
   $("srvCount").textContent = SRV.list.length; $("srvCount").classList.toggle("hide", !SRV.list.length);
   $("srvSub").textContent = !SRV.list.length ? "Noch keine Server gespielt" : saved ? "Aus deiner Serverliste" : "Deine letzten " + SRV.list.length + " Server";
@@ -1304,9 +1329,48 @@ function newCard() { return h("div", { class: "pcard new", onclick: openNew }, h
 function renderProfiles() {
   const g = $("pgrid"); g.textContent = "";
   const q = $("pSearch").value.trim().toLowerCase();
-  const list = S.profiles.filter(p => !q || p.name.toLowerCase().includes(q) || p.mc.includes(q));
+  const match = p => !q || p.name.toLowerCase().includes(q) || p.mc.includes(q);
+  const list = mains().filter(match);
   list.forEach((p, i) => g.append(profileCard(p, i)));
   g.append(newCard());
+  const sg = $("sgrid"); sg.textContent = "";
+  subs().filter(match).forEach((p, i) => sg.append(subCard(p, list.length + i)));
+  sg.append(h("div", { class: "pcard new sm", onclick: () => openNew(true) }, h("div", {}, icon("plus"), h("div", { style: "font-weight:700;color:#fff" }, "Neues Unterpack"), h("div", { class: "small" }, "z. B. PvP, Performance, Shader"))));
+}
+// usersOf: Profile, in denen ein Unterpack eingehängt ist
+const usersOf = sp => mains().filter(p => (p.subs || []).includes(sp.id));
+function subCard(p, i) {
+  const users = usersOf(p);
+  return h("div", { class: "pcard sub", style: "--i:" + (i || 0), onclick: () => openSub(p.id) },
+    h("div", { class: "top" }, profileIcon(p), h("div", { style: "flex:1;min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps" }, "Unterpack · " + p.mc)),
+      h("button", { class: "btn ibtn sm ghost", title: "Mehr", onclick: e => { e.stopPropagation(); subMenu(e.currentTarget, p); } }, icon("more", 16))),
+    h("div", { class: "chips" }, h("span", { class: "chip" }, p.mc), users.length ? h("span", { class: "chip blue" }, "in " + users.length + (users.length === 1 ? " Profil" : " Profilen")) : h("span", { class: "chip" }, "nirgends eingehängt")),
+    h("div", { class: "foot" }, icon("cube", 13), p.modCount + " Mods", h("span", { class: "sp" }),
+      h("button", { class: "btn sm primary qplay", onclick: e => { e.stopPropagation(); subInstallMenu(e.currentTarget, p); } }, icon("download", 12), "In Profil installieren")));
+}
+function openSub(id) { selectProfile(id); go("profile", { tab: "overview" }); }
+function subMenu(anchor, p) {
+  openMenu(anchor, [
+    { icon: "download", label: "In Profil installieren", do: () => subInstallMenu(anchor, p) },
+    { icon: "folder", label: "Mods-Ordner öffnen", do: () => api("openfolder", { id: p.id, which: "mods" }).catch(() => {}) },
+    { icon: "dup", label: "Duplizieren", do: () => duplicate(p) },
+    "-",
+    { icon: "trash", label: "Löschen", danger: true, do: () => deleteProfile(p) }
+  ], "right");
+}
+// Unterpack in ein Profil ein- oder aushängen
+async function setSub(main, subId, on) {
+  const cur0 = (main.subs || []).filter(x => x !== subId);
+  try { await api("profile/subs", { id: main.id, subs: on ? [...cur0, subId] : cur0 }); await refresh(); return true; }
+  catch (e) { toast(e.message, "err"); return false; }
+}
+function subInstallMenu(anchor, sp) {
+  const fit = mains().filter(p => p.kind !== "vanilla" && p.mc === sp.mc);
+  if (!fit.length) { toast("Kein Fabric-Profil mit Minecraft " + sp.mc + " - lege zuerst eins an.", "err"); return; }
+  openMenu(anchor, fit.map(p => {
+    const on = (p.subs || []).includes(sp.id);
+    return { icon: on ? "check" : "plus", label: (on ? "Entfernen aus „" : "Installieren in „") + p.name + "“", do: async () => { if (await setSub(p, sp.id, !on)) toast(on ? "„" + sp.name + "“ aus „" + p.name + "“ entfernt" : "„" + sp.name + "“ ist jetzt in „" + p.name + "“", "ok"); } };
+  }), "right");
 }
 $("pSearch").oninput = renderProfiles;
 function profileMenu(anchor, p) {
@@ -1327,16 +1391,22 @@ async function playOfficial(p) {
 }
 async function deleteProfile(p) {
   const cb = h("input", { type: "checkbox" });
-  const ok = await confirmBox("„" + p.name + "“ löschen?", "Das Profil wird aus dem Launcher entfernt.", "Löschen", h("label", { class: "row small dim", style: "cursor:pointer" }, cb, "Auch Welten, Mods und Screenshots löschen"));
+  const ok = await confirmBox("„" + p.name + "“ löschen?", isSub(p) ? "Das Unterpack wird aus dem Launcher und aus allen Profilen entfernt." : "Das Profil wird aus dem Launcher entfernt.", "Löschen", h("label", { class: "row small dim", style: "cursor:pointer" }, cb, isSub(p) ? "Auch die Mod-Dateien löschen" : "Auch Welten, Mods und Screenshots löschen"));
   if (!ok) return;
-  try { await api("profile/delete", { id: p.id, deleteFiles: cb.checked }); toast("Profil gelöscht"); if (sel === p.id) sel = null; if (page === "profile") go("profiles"); refresh(); }
+  try { await api("profile/delete", { id: p.id, deleteFiles: cb.checked }); toast(isSub(p) ? "Unterpack gelöscht" : "Profil gelöscht"); if (sel === p.id) sel = null; if (page === "profile") go("profiles"); refresh(); }
   catch (e) { toast(e.message, "err"); }
 }
 
 /* ---------- Neues Profil ---------- */
-let VERS = null, nSel = null, nIcon = "cube", nKind = "fabric";
-async function openNew() {
-  $("nName").value = ""; nIcon = "bolt-5"; nKind = "fabric"; nSel = null;
+let VERS = null, nSel = null, nIcon = "cube", nKind = "fabric", nSub = false;
+async function openNew(sub) {
+  nSub = sub === true;
+  $("nName").value = ""; nIcon = nSub ? "sparkle-2" : "bolt-5"; nKind = "fabric"; nSel = null;
+  $("nTitle").textContent = nSub ? "Neues Unterpack" : "Neues Profil";
+  $("nDesc").textContent = nSub ? "Ein Unterpack ist eine Mod-Sammlung (z. B. PvP oder Performance), die du in Profile mit der gleichen Minecraft-Version einhängst. Es wird nicht selbst gestartet." : "Ein Profil ist eine eigene Minecraft-Installation mit eigenen Mods, Welten und Einstellungen.";
+  $("nName").placeholder = nSub ? "z. B. PvP-Mods, Performance, Shader" : "z. B. PvP, Survival, Modpack";
+  $("nKind").classList.toggle("hide", nSub); $("nKindL").classList.toggle("hide", nSub); $("nOnlyJ").disabled = false;
+  $("nOk").textContent = nSub ? "Unterpack erstellen" : "Erstellen & installieren";
   document.querySelectorAll("#nKind button").forEach(b => b.classList.toggle("on", b.dataset.k === nKind));
   renderIconPick($("nIcons"), nIcon, v => nIcon = v);
   showModal("mNew"); setTimeout(() => $("nName").focus(), 40);
@@ -1365,7 +1435,7 @@ function renderVersions() {
   }
   if (!list.length) box.append(h("div", { class: "muted small" }, "Keine passende Version."));
   const v = (VERS || []).find(x => x.id === nSel);
-  $("nHint").textContent = !v ? "" : nKind === "vanilla" ? "Vanilla: reines Minecraft ohne Mods." : v.jenoxx ? "Mit JenoXx-Client-Mod, Fabric API und Mod-Browser." : "Fabric mit Mod-Browser. Der JenoXx-Mod ist für diese Version noch nicht verfügbar.";
+  $("nHint").textContent = !v ? "" : nSub ? "Unterpacks gehen nur in Fabric-Profile mit Minecraft " + v.id + "." : nKind === "vanilla" ? "Vanilla: reines Minecraft ohne Mods." : v.jenoxx ? "Mit JenoXx-Client-Mod, Fabric API und Mod-Browser." : "Fabric mit Mod-Browser. Der JenoXx-Mod ist für diese Version noch nicht verfügbar.";
   const on = box.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
 }
 $("nKind").onclick = e => { const b = e.target.closest("button"); if (!b) return; nKind = b.dataset.k; document.querySelectorAll("#nKind button").forEach(x => x.classList.toggle("on", x === b)); $("nOnlyJ").disabled = nKind === "vanilla"; renderVersions(); };
@@ -1373,6 +1443,15 @@ $("nOnlyJ").onchange = renderVersions;
 $("nOk").onclick = async () => {
   if (!nSel) { toast("Bitte eine Version wählen.", "err"); return; }
   const v = (VERS || []).find(x => x.id === nSel);
+  if (nSub) {
+    const name = $("nName").value.trim() || "Unterpack " + nSel;
+    try {
+      const p = await api("profile/create", { name, mc: nSel, kind: "sub", icon: nIcon });
+      hideModal("mNew"); await refresh(); openSub(p.id); setPTab("mods");
+      toast("Unterpack erstellt - füge jetzt Mods hinzu", "ok");
+    } catch (e) { toast(e.message, "err"); }
+    return;
+  }
   const kind = nKind === "vanilla" || (v && !v.fabric) ? "vanilla" : "";
   const name = $("nName").value.trim() || (v && v.jenoxx && !kind ? "JenoXx " + nSel : "Minecraft " + nSel);
   try {
@@ -1381,13 +1460,22 @@ $("nOk").onclick = async () => {
     await refresh(); go("profile", { tab: "overview" }); startInstall(p.id, false);
   } catch (e) { toast(e.message, "err"); }
 };
-$("btnNew").onclick = openNew;
+$("btnNew").onclick = () => openNew();
+$("btnNewSub").onclick = () => openNew(true);
 
 /* ---------- Profil-Details ---------- */
 function renderProfileHead() {
   const p = cur(), box = $("phead"); box.textContent = "";
   if (!p) return;
   $("title").textContent = p.name;
+  if (isSub(p)) {
+    box.append(profileIcon(p, "big"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "chips" }, h("span", { class: "chip" }, p.mc), h("span", { class: "chip blue" }, "Unterpack"))), h("div", { class: "sp" }),
+      h("button", { class: "btn lg primary", onclick: e => subInstallMenu(e.currentTarget, p) }, icon("download", 17), "In Profil installieren"),
+      h("button", { class: "btn ibtn", style: "width:46px;height:46px;border-radius:12px", title: "Mehr", onclick: e => subMenu(e.currentTarget, p) }, icon("more", 18)));
+    document.querySelectorAll("#ptabs button").forEach(b => b.classList.toggle("hide", b.dataset.t !== "overview" && b.dataset.t !== "mods"));
+    return;
+  }
+  document.querySelectorAll("#ptabs button").forEach(b => b.classList.remove("hide"));
   const playB = h("button", { class: "btn lg primary", disabled: S.busy, onclick: () => playProfile(p.id) }, icon(p.installed ? "play" : "download", 17), installingID === p.id ? "Installiert..." : p.installed ? "Spielen" : "Installieren");
   box.append(profileIcon(p, "big"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "chips" }, ...typeChips(p), ...statusChips(p))), h("div", { class: "sp" }),
     h("div", { class: "row" }, p.running ? h("button", { class: "btn lg danger", onclick: () => stopProfile(p.id) }, icon("stop", 15), "Beenden") : null, playB),
@@ -1399,6 +1487,7 @@ function renderProfileHead() {
 function setPTab(t) {
   const p = cur();
   if (p && p.kind === "vanilla" && (t === "mods" || t === "shaderpacks")) t = "overview";
+  if (isSub(p) && t !== "mods") t = "overview";
   ptab = t;
   document.querySelectorAll("#ptabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
   document.querySelectorAll("#p-profile .tab").forEach(x => x.classList.toggle("hide", x.id !== "t-" + t));
@@ -1427,8 +1516,38 @@ function crashCard(p) {
     (c.suspects || []).length ? h("div", { class: "row wrap", style: "margin-top:8px" }, h("span", { class: "small muted" }, "Verdächtige Mods:"), ...c.suspects.map(x => h("span", { class: "chip red" }, x))) : null, acts);
 }
 async function copyDiag(p) { try { const { text } = await api("diagnose?id=" + enc(p.id)); toast((await copyText(text)) ? "Diagnose kopiert" : "Kopieren nicht möglich", "ok"); } catch (e) { toast(e.message, "err"); } }
+function renderSubOverview(p, box) {
+  const users = usersOf(p);
+  box.append(h("div", { class: "grid stats" }, stat("cube", "Minecraft", p.mc), stat("cube", "Aktive Mods", String(p.modCount)), stat("layers", "Eingehängt in", users.length + (users.length === 1 ? " Profil" : " Profilen"))));
+  const row = h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(320px,1fr));margin-top:14px;align-items:start" });
+  const info = h("div", { class: "card" }, h("h3", {}, icon("layers"), "So funktioniert's"),
+    h("div", { class: "dim" }, "Füge unter „Mods“ Mods hinzu. Häng das Unterpack dann in ein oder mehrere Profile mit Minecraft " + p.mc + " ein - beim Start lädt der Launcher seine Mods zusätzlich. Die Mods-Liste des Profils bleibt dabei aufgeräumt."),
+    h("div", { class: "row", style: "margin-top:12px" }, h("button", { class: "btn sm primary", onclick: () => setPTab("mods") }, icon("cube", 13), "Mods hinzufügen"),
+      h("button", { class: "btn sm", onclick: () => api("openfolder", { id: p.id, which: "mods" }).catch(() => {}) }, icon("folder", 13), "Ordner")));
+  const pc = h("div", { class: "card" }, h("h3", {}, icon("download"), "In Profilen"));
+  const fit = mains().filter(q => q.kind !== "vanilla" && q.mc === p.mc);
+  if (!fit.length) pc.append(h("div", { class: "dim" }, "Noch kein Fabric-Profil mit Minecraft " + p.mc + "."));
+  for (const q of fit) {
+    const cb = h("input", { type: "checkbox" }); cb.checked = (q.subs || []).includes(p.id);
+    cb.onchange = async () => { if (!(await setSub(q, p.id, cb.checked))) cb.checked = !cb.checked; };
+    pc.append(h("div", { class: "subrow" }, profileIcon(q, "sm"), h("div", { class: "t" }, h("b", {}, q.name), h("span", {}, q.modCount + " eigene Mods" + (q.running ? " · läuft - wirkt beim nächsten Start" : ""))), h("label", { class: "sw" }, cb, h("span"))));
+  }
+  row.append(info, pc); box.append(row);
+}
+function subsCard(p) {
+  const c = h("div", { class: "card" }, h("h3", {}, icon("layers"), "Unterpacks", h("span", { style: "flex:1" }), h("button", { class: "btn sm", onclick: () => openNew(true) }, icon("plus", 12), "Neu")));
+  const fit = subs().filter(sp => sp.mc === p.mc);
+  if (!fit.length) { c.append(h("div", { class: "dim" }, "Unterpacks sind Mod-Sammlungen, die du hier einhängst, ohne dass dieses Profil voll wird. Noch keins für Minecraft " + p.mc + ".")); return c; }
+  for (const sp of fit) {
+    const cb = h("input", { type: "checkbox" }); cb.checked = (p.subs || []).includes(sp.id);
+    cb.onchange = async () => { if (!(await setSub(p, sp.id, cb.checked))) cb.checked = !cb.checked; else if (p.running) toast("Wirkt beim nächsten Start", ""); };
+    c.append(h("div", { class: "subrow" }, profileIcon(sp, "sm"), h("div", { class: "t", style: "cursor:pointer", onclick: () => openSub(sp.id) }, h("b", {}, sp.name), h("span", {}, sp.modCount + " Mods")), h("label", { class: "sw" }, cb, h("span"))));
+  }
+  return c;
+}
 function renderOverview() {
   const p = cur(), box = $("t-overview"); if (!p) return; box.textContent = "";
+  if (isSub(p)) { renderSubOverview(p, box); return; }
   if (p.crash && !p.running) box.append(crashCard(p), h("div", { style: "height:14px" }));
   box.append(h("div", { class: "grid stats" },
     stat("cube", "Minecraft", p.mc), stat("layers", p.kind === "vanilla" ? "Art" : "Fabric Loader", p.kind === "vanilla" ? "Vanilla" : (p.loader || "-")),
@@ -1452,7 +1571,7 @@ function renderOverview() {
   const qa = h("div", { class: "card" }, h("h3", {}, icon("folder"), "Ordner"), h("div", { class: "row wrap" },
     ...[["game", "Spielordner"], ["mods", "Mods"], ["saves", "Welten"], ["screenshots", "Screenshots"], ["resourcepacks", "Ressourcen"], ["config", "Konfiguration"]].filter(x => !(p.kind === "vanilla" && x[0] === "mods"))
       .map(([w, l]) => h("button", { class: "btn sm", onclick: () => api("openfolder", { id: p.id, which: w }).catch(() => {}) }, l))));
-  row.append(jc, hc, qa);
+  row.append(jc, p.kind === "vanilla" || p.pack ? null : subsCard(p), hc, qa);
   box.append(row);
 }
 async function checkHealth(box) {
@@ -1483,7 +1602,14 @@ function renderModList() {
   const p = cur(), box = $("modList"); box.textContent = "";
   const q = $("modFilter").value.trim().toLowerCase();
   const mods = modsCache.filter(m => !q || (m.title || m.name).toLowerCase().includes(q) || m.file.toLowerCase().includes(q));
-  if (!modsCache.length) { box.append(h("div", { class: "empty" }, icon("cube"), "Noch keine Mods. Unter „Entdecken“ findest du tausende Mods.")); return; }
+  for (const sp of (isSub(p) ? [] : (p.subs || []).map(id => S.profiles.find(x => x.id === id)).filter(Boolean))) {
+    box.append(h("div", { class: "item subpack" },
+      h("div", { class: "ii" }, icon("layers")),
+      h("div", { class: "in" }, h("div", { class: "t" }, h("span", { class: "n" }, sp.name), h("span", { class: "chip blue" }, "Unterpack")), h("div", { class: "s" }, sp.modCount + " Mods · wird beim Start zusätzlich geladen")),
+      h("button", { class: "btn sm", onclick: () => openSub(sp.id) }, "Öffnen"),
+      h("button", { class: "btn ibtn sm ghost", title: "Aus dem Profil entfernen", onclick: async () => { if (await setSub(p, sp.id, false)) { toast("„" + sp.name + "“ entfernt"); renderModList(); } } }, icon("x", 15))));
+  }
+  if (!modsCache.length) { box.append(h("div", { class: "empty" }, icon("cube"), isSub(p) ? "Noch keine Mods in diesem Unterpack. Unter „Entdecken“ hinzufügen." : "Noch keine Mods. Unter „Entdecken“ findest du tausende Mods.")); return; }
   for (const m of mods) {
     const cb = h("input", { type: "checkbox" }); cb.checked = m.enabled;
     cb.onchange = async () => { try { await api("mods/toggle", { id: p.id, file: m.file }); } catch (e) { toast(e.message, "err"); } delete upd[m.file]; loadMods(); refresh(); };

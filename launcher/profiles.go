@@ -38,25 +38,26 @@ func fixJVMArgs(a string) string {
 
 // Profile ist eine eigene Minecraft-Instanz (Version, Mods, Einstellungen).
 type Profile struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	MC          string `json:"mc"`
-	Loader      string `json:"loader,omitempty"`
-	VersionID   string `json:"versionId,omitempty"`
-	RAM         int    `json:"ram"`
-	JavaPath    string `json:"javaPath"`
-	JVMArgs     string `json:"jvmArgs"`
-	LastPlayed  string `json:"lastPlayed,omitempty"`
-	PlaySeconds int64  `json:"playSeconds,omitempty"`
-	Ready       bool   `json:"ready"`
-	Pack        string `json:"pack,omitempty"`   // Name des importierten Modpacks (leer = normales Profil)
-	Server      string `json:"server,omitempty"` // optional: Server, dem das Spiel direkt beitritt
-	Width       int    `json:"width,omitempty"`  // optional: Fenstergroesse
-	Height      int    `json:"height,omitempty"`
-	Fullscreen  bool   `json:"fullscreen,omitempty"` // Vollbild
-	Kind        string `json:"kind,omitempty"`       // "" = Fabric, "vanilla" = ohne Mods
-	Icon        string `json:"icon,omitempty"`       // Symbol in der Oberflaeche
-	Created     string `json:"created,omitempty"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	MC          string   `json:"mc"`
+	Loader      string   `json:"loader,omitempty"`
+	VersionID   string   `json:"versionId,omitempty"`
+	RAM         int      `json:"ram"`
+	JavaPath    string   `json:"javaPath"`
+	JVMArgs     string   `json:"jvmArgs"`
+	LastPlayed  string   `json:"lastPlayed,omitempty"`
+	PlaySeconds int64    `json:"playSeconds,omitempty"`
+	Ready       bool     `json:"ready"`
+	Pack        string   `json:"pack,omitempty"`   // Name des importierten Modpacks (leer = normales Profil)
+	Server      string   `json:"server,omitempty"` // optional: Server, dem das Spiel direkt beitritt
+	Width       int      `json:"width,omitempty"`  // optional: Fenstergroesse
+	Height      int      `json:"height,omitempty"`
+	Fullscreen  bool     `json:"fullscreen,omitempty"` // Vollbild
+	Kind        string   `json:"kind,omitempty"`       // "" = Fabric, "vanilla" = ohne Mods
+	Icon        string   `json:"icon,omitempty"`       // Symbol in der Oberflaeche
+	Created     string   `json:"created,omitempty"`
+	Subs        []string `json:"subs,omitempty"` // eingehaengte Unterpacks (IDs), siehe subpacks.go
 }
 
 // isVanilla: Profil ohne Fabric/Mods (z. B. 1.8.9).

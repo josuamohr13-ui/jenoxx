@@ -1,0 +1,154 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Unterpacks: kleine Profile nur mit Mods (z. B. "PvP", "Performance", "Shader"), die man in echte Profile
+// einhaengt. Sie werden nicht gestartet und nicht in den Mods-Ordner des Profils kopiert - Fabric laedt ihre
+// Mods beim Start zusaetzlich (-Dfabric.addMods). So bleibt das Hauptpack uebersichtlich, und ein Unterpack
+// kann in mehreren Profilen stecken.
+
+const kindSub = "sub"
+
+func (p Profile) isSub() bool { return p.Kind == kindSub }
+
+// subPackMods: Jar-Dateien der eingehaengten Unterpacks, ohne Mods, die das Profil (oder ein frueheres
+// Unterpack) schon hat - doppelte Mod-IDs wuerden Fabric sonst abbrechen lassen.
+func subPackMods(p Profile) []string {
+	if len(p.Subs) == 0 || p.isVanilla() || p.isSub() {
+		return nil
+	}
+	seen := map[string]bool{}
+	if dir, err := modsDirOf(p); err == nil {
+		for _, m := range listMods(dir) {
+			if m.Enabled {
+				seen[modKey(filepath.Join(dir, m.File))] = true
+			}
+		}
+	}
+	var out []string
+	for _, id := range p.Subs {
+		sub, err := profileByID(id)
+		if err != nil || !sub.isSub() || sub.MC != p.MC {
+			continue
+		}
+		dir, err := modsDirOf(sub)
+		if err != nil {
+			continue
+		}
+		for _, m := range listMods(dir) {
+			if !m.Enabled {
+				continue
+			}
+			path := filepath.Join(dir, m.File)
+			k := modKey(path)
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			out = append(out, path)
+		}
+	}
+	return out
+}
+
+// modKey: Mod-ID aus fabric.mod.json (sonst der Dateiname).
+func modKey(path string) string {
+	if id := readModMeta(path).ID; id != "" {
+		return "id:" + strings.ToLower(id)
+	}
+	return "file:" + strings.ToLower(filepath.Base(path))
+}
+
+// subPackJVM: Startargument fuer Fabric mit den zusaetzlichen Mods (leer, wenn keine).
+func subPackJVM(p Profile) []string {
+	paths := subPackMods(p)
+	if len(paths) == 0 {
+		return nil
+	}
+	return []string{"-Dfabric.addMods=" + strings.Join(paths, string(os.PathListSeparator))}
+}
+
+// validSubs prueft die gewuenschten Unterpacks fuer ein Profil (gleiche Minecraft-Version, keine doppelten).
+func validSubs(p Profile, ids []string) ([]string, error) {
+	if p.isSub() {
+		return nil, errors.New("Ein Unterpack kann keine weiteren Unterpacks enthalten")
+	}
+	if p.isVanilla() {
+		return nil, errors.New("Vanilla-Profile haben keine Mods - Unterpacks gehen nur mit Fabric")
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		sub, err := profileByID(id)
+		if err != nil || !sub.isSub() {
+			return nil, errors.New("Unterpack nicht gefunden")
+		}
+		if sub.MC != p.MC {
+			return nil, errors.New("„" + sub.Name + "“ ist fuer Minecraft " + sub.MC + " - das Profil nutzt " + p.MC)
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	if len(out) > 20 {
+		return nil, errors.New("Hoechstens 20 Unterpacks pro Profil")
+	}
+	return out, nil
+}
+
+// profileSubs: Unterpacks eines Profils setzen {id, subs: [...]}.
+func (s *server) profileSubs(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		ID   string   `json:"id"`
+		Subs []string `json:"subs"`
+	}
+	if err := decode(r, &b); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	p, err := profileByID(b.ID)
+	if err != nil {
+		fail(w, 404, err)
+		return
+	}
+	subs, err := validSubs(p, b.Subs)
+	if err != nil {
+		fail(w, 400, err)
+		return
+	}
+	p, ok := profiles.update(b.ID, func(q *Profile) { q.Subs = subs })
+	if !ok {
+		fail(w, 404, errors.New("Profil nicht gefunden"))
+		return
+	}
+	mcDir, _ := minecraftDir()
+	writeJSON(w, 200, viewOf(mcDir, p))
+}
+
+// dropSub entfernt ein geloeschtes Unterpack aus allen Profilen.
+func dropSub(id string) {
+	for _, p := range profiles.all() {
+		for _, x := range p.Subs {
+			if x == id {
+				profiles.update(p.ID, func(q *Profile) {
+					keep := q.Subs[:0:0]
+					for _, y := range q.Subs {
+						if y != id {
+							keep = append(keep, y)
+						}
+					}
+					q.Subs = keep
+				})
+				break
+			}
+		}
+	}
+}
