@@ -489,7 +489,7 @@ async function loadName() {
   }
   const parts = [];
   parts.push(sk && sk.ok ? '<span class="ok">Skin geladen</span>' : "Skin nicht gefunden – die Puppe bleibt");
-  if (ME.plus) parts.push('<span class="plus">★ JenoXx+ aktiv – ' + (ME.discount || 0) + " % Rabatt auf alles</span>");
+  if (ME.plus) parts.push('<span class="plus">★ JenoXx+ aktiv' + (ME.discount ? " – " + ME.discount + " % Rabatt auf alles" : "") + "</span>");
   $("who").innerHTML = parts.join(" · ");
   renderGrid();
 }
