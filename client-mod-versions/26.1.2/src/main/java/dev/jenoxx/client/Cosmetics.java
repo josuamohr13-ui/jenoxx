@@ -178,7 +178,7 @@ public final class Cosmetics {
 	/** Eigenes Outfit: selbst zusammengestellte Teile unter einem Namen (gespeichert in den Client-Einstellungen). */
 	public record Outfit(String name, Map<Slot, String> pieces) {}
 
-	/** Outfit-Plaetze: 10, mit JXC+ 50. */
+	/** Outfit-Plaetze: 10, mit JenoXx+ 50. */
 	public static int maxOutfits() {
 		return Plus.active() ? 50 : 10;
 	}
@@ -1647,7 +1647,7 @@ public final class Cosmetics {
 		m.submit(sink, pose);
 	}
 
-	// ---- Neue Cosmetics (JXC+ Shop): Frost, Celestial, Comet, Slime, Ember Dragon, Bubbles ----
+	// ---- Neue Cosmetics (JenoXx+ Shop): Frost, Celestial, Comet, Slime, Ember Dragon, Bubbles ----
 
 	/** Frost-Umhang: Polarlicht ueber verschneiten Tannen, Schnee faellt. */
 	private static int frostScene(int cx, int cy, float u, float v, float t) {

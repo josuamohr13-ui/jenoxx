@@ -208,6 +208,8 @@ func (s *server) handler() http.Handler {
 		"api/skin/profile":      s.skinProfile,
 		"api/skin/texture":      s.skinTexture,
 		"api/cosmetics/preview": s.cosmeticsPreview,
+		"api/servers/recent":    s.serversRecent,
+		"api/friends/info":      s.friendsInfo,
 		"api/wardrobe":          s.wardrobeList,
 		"api/wardrobe/file":     s.wardrobeFile,
 		"api/content":           s.contentList,
@@ -226,6 +228,7 @@ func (s *server) handler() http.Handler {
 		"api/profile/install":   s.profileInstall,
 		"api/profile/play":      s.profilePlay,
 		"api/profile/stop":      s.profileStop,
+		"api/friends/auth":      s.friendsAuth,
 		"api/account/login":     s.accountLogin,
 		"api/account/logout":    s.accountLogout,
 		"api/openurl":           s.openURL,
@@ -379,11 +382,14 @@ type profileView struct {
 	ModCount   int        `json:"modCount"`
 	OwnMod     bool       `json:"ownMod"`
 	Running    bool       `json:"running"`
+	RunningAs  []string   `json:"runningAs,omitempty"`  // Spielernamen der laufenden Instanzen
+	RunningIDs []string   `json:"runningIds,omitempty"` // deren Konto-UUIDs
 	Crash      *crashDiag `json:"crash,omitempty"`
 }
 
 func viewOf(mcDir string, p Profile) profileView {
 	v := profileView{Profile: p, Installed: installedOnDisk(mcDir, p), OwnMod: !p.isVanilla() && ownModSupported(p.MC) && p.Pack == "", Running: isRunning(p.ID)}
+	v.RunningAs, v.RunningIDs = runningAs(p.ID)
 	if v.OwnMod {
 		if dir, err := modsDirOf(p); err == nil {
 			_, v.OwnVersion = installedOwnModVersion(dir)
@@ -606,8 +612,9 @@ func (s *server) profileInstall(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) profilePlay(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		ID     string `json:"id"`
-		Server string `json:"server"`
+		ID      string `json:"id"`
+		Server  string `json:"server"`
+		Account string `json:"account"` // optional: anderes gespeichertes Konto (zweite Instanz)
 	}
 	if err := decode(r, &b); err != nil {
 		fail(w, 400, err)
@@ -635,7 +642,7 @@ func (s *server) profilePlay(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, errors.New("Profil ist noch nicht installiert"))
 		return
 	}
-	if _, err := auth.session(); err != nil {
+	if _, err := auth.sessionFor(b.Account); err != nil {
 		fail(w, 401, err)
 		return
 	}
@@ -646,7 +653,7 @@ func (s *server) profilePlay(w http.ResponseWriter, r *http.Request) {
 			logln("JenoXx-Mod auf " + v + " aktualisiert")
 		}
 	}
-	if err := launchGame(p); err != nil {
+	if err := launchGame(p, b.Account); err != nil {
 		logln("FEHLER: " + err.Error())
 		fail(w, 500, err)
 		return

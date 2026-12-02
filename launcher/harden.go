@@ -123,7 +123,7 @@ func tokenOK(got, want string) bool {
 
 const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
 	"img-src 'self' data: https://cdn.modrinth.com https://media.forgecdn.net https://*.forgecdn.net; " +
-	"connect-src 'self' https://api.modrinth.com https://cdn.modrinth.com; font-src 'self'; " +
+	"connect-src 'self' https://api.modrinth.com https://cdn.modrinth.com wss://" + defaultFriendHost + " wss://*.workers.dev; font-src 'self'; " +
 	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 func setSecurityHeaders(h http.Header) {

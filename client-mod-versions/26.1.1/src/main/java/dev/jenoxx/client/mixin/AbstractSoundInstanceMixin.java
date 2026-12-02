@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Extreme Sound Muffler: Lautstaerke von Sounds in markierten Bereichen senken. */
+/** Quiet Zones: Lautstaerke von Sounds in markierten Bereichen senken. */
 @Mixin(AbstractSoundInstance.class)
 public abstract class AbstractSoundInstanceMixin {
 	@Inject(method = "getVolume()F", at = @At("RETURN"), cancellable = true, require = 0)

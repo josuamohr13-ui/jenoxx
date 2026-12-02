@@ -1,19 +1,19 @@
 /*
- * JXC+ und kostenpflichtige Cosmetics: Preise, Stripe-Bezahlung, Discord-Verknuepfung, CurseForge-Proxy.
+ * JenoXx+ und kostenpflichtige Cosmetics: Preise, Stripe-Bezahlung, Discord-Verknuepfung, CurseForge-Proxy.
  *
  * Alles ist erst aktiv, wenn die Schluessel als Cloudflare-Secrets gesetzt sind (nie im Code oder in der EXE):
  *   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET        -> Bezahlen (Geld geht auf das Stripe-Konto des Besitzers)
  *   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, DISCORD_PLUS_ROLE_ID
  *   CF_API_KEY                                      -> CurseForge fuer alle Launcher-Nutzer
- * Besitzer (darf JXC+ und Cosmetics vergeben): OWNER (Standard JenoXx_).
+ * Besitzer (darf JenoXx+ und Cosmetics vergeben): OWNER (Standard JenoXx_).
  */
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Was man kaufen kann (Preise in Cent, EUR). */
 export const CATALOG = {
-	plus_month: { name: "JXC+ (1 month)", price: 599, days: 31 },
-	plus_year: { name: "JXC+ (1 year)", price: 4499, days: 366 },
+	plus_month: { name: "JenoXx+ (1 month)", price: 599, days: 31 },
+	plus_year: { name: "JenoXx+ (1 year)", price: 4499, days: 366 },
 	// einzelne Cosmetics: normal 2 EUR, besondere 6 EUR
 	"item:fairy_wings": { name: "Fairy Wings", price: 200 },
 	"item:slime_pet": { name: "Slime Buddy", price: 200 },
@@ -49,7 +49,36 @@ export function plusDays(key) {
 	return (CATALOG[key] && CATALOG[key].days) || 0;
 }
 
-export const PLUS_FX = ["shake", "wave", "bounce", "spin", "wobble", "pulse", "gradient", "rainbow", "metallic", "blink", "chromatic", "fire", "outline", "glow"];
+export const PLUS_FX = ["shake", "wave", "bounce", "spin", "wobble", "jump", "glitch", "pulse", "blink", "glow", "sparkle", "shimmer",
+	"heartbeat", "typewriter", "neon", "rainbow", "metallic", "fire", "chromatic", "aurora", "ocean", "sunset", "frost", "toxic", "candy", "gold",
+	"outline", "slant", "gradient"];
+export const MAX_FX = 4;
+
+/** JenoXx+ Mitglieder zahlen im Shop 15 % weniger (nicht auf JenoXx+ selbst). */
+export const PLUS_DISCOUNT = 15;
+
+/** Preis in Cent fuer einen Kaeufer (mit oder ohne JenoXx+). */
+export function priceFor(key, plus) {
+	const c = CATALOG[key];
+	if (!c) return 0;
+	if (!plus || c.days) return c.price;
+	return Math.round((c.price * (100 - PLUS_DISCOUNT)) / 100);
+}
+
+/** Namens- und Symbol-Stil pruefen (alles, was nicht passt, faellt weg). */
+export function cleanStyle(st) {
+	st = st && typeof st === "object" ? st : {};
+	const col = (v) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : 0xffffff);
+	const fx = [...new Set((Array.isArray(st.fx) ? st.fx : []).filter((x) => PLUS_FX.includes(x)))].slice(0, MAX_FX);
+	const nc = [0, 1, 2].includes(st.nc) ? st.nc : 0;
+	const im = [0, 1, 2, 3].includes(st.im) ? st.im : 0;
+	return { fx, nc, n1: col(st.n1), n2: col(st.n2), na: st.na ? 1 : 0, im, i1: col(st.i1), i2: col(st.i2), ia: st.ia ? 1 : 0 };
+}
+
+/** Hat der Stil ueberhaupt etwas Besonderes? */
+export function styleUsed(st) {
+	return !!st && (st.fx.length > 0 || st.nc > 0 || st.im > 0);
+}
 
 function html(title, body, status = 200) {
 	const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -114,19 +143,30 @@ async function checkout(request, env, url) {
 	if (!env.STRIPE_SECRET_KEY) return html("Payments are not set up yet", "The owner has not connected the payment provider yet. Please try again later.", 503);
 	const token = url.searchParams.get("t") || "";
 	const item = url.searchParams.get("item") || "";
-	const forName = (url.searchParams.get("for") || "").trim();
+	let forName = (url.searchParams.get("for") || "").trim();
+	const webName = (url.searchParams.get("name") || "").trim();
 	const c = CATALOG[item];
 	if (!c) return html("Unknown item", "This item does not exist.", 400);
 	if (forName && !/^[A-Za-z0-9_]{1,16}$/.test(forName)) return html("Invalid name", "That is not a valid Minecraft name.", 400);
-	const who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(token));
-	if (!who || !who.uid) return html("Link expired", "Open the shop in the game again and click buy.", 403);
+	let who;
+	if (token) {
+		who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(token));
+		if (!who || !who.uid) return html("Link expired", "Open the shop in the game again and click buy.", 403);
+	} else {
+		// Website: gekauft wird fuer den eingegebenen Minecraft-Namen (Rabatt, wenn dieser Spieler JenoXx+ hat)
+		if (!/^[A-Za-z0-9_]{3,16}$/.test(webName)) return html("Enter your Minecraft name", "Type the Minecraft name the item should go to.", 400);
+		const info = await hub(env, "/shopinfo?name=" + encodeURIComponent(webName));
+		who = { uid: webName.toLowerCase(), plus: !!(info && info.plus) };
+		forName = forName || webName;
+	}
 	const site = url.origin;
 	const target = forName ? forName.toLowerCase() : who.uid;
+	const price = priceFor(item, !!who.plus);
 	const form = {
 		mode: "payment",
 		"line_items[0][quantity]": "1",
 		"line_items[0][price_data][currency]": "eur",
-		"line_items[0][price_data][unit_amount]": String(c.price),
+		"line_items[0][price_data][unit_amount]": String(price),
 		"line_items[0][price_data][product_data][name]": c.name + (forName ? " - gift for " + forName : ""),
 		"metadata[uid]": target,
 		"metadata[buyer]": who.uid,
@@ -177,7 +217,7 @@ export async function discordRole(env, discordId, on) {
 	if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_GUILD_ID || !env.DISCORD_PLUS_ROLE_ID || !discordId) return false;
 	const r = await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${discordId}/roles/${env.DISCORD_PLUS_ROLE_ID}`, {
 		method: on ? "PUT" : "DELETE",
-		headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "X-Audit-Log-Reason": "JXC+" },
+		headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "X-Audit-Log-Reason": "JenoXx+" },
 	});
 	return r.ok || r.status === 204;
 }
@@ -227,6 +267,40 @@ async function curseforge(request, env, url) {
 /** Wege des Workers fuer den Shop. null = nicht zustaendig. */
 export async function shopRoute(request, env, url, path) {
 	if (path === "/pay/checkout") return checkout(request, env, url);
+	if (path === "/shop/catalog") {
+		return Response.json({
+			discount: PLUS_DISCOUNT,
+			shop: !!env.STRIPE_SECRET_KEY,
+			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
+			names: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.name])),
+			sets: Object.fromEntries(Object.entries(CATALOG).filter(([k, v]) => v.items).map(([k, v]) => [k, v.items])),
+		}, { headers: { "cache-control": "public, max-age=60" } });
+	}
+	if (path === "/shop/skin") {
+		// Skin eines Minecraft-Namens fuer die 3D-Vorschau im Shop (ueber Mojang, nur textures.minecraft.net)
+		const name = (url.searchParams.get("name") || "").trim();
+		if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return new Response("bad name", { status: 400 });
+		try {
+			const p = await fetch("https://api.mojang.com/users/profiles/minecraft/" + name).then((r) => (r.ok ? r.json() : null));
+			if (!p || !p.id) return new Response("unknown", { status: 404 });
+			const prof = await fetch("https://sessionserver.mojang.com/session/minecraft/profile/" + p.id).then((r) => (r.ok ? r.json() : null));
+			const tex = prof && (prof.properties || []).find((x) => x.name === "textures");
+			const skin = tex ? JSON.parse(atob(tex.value)).textures.SKIN : null;
+			if (!skin || !/^https?:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]+$/.test(skin.url)) return new Response("no skin", { status: 404 });
+			const png = await fetch(skin.url.replace("http://", "https://"));
+			if (!png.ok) return new Response("no skin", { status: 404 });
+			return new Response(png.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600",
+				"x-slim": skin.metadata && skin.metadata.model === "slim" ? "1" : "0", "x-name": prof.name || name } });
+		} catch (e) {
+			return new Response("error", { status: 502 });
+		}
+	}
+	if (path === "/shop/player") {
+		const name = (url.searchParams.get("name") || "").trim();
+		if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return Response.json({ error: "bad name" }, { status: 400 });
+		const info = await hub(env, "/shopinfo?name=" + encodeURIComponent(name));
+		return Response.json(info || { plus: false, items: [], free: [] });
+	}
 	if (path === "/pay/webhook" && request.method === "POST") return webhook(request, env);
 	if (path === "/pay/done") {
 		return url.searchParams.get("ok") === "1"

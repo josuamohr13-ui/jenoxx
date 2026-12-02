@@ -14,7 +14,7 @@
  */
 
 import { verifyKeyAuth } from "./auth.js";
-import { CATALOG, PAID_ITEMS, PLUS_FX, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY } from "./shop.js";
+import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -22,12 +22,12 @@ const MAX_TEXT = 256;
 const MAX_HISTORY = 100;
 const KEEP_MESSAGES = 200;
 const MAX_GROUP_SIZE = 30;
-const MAX_OWNED_GROUPS = 10;
+const MAX_OWNED_GROUPS = 10, MAX_OWNED_GROUPS_PLUS = 75;
 const MAX_RELAY_STREAMS = 16;
 // Privatsphaere-Bits (Reihenfolge wie in der Mod): Server zeigen, Welt-Einladungen, Nachrichten, Anfragen, Gruppen, unsichtbar
 const P_SHOW = 0, P_INVITES = 1, P_MESSAGES = 2, P_REQUESTS = 3, P_GROUPS = 4, P_INVISIBLE = 5, P_MSG_ALL = 6;
 const DEFAULT_PRIVACY = "111110";
-const MAX_FRIENDS = 100, MAX_FRIENDS_PLUS = 500;
+const MAX_FRIENDS = 100; // mit JenoXx+ unbegrenzt
 const SKIN_URL_RE = /^https:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]{32,80}$/;
 
 /**
@@ -320,11 +320,23 @@ export class FriendHub {
 			const n = new Set(this.ctx.getWebSockets().map((w) => this.info(w)).filter((i) => i.authed).map((i) => i.uid)).size;
 			return Response.json({ name: "JenoXx Friend Server", ok: true, online: n, version: 2 });
 		}
+		if (url.pathname === "/shopinfo") {
+			// Fuer den Website-Shop: hat der Spieler JenoXx+, was besitzt er schon (kein Login - nur oeffentliche Infos)
+			const uid = lc(url.searchParams.get("name") || "");
+			const owner = uid === this.ownerId();
+			return Response.json({
+				known: !!this.perkRow(uid) || owner,
+				plus: this.hasPlus(uid),
+				discount: this.hasPlus(uid) && !owner ? PLUS_DISCOUNT : 0,
+				items: owner ? [...PAID_ITEMS] : [...this.ownedItems(uid)],
+				free: [...this.freeItems()],
+			});
+		}
 		if (url.pathname === "/tokeninfo") {
 			const t = url.searchParams.get("t") || "";
 			this.sql.exec("DELETE FROM tokens WHERE created < ?", Date.now() - 30 * 60 * 1000);
 			const r = this.one("SELECT uid FROM tokens WHERE token = ?", t);
-			return Response.json(r ? { uid: r.uid, name: this.display(r.uid) } : {});
+			return Response.json(r ? { uid: r.uid, name: this.display(r.uid), plus: this.hasPlus(r.uid) && r.uid !== this.ownerId() } : {});
 		}
 		if (url.pathname === "/grant" && request.method === "POST") {
 			const b = await request.json();
@@ -464,21 +476,19 @@ export class FriendHub {
 				return this.send(ws, "TOKEN", (p[1] || "").replace(/[^a-z]/g, "").slice(0, 12), t);
 			}
 			case "STYLE": {
-				// Namens-Effekte (JXC+): {fx:[...max 3], l2:"zweite Zeile"}
+				// Namens- und Symbol-Stil (JenoXx+): Effekte, eigene Namensfarbe/Verlauf, Farbe des Sterns
 				let st = {};
 				try {
 					st = JSON.parse(unb64(p[1] || "") || "{}");
 				} catch (e) {
 					st = {};
 				}
-				const fx = (Array.isArray(st.fx) ? st.fx : []).filter((x) => PLUS_FX.includes(x)).slice(0, 3);
-				const l2 = clean(String(st.l2 || ""), 32);
 				this.ensurePerks(me);
-				this.sql.exec("UPDATE perks SET style = ? WHERE uid = ?", JSON.stringify({ fx, l2 }), me);
+				this.sql.exec("UPDATE perks SET style = ? WHERE uid = ?", JSON.stringify(cleanStyle(st)), me);
 				return this.sendPerks(me);
 			}
 			case "MUSIC": {
-				// Was ich gerade hoere (JXC+, nur wenn der Spieler es freigibt): b64(json {t, a}) oder leer
+				// Was ich gerade hoere (JenoXx+, nur wenn der Spieler es freigibt): b64(json {t, a}) oder leer
 				let m = null;
 				try {
 					const j = JSON.parse(unb64(p[1] || "") || "null");
@@ -501,7 +511,7 @@ export class FriendHub {
 			case "FACCEPT": {
 				const other = lc(p[1]);
 				if (!this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", other, me)) return this.error(ws, "No request from " + p[1] + ".");
-				if (this.friendIds(me).length >= this.maxFriends(me)) return this.error(ws, "You have reached your friend limit (" + this.maxFriends(me) + ").");
+				if (this.atFriendLimit(me)) return this.error(ws, "You have reached your friend limit (" + MAX_FRIENDS + "). With JenoXx+ you can have unlimited friends.");
 				this.makeFriends(me, other);
 				this.notice(other, this.display(me) + " accepted your friend request.");
 				return this.syncAround(me), this.syncAround(other);
@@ -545,8 +555,8 @@ export class FriendHub {
 			case "GCREATE": {
 				const name = clean(unb64(p[1] || ""), 24);
 				if (!name) return this.error(ws, "Give the group a name.");
-				if (this.one("SELECT COUNT(*) AS n FROM groups WHERE owner = ?", me).n >= MAX_OWNED_GROUPS) {
-					return this.error(ws, "You can own at most " + MAX_OWNED_GROUPS + " groups.");
+				if (this.one("SELECT COUNT(*) AS n FROM groups WHERE owner = ?", me).n >= this.maxGroups(me)) {
+					return this.error(ws, "You can own at most " + this.maxGroups(me) + " groups." + (this.hasPlus(me) ? "" : " With JenoXx+ you can own 75."));
 				}
 				const id = randomHex(6);
 				const now = Date.now();
@@ -645,7 +655,7 @@ export class FriendHub {
 					if (this.hasPlus(uid)) {
 						e.p = 1;
 						const st = this.styleOf(uid);
-						if (st && (st.fx.length || st.l2)) e.s = st;
+						if (styleUsed(st)) e.s = st;
 						if (pres && pres.music) e.m = pres.music;
 					}
 					if (pres && pres.skin) e.k = pres.skin;
@@ -749,7 +759,7 @@ export class FriendHub {
 			return this.syncAround(other);
 		}
 		if (!this.allows(other, P_REQUESTS)) return this.error(ws, this.display(other) + " does not accept friend requests.");
-		if (this.friendIds(me).length >= this.maxFriends(me)) return this.error(ws, "You have reached your friend limit (" + this.maxFriends(me) + "). JXC+ raises it to " + MAX_FRIENDS_PLUS + ".");
+		if (this.atFriendLimit(me)) return this.error(ws, "You have reached your friend limit (" + MAX_FRIENDS + "). With JenoXx+ you can have unlimited friends.");
 		if (this.one("SELECT 1 AS x FROM requests WHERE src = ? AND dst = ?", me, other)) return this.error(ws, "Request already sent.");
 		this.sql.exec("INSERT INTO requests (src, dst, time) VALUES (?, ?, ?)", me, other, Date.now());
 		this.notice(other, this.display(me) + " sent you a friend request.");
@@ -757,11 +767,21 @@ export class FriendHub {
 		return this.sync(me, other);
 	}
 
+	/** -1 = unbegrenzt (JenoXx+). */
 	maxFriends(uid) {
-		return this.hasPlus(uid) ? MAX_FRIENDS_PLUS : MAX_FRIENDS;
+		return this.hasPlus(uid) ? -1 : MAX_FRIENDS;
 	}
 
-	// ---------- JXC+, Cosmetics, Besitzer ----------
+	atFriendLimit(uid) {
+		const max = this.maxFriends(uid);
+		return max >= 0 && this.friendIds(uid).length >= max;
+	}
+
+	maxGroups(uid) {
+		return this.hasPlus(uid) ? MAX_OWNED_GROUPS_PLUS : MAX_OWNED_GROUPS;
+	}
+
+	// ---------- JenoXx+, Cosmetics, Besitzer ----------
 	ownerId() {
 		return lc(this.env.OWNER || "JenoXx_");
 	}
@@ -806,7 +826,7 @@ export class FriendHub {
 		const r = this.perkRow(uid);
 		try {
 			const st = r && r.style ? JSON.parse(r.style) : null;
-			return st ? { fx: st.fx || [], l2: st.l2 || "" } : null;
+			return st ? cleanStyle(st) : null;
 		} catch (e) {
 			return null;
 		}
@@ -822,7 +842,9 @@ export class FriendHub {
 			free: [...this.freeItems()],
 			owner,
 			maxFriends: this.maxFriends(uid),
-			style: this.styleOf(uid) || { fx: [], l2: "" },
+			style: this.styleOf(uid) || cleanStyle({}),
+			maxGroups: this.maxGroups(uid),
+			discount: this.hasPlus(uid) && uid !== this.ownerId() ? PLUS_DISCOUNT : 0,
 			discord: r.discord_name || (r.discord ? "linked" : ""),
 			shop: !!this.env.STRIPE_SECRET_KEY,
 			discordReady: discordReady(this.env),
@@ -854,7 +876,7 @@ export class FriendHub {
 		this.syncAround(uid);
 	}
 
-	/** Discord-Rolle an JXC+ anpassen. */
+	/** Discord-Rolle an JenoXx+ anpassen. */
 	async syncRole(uid) {
 		const r = this.perkRow(uid);
 		if (!r || !r.discord) return;
@@ -869,7 +891,7 @@ export class FriendHub {
 		}).catch(() => {});
 	}
 
-	/** Alle 6 Stunden: abgelaufenes JXC+ -> Discord-Rolle entfernen. */
+	/** Alle 6 Stunden: abgelaufenes JenoXx+ -> Discord-Rolle entfernen. */
 	async alarm() {
 		const now = Date.now();
 		for (const r of this.all("SELECT uid FROM perks WHERE role = 1 AND plus_until >= 0 AND plus_until < ?", now)) {
@@ -879,7 +901,7 @@ export class FriendHub {
 		this.ctx.storage.setAlarm(now + 6 * 60 * 60 * 1000);
 	}
 
-	/** Nur der Besitzer: JXC+ / Cosmetics vergeben oder fuer alle freigeben. */
+	/** Nur der Besitzer: JenoXx+ / Cosmetics vergeben oder fuer alle freigeben. */
 	async admin(ws, me, p) {
 		if (me !== this.ownerId()) return this.error(ws, "Only the owner can do that.");
 		const op = (p[1] || "").toUpperCase();
@@ -899,11 +921,11 @@ export class FriendHub {
 				await this.syncRole(target);
 				this.sendPerks(target);
 				this.syncAround(target);
-				return done("JXC+ removed from " + p[2] + ".");
+				return done("JenoXx+ removed from " + p[2] + ".");
 			}
 			await this.grant(target, "", days < 0 ? -1 : days);
-			this.notice(target, "You got JXC+ " + (days < 0 ? "forever" : "for " + days + " days") + " from JenoXx!");
-			return done("JXC+ given to " + p[2] + (days < 0 ? " (forever)." : " (" + days + " days)."));
+			this.notice(target, "You got JenoXx+ " + (days < 0 ? "forever" : "for " + days + " days") + " from JenoXx!");
+			return done("JenoXx+ given to " + p[2] + (days < 0 ? " (forever)." : " (" + days + " days)."));
 		}
 		if (op === "ITEM" || op === "UNITEM") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
@@ -940,7 +962,7 @@ export class FriendHub {
 			if (!this.user(target)) return this.error(ws, (p[2] || "?") + " has never used JenoXx.");
 			const pj = this.perksJson(target);
 			const until = pj.until === -1 ? "forever" : pj.until > Date.now() ? "until " + new Date(pj.until).toISOString().slice(0, 10) : "no";
-			return done(this.display(target) + ": JXC+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
+			return done(this.display(target) + ": JenoXx+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
 		}
 		return this.error(ws, "Unknown admin command.");
 	}

@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 )
@@ -164,11 +165,23 @@ func fetchHead(uuid string) ([]byte, error) {
 
 func (s *server) avatar(w http.ResponseWriter, r *http.Request) {
 	info := auth.info()
-	if !info.LoggedIn || info.UUID == "" {
+	uuid := info.UUID
+	// Kopf eines gespeicherten Kontos (u=UUID) oder eines Freundes (n=Name)
+	if u := strings.ReplaceAll(r.URL.Query().Get("u"), "-", ""); reUUIDHex.MatchString(u) {
+		uuid = u
+	} else if n := r.URL.Query().Get("n"); n != "" {
+		id, err := uuidForName(n)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		uuid = id
+	}
+	if uuid == "" {
 		http.NotFound(w, r)
 		return
 	}
-	head, err := fetchHead(info.UUID)
+	head, err := fetchHead(uuid)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -176,4 +189,38 @@ func (s *server) avatar(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	_, _ = w.Write(head)
+}
+
+var nameCache = struct {
+	sync.Mutex
+	m map[string]string
+}{m: map[string]string{}}
+
+var reMCName = regexp.MustCompile(`^[A-Za-z0-9_]{1,16}$`)
+
+// uuidForName: Minecraft-Name -> UUID (ueber Mojang, zwischengespeichert).
+func uuidForName(name string) (string, error) {
+	if !reMCName.MatchString(name) {
+		return "", errors.New("ungueltiger Name")
+	}
+	k := strings.ToLower(name)
+	nameCache.Lock()
+	if id, ok := nameCache.m[k]; ok {
+		nameCache.Unlock()
+		return id, nil
+	}
+	nameCache.Unlock()
+	req, _ := http.NewRequest(http.MethodGet, "https://api.mojang.com/users/profiles/minecraft/"+name, nil)
+	req.Header.Set("User-Agent", userAgent)
+	var out struct {
+		ID string `json:"id"`
+	}
+	code, err := doJSON(req, &out)
+	if err != nil || code != 200 || !reUUIDHex.MatchString(out.ID) {
+		return "", errors.New("Name unbekannt")
+	}
+	nameCache.Lock()
+	nameCache.m[k] = out.ID
+	nameCache.Unlock()
+	return out.ID, nil
 }

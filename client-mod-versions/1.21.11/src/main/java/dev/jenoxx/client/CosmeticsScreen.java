@@ -394,7 +394,7 @@ public final class CosmeticsScreen extends Screen {
 				Ui.text(g, f, Ui.fit(f, set.name(), r[2] - 18), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, set.desc(), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
 				boolean locked = !Cosmetics.owns(set);
-				String state = locked ? "★ " + Plus.euro(Plus.price("set:" + set.id())) + " - click to buy"
+				String state = locked ? "★ " + Plus.euro(Plus.myPrice("set:" + set.id())) + " - click to buy"
 						: on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
 				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, locked ? 0xFFFFD27A : on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
 			}
@@ -442,7 +442,7 @@ public final class CosmeticsScreen extends Screen {
 			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
 			Ui.text(g, f, Ui.fit(f, it.name(), r[2] - 14), r[0] + 7, cy + 5, Ui.TEXT);
 			boolean locked = !Plus.owns(it.id());
-			String desc = locked ? "★ " + Plus.euro(Plus.price("item:" + it.id())) + " - " + it.desc()
+			String desc = locked ? "★ " + Plus.euro(Plus.myPrice("item:" + it.id())) + " - " + it.desc()
 					: on ? "Equipped - click to remove" : it.desc();
 			if (it.slot() == Cosmetics.Slot.MINIME && (on || hov)) {
 				desc = "Skin: " + MiniMe.localName() + " - right-click";

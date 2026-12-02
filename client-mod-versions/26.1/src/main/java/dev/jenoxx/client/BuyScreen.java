@@ -34,7 +34,7 @@ public class BuyScreen extends Screen {
 		box.setResponder(v -> gift = v.replaceAll("[^A-Za-z0-9_]", ""));
 		addRenderableWidget(box);
 		GlassButton buy = new GlassButton(px + pw - 16 - 120, py + ph - 30, 120, 20,
-				"Buy for " + Plus.euro(Plus.price(key)), 1, b -> {
+				"Buy for " + Plus.euro(Plus.myPrice(key)), 1, b -> {
 			Plus.buy(key, gift);
 			onClose();
 		});
@@ -50,7 +50,8 @@ public class BuyScreen extends Screen {
 		Ui.icon(g, "star", px + 16, py + 14, 12, 0xFFFFD27A);
 		Ui.text(g, font, Ui.fit(font, name, pw - 60), Ui.BOLD, px + 34, py + 15, 0xFFFFFFFF);
 		Ui.text(g, font, Ui.fit(font, desc, pw - 32), px + 16, py + 32, Ui.DIM);
-		Ui.text(g, font, Plus.euro(Plus.price(key)) + (key.startsWith("set:") ? " - the whole set" : " - yours forever"), Ui.BOLD,
+		Ui.text(g, font, Plus.euro(Plus.myPrice(key)) + (key.startsWith("set:") ? " - the whole set" : " - yours forever")
+				+ (Plus.discount() > 0 ? "  (-" + Plus.discount() + "% JenoXx+)" : ""), Ui.BOLD,
 				px + 16, py + 50, 0xFFFFD27A);
 		String note = !FriendClient.connected() ? "Connect to the JenoXx friends server first."
 				: !Plus.shopReady() ? "Buying opens soon - payments are being set up." : "Opens the payment page in your browser.";

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop – JenoXx Client</title>
+<meta name="description" content="JenoXx Shop: Cosmetics in 3D anprobieren, Sets kaufen und JenoXx+ holen.">
+<meta name="theme-color" content="#06080d">
+<link rel="icon" href="img/icon.png">
+<style>
+@font-face { font-family: Poppins; src: url(fonts/poppins-light.ttf); font-weight: 300; font-display: swap; }
+@font-face { font-family: Poppins; src: url(fonts/poppins-medium.ttf); font-weight: 500; font-display: swap; }
+@font-face { font-family: Poppins; src: url(fonts/poppins-bold.ttf); font-weight: 700; font-display: swap; }
+:root {
+  --accent: #3d8bff; --accent-hi: #5c9dff; --accent-text: #8cbbff; --accent-soft: rgba(61,139,255,.14);
+  --bg: #06080d; --panel: rgba(16,20,32,.72); --panel2: rgba(22,27,42,.8); --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.12);
+  --text: #f4f7fc; --dim: #a3acbf; --mute: #6e778b; --green: #1fa35a; --gold: #ffd27a; --r: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 300 15px/1.55 Poppins, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(900px 520px at 20% -10%, rgba(61,139,255,.22), transparent 62%), radial-gradient(700px 500px at 110% 40%, rgba(180,92,255,.10), transparent 60%); }
+a { color: var(--accent-text); text-decoration: none; }
+b { font-weight: 500; }
+.wrap { width: min(1240px, calc(100% - 40px)); margin: 0 auto; }
+svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px); background: rgba(6,8,13,.72); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; gap: 28px; height: 66px; }
+.brand { display: flex; align-items: center; gap: 11px; color: var(--text); }
+.brand img { width: 34px; height: 34px; }
+.brand .b1 { font-weight: 700; letter-spacing: 3px; font-size: 15px; line-height: 1; }
+.brand .b2 { font-size: 9px; letter-spacing: 4.5px; color: var(--dim); line-height: 1.6; }
+nav .links { display: flex; gap: 22px; margin-left: auto; font-size: 14px; }
+nav .links a { color: var(--dim); }
+nav .links a:hover, nav .links a.on { color: var(--text); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 11px; font: 500 14px Poppins, sans-serif; border: 1px solid transparent; cursor: pointer; transition: .18s; color: var(--text); background: rgba(255,255,255,.05); }
+.btn:hover { background: rgba(255,255,255,.1); }
+.btn.primary { background: var(--accent); color: #fff; box-shadow: 0 8px 28px rgba(61,139,255,.35); }
+.btn.primary:hover { background: var(--accent-hi); transform: translateY(-1px); }
+.btn.gold { background: linear-gradient(92deg, #ffcf6b, #ff9d4d); color: #221405; box-shadow: 0 8px 28px rgba(255,170,80,.3); }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+
+/* Kopf: links Vorschau, rechts Name + JenoXx+ */
+.top { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; padding: 34px 0 10px; align-items: stretch; }
+.stage { position: relative; border-radius: 22px; border: 1px solid var(--line2); overflow: hidden; min-height: 520px;
+  background: radial-gradient(420px 320px at 50% 62%, rgba(61,139,255,.28), transparent 70%), linear-gradient(180deg, rgba(20,26,42,.8), rgba(8,10,16,.9)); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.stage canvas:active { cursor: grabbing; }
+.stage .floor { position: absolute; left: 20%; right: 20%; bottom: 9%; height: 40px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); }
+.stage .hint { position: absolute; left: 18px; bottom: 14px; font-size: 12.5px; color: var(--mute); }
+.stage .worn { position: absolute; left: 14px; top: 14px; right: 14px; display: flex; gap: 6px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 4px 6px 4px 10px; border-radius: 20px; background: rgba(0,0,0,.4); border: 1px solid var(--line2); backdrop-filter: blur(6px); }
+.tag button { all: unset; cursor: pointer; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; color: var(--dim); }
+.tag button:hover { background: rgba(255,255,255,.12); color: #fff; }
+.stage .tools { position: absolute; right: 14px; bottom: 12px; display: flex; gap: 6px; }
+.loading { position: absolute; right: 18px; top: 50%; font-size: 12.5px; color: var(--accent-text); display: none; }
+.loading.on { display: block; }
+
+.side { display: grid; gap: 16px; align-content: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; backdrop-filter: blur(8px); }
+h1 { font-size: 34px; line-height: 1.1; margin: 0 0 6px; letter-spacing: -.6px; }
+h1 .hl { background: linear-gradient(92deg, #fff, var(--accent-text) 55%, #b45cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub { color: var(--dim); margin: 0; }
+.namebox { display: flex; gap: 8px; margin-top: 14px; }
+input.txt { flex: 1; height: 40px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(0,0,0,.3); color: var(--text); padding: 0 12px; font: 400 14px Poppins, sans-serif; outline: none; }
+input.txt:focus { border-color: var(--accent); }
+.who { margin-top: 10px; font-size: 13.5px; color: var(--mute); min-height: 20px; }
+.who .ok { color: #3ddc84; }
+.who .plus { color: var(--gold); }
+
+.plus { position: relative; overflow: hidden; border-color: rgba(255,200,110,.28);
+  background: radial-gradient(500px 220px at 100% 0, rgba(255,180,80,.16), transparent), radial-gradient(420px 220px at 0 100%, rgba(180,92,255,.14), transparent), var(--panel); }
+.plus h2 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+.plus h2 img { width: 26px; height: 26px; }
+.plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.plan { border: 1px solid var(--line2); border-radius: 12px; padding: 12px 14px; background: rgba(0,0,0,.2); }
+.plan .t { font-size: 12px; letter-spacing: 1.5px; color: var(--dim); font-weight: 500; }
+.plan .p { font-size: 24px; font-weight: 700; }
+.plan .s { font-size: 12.5px; color: var(--mute); }
+.plan .btn { width: 100%; margin-top: 10px; }
+.plan.best { border-color: rgba(255,200,110,.5); }
+.perks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 13.5px; }
+.perks li { position: relative; padding-left: 20px; color: var(--dim); }
+.perks li::before { content: "✓"; position: absolute; left: 0; color: #3ddc84; font-weight: 700; }
+
+/* Katalog */
+.cat { padding: 30px 0 60px; }
+.cathead { display: flex; align-items: end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 14px; }
+.cathead h2 { margin: 0; font-size: 26px; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button { all: unset; cursor: pointer; font-size: 13.5px; padding: 7px 14px; border-radius: 20px; color: var(--dim); border: 1px solid var(--line); background: rgba(255,255,255,.03); transition: .15s; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.filter { display: flex; gap: 8px; align-items: center; color: var(--mute); font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.item { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--panel2); transition: .18s; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.item:hover { border-color: rgba(61,139,255,.45); transform: translateY(-2px); }
+.item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 10px 30px rgba(61,139,255,.18); }
+.item .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.item .n { font-weight: 500; }
+.item .d { font-size: 13px; color: var(--dim); flex: 1; }
+.item .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.price { font-weight: 700; }
+.price s { color: var(--mute); font-weight: 400; margin-right: 6px; }
+.free { color: #3ddc84; font-size: 13px; font-weight: 500; }
+.owned { color: var(--gold); font-size: 13px; font-weight: 500; }
+.badge { position: absolute; top: 12px; right: 12px; font-size: 10.5px; letter-spacing: 1px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: rgba(255,200,110,.16); color: var(--gold); }
+.set { border-left: 3px solid var(--setc, var(--accent)); }
+
+/* Kaufen */
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); display: none; place-items: center; z-index: 50; }
+.modal.on { display: grid; }
+.modal .box { width: min(440px, calc(100% - 30px)); background: #101420; border: 1px solid var(--line2); border-radius: 18px; padding: 22px; }
+.modal h3 { margin: 0 0 4px; font-size: 20px; }
+.modal label { display: block; font-size: 13px; color: var(--dim); margin: 12px 0 5px; }
+.modal .sum { display: flex; justify-content: space-between; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.modal .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.small { font-size: 12.5px; color: var(--mute); }
+footer { margin: 40px 0; color: var(--mute); font-size: 13px; display: flex; gap: 20px; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 22px; }
+@media (max-width: 980px) { .top { grid-template-columns: 1fr; } .stage { min-height: 440px; } nav .links { display: none; } .perks { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8M4 4v4h4"/></symbol>
+  <symbol id="i-spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></symbol>
+  <symbol id="s-WINGS" viewBox="0 0 24 24"><path d="M12 12c-3-6-7-8-10-8 0 6 3 11 10 12m0-4c3-6 7-8 10-8 0 6-3 11-10 12"/></symbol>
+  <symbol id="s-CAPE" viewBox="0 0 24 24"><path d="M7 3h10l2 18-7-3-7 3z"/></symbol>
+  <symbol id="s-HAT" viewBox="0 0 24 24"><path d="M3 18h18M5 18l2-9 5 4 5-4 2 9"/></symbol>
+  <symbol id="s-HEADBAND" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 11h16"/></symbol>
+  <symbol id="s-SHOES" viewBox="0 0 24 24"><path d="M3 16h18v3H3zM3 16V8h6l2 4 8 2 2 2"/></symbol>
+  <symbol id="s-ARMBAND" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="3"/><path d="M8 11h8M8 14h8"/></symbol>
+  <symbol id="s-AURA" viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/></symbol>
+  <symbol id="s-PET" viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M8 9 6 4l4 3m6 2 2-5-4 3"/></symbol>
+  <symbol id="s-SET" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+</svg>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/logo.png" alt=""><div><div class="b1">JENOXX</div><div class="b2">CLIENT</div></div></a>
+    <div class="links"><a href="./">Start</a><a href="./#mods">Mods</a><a class="on" href="shop.html">Shop</a><a href="#plus">JenoXx+</a></div>
+    <a class="btn primary" href="./#installieren">Download</a>
+  </div>
+</nav>
+
+<div class="wrap">
+  <div class="top">
+    <div class="stage" id="stage">
+      <div class="floor"></div>
+      <canvas id="cv"></canvas>
+      <div class="worn" id="worn"></div>
+      <div class="loading" id="loading">Lädt…</div>
+      <div class="hint">Ziehen zum Drehen · er schaut deiner Maus nach</div>
+      <div class="tools">
+        <button class="btn sm" id="spinBtn" title="Langsam drehen"><svg class="i"><use href="#i-spin"/></svg></button>
+        <button class="btn sm" id="clearBtn" title="Alles ausziehen"><svg class="i"><use href="#i-reset"/></svg>Ausziehen</button>
+      </div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h1>Der <span class="hl">JenoXx Shop</span></h1>
+        <p class="sub">Klick auf ein Cosmetic, um es in 3D anzuprobieren. Gratis-Cosmetics wählst du einfach im Spiel aus, die anderen kannst du hier kaufen.</p>
+        <div class="namebox">
+          <input class="txt" id="name" maxlength="16" placeholder="Dein Minecraft-Name (für Skin, Rabatt und Kauf)" autocomplete="off" spellcheck="false">
+          <button class="btn" id="nameBtn">Laden</button>
+        </div>
+        <div class="who" id="who"></div>
+      </div>
+      <div class="card plus" id="plus">
+        <h2><img src="img/icon.png" alt="">JenoXx+</h2>
+        <div class="plans">
+          <div class="plan"><div class="t">1 MONAT</div><div class="p" id="pMonth">5,99 €</div><div class="s">31 Tage</div><button class="btn gold" data-buy="plus_month">Holen</button></div>
+          <div class="plan best"><div class="t">1 JAHR</div><div class="p" id="pYear">44,99 €</div><div class="s" id="pSave">Spare 37 %</div><button class="btn gold" data-buy="plus_year">Holen</button></div>
+        </div>
+        <ul class="perks">
+          <li>Unbegrenzt viele Freunde</li>
+          <li>75 Gruppen statt 10</li>
+          <li><b>15 % Rabatt</b> im ganzen Shop</li>
+          <li>50 Outfit-Plätze statt 10</li>
+          <li>28 Namens-Effekte + eigene Farben</li>
+          <li>Eigener Stern: Farbe, Verlauf, Regenbogen</li>
+          <li>Zeigen, was du gerade hörst</li>
+          <li>JenoXx+ Rolle auf Discord</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <section class="cat">
+    <div class="cathead">
+      <h2>Cosmetics</h2>
+      <div class="filter"><label><input type="checkbox" id="onlyPaid"> nur Shop-Cosmetics</label></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid" style="margin-top:14px"></div>
+  </section>
+
+  <footer><span>© JenoXx Client · nicht mit Mojang oder Microsoft verbunden</span><span>Bezahlung sicher über Stripe</span></footer>
+</div>
+
+<div class="modal" id="buy">
+  <div class="box">
+    <h3 id="bTitle">Kaufen</h3>
+    <div class="small" id="bDesc"></div>
+    <label for="bName">Dein Minecraft-Name</label>
+    <input class="txt" id="bName" maxlength="16" style="width:100%" spellcheck="false">
+    <label for="bFor">Verschenken an (optional)</label>
+    <input class="txt" id="bFor" maxlength="16" style="width:100%" placeholder="Name eines Freundes" spellcheck="false">
+    <div class="sum"><span>Preis</span><span class="price" id="bPrice"></span></div>
+    <div class="small" id="bNote" style="margin-top:6px"></div>
+    <div class="acts"><button class="btn" id="bCancel">Abbrechen</button><button class="btn primary" id="bGo">Weiter zur Bezahlung</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SLOTS = [["ALL", "Alle"], ["SET", "Sets"], ["WINGS", "Flügel"], ["CAPE", "Umhänge"], ["HAT", "Hüte"], ["HEADBAND", "Kopf"], ["SHOES", "Schuhe"], ["ARMBAND", "Armbänder"], ["AURA", "Auren"], ["PET", "Begleiter"]];
+const HEAD_SLOTS = new Set(["HAT", "HEADBAND"]);
+let CAT = { items: [], sets: [] }, SHOP = { prices: {}, names: {}, discount: 15, shop: true }, ME = null, tab = "ALL";
+const worn = new Map(); // Platz -> {id, frames, ms, head}
+const euro = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
+
+/* ---------- 3D (WebGL) ---------- */
+const G = { gl: null, prog: null, tex: null, head: null, body: null, rotY: 20, rotX: 4, drag: null, release: 0, spin: false,
+  hy: 0, hp: 0, mx: 0, my: 0, t0: performance.now() };
+function glInit() {
+  const cv = $("cv"), gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false });
+  if (!gl) return false;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec3 p;attribute vec2 uv;attribute vec4 c;uniform mat4 m;varying vec2 vUv;varying vec4 vC;void main(){gl_Position=m*vec4(p,1.0);vUv=uv;vC=c;}"));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "precision mediump float;uniform sampler2D t;uniform float useT;varying vec2 vUv;varying vec4 vC;void main(){vec4 col=useT>0.5?texture2D(t,vUv)*vec4(vC.rgb,1.0):vC;if(col.a<0.05)discard;gl_FragColor=col;}"));
+  gl.linkProgram(p); G.prog = p; G.gl = gl; G.u32 = gl.getExtension("OES_element_index_uint");
+  cv.addEventListener("pointerdown", (e) => { G.drag = { x: e.clientX, y: e.clientY, ry: G.rotY, rx: G.rotX }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", (e) => { if (!G.drag) return; G.rotY = G.drag.ry + (e.clientX - G.drag.x) * .6; G.rotX = Math.max(-30, Math.min(30, G.drag.rx + (e.clientY - G.drag.y) * .35)); });
+  cv.addEventListener("pointerup", () => { G.drag = null; G.release = performance.now(); });
+  window.addEventListener("pointermove", (e) => { G.mx = e.clientX; G.my = e.clientY; });
+  return true;
+}
+function shade(a, b, d) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+  return .55 + .45 * Math.abs((nx * -.3 + ny * .82 + nz * -.48) / l);
+}
+function mesh(quads) {
+  const gl = G.gl, big = quads.length * 4 > 65535 && !!G.u32, n = big ? quads.length : Math.min(quads.length, 16383);
+  const v = new Float32Array(n * 36), idx = big ? new Uint32Array(n * 6) : new Uint16Array(n * 6);
+  for (let i = 0; i < n; i++) {
+    const q = quads[i][0], uv = quads[i][1], col = quads[i][2], s = shade(q[0], q[1], q[3]);
+    for (let k = 0; k < 4; k++) {
+      const o = (i * 4 + k) * 9;
+      v[o] = q[k][0]; v[o + 1] = q[k][1]; v[o + 2] = q[k][2];
+      v[o + 3] = uv ? uv[k][0] : 0; v[o + 4] = uv ? uv[k][1] : 0;
+      v[o + 5] = col[0] * s; v[o + 6] = col[1] * s; v[o + 7] = col[2] * s; v[o + 8] = col[3];
+    }
+    const b = i * 4; idx.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
+  }
+  const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+  const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  return { vb, ib, n: n * 6, type: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+}
+function box(out, X0, Y0, Z0, X1, Y1, Z1, u, v, w, h, d, tw, th, inf) {
+  const x0 = X0 - inf, x1 = X1 + inf, y0 = Y0 - inf, y1 = Y1 + inf, z0 = Z0 - inf, z1 = Z1 + inf, W = [1, 1, 1, 1];
+  const face = (c, ru, rv, rw, rh) => out.push([c, [[ru / tw, rv / th], [(ru + rw) / tw, rv / th], [(ru + rw) / tw, (rv + rh) / th], [ru / tw, (rv + rh) / th]], W]);
+  face([[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]], u + d, v + d, w, h);
+  face([[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], u + 2 * d + w, v + d, w, h);
+  face([[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], u, v + d, d, h);
+  face([[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], u + d + w, v + d, d, h);
+  face([[x1, y1, z1], [x0, y1, z1], [x0, y1, z0], [x1, y1, z0]], u + d, v, w, d);
+  face([[x1, y0, z1], [x0, y0, z1], [x0, y0, z0], [x1, y0, z0]], u + d + w, v, w, d);
+}
+// Kopf und Koerper getrennt, damit der Kopf der Maus nachschauen kann
+function skinMeshes(slim, legacy) {
+  const head = [], body = [], aw = slim ? 3 : 4, th = legacy ? 32 : 64;
+  box(head, -4, 0, -4, 4, 8, 4, 0, 0, 8, 8, 8, 64, th, 0);
+  box(head, -4, 0, -4, 4, 8, 4, 32, 0, 8, 8, 8, 64, th, .5);
+  const B = (...a) => box(body, ...a);
+  B(-4, -12, -2, 4, 0, 2, 16, 16, 8, 12, 4, 64, th, 0);
+  B(4, -12, -2, 4 + aw, 0, 2, 40, 16, aw, 12, 4, 64, th, 0);
+  B(-4 - aw, -12, -2, -4, 0, 2, legacy ? 40 : 32, legacy ? 16 : 48, aw, 12, 4, 64, th, 0);
+  B(-.1, -24, -2, 3.9, -12, 2, 0, 16, 4, 12, 4, 64, th, 0);
+  B(-3.9, -24, -2, .1, -12, 2, legacy ? 0 : 16, legacy ? 16 : 48, 4, 12, 4, 64, th, 0);
+  if (!legacy) {
+    B(-4, -12, -2, 4, 0, 2, 16, 32, 8, 12, 4, 64, th, .25);
+    B(4, -12, -2, 4 + aw, 0, 2, 40, 32, aw, 12, 4, 64, th, .25);
+    B(-4 - aw, -12, -2, -4, 0, 2, 48, 48, aw, 12, 4, 64, th, .25);
+    B(-.1, -24, -2, 3.9, -12, 2, 0, 32, 4, 12, 4, 64, th, .25);
+    B(-3.9, -24, -2, .1, -12, 2, 0, 48, 4, 12, 4, 64, th, .25);
+  }
+  return { head: mesh(head), body: mesh(body) };
+}
+// Eigene Schaufensterpuppe (wenn kein Name eingegeben ist): Haut, blaues Shirt, dunkle Hose
+function dummySkin() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 64; const x = c.getContext("2d");
+  const r = (col, X, Y, W, H) => { x.fillStyle = col; x.fillRect(X, Y, W, H); };
+  r("#c99a76", 0, 0, 32, 16); r("#4a3324", 8, 0, 8, 8); r("#4a3324", 0, 8, 32, 2);   // Kopf, Haare
+  r("#f4f7fc", 9, 12, 2, 1); r("#2f6fe0", 10, 12, 1, 1); r("#f4f7fc", 13, 12, 2, 1); r("#2f6fe0", 13, 12, 1, 1); r("#8a5a44", 11, 14, 2, 1);
+  r("#3d8bff", 16, 16, 24, 16); r("#2c6ed6", 20, 20, 8, 1);                           // Shirt
+  r("#3d8bff", 40, 16, 16, 6); r("#c99a76", 40, 22, 16, 10);                         // Arm rechts
+  r("#3d8bff", 32, 48, 16, 6); r("#c99a76", 32, 54, 16, 10);                         // Arm links
+  r("#252a38", 0, 16, 16, 12); r("#151821", 0, 28, 16, 4);                           // Bein rechts + Schuh
+  r("#252a38", 16, 48, 16, 12); r("#151821", 16, 60, 16, 4);                         // Bein links + Schuh
+  return c;
+}
+function setSkin(img, slim) {
+  const gl = G.gl, t = G.tex || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  G.tex = t; const m = skinMeshes(slim, (img.naturalHeight || img.height) === 32); G.head = m.head; G.body = m.body;
+}
+// Datei der Mod ("JXC1", gzip) -> Bilder mit Vierecken
+function parse(buf) {
+  const dv = new DataView(buf);
+  if (buf.byteLength < 10 || String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== "JXC1") return null;
+  const frames = dv.getUint16(6, true), ms = dv.getUint16(8, true) || 125, out = []; let o = 10;
+  for (let f = 0; f < frames && o + 4 <= buf.byteLength; f++) {
+    const n = dv.getInt32(o, true); o += 4; const q = [];
+    for (let i = 0; i < n && o + 28 <= buf.byteLength; i++) {
+      const c = [];
+      for (let k = 0; k < 4; k++) { c.push([-dv.getInt16(o, true) / 64, -dv.getInt16(o + 2, true) / 64, dv.getInt16(o + 4, true) / 64]); o += 6; }
+      q.push([c, null, [dv.getUint8(o) / 255, dv.getUint8(o + 1) / 255, dv.getUint8(o + 2) / 255, dv.getUint8(o + 3) / 255]]); o += 4;
+    }
+    out.push(q);
+  }
+  return { frames: out, ms };
+}
+async function loadItem(id) {
+  const r = await fetch("cosmetics/" + id + ".jxz");
+  if (!r.ok) throw new Error("not found");
+  const raw = "DecompressionStream" in window ? await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : null;
+  if (!raw) throw new Error("Browser zu alt");
+  const d = parse(raw); if (!d) throw new Error("bad file");
+  return { frames: d.frames.map(mesh), ms: d.ms };
+}
+// Matrizen (spaltenweise)
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; };
+const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; };
+const trans = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+function viewMat(aspect) {
+  const f = 1 / Math.tan(15 * Math.PI / 180), n = 1, fa = 500, D = 108;
+  const V = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, -D, 1];
+  const P = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
+  return mul(P, mul(V, mul(rotX(G.rotX * Math.PI / 180), mul(rotY(G.rotY * Math.PI / 180), trans(0, 4, 0)))));
+}
+function draw(m, mat, useT) {
+  const gl = G.gl, p = G.prog;
+  gl.uniformMatrix4fv(gl.getUniformLocation(p, "m"), false, new Float32Array(mat));
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib);
+  const at = (name, size, off) => { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 36, off); };
+  at("p", 3, 0); at("uv", 2, 12); at("c", 4, 20);
+  gl.uniform1f(gl.getUniformLocation(p, "useT"), useT ? 1 : 0);
+  gl.drawElements(gl.TRIANGLES, m.n, m.type, 0);
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  const gl = G.gl, cv = $("cv"); if (!gl) return;
+  const dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const t = (now - G.t0) / 1000;
+  if (!G.drag && now - G.release > 2200) {
+    const target = G.spin ? G.rotY + 0.35 : 20 + Math.sin(t * .5) * 8;
+    G.rotY += (target - G.rotY) * (G.spin ? 1 : .03); G.rotX += (4 - G.rotX) * .04;
+  }
+  // Kopf schaut zur Maus (relativ zur Kopfposition auf dem Bildschirm), mit etwas Schwung und leichtem Neigen
+  const r = cv.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height * .3;
+  let ty = Math.max(-55, Math.min(55, (G.mx - hx) / r.width * 120)) - (((G.rotY + 180) % 360 + 360) % 360 - 180) * .5;
+  ty = Math.max(-60, Math.min(60, ty));
+  const tp = Math.max(-25, Math.min(30, (G.my - hy) / r.height * 70));
+  G.hy += (ty - G.hy) * .08; G.hp += (tp - G.hp) * .08;
+  const roll = Math.sin(t * 1.3) * 3 + (ty - G.hy) * .12;
+  gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(G.prog);
+  const breathe = Math.sin(t * 2) * .25;
+  const V = mul(viewMat(w / h), trans(0, breathe, 0));
+  const H = mul(V, mul(rotY(-G.hy * Math.PI / 180), mul(rotX(G.hp * Math.PI / 180), rotZ(roll * Math.PI / 180))));
+  gl.disable(gl.BLEND);
+  if (G.tex && G.body) {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.tex); gl.uniform1i(gl.getUniformLocation(G.prog, "t"), 0);
+    draw(G.body, V, true); draw(G.head, H, true);
+  }
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  for (const it of worn.values()) {
+    if (!it.frames || !it.frames.length) continue;
+    const i = Math.floor((now - G.t0) / it.ms) % it.frames.length;
+    draw(it.frames[i], it.head ? H : V, false);
+  }
+}
+
+/* ---------- Katalog ---------- */
+function itemPrice(key) {
+  const base = SHOP.prices[key]; if (base == null) return null;
+  const d = ME && ME.discount ? ME.discount : 0;
+  return { base, now: d && !key.startsWith("plus_") ? Math.round(base * (100 - d) / 100) : base };
+}
+function priceHtml(key) {
+  const p = itemPrice(key); if (!p) return "";
+  return p.now !== p.base ? "<s>" + euro(p.base) + "</s>" + euro(p.now) : euro(p.base);
+}
+function owned(id) { return ME && ((ME.items || []).includes(id) || (ME.free || []).includes(id)); }
+function renderTabs() {
+  $("tabs").innerHTML = "";
+  for (const [k, n] of SLOTS) {
+    const b = document.createElement("button"); b.textContent = n; b.className = tab === k ? "on" : "";
+    b.onclick = () => { tab = k; renderTabs(); renderGrid(); }; $("tabs").append(b);
+  }
+}
+function card(html, cls, onclick) {
+  const d = document.createElement("div"); d.className = "item " + cls; d.innerHTML = html; d.onclick = onclick; return d;
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+function renderGrid() {
+  const g = $("grid"); g.innerHTML = "";
+  const onlyPaid = $("onlyPaid").checked;
+  if (tab === "ALL" || tab === "SET") {
+    for (const s of CAT.sets) {
+      const key = "set:" + s.id, paid = SHOP.prices[key] != null;
+      if (onlyPaid && !paid) continue;
+      const on = Object.entries(s.pieces).every(([slot, id]) => worn.get(slot) && worn.get(slot).id === id);
+      const status = paid ? (s.pieces && Object.values(s.pieces).every(owned) ? '<span class="owned">Gehört dir</span>' : '<span class="price">' + priceHtml(key) + "</span>") : '<span class="free">Gratis im Spiel</span>';
+      const el = card('<div class="ic"><svg class="i"><use href="#s-SET"/></svg></div>' + (paid ? '<span class="badge">SET</span>' : "")
+        + '<div class="n">' + esc(s.name) + '</div><div class="d">' + esc(s.desc) + '</div><div class="row">' + status
+        + (paid ? '<button class="btn sm primary" data-k="' + key + '">Kaufen</button>' : "") + "</div>", "set" + (on ? " on" : ""), () => wearSet(s));
+      el.style.setProperty("--setc", "#" + (s.color >>> 0).toString(16).padStart(6, "0"));
+      g.append(el);
+    }
+  }
+  if (tab !== "SET") {
+    for (const it of CAT.items) {
+      if (tab !== "ALL" && it.slot !== tab) continue;
+      if (onlyPaid && !it.paid) continue;
+      const key = "item:" + it.id, on = worn.get(it.slot) && worn.get(it.slot).id === it.id;
+      const status = it.paid ? (owned(it.id) ? '<span class="owned">Gehört dir</span>' : '<span class="price">' + priceHtml(key) + "</span>") : '<span class="free">Gratis im Spiel</span>';
+      g.append(card('<div class="ic"><svg class="i"><use href="#s-' + it.slot + '"/></svg></div>' + (it.premium ? '<span class="badge">SPECIAL</span>' : "")
+        + '<div class="n">' + esc(it.name) + '</div><div class="d">' + esc(it.desc) + '</div><div class="row">' + status
+        + (it.paid && !owned(it.id) ? '<button class="btn sm primary" data-k="' + key + '">Kaufen</button>' : "") + "</div>", on ? "on" : "", () => wear(it)));
+    }
+  }
+  g.querySelectorAll("button[data-k]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); openBuy(b.dataset.k); });
+}
+function renderWorn() {
+  const box = $("worn"); box.innerHTML = "";
+  for (const [slot, w] of worn) {
+    const it = CAT.items.find((x) => x.id === w.id); if (!it) continue;
+    const t = document.createElement("span"); t.className = "tag"; t.innerHTML = esc(it.name) + '<button title="Ausziehen"><svg class="i" style="width:12px;height:12px"><use href="#i-x"/></svg></button>';
+    t.querySelector("button").onclick = () => { worn.delete(slot); renderWorn(); renderGrid(); };
+    box.append(t);
+  }
+}
+let loads = 0;
+async function wear(it, keep) {
+  const cur = worn.get(it.slot);
+  if (cur && cur.id === it.id && !keep) { worn.delete(it.slot); renderWorn(); renderGrid(); return; }
+  const entry = { id: it.id, frames: null, ms: 125, head: HEAD_SLOTS.has(it.slot) };
+  worn.set(it.slot, entry); renderWorn(); renderGrid();
+  loads++; $("loading").classList.add("on");
+  try { const d = await loadItem(it.id); if (worn.get(it.slot) === entry) { entry.frames = d.frames; entry.ms = d.ms; } }
+  catch (e) { if (worn.get(it.slot) === entry) worn.delete(it.slot); renderWorn(); renderGrid(); }
+  if (--loads === 0) $("loading").classList.remove("on");
+}
+function wearSet(s) {
+  const all = Object.entries(s.pieces).every(([slot, id]) => worn.get(slot) && worn.get(slot).id === id);
+  if (all) { for (const slot of Object.keys(s.pieces)) worn.delete(slot); renderWorn(); renderGrid(); return; }
+  for (const [slot, id] of Object.entries(s.pieces)) { const it = CAT.items.find((x) => x.id === id && x.slot === slot); if (it) wear(it, true); }
+}
+
+/* ---------- Name, Skin, JenoXx+ ---------- */
+async function loadName() {
+  const n = $("name").value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) { $("who").textContent = "Gib einen gültigen Minecraft-Namen ein."; return; }
+  $("who").textContent = "Lade " + n + "…";
+  try { localStorage.setItem("jxName", n); } catch (e) {}
+  const [sk, info] = await Promise.all([fetch("shop/skin?name=" + encodeURIComponent(n)).catch(() => null), fetch("shop/player?name=" + encodeURIComponent(n)).then((r) => r.json()).catch(() => null)]);
+  ME = info || { plus: false, items: [], free: [] };
+  ME.name = n;
+  if (sk && sk.ok) {
+    const blob = await sk.blob(), img = new Image(); img.src = URL.createObjectURL(blob);
+    await img.decode().catch(() => {}); setSkin(img, sk.headers.get("x-slim") === "1");
+  }
+  const parts = [];
+  parts.push(sk && sk.ok ? '<span class="ok">Skin geladen</span>' : "Skin nicht gefunden – die Puppe bleibt");
+  if (ME.plus) parts.push('<span class="plus">★ JenoXx+ aktiv – ' + (ME.discount || 0) + " % Rabatt auf alles</span>");
+  $("who").innerHTML = parts.join(" · ");
+  renderGrid();
+}
+function plusPrices() {
+  if (SHOP.prices.plus_month) $("pMonth").textContent = euro(SHOP.prices.plus_month);
+  if (SHOP.prices.plus_year) $("pYear").textContent = euro(SHOP.prices.plus_year);
+  if (SHOP.prices.plus_month && SHOP.prices.plus_year) $("pSave").textContent = "Spare " + Math.round(100 - SHOP.prices.plus_year * 100 / (SHOP.prices.plus_month * 12)) + " %";
+}
+let buyKey = "";
+function openBuy(key) {
+  buyKey = key;
+  const id = key.slice(key.indexOf(":") + 1), it = CAT.items.find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id);
+  $("bTitle").textContent = key === "plus_month" ? "JenoXx+ · 1 Monat" : key === "plus_year" ? "JenoXx+ · 1 Jahr" : SHOP.names[key] || (it ? it.name : s ? s.name : key);
+  $("bDesc").textContent = key.startsWith("plus_") ? "Alle JenoXx+ Vorteile, sofort nach dem Bezahlen." : it ? it.desc : s ? s.desc : "";
+  $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = "";
+  $("bPrice").innerHTML = priceHtml(key);
+  $("bNote").textContent = !SHOP.shop ? "Der Shop wird gerade eingerichtet – bald geht's los." : "Du bezahlst sicher über Stripe. Es wird im Spiel freigeschaltet, sobald du online bist.";
+  $("bGo").disabled = !SHOP.shop;
+  $("buy").classList.add("on"); setTimeout(() => $("bName").focus(), 30);
+}
+$("bCancel").onclick = () => $("buy").classList.remove("on");
+$("buy").onclick = (e) => { if (e.target === $("buy")) $("buy").classList.remove("on"); };
+$("bGo").onclick = () => {
+  const n = $("bName").value.trim(), f = $("bFor").value.trim();
+  if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) { $("bName").focus(); $("bNote").textContent = "Bitte deinen Minecraft-Namen eingeben."; return; }
+  if (f && !/^[A-Za-z0-9_]{3,16}$/.test(f)) { $("bFor").focus(); $("bNote").textContent = "Der Name zum Verschenken ist ungültig."; return; }
+  location.href = "pay/checkout?item=" + encodeURIComponent(buyKey) + "&name=" + encodeURIComponent(n) + (f ? "&for=" + encodeURIComponent(f) : "");
+};
+document.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => openBuy(b.dataset.buy));
+$("nameBtn").onclick = loadName;
+$("name").addEventListener("keydown", (e) => { if (e.key === "Enter") loadName(); });
+$("onlyPaid").onchange = renderGrid;
+$("clearBtn").onclick = () => { worn.clear(); renderWorn(); renderGrid(); };
+$("spinBtn").onclick = () => { G.spin = !G.spin; $("spinBtn").classList.toggle("primary", G.spin); };
+
+(async () => {
+  if (glInit()) { setSkin(dummySkin(), false); requestAnimationFrame(frame); }
+  renderTabs();
+  const [c, s] = await Promise.all([fetch("cosmetics/catalog.json").then((r) => r.json()).catch(() => null), fetch("shop/catalog").then((r) => r.json()).catch(() => null)]);
+  if (c) CAT = c;
+  if (s) { SHOP = s; plusPrices(); }
+  renderGrid();
+  // ein schoenes Start-Outfit
+  const start = ["celestial_wings", "celestial_halo"].map((id) => CAT.items.find((x) => x.id === id)).filter(Boolean);
+  start.forEach((it) => wear(it, true));
+  let saved = ""; try { saved = localStorage.getItem("jxName") || ""; } catch (e) {}
+  if (saved) { $("name").value = saved; loadName(); }
+})();
+</script>
+</body>
+</html>

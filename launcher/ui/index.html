@@ -384,6 +384,94 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .vrow.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .vrow b { min-width: 70px; }
 .vrow .sp { flex: 1; }
+/* ---------- Neue Startseite: oben News | Spielen | Freunde, Mitte Skin, rechts Server ---------- */
+#p-home.on { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 14px; }
+.home { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+.htop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; position: relative; z-index: 30; }
+.hdd { position: relative; }
+.hdd.left { justify-self: start; } .hdd.center { justify-self: center; } .hdd.right { justify-self: end; }
+.hbtn { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(255,255,255,.04);
+  color: var(--text); font: 600 13.5px inherit; font-family: inherit; cursor: pointer; transition: background .18s, border-color .18s, transform .18s; }
+.hbtn:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.2); }
+.hdd.open .hbtn { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.hbtn .chev { color: var(--dim); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.hdd.open .hbtn .chev, .hdd.open .playsel .chev { transform: rotate(180deg); }
+.hcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.hcount.green { background: #1fa35a; }
+.playgroup { display: flex; align-items: stretch; gap: 0; filter: drop-shadow(0 10px 26px color-mix(in srgb, var(--accent) 40%, transparent)); }
+.playgroup .playbtn { height: 58px; min-width: 220px; border-radius: 16px 0 0 16px; font-size: 18px; letter-spacing: 1px; box-shadow: none; }
+.playsel { display: flex; align-items: center; gap: 10px; height: 58px; min-width: 200px; max-width: 280px; padding: 0 14px 0 10px; border: 0; border-left: 1px solid rgba(255,255,255,.18);
+  border-radius: 0 16px 16px 0; background: color-mix(in srgb, var(--accent) 78%, #000); color: #fff; cursor: pointer; font-family: inherit; text-align: left; transition: background .18s; }
+.playsel:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+.playsel .pn { font-weight: 700; font-size: 13.5px; }
+.playsel .ps { font-size: 11px; opacity: .8; }
+.playsel .chev { margin-left: auto; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.playsel .picon { width: 34px; height: 34px; border-radius: 9px; }
+.playgroup #stopBtn { height: 58px; width: 58px; margin-left: 8px; border-radius: 16px; }
+/* Aufklapp-Liste unter jedem Knopf */
+.dd { position: absolute; top: calc(100% + 8px); min-width: 300px; max-width: 380px; max-height: min(62vh, 520px); overflow-y: auto; padding: 8px; border-radius: 16px;
+  background: rgba(14,18,28,.96); border: 1px solid var(--line2); box-shadow: 0 24px 60px rgba(0,0,0,.55); backdrop-filter: blur(24px);
+  opacity: 0; transform: translateY(-10px) scale(.97); transform-origin: top center; pointer-events: none; transition: opacity .2s, transform .28s cubic-bezier(.2,.9,.25,1.15); }
+.hdd.left .dd { left: 0; transform-origin: top left; } .hdd.right .dd { right: 0; transform-origin: top right; } .hdd.center .dd { left: 50%; margin-left: -190px; width: 380px; }
+.hdd.open .dd { opacity: 1; transform: none; pointer-events: auto; }
+.dd .ddh { font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; color: var(--mute); padding: 8px 10px 6px; display: flex; align-items: center; gap: 8px; }
+.dd .ddh .sp { flex: 1; }
+.dd .row2 { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 11px; cursor: pointer; border: 1px solid transparent; transition: background .15s;
+  opacity: 0; transform: translateY(-6px); }
+.hdd.open .dd .row2 { animation: ddIn .32s cubic-bezier(.2,.9,.25,1.1) forwards; animation-delay: calc(var(--i, 0) * 35ms); }
+@keyframes ddIn { to { opacity: 1; transform: none; } }
+.dd .row2:hover { background: rgba(255,255,255,.06); }
+.dd .row2.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.dd .row2 .t { flex: 1; min-width: 0; }
+.dd .row2 .t b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd .row2 .t span { display: block; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd .row2 .head, .dd .fhead { width: 32px; height: 32px; border-radius: 8px; image-rendering: pixelated; flex: none; }
+.dd .row2 .picon { width: 32px; height: 32px; border-radius: 8px; }
+.dd .sepr { height: 1px; background: var(--line); margin: 6px 4px; }
+.dd .nitem { padding: 10px 12px; border-radius: 12px; opacity: 0; transform: translateY(-6px); }
+.hdd.open .dd .nitem { animation: ddIn .32s cubic-bezier(.2,.9,.25,1.1) forwards; animation-delay: calc(var(--i, 0) * 45ms); }
+.dd .nitem:hover { background: rgba(255,255,255,.04); }
+.dd .nitem .nt { font-weight: 700; font-size: 13.5px; margin: 4px 0 2px; }
+.dd .nitem .nx { color: var(--dim); font-size: 12.5px; white-space: pre-line; }
+.dd .nitem .nd { font-size: 11px; color: var(--mute); }
+.dot2 { width: 9px; height: 9px; border-radius: 50%; background: #4b5263; flex: none; }
+.dot2.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+.dd .fadd { display: flex; gap: 6px; padding: 6px 4px 2px; }
+.dd .fadd .field { height: 34px; flex: 1; }
+.dd .empty { padding: 18px 12px; text-align: center; color: var(--mute); font-size: 12.5px; }
+/* Mitte: Skin; rechts: Server */
+.hmain { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; gap: 14px; }
+.hstage { position: relative; min-height: 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line);
+  background: radial-gradient(520px 380px at 50% 58%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%), linear-gradient(180deg, rgba(20,27,45,.6), rgba(8,10,16,.75)); }
+.hstage .hglow { position: absolute; left: 30%; right: 30%; bottom: 7%; height: 42px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); }
+.hstage .homemodel { position: absolute; inset: 0; width: 100%; height: 100%; right: auto; top: auto; z-index: 2; }
+.hstage .hinfo { position: absolute; left: 22px; bottom: 18px; z-index: 3; pointer-events: none; max-width: 46%; }
+.hstage .hinfo .hi { font-size: 12.5px; color: var(--accent-text); font-weight: 500; }
+.hstage .hinfo h2 { margin: 2px 0 2px; font-size: 26px; font-weight: 700; line-height: 1.15; }
+.hstage .hinfo .sub { color: var(--dim); font-size: 12.5px; }
+.hstage .hinfo .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; pointer-events: auto; }
+.hempty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--mute); z-index: 2; }
+.hsrv { display: flex; flex-direction: column; min-height: 0; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.025); padding: 12px; }
+.hsrv-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
+.hsrv-head .sp { flex: 1; }
+.hsrv-head .ibtn { width: 30px; height: 30px; padding: 0; }
+.hsrv-sub { font-size: 11.5px; color: var(--mute); padding: 0 4px 8px; }
+.srvlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
+.scard { display: flex; gap: 10px; padding: 10px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); transition: transform .18s, background .18s, border-color .18s;
+  opacity: 0; transform: translateX(10px); animation: scIn .4s cubic-bezier(.2,.9,.25,1.05) forwards; animation-delay: calc(var(--i, 0) * 50ms); }
+@keyframes scIn { to { opacity: 1; transform: none; } }
+.scard:hover { background: var(--tile-h); border-color: var(--line2); }
+.scard img, .scard .sic { width: 46px; height: 46px; border-radius: 10px; image-rendering: pixelated; flex: none; background: rgba(0,0,0,.3); }
+.scard .sic { display: grid; place-items: center; color: var(--accent-text); }
+.scard .st { flex: 1; min-width: 0; }
+.scard .sn { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scard .sm2 { font-size: 11.5px; color: var(--dim); line-height: 1.35; max-height: 2.7em; overflow: hidden; white-space: pre-line; margin-top: 1px; }
+.scard .sf { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--mute); }
+.scard .sf .sp { flex: 1; }
+.scard .sf .btn { height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+.scard .pg { color: #3ddc84; } .scard .pg.off { color: #d2494f; }
+@media (max-width: 1180px) { .hmain { grid-template-columns: 1fr 270px; } .playsel { min-width: 150px; } .playgroup .playbtn { min-width: 160px; } }
+@media (max-width: 960px) { .htop { grid-template-columns: auto 1fr auto; } .hbtn > span:nth-child(2) { display: none; } .hmain { grid-template-columns: 1fr; } .hsrv { max-height: 260px; } }
 @media (max-width: 1080px) { .app { grid-template-columns: 76px 1fr; } .brand .t, .brand .beta, .nav button span.lb, .nav .sec, .acc .txt, .acc .chev, .verline { display: none; } .nav button { justify-content: center; padding: 0; } .skinwrap { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -412,28 +500,46 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 
     <!-- Start -->
     <section class="page" id="p-home">
-      <div id="msgbar"></div>
-      <div class="hero">
-        <div class="hi" id="greet">Willkommen zurück</div>
-        <h2 id="heroName">JenoXx Client</h2>
-        <div class="sub" id="heroSub">Wähle ein Profil und starte Minecraft.</div>
-        <div class="launch">
-          <div class="picker" id="picker"></div>
-          <button class="btn primary playbtn" id="playBtn"><span class="ic" data-i="play"></span><span>SPIELEN</span></button>
-          <button class="btn ibtn hide" id="stopBtn" title="Minecraft beenden" style="width:54px;height:54px;border-radius:14px"><span class="ic" data-i="stop" style="width:18px;height:18px"></span></button>
+      <div class="home">
+        <div class="htop">
+          <div class="hdd left" id="newsDD">
+            <button class="hbtn" id="newsBtn"><span class="ic" data-i="news" style="width:17px;height:17px"></span><span>Neuigkeiten</span><span class="hcount hide" id="newsCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
+            <div class="dd" id="newsDrop"></div>
+          </div>
+          <div class="hdd center" id="playDD">
+            <div class="playgroup">
+              <button class="btn primary playbtn" id="playBtn"><span class="ic" data-i="play"></span><span>SPIELEN</span></button>
+              <button class="playsel" id="picker" title="Profil wählen"></button>
+              <button class="btn ibtn hide" id="stopBtn" title="Minecraft beenden"><span class="ic" data-i="stop" style="width:16px;height:16px"></span></button>
+            </div>
+            <div class="dd" id="playDrop"></div>
+          </div>
+          <div class="hdd right" id="friendsDD">
+            <button class="hbtn" id="friendsBtn"><span class="ic" data-i="users" style="width:17px;height:17px"></span><span>Freunde</span><span class="hcount green hide" id="friendsCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
+            <div class="dd" id="friendsDrop"></div>
+          </div>
         </div>
-        <div class="meta" id="heroMeta"></div>
-        <canvas id="homeModel" class="homemodel hide" title="Ziehen zum Drehen - Doppelklick: Drehen an/aus"></canvas>
+        <div id="msgbar"></div>
+        <div class="hmain">
+          <div class="hstage" id="hstage">
+            <div class="hglow"></div>
+            <canvas id="homeModel" class="homemodel hide" title="Ziehen zum Drehen - Doppelklick: Drehen an/aus"></canvas>
+            <div class="hempty hide" id="homeEmpty"><span class="ic" data-i="user" style="width:40px;height:40px"></span><div>Melde dich an, um deinen Skin zu sehen.</div></div>
+            <div class="hinfo">
+              <div class="hi" id="greet">Willkommen zurück</div>
+              <h2 id="heroName">JenoXx Client</h2>
+              <div class="sub" id="heroSub"></div>
+              <div class="meta" id="heroMeta"></div>
+            </div>
+          </div>
+          <aside class="hsrv">
+            <div class="hsrv-head"><span class="ic" data-i="server" style="width:16px;height:16px"></span><b>Server</b><span class="sp"></span><button class="btn sm ghost ibtn" id="srvRefresh" title="Aktualisieren"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span></button></div>
+            <div class="hsrv-sub" id="srvSub">Zuletzt gespielt</div>
+            <div class="srvlist" id="srvList"></div>
+          </aside>
+        </div>
+        <div id="homeCrash"></div>
       </div>
-      <div id="homeCrash"></div>
-      <div class="sect-title"><span class="ic" data-i="news"></span>Neuigkeiten<span class="sp"></span></div>
-      <div class="grid news" id="news"></div>
-      <div id="srvSect" class="hide">
-        <div class="sect-title"><span class="ic" data-i="server"></span>Empfohlene Server</div>
-        <div class="grid servers" id="servers"></div>
-      </div>
-      <div class="sect-title"><span class="ic" data-i="clock"></span>Zuletzt gespielt<span class="sp"></span><button class="btn sm ghost" data-go="profiles">Alle Profile<span class="ic" data-i="chevR" style="width:14px;height:14px"></span></button></div>
-      <div class="grid recent pgrid" id="recent"></div>
     </section>
 
     <!-- Profile -->
@@ -689,6 +795,7 @@ const ICONS = {
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.6"/>',
   image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.3"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   sparkle: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M19 3v3M17.5 4.5h3"/>',
@@ -906,7 +1013,7 @@ $("acc").onclick = () => {
   openMenu($("acc"), items);
   $("menu").querySelectorAll("img.head").forEach(i => { i.style.cssText = "width:24px;height:24px;border-radius:6px;image-rendering:pixelated"; });
 };
-async function refreshAccount() { try { A = await api("account"); } catch (e) {} renderAccount(); }
+async function refreshAccount() { try { A = await api("account"); } catch (e) {} renderAccount(); frConnect(); }
 async function switchAccount(uuid) { try { A = await api("account/switch", { uuid }); renderAccount(); toast("Angemeldet als " + A.name, "ok"); } catch (e) { toast(e.message, "err"); } }
 async function logout() { try { A = await api("account/logout", {}); renderAccount(); toast(A.loggedIn ? "Gewechselt zu " + A.name : "Abgemeldet"); } catch (e) { toast(e.message, "err"); } }
 let loginUri = "";
@@ -946,67 +1053,191 @@ function typeChips(p) {
 }
 function renderHome() {
   hmRefresh(false);
+  $("homeEmpty").classList.toggle("hide", !!A.loggedIn);
   const p = cur();
+  // Profil-Wahl rechts am Spielen-Knopf
   const pk = $("picker"); pk.textContent = "";
-  if (p) pk.append(profileIcon(p, "sm"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps" }, p.mc + " · " + (p.pack ? "Modpack" : p.kind === "vanilla" ? "Vanilla" : "Fabric") + (p.ownMod ? " · JenoXx" : ""))), h("span", { class: "chev" }, icon("chevD", 16)));
-  else pk.append(h("div", { class: "picon sm", style: "background:rgba(255,255,255,.08)" }, icon("plus")), h("div", {}, h("div", { class: "pn" }, "Profil erstellen"), h("div", { class: "ps" }, "Noch kein Profil vorhanden")));
+  if (p) pk.append(profileIcon(p, "sm"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps ell" }, p.mc + " · " + (p.pack ? "Modpack" : p.kind === "vanilla" ? "Vanilla" : "Fabric") + (p.ownMod ? " · JenoXx" : ""))), h("span", { class: "chev" }, icon("chevD", 16)));
+  else pk.append(h("div", { class: "pn" }, "Profil erstellen"), h("span", { class: "chev" }, icon("chevD", 16)));
+  const hour = new Date().getHours();
+  $("greet").textContent = (hour < 5 ? "Gute Nacht" : hour < 11 ? "Guten Morgen" : hour < 18 ? "Hallo" : "Guten Abend") + (A.loggedIn ? ", " + A.name : "");
   $("heroName").textContent = p ? p.name : "JenoXx Client";
-  $("heroSub").textContent = !p ? "Erstelle dein erstes Profil, um loszulegen." : p.running ? "Minecraft läuft gerade. Viel Spaß!" :
-    p.ownMod ? "JenoXx Client mit allen Mods, HUDs und Einstellungen - bereit für Minecraft " + p.mc + "." :
-    p.kind === "vanilla" ? "Reines Minecraft " + p.mc + " ohne Mods." : "Fabric-Profil für Minecraft " + p.mc + " mit deinen eigenen Mods.";
+  $("heroSub").textContent = !p ? "Erstelle dein erstes Profil, um loszulegen." : p.running ? "Minecraft läuft" + (p.runningAs && p.runningAs.length ? " als " + p.runningAs.join(" und ") : "") + ". Viel Spaß!" :
+    p.ownMod ? "JenoXx Client für Minecraft " + p.mc + " - bereit." : p.kind === "vanilla" ? "Reines Minecraft " + p.mc + "." : "Fabric " + p.mc + " mit deinen Mods.";
   const pb = $("playBtn"), busy = S.busy;
-  pb.className = "btn primary playbtn" + (p && p.running ? " running" : "");
-  pb.disabled = !p ? false : busy || p.running;
-  pb.lastElementChild.textContent = !p ? "PROFIL ERSTELLEN" : p.running ? "LÄUFT" : installingID === p.id ? "INSTALLIERT..." : busy ? "BITTE WARTEN" : p.installed ? "SPIELEN" : "INSTALLIEREN";
-  pb.firstElementChild.innerHTML = svg(!p ? "plus" : p.running ? "check" : p.installed ? "play" : "download");
+  const again = p && p.running && otherAccounts(p).length > 0;
+  pb.className = "btn primary playbtn" + (p && p.running && !again ? " running" : "");
+  pb.disabled = !p ? false : busy || (p.running && !again);
+  pb.lastElementChild.textContent = !p ? "PROFIL ERSTELLEN" : p.running ? (again ? "NOCHMAL STARTEN" : "LÄUFT") : installingID === p.id ? "INSTALLIERT..." : busy ? "BITTE WARTEN" : p.installed ? "SPIELEN" : "INSTALLIEREN";
+  pb.firstElementChild.innerHTML = svg(!p ? "plus" : p.running && !again ? "check" : p.installed ? "play" : "download");
   $("stopBtn").classList.toggle("hide", !(p && p.running));
   const meta = $("heroMeta"); meta.textContent = "";
-  if (p) { meta.append(...statusChips(p), h("span", { class: "chip" }, icon("clock", 12), fmtTime(p.playSeconds)), h("span", { class: "chip" }, fmtAgo(p.lastPlayed)), h("span", { class: "chip" }, icon("cube", 12), p.modCount + " Mods")); }
-  // Absturz auf der Startseite
+  if (p) meta.append(...statusChips(p), h("span", { class: "chip" }, icon("clock", 12), fmtTime(p.playSeconds)), h("span", { class: "chip" }, fmtAgo(p.lastPlayed)), h("span", { class: "chip" }, icon("cube", 12), p.modCount + " Mods"));
   const hc = $("homeCrash"); hc.textContent = "";
-  if (p && p.crash && !p.running) hc.append(h("div", { style: "margin-top:14px" }, crashCard(p)));
-  // Hinweis vom Update-Server + Launcher-Update
+  if (p && p.crash && !p.running) hc.append(crashCard(p));
   const mb = $("msgbar"); mb.textContent = "";
   if (U.available) mb.append(h("div", { class: "msgbar" }, icon("download"), h("div", { class: "t" }, h("b", {}, "Update " + U.latest + " verfügbar. "), U.notes || "Neue Funktionen und Verbesserungen."), h("button", { class: "btn sm primary", onclick: installLauncherUpdate }, "Jetzt aktualisieren")));
   if (U.message) mb.append(h("div", { class: "msgbar" }, icon("info"), h("div", { class: "t" }, U.message)));
-  // News
-  const nb = $("news"); nb.textContent = "";
-  const news = (U.news && U.news.length) ? U.news : [{ title: "Willkommen zur JenoXx Beta", tag: "Beta", text: "Neuer Launcher im Stil des Mod-Menüs: Profile, Mods, Shader, Ressourcenpakete, Skins, mehrere Konten und automatische Updates." }];
-  news.slice(0, 6).forEach((n, i) => {
-    const c = h("div", { class: "newscard", style: "--i:" + i },
-      h("div", { class: "row" }, n.tag ? h("span", { class: "chip blue" }, n.tag) : null, h("span", { class: "sp", style: "flex:1" }), n.date ? h("span", { class: "nd" }, new Date(n.date).toLocaleDateString("de-DE", { dateStyle: "medium" })) : null),
-      h("div", { class: "nt" }, n.title), h("div", { class: "nx" }, n.text));
-    nb.append(c);
-  });
-  // Server
-  const sv = $("servers"); sv.textContent = "";
-  $("srvSect").classList.toggle("hide", !(U.servers && U.servers.length));
-  for (const s of U.servers || []) sv.append(h("div", { class: "srv" }, h("div", { class: "si" }, icon("server")), h("div", { style: "flex:1;min-width:0" }, h("div", { class: "sn ell" }, s.name), h("div", { class: "sa ell" }, s.text || s.address)),
-    h("button", { class: "btn sm primary", disabled: !p || S.busy || (p && p.running), onclick: () => p && playProfile(p.id, s.address) }, icon("play", 12), "Beitreten")));
-  // Zuletzt gespielt
-  const rc = $("recent"); rc.textContent = "";
-  const list = [...S.profiles].sort((a, b) => (b.lastPlayed || "").localeCompare(a.lastPlayed || "")).slice(0, 4);
-  list.forEach((q, i) => rc.append(profileCard(q, i)));
-  if (!list.length) rc.append(newCard());
+  const news = homeNews();
+  $("newsCount").textContent = news.length; $("newsCount").classList.toggle("hide", !news.length);
+  if (openDD === "newsDD") fillNews();
+  if (openDD === "playDD") fillPlay();
+  if (!SRV.loaded) loadServers(false); else renderServers();
 }
-$("picker").onclick = () => {
-  if (!S.profiles.length) { openNew(); return; }
-  const items = [{ head: "PROFIL WÄHLEN" }];
-  for (const q of S.profiles) items.push({ el: profileIcon(q, "sm"), label: q.name, sub: q.mc + (q.ownMod ? " · JenoXx" : q.kind === "vanilla" ? " · Vanilla" : " · Fabric"), sel: q.id === sel, do: () => selectProfile(q.id) });
-  items.push("-", { icon: "plus", label: "Neues Profil", do: openNew });
-  openMenu($("picker"), items);
-  $("menu").querySelectorAll(".picon").forEach(i => { i.style.width = i.style.height = "28px"; i.style.borderRadius = "8px"; });
+/* Konten, mit denen das Profil noch nicht laeuft (fuer einen zweiten Start) */
+function otherAccounts(p) {
+  return (A.accounts || []).filter(a => !(p.runningIds || []).includes(a.uuid));
+}
+function homeNews() {
+  return (U.news && U.news.length) ? U.news : [{ title: "Willkommen bei JenoXx", tag: "Neu", text: "Der neue Launcher: Skin in der Mitte, Freunde oben rechts, deine Server rechts - und Profile auch mit einem zweiten Konto gleichzeitig spielen." }];
+}
+
+/* ---------- Aufklapp-Listen (News, Spielen, Freunde) ---------- */
+let openDD = null;
+function toggleDD(id, fill) {
+  const was = openDD;
+  closeDD();
+  if (was === id) return;
+  openDD = id; fill(); $(id).classList.add("open");
+}
+function closeDD() { if (openDD) $(openDD).classList.remove("open"); openDD = null; }
+document.addEventListener("mousedown", e => { if (openDD && !e.target.closest("#" + openDD) && !e.target.closest("#menu") && !e.target.closest(".overlay")) closeDD(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDD(); });
+$("newsBtn").onclick = () => toggleDD("newsDD", fillNews);
+$("picker").onclick = () => { if (!S.profiles.length) { openNew(); return; } toggleDD("playDD", fillPlay); };
+$("friendsBtn").onclick = () => toggleDD("friendsDD", fillFriends);
+function fillNews() {
+  const d = $("newsDrop"); d.textContent = "";
+  d.append(h("div", { class: "ddh" }, "NEUIGKEITEN"));
+  homeNews().slice(0, 8).forEach((n, i) => d.append(h("div", { class: "nitem", style: "--i:" + i },
+    h("div", { class: "row" }, n.tag ? h("span", { class: "chip blue" }, n.tag) : null, h("span", { style: "flex:1" }), n.date ? h("span", { class: "nd" }, new Date(n.date).toLocaleDateString("de-DE", { dateStyle: "medium" })) : null),
+    h("div", { class: "nt" }, n.title), h("div", { class: "nx" }, n.text))));
+}
+function fillPlay() {
+  const d = $("playDrop"); d.textContent = ""; const p = cur(); let i = 0;
+  d.append(h("div", { class: "ddh" }, "PROFIL WÄHLEN"));
+  const list = [...S.profiles].sort((a, b) => (b.lastPlayed || "").localeCompare(a.lastPlayed || ""));
+  for (const q of list) d.append(h("div", { class: "row2" + (q.id === sel ? " on" : ""), style: "--i:" + i++, onclick: () => { selectProfile(q.id); closeDD(); } },
+    profileIcon(q, "sm"), h("div", { class: "t" }, h("b", {}, q.name), h("span", {}, q.mc + (q.ownMod ? " · JenoXx" : q.kind === "vanilla" ? " · Vanilla" : " · Fabric") + (q.running ? " · läuft" : ""))),
+    q.running ? h("span", { class: "dot2 on" }) : null));
+  // Gleiches Profil mit einem anderen Konto starten
+  if (p && A.loggedIn && (A.accounts || []).length > 1) {
+    d.append(h("div", { class: "sepr" }), h("div", { class: "ddh" }, p.running ? "ZUSÄTZLICH STARTEN MIT" : "STARTEN ALS"));
+    for (const a of A.accounts) {
+      const runs = (p.runningIds || []).includes(a.uuid);
+      d.append(h("div", { class: "row2", style: "--i:" + i++ + (runs ? ";opacity:.55;cursor:default" : ""), onclick: () => { if (runs) return; closeDD(); playProfile(p.id, null, a.uuid); } },
+        headImg(a.uuid, "head"), h("div", { class: "t" }, h("b", {}, a.name), h("span", {}, runs ? "spielt schon dieses Profil" : a.active ? "Aktives Konto" : "Zweites Konto - eigenes Fenster")), runs ? h("span", { class: "dot2 on" }) : icon("play", 14)));
+    }
+  } else if (p && A.loggedIn) {
+    d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); startLogin(); } }, h("div", { class: "picon sm", style: "background:rgba(255,255,255,.08);display:grid;place-items:center" }, icon("plus")),
+      h("div", { class: "t" }, h("b", {}, "Zweites Konto hinzufügen"), h("span", {}, "um dieses Profil zweimal gleichzeitig zu spielen"))));
+  }
+  d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); openNew(); } }, h("div", { class: "picon sm", style: "background:rgba(255,255,255,.08);display:grid;place-items:center" }, icon("plus")), h("div", { class: "t" }, h("b", {}, "Neues Profil"))));
+}
+$("playBtn").onclick = () => {
+  const p = cur(); if (!p) { openNew(); return; }
+  if (p.running) { const o = otherAccounts(p); if (o.length) { toggleDD("playDD", fillPlay); return; } }
+  playProfile(p.id);
 };
-$("playBtn").onclick = () => { const p = cur(); if (!p) { openNew(); return; } playProfile(p.id); };
 $("stopBtn").onclick = () => { const p = cur(); if (p) stopProfile(p.id); };
 
+/* ---------- Server (zuletzt gespielt, rechts) ---------- */
+const SRV = { list: [], loaded: false, loading: false };
+async function loadServers(force) {
+  if (SRV.loading) return; SRV.loading = true;
+  if (!SRV.loaded) $("srvList").replaceChildren(h("div", { class: "empty", style: "color:var(--mute);font-size:12.5px;padding:12px" }, "Server werden geladen..."));
+  try { SRV.list = await api("servers/recent" + (force ? "?t=" + Date.now() : "")); } catch (e) { SRV.list = []; }
+  SRV.loaded = true; SRV.loading = false; renderServers();
+}
+function renderServers() {
+  const box = $("srvList"); box.textContent = ""; const p = cur();
+  const saved = SRV.list.length && SRV.list.every(s => s.saved);
+  $("srvSub").textContent = !SRV.list.length ? "Noch keine Server gespielt" : saved ? "Aus deiner Serverliste" : "Deine letzten " + SRV.list.length + " Server";
+  if (!SRV.list.length) { box.append(h("div", { style: "color:var(--mute);font-size:12.5px;padding:10px 4px;line-height:1.5" }, "Sobald du auf einem Server spielst, erscheint er hier - mit Bild, Beschreibung und einem Knopf zum direkten Beitreten.")); return; }
+  SRV.list.forEach((s, i) => {
+    const img = s.icon ? h("img", { src: s.icon, alt: "" }) : h("div", { class: "sic" }, icon("server", 20));
+    const prof = S.profiles.find(x => x.id === s.profile) || p;
+    box.append(h("div", { class: "scard", style: "--i:" + i, title: s.address },
+      img, h("div", { class: "st" }, h("div", { class: "sn" }, s.name || s.address), h("div", { class: "sm2" }, s.up ? (s.motd || s.address) : "Gerade nicht erreichbar"),
+        h("div", { class: "sf" }, s.up ? h("span", { class: "pg" }, "● " + s.online + "/" + s.max) : h("span", { class: "pg off" }, "● offline"), s.up ? h("span", {}, s.ping + " ms") : null, h("span", { class: "sp" }),
+          h("button", { class: "btn sm primary", disabled: !prof || S.busy || (prof && prof.running && !otherAccounts(prof).length), onclick: () => prof && playProfile(prof.id, s.address) }, icon("play", 11), "Beitreten")))));
+  });
+}
+$("srvRefresh").onclick = () => loadServers(true);
+
+/* ---------- Freunde (eigene Verbindung zum JenoXx-Freunde-Server) ---------- */
+const FR = { ws: null, state: null, status: "off", msg: "", retry: 2000, timer: null, ping: null, who: "" };
+const b64d = s => { try { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); } catch (e) { return ""; } };
+function frSend(...p) { if (FR.ws && FR.ws.readyState === 1) FR.ws.send(p.join("\t")); }
+async function frConnect() {
+  clearTimeout(FR.timer);
+  if (!A.loggedIn) { frClose(); FR.status = "off"; renderFriendsCount(); return; }
+  if (FR.ws && FR.who === A.uuid && FR.ws.readyState <= 1) return;
+  frClose();
+  let info; try { info = await api("friends/info"); } catch (e) { return frRetry(); }
+  FR.who = A.uuid; FR.status = "connecting";
+  let ws; try { ws = new WebSocket(info.ws); } catch (e) { return frRetry(); }
+  FR.ws = ws;
+  ws.onopen = () => frSend("HELLO", A.name, A.uuid, "2");
+  ws.onmessage = async ev => {
+    for (const line of String(ev.data).split("\n")) {
+      const p = line.split("\t");
+      switch (p[0]) {
+        case "CHALLENGE":
+          try { const r = await api("friends/auth", { challenge: p[1] }); frSend(...r.fields); }
+          catch (e) { FR.status = "error"; FR.msg = e.message; renderFriendsCount(); }
+          break;
+        case "WELCOME": FR.status = "on"; FR.retry = 2000; FR.msg = ""; clearInterval(FR.ping); FR.ping = setInterval(() => frSend("PING"), 25000); renderFriendsCount(); break;
+        case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); if (openDD === "friendsDD") fillFriends(); break;
+        case "NOTICE": toast(b64d(p[1] || "")); break;
+        case "ERROR": FR.msg = b64d(p[1] || ""); if (openDD === "friendsDD") fillFriends(); break;
+      }
+    }
+  };
+  ws.onclose = () => { if (FR.ws === ws) { FR.ws = null; clearInterval(FR.ping); if (FR.status !== "error") FR.status = "off"; renderFriendsCount(); frRetry(); } };
+}
+function frClose() { if (FR.ws) { const w = FR.ws; FR.ws = null; try { w.close(); } catch (e) {} } clearInterval(FR.ping); }
+function frRetry() { clearTimeout(FR.timer); FR.timer = setTimeout(frConnect, FR.retry); FR.retry = Math.min(FR.retry * 2, 60000); }
+function renderFriendsCount() {
+  const c = $("friendsCount"), st = FR.state, on = st ? st.friends.filter(f => f.online).length : 0, req = st ? st.requests.length : 0;
+  c.textContent = req ? req + " neu" : on; c.classList.toggle("hide", !(on || req)); c.classList.toggle("green", !req);
+}
+function fillFriends() {
+  const d = $("friendsDrop"); d.textContent = ""; let i = 0;
+  if (!A.loggedIn) { d.append(h("div", { class: "empty" }, "Melde dich an, um deine Freunde zu sehen.")); return; }
+  const st = FR.state;
+  d.append(h("div", { class: "ddh" }, "FREUNDE", h("span", { class: "sp" }), FR.status === "on" ? h("span", { class: "dot2 on" }) : h("span", { class: "dot2" }), FR.status === "on" ? "verbunden" : FR.status === "connecting" ? "verbinde..." : "getrennt"));
+  if (FR.msg) d.append(h("div", { class: "empty", style: "color:#ffb84d;padding:6px 12px" }, FR.msg));
+  if (!st) { d.append(h("div", { class: "empty" }, FR.status === "error" ? "Anmeldung beim Freunde-Server fehlgeschlagen." : "Lädt...")); return; }
+  for (const r of st.requests) d.append(h("div", { class: "row2", style: "--i:" + i++ }, friendHead(r), h("div", { class: "t" }, h("b", {}, r), h("span", {}, "möchte dein Freund sein")),
+    h("button", { class: "btn sm primary", onclick: e => { e.stopPropagation(); frSend("FACCEPT", r); } }, "Annehmen"), h("button", { class: "btn sm ghost ibtn", title: "Ablehnen", onclick: e => { e.stopPropagation(); frSend("FDENY", r); } }, icon("x", 13))));
+  if (st.requests.length) d.append(h("div", { class: "sepr" }));
+  const list = [...st.friends].sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+  for (const f of list) d.append(h("div", { class: "row2", style: "--i:" + i++ }, friendHead(f.name),
+    h("div", { class: "t" }, h("b", {}, f.name), h("span", {}, f.online ? (f.where ? "spielt " + f.where : f.host ? "hostet eine Welt" : "online") : "offline")), h("span", { class: "dot2" + (f.online ? " on" : "") })));
+  if (!list.length && !st.requests.length) d.append(h("div", { class: "empty" }, "Noch keine Freunde - schick unten eine Anfrage."));
+  for (const s of st.sent || []) d.append(h("div", { class: "row2", style: "--i:" + i++ + ";opacity:.7" }, friendHead(s), h("div", { class: "t" }, h("b", {}, s), h("span", {}, "Anfrage gesendet"))));
+  const inp = h("input", { class: "field", placeholder: "Minecraft-Name", maxlength: 16 });
+  const add = () => { const n = inp.value.trim(); if (/^[A-Za-z0-9_]{3,16}$/.test(n)) { frSend("FREQ", n); inp.value = ""; } };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  d.append(h("div", { class: "sepr" }), h("div", { class: "fadd" }, inp, h("button", { class: "btn sm primary", onclick: add }, icon("plus", 13), "Hinzufügen")));
+}
+function friendHead(name) {
+  const i = h("img", { class: "fhead", alt: "", src: "api/avatar?n=" + enc(name) });
+  i.onerror = function () { this.onerror = null; this.src = "logo.png"; }; return i;
+}
+
 /* ---------- Spielen / Installieren ---------- */
-async function playProfile(id, server) {
+async function playProfile(id, server, account) {
   const p = S.profiles.find(x => x.id === id); if (!p) return;
-  if (p.running) { toast("Dieses Profil läuft bereits."); return; }
+  if (p.running && !account) {
+    const o = otherAccounts(p);
+    if (!o.length) { toast("Dieses Profil läuft bereits. Für einen zweiten Start brauchst du ein zweites Konto."); return; }
+    account = o[0].uuid;
+  }
   if (!A.loggedIn) { startLogin({ id, server }); return; }
   if (!p.installed) { startInstall(id, false, { id, server }); return; }
-  try { await api("profile/play", { id, server: server || "" }); toast("Minecraft startet...", "ok"); refresh(); }
+  try { await api("profile/play", { id, server: server || "", account: account || "" }); toast(account && account !== A.uuid ? "Zweites Minecraft startet als " + ((A.accounts || []).find(a => a.uuid === account) || {}).name + "..." : "Minecraft startet...", "ok"); refresh(); }
   catch (e) { toast(e.message, "err"); if (/angemeldet|Anmeldung/.test(e.message)) startLogin({ id, server }); }
 }
 async function stopProfile(id) { try { await api("profile/stop", { id }); } catch (e) { toast(e.message, "err"); } }
@@ -1841,14 +2072,14 @@ function hmBox(out, X0, Y0, Z0, X1, Y1, Z1, u, v, w, h, d, tw, th, inf) {
   face([[x1, y0, z1], [x0, y0, z1], [x0, y0, z0], [x1, y0, z0]], u + d + w, v, w, d);             // unten (obere Texturkante = hinten)
 }
 function hmSkinQuads(slim, legacy) {
-  const q = [], aw = slim ? 3 : 4, th = legacy ? 32 : 64, B = (...a) => hmBox(q, ...a);
-  B(-4, 0, -4, 4, 8, 4, 0, 0, 8, 8, 8, 64, th, 0);
+  const q = [], head = [], aw = slim ? 3 : 4, th = legacy ? 32 : 64, B = (...a) => hmBox(q, ...a);
+  hmBox(head, -4, 0, -4, 4, 8, 4, 0, 0, 8, 8, 8, 64, th, 0);
+  hmBox(head, -4, 0, -4, 4, 8, 4, 32, 0, 8, 8, 8, 64, th, .5); // Hut-Ebene
   B(-4, -12, -2, 4, 0, 2, 16, 16, 8, 12, 4, 64, th, 0);
   B(4, -12, -2, 4 + aw, 0, 2, 40, 16, aw, 12, 4, 64, th, 0);
   B(-4 - aw, -12, -2, -4, 0, 2, legacy ? 40 : 32, legacy ? 16 : 48, aw, 12, 4, 64, th, 0);
   B(-.1, -24, -2, 3.9, -12, 2, 0, 16, 4, 12, 4, 64, th, 0);
   B(-3.9, -24, -2, .1, -12, 2, legacy ? 0 : 16, legacy ? 16 : 48, 4, 12, 4, 64, th, 0);
-  B(-4, 0, -4, 4, 8, 4, 32, 0, 8, 8, 8, 64, th, .5); // Hut-Ebene
   if (!legacy) {
     B(-4, -12, -2, 4, 0, 2, 16, 32, 8, 12, 4, 64, th, .25);
     B(4, -12, -2, 4 + aw, 0, 2, 40, 32, aw, 12, 4, 64, th, .25);
@@ -1856,7 +2087,16 @@ function hmSkinQuads(slim, legacy) {
     B(-.1, -24, -2, 3.9, -12, 2, 0, 32, 4, 12, 4, 64, th, .25);
     B(-3.9, -24, -2, .1, -12, 2, 0, 48, 4, 12, 4, 64, th, .25);
   }
-  return q;
+  return { body: q, head };
+}
+// Cosmetics am Kopf (Hut, Halo, Ohren, Stirnband) drehen mit dem Kopf: Mitte ueber dem Hals und nah an der Kopfachse
+function hmSplit(quads) {
+  const head = [], body = [];
+  for (const q of quads) {
+    const c = q[0], x = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, y = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4, z = (c[0][2] + c[1][2] + c[2][2] + c[3][2]) / 4;
+    (y > 0.3 && Math.abs(x) < 7.5 && Math.abs(z) < 7.5 ? head : body).push(q);
+  }
+  return { head: hmMesh(head), body: hmMesh(body) };
 }
 // Datei der Mod lesen ("JXC1", siehe PreviewExport.java). Modell-Raum (y nach unten, Spieler-rechts = -x) -> hier
 function hmParse(buf) {
@@ -1894,22 +2134,22 @@ async function hmRefresh(force) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        HM.tex = t; HM.skin = hmMesh(hmSkinQuads(s.variant === "SLIM", legacy));
+        HM.tex = t; const sq = hmSkinQuads(s.variant === "SLIM", legacy); HM.skin = hmMesh(sq.body); HM.head = hmMesh(sq.head);
       }
     }
     HM.key = acc.uuid;
     try {
       const r = await fetch("api/cosmetics/preview?uuid=" + enc(acc.uuid));
       const d = r.ok ? hmParse(await r.arrayBuffer()) : null;
-      HM.frames = d ? d.frames.map(hmMesh) : []; HM.frameMs = d ? d.ms : 125;
+      HM.frames = d ? d.frames.map(hmSplit) : []; HM.frameMs = d ? d.ms : 125;
     } catch (e) { HM.frames = []; }
     HM.fetched = performance.now();
   } catch (e) { /* ohne Netz bleibt die Ansicht leer */ }
   HM.busy = false;
 }
 // Matrix (spaltenweise): Perspektive * Kamera (schaut von vorne) * Drehung * Mitte (Y = -4) in den Ursprung
-function hmMat(rx, ry, aspect) {
-  const f = 1 / Math.tan(16 * Math.PI / 180), n = 1, fa = 500, D = 64;
+function hmMat(rx, ry, aspect, local) {
+  const f = 1 / Math.tan(16 * Math.PI / 180), n = 1, fa = 500, D = 92;
   const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
   const cy = Math.cos(ry), sy = Math.sin(ry), cx = Math.cos(rx), sx = Math.sin(rx);
   const RY = [cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, 0, 0, 1];
@@ -1918,10 +2158,22 @@ function hmMat(rx, ry, aspect) {
   // Kamera auf der -Z-Seite: Blick nach +Z, also x und z spiegeln (Drehung um Y um 180 Grad) und zuruecksetzen
   const V = [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, -D, 1];
   const P = [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0];
-  return new Float32Array(mul(P, mul(V, mul(RX, mul(RY, T)))));
+  return new Float32Array(mul(P, mul(V, mul(RX, mul(RY, local ? mul(T, local) : T)))));
 }
-function hmDraw(mesh, useT) {
+// Kopf-Drehung um den Hals (Gieren, Nicken, Neigen), Matrix spaltenweise
+function hmHeadMat(yaw, pitch, roll, bob) {
+  const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
+  const Y = [cy, 0, -sy, 0, 0, 1, 0, 0, sy, 0, cy, 0, 0, bob, 0, 1], X = [1, 0, 0, 0, 0, cp, sp, 0, 0, -sp, cp, 0, 0, 0, 0, 1], Z = [cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  return mul(Y, mul(X, Z));
+}
+function hmBodyMat(bob) { return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, bob, 0, 1]; }
+// Maus merken (der Kopf schaut ihr nach)
+const HMM = { x: innerWidth / 2, y: innerHeight / 2, moved: 0, yaw: 0, pitch: 0, roll: 0, look: null };
+addEventListener("pointermove", e => { HMM.x = e.clientX; HMM.y = e.clientY; HMM.moved = performance.now(); });
+function hmDraw(mesh, useT, mat) {
   const gl = HM.gl, p = HM.prog;
+  if (mat) gl.uniformMatrix4fv(gl.getUniformLocation(p, "m"), false, mat);
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
   const at = (name, size, off) => { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 36, off); };
   at("p", 3, 0); at("uv", 2, 12); at("c", 4, 20);
@@ -1942,13 +2194,36 @@ function hmFrame(now) {
   }
   gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(HM.prog);
-  gl.uniformMatrix4fv(gl.getUniformLocation(HM.prog, "m"), false, hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h));
+  const anim = !CFG || CFG.animations, t = (now - HM.t0) / 1000;
+  const r = cv.getBoundingClientRect();
+  let ty, tp;
+  if (anim && now - HMM.moved > 4000) {
+    // keine Maus: schaut sich ab und zu um
+    if (!HMM.look || now > HMM.look.until) HMM.look = { y: (Math.random() - .5) * 70, p: (Math.random() - .5) * 30, until: now + 1800 + Math.random() * 2600 };
+    ty = HMM.look.y; tp = HMM.look.p;
+  } else {
+    const hx = r.left + r.width / 2, hy = r.top + r.height * .3;
+    ty = Math.max(-60, Math.min(60, (HMM.x - hx) / Math.max(200, r.width) * 140));
+    tp = Math.max(-28, Math.min(32, (HMM.y - hy) / Math.max(200, r.height) * 80));
+  }
+  // relativ zum gedrehten Koerper (sonst schaut er beim Drehen weg)
+  const body = ((HM.rotY + 180) % 360 + 360) % 360 - 180;
+  ty = Math.max(-70, Math.min(70, ty + body));
+  const k = anim ? .09 : 1;
+  const vy = (ty - HMM.yaw) * k; HMM.yaw += vy; HMM.pitch += (tp - HMM.pitch) * k;
+  HMM.roll += ((anim ? Math.sin(t * 1.1) * 4 : 0) - vy * 1.4 - HMM.roll) * .08;
+  const bob = anim ? Math.sin(t * 2.1) * .28 : 0;
+  const B = hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h, hmBodyMat(bob));
+  const H = hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h, hmHeadMat(-HMM.yaw * Math.PI / 180, HMM.pitch * Math.PI / 180, HMM.roll * Math.PI / 180, bob));
   gl.disable(gl.BLEND);
-  if (HM.skin && HM.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, HM.tex); gl.uniform1i(gl.getUniformLocation(HM.prog, "t"), 0); hmDraw(HM.skin, true); }
+  if (HM.skin && HM.tex) {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, HM.tex); gl.uniform1i(gl.getUniformLocation(HM.prog, "t"), 0);
+    hmDraw(HM.skin, true, B); if (HM.head) hmDraw(HM.head, true, H);
+  }
   if (HM.frames.length) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    const i = CFG && CFG.animations ? Math.floor((now - HM.t0) / HM.frameMs) % HM.frames.length : 0;
-    hmDraw(HM.frames[i], false);
+    const i = anim ? Math.floor((now - HM.t0) / HM.frameMs) % HM.frames.length : 0;
+    hmDraw(HM.frames[i].body, false, B); hmDraw(HM.frames[i].head, false, H);
   }
 }
 function hmStart() { if (!HM.loop) { HM.loop = true; requestAnimationFrame(hmFrame); } }
@@ -1995,6 +2270,7 @@ function connect() {
     const e = JSON.parse(ev.data);
     switch (e.type) {
       case "ready": ready = true; if (page === "console") renderLog(); break;
+      case "servers": SRV.loaded = false; if (page === "home") loadServers(false); break;
       case "reset": if (ready) { const p = S.profiles.find(x => x.name === e.text) || S.profiles.find(x => x.id === installingID); resetSteps(p); } break;
       case "log": addLog(e.text, !ready); break;
       case "step": if (ready) { $("dock").classList.add("show"); setStep(e.id, e.state, e.text); } break;

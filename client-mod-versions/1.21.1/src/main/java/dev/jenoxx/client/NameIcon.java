@@ -30,11 +30,9 @@ public final class NameIcon {
 			}
 		}
 		Component styled = name;
+		Plus.Style st = who != null ? Plus.styleOf(who) : Plus.Style.NONE;
 		if (who != null) {
-			Plus.Style st = Plus.styleOf(who);
-			if (!st.fx().isEmpty()) {
-				styled = NameStyle.applyTo(name, who, st.fx());
-			}
+			styled = NameStyle.applyTo(name, who, st);
 		}
 		if (!Settings.NAMETAGS.enabled || Settings.NAME_ICON.get() == 0) {
 			return styled;
@@ -46,10 +44,10 @@ public final class NameIcon {
 		if (!show) {
 			return styled;
 		}
-		// JXC+: Stern mit Verlauf von grau nach weiss, sonst der weisse Stern
+		// JenoXx+: eigener Stern (Farbe, Verlauf, Regenbogen) oder der graue Verlauf, sonst der weisse Stern
 		boolean plus = who != null && Plus.plusUser(who);
 		return Component.empty()
-				.append(Component.literal(plus ? "\uE001" : "\uE000").withStyle(s -> s.withFont(ICON_FONT)))
+				.append(NameStyle.icon(plus ? st : null, plus))
 				.append(Component.literal(" "))
 				.append(styled);
 	}

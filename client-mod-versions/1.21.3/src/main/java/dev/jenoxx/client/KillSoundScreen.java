@@ -11,7 +11,7 @@ public class KillSoundScreen extends Screen {
 	private int px, py, pw, ph, cols, rowsN, visible, offset;
 
 	public KillSoundScreen(Screen parent) {
-		super(Component.literal("Kill Sound"));
+		super(Component.literal("Kill Chime"));
 		this.parent = parent;
 	}
 
@@ -63,7 +63,8 @@ public class KillSoundScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
-		g.drawString(font, "KILL SOUND", px + 16, py + 14, Theme.TEXT, false);
+		Ui.fill(g, px + 16, py + 13, 3, 10, 1, Theme.ACCENT);
+		Ui.text(g, font, "Kill Chime", Ui.BOLD, px + 24, py + 13, Theme.TEXT);
 		g.drawString(font, "Click a sound to hear it - the last one you click is used.", px + 16, py + 28, Theme.TEXT_MUTE, false);
 		g.drawString(font, "Selected: " + KillSound.selected().name(), px + 16, py + ph - 24, Theme.ACCENT, false);
 		if (visible < rowsN) {

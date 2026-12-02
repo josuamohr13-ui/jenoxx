@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Extreme Sound Muffler: Bereiche (z. B. 7x7 um eine Farm), in denen bestimmte Mobs leiser oder stumm sind.
+ * Quiet Zones: Bereiche (z. B. 7x7 um eine Farm), in denen bestimmte Mobs leiser oder stumm sind.
  * Die Lautstaerke wird beim Abspielen jedes Sounds angepasst (Mixin auf AbstractSoundInstance.getVolume).
  */
 public final class SoundMuffler {

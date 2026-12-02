@@ -328,12 +328,12 @@ public final class Settings {
 
 	// ===================== HUD: Height Limit =====================
 	public static final ClientModule HEIGHT_LIMIT = new ClientModule(
-			"height_limit", "Height Limit", "Shows the build height limit and how far above you it is.",
+			"height_limit", "Sky Limit", "A small altimeter: how many blocks you can still build up.",
 			false, ClientModule.none());
 	public static final Setting HL_MODE = HEIGHT_LIMIT.choice("mode", "Limit", 0, "World build limit", "Custom limit");
 	public static final Setting HL_CUSTOM = HEIGHT_LIMIT.slider("custom", "Custom limit (Y)", -64, 512, 1, 100, String::valueOf)
 			.visibleIf(() -> HL_MODE.get() == 1);
-	public static final Setting HL_TITLE = HEIGHT_LIMIT.toggle("title", "Show title", true);
+	public static final Setting HL_TITLE = HEIGHT_LIMIT.toggle("title", "Show title", false);
 	public static final Setting HL_NEAR = HEIGHT_LIMIT.toggle("only_near", "Only show near the limit", false);
 	public static final Setting HL_NEAR_AT = HEIGHT_LIMIT.slider("near_at", "Show when closer than", 1, 64, 1, 12, v -> v + " blocks")
 			.visibleIf(() -> HL_NEAR.bool());
@@ -342,7 +342,7 @@ public final class Settings {
 
 	// ===================== Chest Item Search =====================
 	public static final ClientModule CHEST_SEARCH = new ClientModule(
-			"chest_search", "Chest Item Search", "Search for items: chests, barrels and shulkers nearby that hold them glow green.",
+			"chest_search", "Item Radar", "Find items: chests, barrels and shulkers nearby that hold them get marked with brackets and a light beam.",
 			false, ClientModule.none())
 			.withStatus(ChestSearch::status);
 	public static final Setting CS_ITEMS = CHEST_SEARCH.text("items", "Items to find (e.g. diamond, totem)", "diamond").maxLength(400);
@@ -355,9 +355,9 @@ public final class Settings {
 	public static final Setting CS_INFO = CHEST_SEARCH.header("Servers do not send chest contents: open a chest once and it is remembered.");
 	public static final Setting CS_FORGET = CHEST_SEARCH.button("Remembered chests", "Forget all", ChestSearch::forget);
 
-	// ===================== Extreme Sound Muffler =====================
+	// ===================== Quiet Zones =====================
 	public static final ClientModule SOUND_MUFFLER = new ClientModule(
-			"sound_muffler", "Extreme Sound Muffler", "Make chosen mobs quieter only in areas you mark (e.g. your zombie farm).",
+			"sound_muffler", "Quiet Zones", "Mark areas (e.g. your farm) where chosen mobs are quieter or silent.",
 			false, ClientModule.none())
 			.withStatus(SoundMuffler::status);
 	public static final Setting SM_EDIT = SOUND_MUFFLER.button("Areas", "Edit areas...", SoundMufflerScreen::open);
@@ -365,9 +365,9 @@ public final class Settings {
 	public static final Setting SM_SHOW = SOUND_MUFFLER.toggle("show", "Show areas in the world", true);
 	public static final Setting SM_DATA = SOUND_MUFFLER.data("zones", "");
 
-	// ===================== Kill Sound =====================
+	// ===================== Kill Chime =====================
 	public static final ClientModule KILL_SOUND = new ClientModule(
-			"kill_sound", "Kill Sound", "Plays a sound when you kill someone.", false, ClientModule.none());
+			"kill_sound", "Kill Chime", "A short chime when you take someone out.", false, ClientModule.none());
 	public static final Setting KS_SOUND = KILL_SOUND.slider("sound", "Sound", 0, KillSound.SOUNDS.length - 1, 1, 0,
 			v -> KillSound.SOUNDS[Math.max(0, Math.min(KillSound.SOUNDS.length - 1, v))].name());
 	public static final Setting KS_PICK = KILL_SOUND.button("All sounds", "Choose & listen...", KillSoundScreen::open);
@@ -864,9 +864,9 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for messages and invites", true)
 			.visibleIf(() -> FR_ON.bool());
-	public static final Setting CL_H_PLUS = CLIENT.header("JXC+");
-	public static final Setting PLUS_OPEN = CLIENT.button("JXC+ menu", "Open", () -> PlusScreen.open(null));
-	public static final Setting PLUS_MUSIC = CLIENT.toggle("plus_music", "Others see what I am listening to (JXC+)", false);
+	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
+	public static final Setting PLUS_OPEN = CLIENT.button("JenoXx+ menu", "Open", () -> PlusScreen.open(null));
+	public static final Setting PLUS_MUSIC = CLIENT.toggle("plus_music", "Others see what I am listening to (JenoXx+)", false);
 	public static final Setting CL_BRAND = CLIENT.toggle("brand_corner", "JenoXx logo bottom right in menus", true);
 	public static final Setting CL_H_HOST = CLIENT.header("World hosting");
 	public static final Setting HO_UPNP = CLIENT.toggle("upnp", "Open the port on the router automatically (UPnP)", true);

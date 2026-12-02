@@ -9,30 +9,46 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * JXC+ Menue (Stern-Knopf im Rechts-Shift-Menue): kaufen oder verschenken, Vorteile, Namens-Stil, Discord und
- * fuer den Besitzer die Verwaltung (JXC+ und Cosmetics vergeben, fuer alle freigeben).
+ * JenoXx+ Menue (Stern-Knopf im Rechts-Shift-Menue): kaufen oder verschenken, Vorteile, Namens-Stil (Effekte,
+ * eigene Farbe, Verlauf), eigener Stern (Farbe, Verlauf, Regenbogen) und fuer den Besitzer die Verwaltung.
+ * Farben werden in einem eigenen Farbwaehler (Feld, Farbton, Vorlagen, Hex) ausgesucht.
  */
 public class PlusScreen extends Screen {
-	private static final String[] TABS = {"JXC+", "Name style", "Owner"};
+	private static final String[] TABS = {"JenoXx+", "Name", "Star", "Owner"};
 	private static final String[] PERKS = {
-			"50 outfit slots (not 10)",
-			"500 friends (not 100)",
-			"Animated name + 2nd line",
+			"Unlimited friends (instead of 100)",
+			"75 groups (instead of 10)",
+			"50 outfit slots (instead of 10)",
+			"15% off everything in the shop",
+			"28 name effects, own colours + gradients",
+			"Colour your star - even animated",
 			"Show what you listen to",
-			"JXC+ role on Discord",
-			"Gradient star on your nametag"};
+			"JenoXx+ role on Discord"};
+	private static final String[] NAME_MODES = {"White", "Colour", "Gradient"};
+	private static final String[] ICON_MODES = {"White", "Colour", "Gradient", "Rainbow"};
+	/** Schnell-Farben im Farbwaehler. */
+	private static final int[] PRESETS = {0xFFFFFF, 0xFF4D6A, 0xFF8A3D, 0xFFD23D, 0x7CFF6B, 0x2BD9A0, 0x3DD8FF, 0x5C9DFF,
+			0x7B5CFF, 0xC45CFF, 0xFF5CC8, 0x9AA3AF};
+
 	private static int tab;
 	private static String giftName = "";
 	private static String adminName = "";
 	private static int adminItem;
-	private static List<String> draftFx;
-	private static String draftLine2;
+	/** Entwurf des Stils (bis "Save"). */
+	private static Plus.Style draft;
+	/** Farbwaehler: 0 = zu, 1 = Name A, 2 = Name B, 3 = Stern A, 4 = Stern B. */
+	private static int picker;
+	private static float pHue, pSat, pVal;
 
 	private final Screen parent;
 	private int px, py, pw, ph;
+	/** Farbwaehler-Flaechen (fuer Klick/Ziehen): Feld und Farbton-Leiste. */
+	private int sqX, sqY, sqW, sqH, hueX;
+	private int dragging;
+	private FlatEditBox hexBox;
 
 	public PlusScreen(Screen parent) {
-		super(Component.literal("JXC+"));
+		super(Component.literal("JenoXx+"));
 		this.parent = parent;
 	}
 
@@ -43,123 +59,343 @@ public class PlusScreen extends Screen {
 	}
 
 	private String[] tabs() {
-		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1]};
+		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1], TABS[2]};
 	}
 
 	private static final String[] CATALOG = {"set:frost", "set:celestial", "item:fairy_wings", "item:slime_pet", "item:bubble_aura",
 			"item:comet_cape", "item:ember_dragon", "item:frost_crown", "item:frost_cape", "item:frost_aura", "item:frost_boots",
 			"item:celestial_wings", "item:celestial_cape", "item:celestial_halo", "item:celestial_aura", "item:moon_pet"};
 
+	private static Plus.Style draft() {
+		if (draft == null) {
+			draft = Plus.myStyle();
+		}
+		return draft;
+	}
+
+	// ---------- Aufbau ----------
+
 	@Override
 	protected void init() {
-		pw = Math.min(width - 16, 520);
-		ph = Math.min(height - 16, 320);
+		pw = Math.min(width - 16, 560);
+		ph = Math.min(height - 16, 330);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
+		if (picker != 0) {
+			initPicker();
+			return;
+		}
 		if (tab >= tabs().length) {
 			tab = 0;
 		}
 		int cx = px + 16, cw = pw - 32;
 		int top = py + 64;
 		if (tab == 0) {
-			int half = (cw - 8) / 2;
-			int by = top + 46;
-			GlassButton month = new GlassButton(cx + 8, by, half - 16, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
-					b -> Plus.buy("plus_month", giftName));
-			GlassButton year = new GlassButton(cx + half + 16, by, half - 16, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
-					b -> Plus.buy("plus_year", giftName));
-			month.active = year.active = Plus.shopReady() && FriendClient.connected();
-			addRenderableWidget(month);
-			addRenderableWidget(year);
-			FlatEditBox gift = new FlatEditBox(font, cx + 120, by + 28, 150, 18, Component.literal("Gift"));
-			gift.setMaxLength(16);
-			gift.setHint(Component.literal("friend's name (optional)"));
-			gift.setValue(giftName);
-			gift.setResponder(v -> {
-				boolean was = giftName.isBlank();
-				giftName = v.replaceAll("[^A-Za-z0-9_]", "");
-				if (was != giftName.isBlank()) {
-					rebuildWidgets();
-				}
-			});
-			addRenderableWidget(gift);
-			GlassButton dc = new GlassButton(cx + cw - 130, by + 27, 130, 20,
-					Plus.discord().isEmpty() ? "Link Discord" : "Discord: " + Plus.discord(), 0, b -> Plus.linkDiscord());
-			dc.active = Plus.discordReady() && FriendClient.connected();
-			addRenderableWidget(dc);
+			initPlans(cx, cw, top);
 		} else if (tab == 1) {
-			if (draftFx == null) {
-				draftFx = new ArrayList<>(Plus.myStyle().fx());
-				draftLine2 = Plus.myStyle().line2();
-			}
-			int bw = (cw - 6 * 4) / 7;
-			for (int i = 0; i < Plus.FX.length; i++) {
-				String id = Plus.FX[i];
-				boolean on = draftFx.contains(id);
-				int x = cx + (i % 7) * (bw + 4), y = top + 34 + (i / 7) * 24;
-				addRenderableWidget(new GlassButton(x, y, bw, 20, Plus.FX_NAMES[i], on ? 1 : 0, b -> {
-					if (draftFx.contains(id)) {
-						draftFx.remove(id);
-					} else if (draftFx.size() < 3) {
-						draftFx.add(id);
-					}
-					rebuildWidgets();
-				}));
-			}
-			FlatEditBox l2 = new FlatEditBox(font, cx + 90, top + 88, cw - 90, 18, Component.literal("Second line"));
-			l2.setMaxLength(32);
-			l2.setHint(Component.literal("e.g. JenoXx Client <3"));
-			l2.setValue(draftLine2);
-			l2.setResponder(v -> draftLine2 = v);
-			addRenderableWidget(l2);
-			addRenderableWidget(new GlassButton(cx, top + 114, 230, 20,
-					"Show what I listen to: " + (Settings.PLUS_MUSIC.bool() ? "On" : "Off"), 0, b -> {
-				Settings.PLUS_MUSIC.set(Settings.PLUS_MUSIC.bool() ? 0 : 1);
-				Settings.save();
-				rebuildWidgets();
-			}));
-			GlassButton save = new GlassButton(cx + cw - 100, py + ph - 30, 100, 20, "Save", 1, b -> {
-				Plus.saveStyle(draftFx, draftLine2.trim());
-				draftFx = null;
-				rebuildWidgets();
-			});
-			save.active = Plus.active() && FriendClient.connected();
-			addRenderableWidget(save);
+			initName(cx, cw, top);
+		} else if (tab == 2) {
+			initStar(cx, cw, top);
 		} else {
-			FlatEditBox name = new FlatEditBox(font, cx + 70, top + 4, 150, 18, Component.literal("Player"));
-			name.setMaxLength(16);
-			name.setHint(Component.literal("player name"));
-			name.setValue(adminName);
-			name.setResponder(v -> adminName = v.replaceAll("[^A-Za-z0-9_]", ""));
-			addRenderableWidget(name);
-			int y = top + 30;
-			int bw = (cw - 18) / 4;
-			addRenderableWidget(new GlassButton(cx, y, bw, 20, "+ 31 days", 2, b -> Plus.admin("PLUS", adminName, "31")));
-			addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "+ 1 year", 2, b -> Plus.admin("PLUS", adminName, "366")));
-			addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "+ forever", 2, b -> Plus.admin("PLUS", adminName, "-1")));
-			addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Remove", 3, b -> Plus.admin("PLUS", adminName, "0")));
-			y += 50;
-			addRenderableWidget(new GlassButton(cx, y, 20, 20, "<", 0, b -> {
-				adminItem = (adminItem - 1 + CATALOG.length) % CATALOG.length;
-				rebuildWidgets();
-			}));
-			addRenderableWidget(new GlassButton(cx + 190, y, 20, 20, ">", 0, b -> {
-				adminItem = (adminItem + 1) % CATALOG.length;
-				rebuildWidgets();
-			}));
-			String id = CATALOG[adminItem].substring(CATALOG[adminItem].indexOf(':') + 1);
-			y += 26;
-			addRenderableWidget(new GlassButton(cx, y, bw, 20, "Give", 2, b -> Plus.admin("ITEM", adminName, id)));
-			addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "Take away", 3, b -> Plus.admin("UNITEM", adminName, id)));
-			addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "Free for all", 1, b -> Plus.admin("FREE", id)));
-			addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Paid again", 0, b -> Plus.admin("UNFREE", id)));
-			addRenderableWidget(new GlassButton(cx + 230, top + 3, 110, 20, "Show info", 0, b -> Plus.admin("INFO", adminName)));
+			initOwner(cx, cw, top);
 		}
 		addRenderableWidget(new GlassButton(px + pw - 30, py + 12, 18, 18, "x", 0, b -> onClose()));
 	}
 
+	private void initPlans(int cx, int cw, int top) {
+		int half = (cw - 8) / 2;
+		int by = top + 46;
+		GlassButton month = new GlassButton(cx + 8, by, half - 16, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
+				b -> Plus.buy("plus_month", giftName));
+		GlassButton year = new GlassButton(cx + half + 16, by, half - 16, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
+				b -> Plus.buy("plus_year", giftName));
+		month.active = year.active = Plus.shopReady() && FriendClient.connected();
+		addRenderableWidget(month);
+		addRenderableWidget(year);
+		FlatEditBox gift = new FlatEditBox(font, cx + 70, by + 28, 150, 18, Component.literal("Gift"));
+		gift.setMaxLength(16);
+		gift.setHint(Component.literal("friend's name (optional)"));
+		gift.setValue(giftName);
+		gift.setResponder(v -> {
+			boolean was = giftName.isBlank();
+			giftName = v.replaceAll("[^A-Za-z0-9_]", "");
+			if (was != giftName.isBlank()) {
+				rebuildWidgets();
+			}
+		});
+		addRenderableWidget(gift);
+		GlassButton dc = new GlassButton(cx + cw - 130, by + 27, 130, 20,
+				Plus.discord().isEmpty() ? "Link Discord" : "Discord: " + Plus.discord(), 0, b -> Plus.linkDiscord());
+		dc.active = Plus.discordReady() && FriendClient.connected();
+		addRenderableWidget(dc);
+	}
+
+	/**
+	 * Effekt-Knoepfe in einem durchgehenden Fluss; vor jeder Gruppe steht ihr Name (klein, grau).
+	 * Ergebnis: je Effekt {x, y, w}, danach je Gruppe {x, y, 0} fuer die Beschriftung.
+	 */
+	private int[][] fxLayout(int cx, int cw, int y0) {
+		int[][] out = new int[Plus.FX.length + Plus.FX_GROUP_START.length][3];
+		int x = cx, y = y0;
+		int g = 0;
+		for (int i = 0; i < Plus.FX.length; i++) {
+			if (g < Plus.FX_GROUP_START.length && i == Plus.FX_GROUP_START[g]) {
+				int lw = Ui.width(font, Plus.FX_GROUP_NAMES[g]) + 6;
+				int firstW = Ui.width(font, Plus.FX_NAMES[i]) + 12;
+				if (x > cx && x + lw + firstW > cx + cw) {
+					x = cx;
+					y += ROW;
+				}
+				out[Plus.FX.length + g] = new int[]{x, y, 0};
+				x += lw;
+				g++;
+			}
+			int w = Ui.width(font, Plus.FX_NAMES[i]) + 12;
+			if (x + w > cx + cw) {
+				x = cx;
+				y += ROW;
+			}
+			out[i] = new int[]{x, y, w};
+			x += w + 3;
+		}
+		return out;
+	}
+
+	private static final int ROW = 16;
+
+	private void initName(int cx, int cw, int top) {
+		Plus.Style d = draft();
+		nameRowY = top + 22;
+		int[][] lay = fxLayout(cx, cw, fxTop(top));
+		for (int i = 0; i < Plus.FX.length; i++) {
+			String id = Plus.FX[i];
+			boolean on = d.fx().contains(id);
+			addRenderableWidget(new GlassButton(lay[i][0], lay[i][1], lay[i][2], 14, Plus.FX_NAMES[i], on ? 1 : 0, b -> {
+				List<String> fx = new ArrayList<>(draft().fx());
+				if (fx.contains(id)) {
+					fx.remove(id);
+				} else if (fx.size() < Plus.MAX_FX) {
+					fx.add(id);
+				}
+				draft = draft().withFx(fx);
+				rebuildWidgets();
+			}));
+		}
+		int ry = nameRowY;
+		int sx = cx + 40 + Ui.segmentedWidth(font, NAME_MODES) + 8;
+		if (d.nc() >= 1) {
+			addRenderableWidget(new GlassButton(sx, ry, 18, 16, "", 0, b -> openPicker(1)));
+		}
+		if (d.nc() == 2) {
+			addRenderableWidget(new GlassButton(sx + 22, ry, 18, 16, "", 0, b -> openPicker(2)));
+			addRenderableWidget(new GlassButton(sx + 46, ry, 92, 16, "Moving: " + (d.na() ? "On" : "Off"), d.na() ? 1 : 0, b -> {
+				Plus.Style s = draft();
+				draft = s.withName(s.nc(), s.n1(), s.n2(), !s.na());
+				rebuildWidgets();
+			}));
+		}
+		addRenderableWidget(new GlassButton(cx, py + ph - 28, Math.min(200, cw - 190), 18,
+				"Show what I listen to: " + (Settings.PLUS_MUSIC.bool() ? "On" : "Off"), 0, b -> {
+			Settings.PLUS_MUSIC.set(Settings.PLUS_MUSIC.bool() ? 0 : 1);
+			Settings.save();
+			rebuildWidgets();
+		}));
+		addSave(cx, cw);
+	}
+
+	private int nameRowY;
+
+	/** Wo die Effekte anfangen (unter Vorschau und Farbzeile). */
+	private int fxTop(int top) {
+		return top + 54;
+	}
+
+	private void initStar(int cx, int cw, int top) {
+		Plus.Style d = draft();
+		int rx = cx + starBox() + 16;
+		int sy = top + 40;
+		if (d.im() == 1 || d.im() == 2) {
+			addRenderableWidget(new GlassButton(rx + 70, sy, 18, 16, "", 0, b -> openPicker(3)));
+		}
+		if (d.im() == 2) {
+			addRenderableWidget(new GlassButton(rx + 92, sy, 18, 16, "", 0, b -> openPicker(4)));
+			addRenderableWidget(new GlassButton(rx, sy + 26, 120, 16, "Moving: " + (d.ia() ? "On" : "Off"), d.ia() ? 1 : 0, b -> {
+				Plus.Style s = draft();
+				draft = s.withIcon(s.im(), s.i1(), s.i2(), !s.ia());
+				rebuildWidgets();
+			}));
+		}
+		addSave(cx, cw);
+	}
+
+	/** Groesse der Stern-Vorschau (kleiner bei wenig Platz). */
+	private int starBox() {
+		return Math.max(60, Math.min(104, ph - 64 - 40));
+	}
+
+	private void addSave(int cx, int cw) {
+		GlassButton save = new GlassButton(cx + cw - 100, py + ph - 28, 100, 18, "Save", 1, b -> {
+			Plus.saveStyle(draft());
+			draft = null;
+			rebuildWidgets();
+		});
+		save.active = Plus.active() && FriendClient.connected();
+		addRenderableWidget(save);
+		addRenderableWidget(new GlassButton(cx + cw - 180, py + ph - 28, 74, 18, "Reset", 0, b -> {
+			draft = Plus.Style.NONE;
+			rebuildWidgets();
+		}));
+	}
+
+	private void initOwner(int cx, int cw, int top) {
+		FlatEditBox name = new FlatEditBox(font, cx + 70, top + 4, 150, 18, Component.literal("Player"));
+		name.setMaxLength(16);
+		name.setHint(Component.literal("player name"));
+		name.setValue(adminName);
+		name.setResponder(v -> adminName = v.replaceAll("[^A-Za-z0-9_]", ""));
+		addRenderableWidget(name);
+		int y = top + 30;
+		int bw = (cw - 18) / 4;
+		addRenderableWidget(new GlassButton(cx, y, bw, 20, "+ 31 days", 2, b -> Plus.admin("PLUS", adminName, "31")));
+		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "+ 1 year", 2, b -> Plus.admin("PLUS", adminName, "366")));
+		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "+ forever", 2, b -> Plus.admin("PLUS", adminName, "-1")));
+		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Remove", 3, b -> Plus.admin("PLUS", adminName, "0")));
+		y += 50;
+		addRenderableWidget(new GlassButton(cx, y, 20, 20, "<", 0, b -> {
+			adminItem = (adminItem - 1 + CATALOG.length) % CATALOG.length;
+			rebuildWidgets();
+		}));
+		addRenderableWidget(new GlassButton(cx + 190, y, 20, 20, ">", 0, b -> {
+			adminItem = (adminItem + 1) % CATALOG.length;
+			rebuildWidgets();
+		}));
+		String id = CATALOG[adminItem].substring(CATALOG[adminItem].indexOf(':') + 1);
+		y += 26;
+		addRenderableWidget(new GlassButton(cx, y, bw, 20, "Give", 2, b -> Plus.admin("ITEM", adminName, id)));
+		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "Take away", 3, b -> Plus.admin("UNITEM", adminName, id)));
+		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "Free for all", 1, b -> Plus.admin("FREE", id)));
+		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Paid again", 0, b -> Plus.admin("UNFREE", id)));
+		addRenderableWidget(new GlassButton(cx + 230, top + 3, 110, 20, "Show info", 0, b -> Plus.admin("INFO", adminName)));
+	}
+
+	// ---------- Farbwaehler ----------
+
+	private static int pickedColor() {
+		Plus.Style d = draft();
+		return switch (picker) {
+			case 1 -> d.n1();
+			case 2 -> d.n2();
+			case 3 -> d.i1();
+			default -> d.i2();
+		};
+	}
+
+	private static void setPicked(int rgb) {
+		Plus.Style d = draft();
+		rgb &= 0xFFFFFF;
+		switch (picker) {
+			case 1 -> draft = d.withName(d.nc(), rgb, d.n2(), d.na());
+			case 2 -> draft = d.withName(d.nc(), d.n1(), rgb, d.na());
+			case 3 -> draft = d.withIcon(d.im(), rgb, d.i2(), d.ia());
+			case 4 -> draft = d.withIcon(d.im(), d.i1(), rgb, d.ia());
+			default -> { }
+		}
+	}
+
+	private void openPicker(int which) {
+		picker = which;
+		float[] hsv = toHsv(pickedColor());
+		pHue = hsv[0];
+		pSat = hsv[1];
+		pVal = hsv[2];
+		rebuildWidgets();
+	}
+
+	private int mw() {
+		return 252;
+	}
+
+	private int mh() {
+		return 176;
+	}
+
+	private void initPicker() {
+		int mx = (width - mw()) / 2, my = (height - mh()) / 2;
+		sqX = mx + 12;
+		sqY = my + 30;
+		sqW = 150;
+		sqH = 90;
+		hueX = sqX + sqW + 6;
+		FlatEditBox hex = new FlatEditBox(font, hueX + 18, sqY + 52, 56, 16, Component.literal("Hex"));
+		hex.setMaxLength(7);
+		hex.setValue(String.format("#%06X", pickedColor()));
+		hex.setResponder(v -> {
+			String s = v.trim().replace("#", "");
+			if (s.matches("[0-9a-fA-F]{6}")) {
+				int rgb = Integer.parseInt(s, 16);
+				if (rgb != pickedColor()) {
+					setPicked(rgb);
+					float[] hsv = toHsv(rgb);
+					pHue = hsv[0];
+					pSat = hsv[1];
+					pVal = hsv[2];
+				}
+			}
+		});
+		addRenderableWidget(hex);
+		hexBox = hex;
+		addRenderableWidget(new GlassButton(mx + mw() - 82, my + mh() - 28, 70, 20, "Done", 1, b -> {
+			picker = 0;
+			rebuildWidgets();
+		}));
+	}
+
+	private boolean pickerInput(double mx, double my, boolean start) {
+		if (start) {
+			dragging = 0;
+			if (Ui.in(mx, my, sqX, sqY, sqW, sqH)) {
+				dragging = 1;
+			} else if (Ui.in(mx, my, hueX, sqY, 12, sqH)) {
+				dragging = 2;
+			} else {
+				int x0 = (width - mw()) / 2 + 12, y0 = sqY + sqH + 8;
+				for (int i = 0; i < PRESETS.length; i++) {
+					if (Ui.in(mx, my, x0 + i * 19, y0, 16, 16)) {
+						setPicked(PRESETS[i]);
+						float[] hsv = toHsv(PRESETS[i]);
+						pHue = hsv[0];
+						pSat = hsv[1];
+						pVal = hsv[2];
+						rebuildWidgets();
+						return true;
+					}
+				}
+				return false;
+			}
+		}
+		if (dragging == 1) {
+			pSat = clamp01((float) ((mx - sqX) / (sqW - 1)));
+			pVal = 1 - clamp01((float) ((my - sqY) / (sqH - 1)));
+		} else if (dragging == 2) {
+			pHue = clamp01((float) ((my - sqY) / (sqH - 1)));
+		} else {
+			return false;
+		}
+		setPicked(NameStyle.hsv(pHue, pSat, pVal));
+		if (hexBox != null) {
+			hexBox.setValue(String.format("#%06X", pickedColor()));
+		}
+		return true;
+	}
+
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		if (picker != 0) {
+			if (button == 0 && pickerInput(mx, my, true)) {
+				return true;
+			}
+			return super.mouseClicked(mx, my, button);
+		}
 		String[] t = tabs();
 		int tw = Ui.segmentedWidth(font, t);
 		int seg = Ui.segmentAt(font, px + 16, py + 38, tw, 18, t, mx, my);
@@ -168,76 +404,210 @@ public class PlusScreen extends Screen {
 			rebuildWidgets();
 			return true;
 		}
+		int cx = px + 16, top = py + 64;
+		if (tab == 1) {
+			int m = Ui.segmentAt(font, cx + 40, nameRowY, Ui.segmentedWidth(font, NAME_MODES), 16, NAME_MODES, mx, my);
+			if (m >= 0) {
+				Plus.Style d = draft();
+				draft = d.withName(m, d.n1(), d.n2(), d.na());
+				rebuildWidgets();
+				return true;
+			}
+		} else if (tab == 2) {
+			int m = Ui.segmentAt(font, cx + starBox() + 16, top + 14, Ui.segmentedWidth(font, ICON_MODES), 16, ICON_MODES, mx, my);
+			if (m >= 0) {
+				Plus.Style d = draft();
+				draft = d.withIcon(m, d.i1(), d.i2(), d.ia());
+				rebuildWidgets();
+				return true;
+			}
+		}
 		return super.mouseClicked(mx, my, button);
 	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		if (picker != 0 && dragging != 0 && pickerInput(mx, my, false)) {
+			return true;
+		}
+		return super.mouseDragged(mx, my, button, dx, dy);
+	}
+
+	// ---------- Zeichnen ----------
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
 		Ui.icon(g, "star", px + 16, py + 12, 16, 0xFFFFFFFF);
-		Ui.text(g, font, "JXC+", Ui.BOLD, px + 38, py + 13, 0xFFFFFFFF);
+		Ui.text(g, font, "JenoXx+", Ui.BOLD, px + 38, py + 13, 0xFFFFFFFF);
 		String state;
 		if (!FriendClient.connected()) {
-			state = "Connect to the JenoXx friends server to use JXC+.";
+			state = "Connect to the JenoXx friends server to use JenoXx+.";
 		} else if (Plus.owner()) {
 			state = "You are the owner - everything is unlocked.";
 		} else if (Plus.active()) {
-			state = Plus.until() < 0 ? "You have JXC+ forever." : "You have JXC+ until " + date(Plus.until()) + ".";
+			state = Plus.until() < 0 ? "You have JenoXx+ forever." : "You have JenoXx+ until " + date(Plus.until()) + ".";
 		} else {
 			state = "Support JenoXx Client and get the extras below.";
 		}
-		Ui.text(g, font, Ui.fit(font, state, pw - 120), px + 70, py + 13, Plus.active() ? 0xFFFFD27A : Ui.DIM);
+		int sx0 = px + 38 + Ui.width(font, "JenoXx+", Ui.BOLD) + 10;
+		Ui.text(g, font, Ui.fit(font, state, px + pw - 40 - sx0), sx0, py + 13, Plus.active() ? 0xFFFFD27A : Ui.DIM);
 		String[] t = tabs();
 		Ui.segmented(g, font, px + 16, py + 38, Ui.segmentedWidth(font, t), 18, t, tab, mouseX, mouseY);
 		int cx = px + 16, cw = pw - 32, top = py + 64;
 		if (tab == 0) {
-			int half = (cw - 8) / 2;
-			card(g, cx, top, half, 72, "1 MONTH", Plus.euro(Plus.price("plus_month")), "31 days of JXC+");
-			int saving = Math.round(100 - Plus.price("plus_year") * 100f / (Plus.price("plus_month") * 12));
-			card(g, cx + half + 8, top, half, 72, "1 YEAR", Plus.euro(Plus.price("plus_year")), "Save " + saving + "% compared to monthly");
-			Ui.text(g, font, "Gift it to:", cx + 8, top + 79, Ui.DIM);
-			if (!Plus.shopReady()) {
-				Ui.text(g, font, Ui.fit(font, "Buying opens soon - payments are being set up.", cw), cx, top + 100, 0xFFFFB84D);
-			} else {
-				Ui.text(g, font, Ui.fit(font, "You pay safely in the browser. It unlocks within seconds after paying.", cw), cx, top + 100, Ui.MUTE);
-			}
-			int colW = (cw - 6) / 2;
-			for (int i = 0; i < PERKS.length; i++) {
-				int x = cx + (i % 2) * (colW + 6), y = top + 116 + (i / 2) * 12;
-				Ui.text(g, font, "\u2713", x + 2, y, 0xFF3DDC84);
-				Ui.text(g, font, Ui.fit(font, PERKS[i], colW - 18), x + 14, y, Ui.TEXT);
-			}
+			renderPlans(g, cx, cw, top);
 		} else if (tab == 1) {
-			if (!Plus.active()) {
-				Ui.text(g, font, Ui.fit(font, "Name styles need JXC+. You can try them here - saving needs JXC+.", cw), cx, top + 2, 0xFFFFB84D);
-			} else {
-				Ui.text(g, font, "Pick up to 3 effects (" + (draftFx == null ? 0 : draftFx.size()) + "/3):", cx, top + 2, Ui.DIM);
-			}
-			// Vorschau
-			String me = minecraft.getUser().getName();
-			List<String> fx = draftFx == null ? Plus.myStyle().fx() : draftFx;
-			Component name = NameStyle.build(me, fx);
-			int nw = font.width(name);
-			int pxc = cx + cw / 2;
-			Ui.fill(g, pxc - nw / 2 - 18, top + 14, nw + 36, 16, 3, 0x66000000);
-			Txt.drawString(g, font, Component.literal(Plus.active() || Plus.owner() ? "\uE001" : "\uE000").withStyle(s -> s.withFont(NameIcon.ICON_FONT)),
-					pxc - nw / 2 - 12, top + 18, 0xFFFFFFFF, false);
-			Txt.drawString(g, font, name, pxc - nw / 2, top + 18, 0xFFFFFFFF, false);
-			Ui.text(g, font, "Second line:", cx, top + 93, Ui.DIM);
-			String l2 = draftLine2 == null ? Plus.myStyle().line2() : draftLine2;
-			if (!l2.isBlank()) {
-				int w = font.width(l2);
-				Txt.drawString(g, font, l2, pxc - w / 2, top + 140, 0xFFE0E6F2, false);
-			}
+			renderName(g, cx, cw, top, mouseX, mouseY);
+		} else if (tab == 2) {
+			renderStar(g, cx, cw, top, mouseX, mouseY);
 		} else {
-			Ui.text(g, font, "Player:", cx, top + 9, Ui.DIM);
-			String key = CATALOG[adminItem];
-			Ui.text(g, font, "Cosmetic / set:", cx, top + 68, Ui.DIM);
-			Ui.center(g, font, key.substring(key.indexOf(':') + 1) + "  (" + Plus.euro(Plus.price(key)) + ")", cx + 105, top + 86, Ui.TEXT);
-			Ui.text(g, font, Ui.fit(font, "Gifts and changes are saved on the server and show up for the player right away.", cw), cx, top + 136, Ui.MUTE);
-			Ui.text(g, font, Ui.fit(font, "\"Free for all\" unlocks a paid cosmetic or set for every player.", cw), cx, top + 150, Ui.MUTE);
+			renderOwner(g, cx, cw, top);
 		}
+		if (picker != 0) {
+			renderPicker(g);
+		}
+	}
+
+	private void renderPlans(GuiGraphics g, int cx, int cw, int top) {
+		int half = (cw - 8) / 2;
+		card(g, cx, top, half, 72, "1 MONTH", Plus.euro(Plus.price("plus_month")), "31 days of JenoXx+");
+		int saving = Math.round(100 - Plus.price("plus_year") * 100f / (Plus.price("plus_month") * 12));
+		card(g, cx + half + 8, top, half, 72, "1 YEAR", Plus.euro(Plus.price("plus_year")), "Save " + saving + "% compared to monthly");
+		Ui.text(g, font, "Gift it to:", cx + 8, top + 79, Ui.DIM);
+		if (!Plus.shopReady()) {
+			Ui.text(g, font, Ui.fit(font, "Buying opens soon - payments are being set up.", cw), cx, top + 100, 0xFFFFB84D);
+		} else {
+			Ui.text(g, font, Ui.fit(font, "You pay safely in the browser. It unlocks within seconds after paying.", cw), cx, top + 100, Ui.MUTE);
+		}
+		int colW = (cw - 6) / 2;
+		for (int i = 0; i < PERKS.length; i++) {
+			int x = cx + (i % 2) * (colW + 6), y = top + 118 + (i / 2) * 13;
+			Ui.text(g, font, "✓", x + 2, y, 0xFF3DDC84);
+			Ui.text(g, font, Ui.fit(font, PERKS[i], colW - 18), x + 14, y, Ui.TEXT);
+		}
+	}
+
+	/** Vorschau: Stern + Name gross in einer dunklen Leiste. */
+	private void preview(GuiGraphics g, int cxMid, int y, float scale) {
+		Plus.Style d = draft();
+		String me = minecraft.getUser().getName();
+		Component icon = NameStyle.icon(d, true);
+		Component name = NameStyle.build(me, d);
+		int w = font.width(icon) + 4 + font.width(name);
+		int bw = Math.round(w * scale) + 28;
+		Ui.fill(g, cxMid - bw / 2, y, bw, Math.round(14 * scale) + 4, 4, 0x70000000);
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(cxMid - w * scale / 2f, y + 3 + scale);
+		pose.scale(scale, scale);
+		Txt.drawString(g, font, icon, 0, 1, 0xFFFFFFFF, false);
+		Txt.drawString(g, font, name, font.width(icon) + 4, 1, 0xFFFFFFFF, false);
+		pose.popMatrix();
+	}
+
+	private void renderName(GuiGraphics g, int cx, int cw, int top, int mouseX, int mouseY) {
+		Plus.Style d = draft();
+		preview(g, cx + cw / 2, top - 4, 1.25f);
+		Ui.text(g, font, "Colour", cx, nameRowY + 4, Ui.DIM);
+		Ui.segmented(g, font, cx + 40, nameRowY, Ui.segmentedWidth(font, NAME_MODES), 16, NAME_MODES, d.nc(), mouseX, mouseY);
+		int sx = cx + 40 + Ui.segmentedWidth(font, NAME_MODES) + 8;
+		Ui.text(g, font, "Effects " + d.fx().size() + "/" + Plus.MAX_FX + (Plus.active() ? "" : " - try them, saving needs JenoXx+"),
+				cx, fxTop(top) - 12, Plus.active() ? Ui.DIM : 0xFFFFB84D);
+		int[][] lay = fxLayout(cx, cw, fxTop(top));
+		for (int gi = 0; gi < Plus.FX_GROUP_START.length; gi++) {
+			int[] at = lay[Plus.FX.length + gi];
+			Ui.text(g, font, Plus.FX_GROUP_NAMES[gi], at[0], at[1] + 3, Ui.MUTE);
+		}
+		if (d.nc() >= 1) {
+			swatch(g, sx, nameRowY, d.n1());
+		}
+		if (d.nc() == 2) {
+			swatch(g, sx + 22, nameRowY, d.n2());
+		}
+	}
+
+	private void renderStar(GuiGraphics g, int cx, int cw, int top, int mouseX, int mouseY) {
+		Plus.Style d = draft();
+		// grosser Stern links
+		int box = starBox();
+		float k = (box - 16) / 9f;
+		Ui.fill(g, cx, top, box, box, 12, 0x50000000);
+		var pose = g.pose();
+		pose.pushMatrix();
+		pose.translate(cx + box / 2f - 5 * k, top + box / 2f - 5 * k);
+		pose.scale(k, k);
+		Txt.drawString(g, font, NameStyle.icon(d, true), 0, 1, 0xFFFFFFFF, false);
+		pose.popMatrix();
+		int rx = cx + box + 16;
+		Ui.text(g, font, "Your star", Ui.BOLD, rx, top + 2, Ui.TEXT);
+		Ui.segmented(g, font, rx, top + 14, Ui.segmentedWidth(font, ICON_MODES), 16, ICON_MODES, d.im(), mouseX, mouseY);
+		if (d.im() == 1 || d.im() == 2) {
+			Ui.text(g, font, d.im() == 1 ? "Colour" : "Colours", rx, top + 44, Ui.DIM);
+			swatch(g, rx + 70, top + 40, d.i1());
+		}
+		if (d.im() == 2) {
+			swatch(g, rx + 92, top + 40, d.i2());
+			Ui.text(g, font, Ui.fit(font, d.ia() ? "Flows from bottom left to top right" : "Bottom left to top right",
+					cw - (rx - cx) - 130), rx + 126, top + 70, Ui.MUTE);
+		} else if (d.im() == 3) {
+			Ui.text(g, font, "All colours, always moving.", rx, top + 44, Ui.MUTE);
+		} else if (d.im() == 0) {
+			Ui.text(g, font, "The classic JenoXx+ star.", rx, top + 44, Ui.MUTE);
+		}
+		int pvW = cw - (rx - cx);
+		preview(g, rx + pvW / 2, top + 92, 1.25f);
+		if (top + 124 < py + ph - 32) {
+			Ui.text(g, font, Ui.fit(font, "Everyone with JenoXx sees it like this.", pvW), rx, top + 118, Ui.MUTE);
+		}
+	}
+
+	private void renderOwner(GuiGraphics g, int cx, int cw, int top) {
+		Ui.text(g, font, "Player:", cx, top + 9, Ui.DIM);
+		String key = CATALOG[adminItem];
+		Ui.text(g, font, "Cosmetic / set:", cx, top + 68, Ui.DIM);
+		Ui.center(g, font, key.substring(key.indexOf(':') + 1) + "  (" + Plus.euro(Plus.price(key)) + ")", cx + 105, top + 86, Ui.TEXT);
+		Ui.text(g, font, Ui.fit(font, "Gifts and changes are saved on the server and show up for the player right away.", cw), cx, top + 136, Ui.MUTE);
+		Ui.text(g, font, Ui.fit(font, "\"Free for all\" unlocks a paid cosmetic or set for every player.", cw), cx, top + 150, Ui.MUTE);
+	}
+
+	private void renderPicker(GuiGraphics g) {
+		int mx = (width - mw()) / 2, my = (height - mh()) / 2;
+		g.fill(0, 0, width, height, 0x88000000);
+		Theme.panel(g, mx, my, mw(), mh());
+		Ui.text(g, font, picker <= 2 ? "Name colour " + (picker == 1 ? "A" : "B") : "Star colour " + (picker == 3 ? "A" : "B"),
+				Ui.BOLD, mx + 12, my + 11, Ui.TEXT);
+		// Feld: links -> rechts Saettigung, oben -> unten Helligkeit
+		for (int x = 0; x < sqW; x++) {
+			int topC = 0xFF000000 | NameStyle.hsv(pHue, x / (float) (sqW - 1), 1f);
+			g.fillGradient(sqX + x, sqY, sqX + x + 1, sqY + sqH, topC, 0xFF000000);
+		}
+		int kx = sqX + Math.round(pSat * (sqW - 1)), ky = sqY + Math.round((1 - pVal) * (sqH - 1));
+		Draw.outline(g, kx - 3, ky - 3, kx + 4, ky + 4, 0xFFFFFFFF);
+		// Farbton-Leiste
+		for (int y = 0; y < sqH; y++) {
+			g.fill(hueX, sqY + y, hueX + 12, sqY + y + 1, 0xFF000000 | NameStyle.hsv(y / (float) (sqH - 1), 1f, 1f));
+		}
+		int hy = sqY + Math.round(pHue * (sqH - 1));
+		g.fill(hueX - 2, hy - 1, hueX + 14, hy + 1, 0xFFFFFFFF);
+		// aktuelle Farbe + Vorschau
+		int cur = pickedColor();
+		Ui.fill(g, hueX + 18, sqY, 56, 44, 6, 0xFF000000 | cur);
+		Ui.text(g, font, "Hex", hueX + 18, sqY + 72, Ui.MUTE);
+		// Vorlagen
+		int x0 = mx + 12, y0 = sqY + sqH + 8;
+		for (int i = 0; i < PRESETS.length; i++) {
+			Ui.fill(g, x0 + i * 19, y0, 16, 16, 4, 0xFF000000 | PRESETS[i]);
+			if ((PRESETS[i] & 0xFFFFFF) == (cur & 0xFFFFFF)) {
+				Ui.ring(g, x0 + i * 19 - 1, y0 - 1, 18, 18, 5, 0xFFFFFFFF);
+			}
+		}
+		preview(g, mx + 90, my + mh() - 28, 1f);
+	}
+
+	private void swatch(GuiGraphics g, int x, int y, int rgb) {
+		Ui.fill(g, x + 3, y + 3, 12, 10, 2, 0xFF000000 | rgb);
 	}
 
 	private void card(GuiGraphics g, int x, int y, int w, int h, String title, String price, String sub) {
@@ -247,13 +617,41 @@ public class PlusScreen extends Screen {
 		Ui.text(g, font, Ui.fit(font, sub, w - 20), x + 10, y + 32, Ui.MUTE);
 	}
 
+	// ---------- Helfer ----------
+
+	private static float clamp01(float f) {
+		return Math.max(0f, Math.min(1f, f));
+	}
+
+	/** RGB -> {Farbton, Saettigung, Helligkeit}, alle 0..1. */
+	private static float[] toHsv(int rgb) {
+		float r = ((rgb >> 16) & 0xFF) / 255f, g = ((rgb >> 8) & 0xFF) / 255f, b = (rgb & 0xFF) / 255f;
+		float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b)), d = max - min;
+		float h = 0;
+		if (d > 0) {
+			if (max == r) {
+				h = ((g - b) / d) % 6;
+			} else if (max == g) {
+				h = (b - r) / d + 2;
+			} else {
+				h = (r - g) / d + 4;
+			}
+			h /= 6;
+			if (h < 0) {
+				h += 1;
+			}
+		}
+		return new float[]{h, max == 0 ? 0 : d / max, max};
+	}
+
 	private static String date(long ms) {
 		return new java.text.SimpleDateFormat("dd.MM.yyyy").format(new java.util.Date(ms));
 	}
 
 	@Override
 	public void onClose() {
-		draftFx = null;
+		draft = null;
+		picker = 0;
 		minecraft.setScreen(parent);
 	}
 

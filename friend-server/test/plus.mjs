@@ -1,4 +1,4 @@
-// Test: JXC+, Besitzer-Befehle, Namens-Stil, Skin-Sync, bezahlte Cosmetics.
+// Test: JenoXx+, Besitzer-Befehle, Namens-Stil, Skin-Sync, bezahlte Cosmetics.
 // npx wrangler dev --var ALLOW_OFFLINE:1 --var OWNER:PlusOwner   dann: node test/plus.mjs
 const BASE = process.argv[2] || "ws://127.0.0.1:8787";
 let failed = 0;
@@ -24,7 +24,7 @@ await o.connect(); await u.connect(); await v.connect();
 const po = await o.perks();
 ok(po && po.owner && po.plus, "Besitzer hat JXC+ und Admin");
 let pu = await u.perks();
-ok(pu && !pu.plus && !pu.owner && pu.maxFriends === 100, "normaler Spieler: kein JXC+, 100 Freunde");
+ok(pu && !pu.plus && !pu.owner && pu.maxFriends === 100 && pu.maxGroups === 10 && pu.discount === 0, "normaler Spieler: kein JenoXx+, 100 Freunde, 10 Gruppen");
 ok(pu && pu.prices && pu.prices.plus_month === 599 && pu.prices["set:celestial"] === 950, "Preise kommen mit");
 // Nicht-Besitzer darf nichts vergeben
 u.send("ADMIN", "PLUS", u.name, "30");
@@ -41,10 +41,10 @@ await o.wait((p) => p[0] === "NOTICE");
 o.send("ADMIN", "ITEM", u.name, "celestial");
 await o.wait((p) => p[0] === "NOTICE");
 pu = await u.perks();
-ok(pu && pu.plus && pu.until > Date.now() + 29 * 864e5 && pu.maxFriends === 500, "JXC+ fuer 30 Tage vergeben, 500 Freunde");
+ok(pu && pu.plus && pu.until > Date.now() + 29 * 864e5 && pu.maxFriends === -1 && pu.maxGroups === 75 && pu.discount === 15, "JenoXx+ fuer 30 Tage: unbegrenzte Freunde, 75 Gruppen, 15 % Rabatt");
 ok(pu && pu.items.includes("celestial_wings") && pu.items.includes("moon_pet"), "Set freigeschaltet (" + (pu && pu.items) + ")");
 u.send("COS", "wings:celestial_wings,hat:crown");
-u.send("STYLE", b64(JSON.stringify({ fx: ["wave", "rainbow", "glow", "spin"], l2: "NoRisk Client <3" })));
+u.send("STYLE", b64(JSON.stringify({ fx: ["wave", "aurora", "glow", "spin", "fire", "hack"], nc: 2, n1: 16711680, n2: 255, na: 1, im: 2, i1: 65280, i2: 99999999, ia: 0, l2: "x" })));
 await u.wait((p) => p[0] === "PERKS");
 u.send("MUSIC", b64(JSON.stringify({ t: "Blinding Lights", a: "The Weeknd" })));
 u.send("SKIN", "https://textures.minecraft.net/texture/" + "ab".repeat(32), "1");
@@ -55,7 +55,9 @@ const c2 = await v.wait((p) => p[0] === "JXCOS");
 ok(c2 && c2[1] === u.name + "=wings:celestial_wings,hat:crown", "nach Kauf: Cosmetic sichtbar");
 const ex = await v.wait((p) => p[0] === "JXEXTRA");
 const e = ex ? JSON.parse(ex[1])[u.name] : null;
-ok(e && e.p === 1 && e.s && e.s.fx.join() === "wave,rainbow,glow" && e.s.l2 === "NoRisk Client <3", "Stil: max 3 Effekte + 2. Zeile");
+ok(e && e.p === 1 && e.s && e.s.fx.join() === "wave,aurora,glow,spin" && e.s.l2 === undefined, "Stil: max 4 bekannte Effekte, keine 2. Zeile");
+ok(e && e.s.nc === 2 && e.s.n1 === 16711680 && e.s.n2 === 255 && e.s.na === 1, "Stil: eigener Namens-Verlauf");
+ok(e && e.s.im === 2 && e.s.i1 === 65280 && e.s.i2 === 0xffffff && e.s.ia === 0, "Stil: Stern-Verlauf (ungueltige Farbe -> weiss)");
 ok(e && e.m && e.m.t === "Blinding Lights", "Musik sichtbar");
 ok(e && e.k && e.k.slim === true, "Skin-Sync");
 // fremde Skin-URLs werden ignoriert

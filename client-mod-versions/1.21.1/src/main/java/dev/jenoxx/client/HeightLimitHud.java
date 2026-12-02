@@ -1,19 +1,27 @@
 package dev.jenoxx.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 
-import java.util.ArrayList;
-import java.util.List;
-
-/** Height Limit: wie hoch man bauen darf und wie viele Bloecke noch fehlen (wie bei Lunar Client). */
+/**
+ * Sky Limit (JenoXx): kleine Hoehen-Anzeige im eigenen Stil - links ein senkrechter Hoehenmesser, der sich
+ * zur Bau-Grenze hin fuellt (gruen, dann gelb, dann rot und pulsierend), rechts gross die Bloecke bis oben.
+ */
 public final class HeightLimitHud {
+	private static final int H = 30;
+
 	private HeightLimitHud() {}
 
 	/** Hoechste Bauhoehe der Welt (erste Y, auf der man nicht mehr bauen darf). */
 	static int worldLimit(ClientLevel level) {
 		return level.getMaxBuildHeight();
+	}
+
+	/** Unterste Hoehe der Welt. */
+	static int worldBottom(ClientLevel level) {
+		return level.getMinBuildHeight();
 	}
 
 	public static void render(GuiGraphics g, Minecraft mc) {
@@ -22,19 +30,54 @@ public final class HeightLimitHud {
 			return;
 		}
 		int limit = Settings.HL_MODE.get() == 1 ? Settings.HL_CUSTOM.get() : worldLimit(level);
-		int dist = limit - (int) Math.floor(mc.player.getY());
+		int y = (int) Math.floor(mc.player.getY());
+		int dist = limit - y;
 		boolean editing = mc.screen instanceof HudEditorScreen;
 		if (Settings.HL_NEAR.bool() && dist > Settings.HL_NEAR_AT.get() && !editing) {
 			return;
 		}
+		HudSettings h = Settings.HL_HUD;
+		Font font = mc.font;
+		boolean shadow = h.shadow.bool();
 		int red = Settings.HL_RED.get();
-		String col = dist <= red ? "§c" : dist <= red * 3 + 2 ? "§6" : "§a";
-		List<HudRenderer.Line> lines = new ArrayList<>();
-		if (Settings.HL_TITLE.bool()) {
-			lines.add(new HudRenderer.Line("§e§lHeight Limit"));
+		boolean danger = dist <= red;
+		int accent = danger ? 0xFF4D6A : dist <= red * 3 + 2 ? 0xFFC24D : 0x4DE38F;
+		float t = (System.currentTimeMillis() % 100_000L) / 1000f;
+		boolean title = Settings.HL_TITLE.bool();
+		int top = title ? 9 : 0;
+
+		String big = dist <= 0 ? "MAX" : String.valueOf(dist);
+		String unit = dist <= 0 ? "" : dist == 1 ? "block" : "blocks";
+		String sub = "\u2191 " + limit;
+		int bigW = Math.round(font.width(big) * 1.5f);
+		int W = Math.max(Math.max(18 + bigW + 2 + font.width(unit), 16 + font.width(sub)) + 6, title ? font.width("SKY LIMIT") + 2 : 0);
+		HudRenderer.begin(g, h, W, H + top);
+		if (title) {
+			g.drawString(font, "SKY LIMIT", 1, 0, 0xFF000000 | 0x9FB4D8, shadow);
 		}
-		lines.add(new HudRenderer.Line("Height Limit: §a" + limit));
-		lines.add(new HudRenderer.Line("Distance: " + col + dist));
-		HudRenderer.drawLines(g, mc, Settings.HL_HUD, lines);
+		if (h.background.bool()) {
+			Draw.roundedFill(g, 0, top, W, H, h.cornerRadius(), h.backgroundColor());
+		}
+		// Hoehenmesser: Schiene von unten (Weltboden) bis oben (Grenze)
+		int bx = 6, by = top + 4, bh = H - 8;
+		g.fill(bx, by, bx + 4, by + bh, 0x40FFFFFF);
+		int bottom = worldBottom(level);
+		float frac = limit <= bottom ? 1f : Math.max(0f, Math.min(1f, (y - bottom) / (float) (limit - bottom)));
+		int fh = Math.max(1, Math.round(bh * frac));
+		int alpha = danger ? (int) (170 + 85 * (0.5f + 0.5f * Math.sin(t * 9))) : 255;
+		g.fill(bx, by + bh - fh, bx + 4, by + bh, (alpha << 24) | accent);
+		// Kerbe ganz oben = die Grenze
+		g.fill(bx - 2, by - 1, bx + 6, by, 0xFFFFFFFF);
+
+		// grosse Zahl: Bloecke bis zur Grenze
+		var pose = g.pose();
+		pose.pushPose();
+		pose.translate(16, top + 5, 0);
+		pose.scale(1.5f, 1.5f, 1f);
+		g.drawString(font, big, 0, 0, 0xFF000000 | accent, shadow);
+		pose.popPose();
+		g.drawString(font, unit, 18 + bigW, top + 9, 0xFF8C97AB, shadow);
+		g.drawString(font, sub, 16, top + 19, h.color.argb(), shadow);
+		HudRenderer.end(g);
 	}
 }

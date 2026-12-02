@@ -6,7 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-/** JXC+: zweite Zeile unter dem Namen und "Spielt gerade" ueber dem Kopf (wird aufs HUD projiziert). */
+/** JenoXx+: "Spielt gerade" ueber dem Kopf (wird aufs HUD projiziert). */
 public final class PlusLabels {
 	private PlusLabels() {}
 
@@ -23,7 +23,6 @@ public final class PlusLabels {
 				continue;
 			}
 			String name = p.getName().getString();
-			Plus.Style st = Plus.styleOf(name);
 			Plus.Extra ex = me ? null : Plus.extra(name);
 			String music = "";
 			if (me) {
@@ -36,7 +35,7 @@ public final class PlusLabels {
 			} else if (ex != null && ex.plus() && !ex.musicTitle().isEmpty()) {
 				music = ex.musicTitle() + (ex.musicArtist().isEmpty() ? "" : " - " + ex.musicArtist());
 			}
-			if (st.line2().isEmpty() && music.isEmpty()) {
+			if (music.isEmpty()) {
 				continue;
 			}
 			Vec3 pos = p.getPosition(partialTick);
@@ -53,15 +52,6 @@ public final class PlusLabels {
 			}
 			k = Math.min(k, 2.5f);
 			var pose = g.pose();
-			if (!st.line2().isEmpty()) {
-				pose.pushMatrix();
-				pose.translate(at[0], at[1] + 10 * k);
-				pose.scale(k * 0.8f, k * 0.8f);
-				int w = mc.font.width(st.line2());
-				g.fill(-w / 2 - 2, -1, w / 2 + 2, 9, 0x55000000);
-				Txt.drawString(g, mc.font, st.line2(), -w / 2, 0, 0xFFFFFFFF, false);
-				pose.popMatrix();
-			}
 			if (!music.isEmpty()) {
 				pose.pushMatrix();
 				pose.translate(at[0], at[1] - 4 * k - 24 * k * 0.7f);

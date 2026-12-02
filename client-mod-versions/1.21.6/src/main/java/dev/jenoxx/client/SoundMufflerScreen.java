@@ -20,7 +20,7 @@ public class SoundMufflerScreen extends Screen {
 	private int px, py, pw, ph;
 
 	public SoundMufflerScreen(Screen parent) {
-		super(Component.literal("Extreme Sound Muffler"));
+		super(Component.literal("Quiet Zones"));
 		this.parent = parent;
 		this.zones = new ArrayList<>(SoundMuffler.zones());
 	}
@@ -128,13 +128,14 @@ public class SoundMufflerScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
-		Txt.drawString(g, font, "EXTREME SOUND MUFFLER", px + 16, py + 14, Theme.TEXT, false);
+		Ui.fill(g, px + 16, py + 13, 3, 10, 1, Theme.ACCENT);
+		Ui.text(g, font, "Quiet Zones", Ui.BOLD, px + 24, py + 13, Theme.TEXT);
 		Txt.drawString(g, font, Settings.SOUND_MUFFLER.enabled
 						? "Sounds of the chosen mob are quieter inside each area."
 						: "The mod is off - turn it on in the mod menu for the areas to work.",
 				px + 16, py + 28, Settings.SOUND_MUFFLER.enabled ? Theme.TEXT_MUTE : 0xFFFF7070, false);
 		if (zones.isEmpty()) {
-			Txt.drawCenteredString(g, font, "No areas yet. Stand in the middle of your farm and click \"+ New area\".",
+			Txt.drawCenteredString(g, font, "No zones yet. Stand in the middle of your farm and click \"+ New area\".",
 					px + pw / 2, py + TOP + 14, Theme.TEXT_MUTE);
 			return;
 		}
@@ -152,7 +153,7 @@ public class SoundMufflerScreen extends Screen {
 				double d = Math.sqrt(mc.player.blockPosition().distSqr(new net.minecraft.core.BlockPos(zn.x, zn.y, zn.z)));
 				where += "  (" + Math.round(d) + "m)";
 			}
-			Txt.drawString(g, font, "AREA " + (idx + 1), px + 16, top + 4, Theme.ACCENT, false);
+			Ui.text(g, font, "Zone " + (idx + 1), Ui.BOLD, px + 16, top + 4, Theme.ACCENT);
 			Txt.drawString(g, font, where, px + 62, top + 4, Theme.TEXT_MUTE, false);
 			int y = top + 23;
 			int x = px + 14;

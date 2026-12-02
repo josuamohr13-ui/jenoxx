@@ -17,15 +17,26 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * JXC+ und bezahlte Cosmetics: was der Spieler besitzt (vom Freunde-Server), Namens-Stil, Musik, Skin-Sync
+ * JenoXx+ und bezahlte Cosmetics: was der Spieler besitzt (vom Freunde-Server), Namens-Stil, Musik, Skin-Sync
  * anderer JenoXx-Spieler, Kaufen ueber den Browser und die Besitzer-Werkzeuge.
  */
 public final class Plus {
-	/** Namens-Effekte (Reihenfolge wie im Menue). */
-	public static final String[] FX = {"shake", "wave", "bounce", "spin", "wobble", "pulse", "gradient", "rainbow",
-			"metallic", "blink", "chromatic", "fire", "outline", "glow"};
-	public static final String[] FX_NAMES = {"Shake", "Wave", "Bounce", "Spin", "Wobble", "Pulse", "Gradient", "Rainbow",
-			"Metallic", "Blink", "Chromatic", "Fire", "Outline", "Glow"};
+	/** Namens-Effekte (Reihenfolge wie im Menue, in Gruppen: Bewegung, Licht, Farbe, Form). */
+	public static final String[] FX = {
+			"wave", "bounce", "jump", "shake", "spin", "wobble", "glitch",
+			"pulse", "heartbeat", "blink", "glow", "sparkle", "shimmer", "typewriter", "neon",
+			"rainbow", "aurora", "ocean", "sunset", "fire", "frost", "toxic", "candy", "gold", "metallic", "chromatic",
+			"outline", "slant"};
+	public static final String[] FX_NAMES = {
+			"Wave", "Bounce", "Jump", "Shake", "Spin", "Wobble", "Glitch",
+			"Pulse", "Heartbeat", "Blink", "Glow", "Sparkle", "Shimmer", "Typewriter", "Neon",
+			"Rainbow", "Aurora", "Ocean", "Sunset", "Fire", "Frost", "Toxic", "Candy", "Gold", "Metallic", "Chroma",
+			"Bold", "Italic"};
+	/** Wo im FX-Feld eine neue Gruppe beginnt, und ihr Name. */
+	public static final int[] FX_GROUP_START = {0, 7, 15, 26};
+	public static final String[] FX_GROUP_NAMES = {"MOTION", "LIGHT", "COLOUR", "SHAPE"};
+	/** So viele Effekte gleichzeitig. */
+	public static final int MAX_FX = 4;
 
 	/** Cosmetics, die etwas kosten (gleiche Liste wie auf dem Server). */
 	public static final Set<String> PAID = Set.of("fairy_wings", "slime_pet", "bubble_aura", "frost_crown", "frost_cape",
@@ -35,11 +46,28 @@ public final class Plus {
 	public static final Set<String> PREMIUM = Set.of("comet_cape", "ember_dragon", "celestial_wings", "celestial_cape",
 			"celestial_halo", "celestial_aura", "moon_pet");
 
-	public record Style(List<String> fx, String line2) {
-		static final Style NONE = new Style(List.of(), "");
+	/**
+	 * Namens- und Stern-Stil.
+	 * nc: Namensfarbe 0 = normal, 1 = eigene Farbe (n1), 2 = Verlauf n1 -> n2 (na = laeuft).
+	 * im: Stern 0 = normal, 1 = eine Farbe (i1), 2 = Verlauf i1 -> i2 (ia = laeuft von links unten nach rechts oben), 3 = Regenbogen.
+	 */
+	public record Style(List<String> fx, int nc, int n1, int n2, boolean na, int im, int i1, int i2, boolean ia) {
+		public static final Style NONE = new Style(List.of(), 0, 0xFFFFFF, 0x5C9DFF, true, 0, 0x5C9DFF, 0xB45CFF, true);
 
 		boolean empty() {
-			return fx.isEmpty() && line2.isEmpty();
+			return fx.isEmpty() && nc == 0 && im == 0;
+		}
+
+		public Style withFx(List<String> f) {
+			return new Style(List.copyOf(f), nc, n1, n2, na, im, i1, i2, ia);
+		}
+
+		public Style withName(int mode, int a, int b, boolean anim) {
+			return new Style(fx, mode, a, b, anim, im, i1, i2, ia);
+		}
+
+		public Style withIcon(int mode, int a, int b, boolean anim) {
+			return new Style(fx, nc, n1, n2, na, mode, a, b, anim);
 		}
 	}
 
@@ -52,7 +80,7 @@ public final class Plus {
 	private static volatile Map<String, Integer> prices = Map.of();
 	private static volatile Style style = Style.NONE;
 	private static volatile String discord = "";
-	private static volatile int maxFriends = 100;
+	private static volatile int maxFriends = 100, maxGroups = 10, discount;
 	private static final Map<String, Extra> EXTRA = new ConcurrentHashMap<>();
 
 	/** Was nach dem naechsten TOKEN geoeffnet werden soll. */
@@ -86,8 +114,27 @@ public final class Plus {
 		return discord;
 	}
 
+	/** -1 = unbegrenzt (JenoXx+). */
 	public static int maxFriends() {
 		return maxFriends;
+	}
+
+	public static int maxGroups() {
+		return maxGroups;
+	}
+
+	/** Rabatt im Shop in Prozent (JenoXx+: 15). */
+	public static int discount() {
+		return discount;
+	}
+
+	/** Was ich fuer ein Cosmetic/Set wirklich zahle (mit JenoXx+-Rabatt, nicht auf JenoXx+ selbst). */
+	public static int myPrice(String key) {
+		int p = price(key);
+		if (discount <= 0 || key.startsWith("plus_")) {
+			return p;
+		}
+		return Math.round(p * (100 - discount) / 100f);
 	}
 
 	public static Style myStyle() {
@@ -157,6 +204,8 @@ public final class Plus {
 			items = strings(o.getAsJsonArray("items"));
 			free = strings(o.getAsJsonArray("free"));
 			maxFriends = o.has("maxFriends") ? o.get("maxFriends").getAsInt() : 100;
+			maxGroups = o.has("maxGroups") ? o.get("maxGroups").getAsInt() : 10;
+			discount = o.has("discount") ? o.get("discount").getAsInt() : 0;
 			shop = o.has("shop") && o.get("shop").getAsBoolean();
 			discordReady = o.has("discordReady") && o.get("discordReady").getAsBoolean();
 			discord = o.has("discord") ? o.get("discord").getAsString() : "";
@@ -229,7 +278,17 @@ public final class Plus {
 				fx.add(e.getAsString());
 			}
 		}
-		return new Style(List.copyOf(fx), str(s, "l2"));
+		Style d = Style.NONE;
+		return new Style(List.copyOf(fx), num(s, "nc", 0), num(s, "n1", d.n1()), num(s, "n2", d.n2()), num(s, "na", 1) != 0,
+				num(s, "im", 0), num(s, "i1", d.i1()), num(s, "i2", d.i2()), num(s, "ia", 1) != 0);
+	}
+
+	private static int num(JsonObject o, String k, int def) {
+		try {
+			return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsInt() : def;
+		} catch (RuntimeException e) {
+			return def;
+		}
 	}
 
 	private static String str(JsonObject o, String k) {
@@ -276,13 +335,21 @@ public final class Plus {
 		FriendClient.send("TOKEN", "discord");
 	}
 
-	public static void saveStyle(List<String> fx, String line2) {
+	public static void saveStyle(Style st) {
+		List<String> fx = List.copyOf(st.fx().subList(0, Math.min(MAX_FX, st.fx().size())));
 		JsonObject o = new JsonObject();
 		JsonArray a = new JsonArray();
-		fx.stream().limit(3).forEach(a::add);
+		fx.forEach(a::add);
 		o.add("fx", a);
-		o.addProperty("l2", line2);
-		style = new Style(List.copyOf(fx.subList(0, Math.min(3, fx.size()))), line2);
+		o.addProperty("nc", st.nc());
+		o.addProperty("n1", st.n1() & 0xFFFFFF);
+		o.addProperty("n2", st.n2() & 0xFFFFFF);
+		o.addProperty("na", st.na() ? 1 : 0);
+		o.addProperty("im", st.im());
+		o.addProperty("i1", st.i1() & 0xFFFFFF);
+		o.addProperty("i2", st.i2() & 0xFFFFFF);
+		o.addProperty("ia", st.ia() ? 1 : 0);
+		style = st.withFx(fx);
 		FriendClient.send("STYLE", b64(o.toString()));
 	}
 
@@ -296,7 +363,7 @@ public final class Plus {
 	private static String lastMusic = "";
 	private static long lastMusicCheck;
 
-	/** Jede Sekunde: gerade gespielter Song an den Server (nur mit JXC+ und wenn freigegeben). */
+	/** Jede Sekunde: gerade gespielter Song an den Server (nur mit JenoXx+ und wenn freigegeben). */
 	public static void tick() {
 		long now = System.currentTimeMillis();
 		if (now - lastMusicCheck < 1000 || !FriendClient.connected()) {

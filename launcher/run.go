@@ -18,41 +18,81 @@ type runningGame struct {
 	cmd     *exec.Cmd
 	started time.Time
 	stopped bool // vom Nutzer beendet (kein Absturz)
+	profile string
+	account string // UUID des Kontos, mit dem gespielt wird
+	name    string // Spielername
 }
 
+// Laufende Spiele: Schluessel = Profil-ID + "|" + Konto-UUID. Ein Profil kann so mehrmals laufen,
+// aber nur einmal je Konto (zwei Konten spielen dasselbe Modpack).
 var games = struct {
 	sync.Mutex
 	m map[string]*runningGame
 }{m: map[string]*runningGame{}}
 
+func gameKey(profile, account string) string { return profile + "|" + account }
+
 func isRunning(id string) bool {
 	games.Lock()
 	defer games.Unlock()
-	_, ok := games.m[id]
-	return ok
+	for _, g := range games.m {
+		if g.profile == id {
+			return true
+		}
+	}
+	return false
+}
+
+// runningAs: Spielernamen, mit denen das Profil gerade laeuft.
+func runningAs(id string) (names, uuids []string) {
+	games.Lock()
+	defer games.Unlock()
+	for _, g := range games.m {
+		if g.profile == id {
+			names = append(names, g.name)
+			uuids = append(uuids, g.account)
+		}
+	}
+	return
 }
 
 func runningIDs() []string {
 	games.Lock()
 	defer games.Unlock()
+	seen := map[string]bool{}
 	var out []string
-	for id := range games.m {
-		out = append(out, id)
+	for _, g := range games.m {
+		if !seen[g.profile] {
+			seen[g.profile] = true
+			out = append(out, g.profile)
+		}
 	}
 	return out
 }
 
+// stopGame beendet alle Instanzen eines Profils.
 func stopGame(id string) error {
 	games.Lock()
-	g := games.m[id]
-	if g != nil {
-		g.stopped = true
+	var list []*runningGame
+	for _, g := range games.m {
+		if g.profile == id {
+			g.stopped = true
+			list = append(list, g)
+		}
 	}
 	games.Unlock()
-	if g == nil || g.cmd.Process == nil {
+	if len(list) == 0 {
 		return errors.New("Spiel laeuft nicht")
 	}
-	return g.cmd.Process.Kill()
+	var last error
+	for _, g := range list {
+		if g.cmd.Process != nil {
+			if err := g.cmd.Process.Kill(); err != nil {
+				last = err
+			}
+		}
+	}
+	return last
 }
 
 // prefixWriter schreibt Prozessausgabe zeilenweise ins Protokoll (ohne Token).
@@ -129,13 +169,16 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	return append([]string{javaExe}, args...)
 }
 
-func launchGame(p Profile) error {
-	if isRunning(p.ID) {
-		return errors.New("Dieses Profil laeuft bereits")
-	}
-	s, err := auth.session()
+func launchGame(p Profile, account string) error {
+	s, err := auth.sessionFor(account)
 	if err != nil {
 		return err
+	}
+	games.Lock()
+	_, dup := games.m[gameKey(p.ID, s.UUID)]
+	games.Unlock()
+	if dup {
+		return errors.New("Dieses Profil laeuft schon mit " + s.Name + " - fuer einen zweiten Start ein anderes Konto waehlen")
 	}
 	mcDir, err := minecraftDir()
 	if err != nil {
@@ -174,15 +217,19 @@ func launchGame(p Profile) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = gameDir
 	ring := newRing(300)
-	w := &prefixWriter{prefix: "[MC] ", secret: s.Token, sink: ring.add}
+	w := &prefixWriter{prefix: "[MC] ", secret: s.Token, sink: func(line string) {
+		ring.add(line)
+		noteServerLine(line, p.ID)
+	}}
 	cmd.Stdout, cmd.Stderr = w, w
 	hideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("Java konnte nicht gestartet werden: %w", err)
 	}
-	g := &runningGame{cmd: cmd, started: time.Now()}
+	g := &runningGame{cmd: cmd, started: time.Now(), profile: p.ID, account: s.UUID, name: s.Name}
+	key := gameKey(p.ID, s.UUID)
 	games.Lock()
-	games.m[p.ID] = g
+	games.m[key] = g
 	games.Unlock()
 	beginGameLog(p.ID, ring)
 	profiles.update(p.ID, func(q *Profile) { q.LastPlayed = time.Now().Format(time.RFC3339) })
@@ -194,7 +241,7 @@ func launchGame(p Profile) error {
 		elapsed := time.Since(g.started)
 		games.Lock()
 		stopped := g.stopped
-		delete(games.m, p.ID)
+		delete(games.m, key)
 		games.Unlock()
 		profiles.update(p.ID, func(q *Profile) { q.PlaySeconds += int64(elapsed.Seconds()) })
 		code := 0

@@ -35,7 +35,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Chest Item Search: Kisten, Faesser, Shulker usw. in der Naehe, in denen ein gesuchtes Item liegt, werden markiert.
+ * Item Radar: Kisten, Faesser, Shulker usw. in der Naehe, in denen ein gesuchtes Item liegt, werden markiert.
  * Einzelspieler: Inhalt direkt aus der Welt. Server schicken keine Inhalte - dort merken wir uns Kisten beim Oeffnen.
  */
 public final class ChestSearch {
@@ -328,7 +328,7 @@ public final class ChestSearch {
 		found = List.of();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
-			mc.player.sendOverlayMessage(Component.literal("Chest Item Search: remembered chests forgotten."));
+			mc.player.sendOverlayMessage(Component.literal("Item Radar: remembered chests forgotten."));
 		}
 	}
 
@@ -343,10 +343,10 @@ public final class ChestSearch {
 		List<String> q = queries();
 		String msg;
 		if (q.remove(path) | q.remove(id)) {
-			msg = "Chest Item Search: no longer looking for " + path;
+			msg = "Item Radar: no longer looking for " + path;
 		} else {
 			q.add(path);
-			msg = "Chest Item Search: looking for " + path;
+			msg = "Item Radar: looking for " + path;
 		}
 		Settings.CS_ITEMS.setText(String.join(", ", q));
 		Settings.save();
@@ -363,19 +363,32 @@ public final class ChestSearch {
 	static void drawFill(PoseStack pose, MultiBufferSource src) {
 		ClientLevel level = Minecraft.getInstance().level;
 		float[] c = rgb(Settings.CS_COLOR.argb());
-		float pulse = 0.22f + 0.1f * (float) Math.sin(System.currentTimeMillis() / 300.0);
+		// Item Radar: nur ein zarter, atmender Schimmer im Inneren (der Rahmen sind die Ecken-Klammern)
+		float pulse = 0.08f + 0.07f * (float) Math.sin(System.currentTimeMillis() / 260.0);
 		for (BlockPos p : found) {
 			double[] b = bounds(level, p);
 			LightOverlay.fill(pose, src, b[0], b[1], b[2], b[3], b[4], b[5], c[0], c[1], c[2], pulse);
 		}
 	}
 
+	/** Ecken-Klammern um jeden Fund und ein kurzer Lichtstrahl nach oben, der langsam auf und ab laeuft. */
 	static void drawLines(PoseStack pose, VertexConsumer lines) {
 		ClientLevel level = Minecraft.getInstance().level;
 		float[] c = rgb(Settings.CS_COLOR.argb());
+		double t = System.currentTimeMillis() / 1000.0;
 		for (BlockPos p : found) {
 			double[] b = bounds(level, p);
-			WorldBoxes.edges(pose, lines, b[0], b[1], b[2], b[3], b[4], b[5], c, 1f);
+			double k = Math.min(b[3] - b[0], b[4] - b[1]) * 0.28;
+			for (int i = 0; i < 8; i++) {
+				double x = (i & 1) == 0 ? b[0] : b[3], y = (i & 2) == 0 ? b[1] : b[4], z = (i & 4) == 0 ? b[2] : b[5];
+				double sx = (i & 1) == 0 ? k : -k, sy = (i & 2) == 0 ? k : -k, sz = (i & 4) == 0 ? k : -k;
+				LightOverlay.line(pose, lines, x, y, z, x + sx, y, z, c, 1f);
+				LightOverlay.line(pose, lines, x, y, z, x, y + sy, z, c, 1f);
+				LightOverlay.line(pose, lines, x, y, z, x, y, z + sz, c, 1f);
+			}
+			double cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2;
+			double h = 0.6 + 0.25 * Math.sin(t * 2.2 + p.getX() * 0.7 + p.getZ() * 0.3);
+			LightOverlay.line(pose, lines, cx, b[4] + 0.1, cz, cx, b[4] + 0.1 + h, cz, c, 0.85f);
 		}
 	}
 
