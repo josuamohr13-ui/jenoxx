@@ -480,7 +480,12 @@ async function loadName() {
   ME.name = n;
   if (sk && sk.ok) {
     const blob = await sk.blob(), img = new Image(); img.src = URL.createObjectURL(blob);
-    await img.decode().catch(() => {}); setSkin(img, sk.headers.get("x-slim") === "1");
+    await img.decode().catch(() => {});
+    let slim = sk.headers.get("x-slim");
+    if (slim == null) { // ohne Angabe: schmale Arme erkennt man an der leeren Spalte neben dem rechten Arm
+      try { const c = document.createElement("canvas"); c.width = 64; c.height = 64; const x = c.getContext("2d"); x.drawImage(img, 0, 0); slim = img.naturalHeight === 64 && x.getImageData(54, 20, 1, 1).data[3] === 0 ? "1" : "0"; } catch (e) { slim = "0"; }
+    }
+    setSkin(img, slim === "1");
   }
   const parts = [];
   parts.push(sk && sk.ok ? '<span class="ok">Skin geladen</span>' : "Skin nicht gefunden – die Puppe bleibt");

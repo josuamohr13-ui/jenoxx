@@ -280,19 +280,27 @@ export async function shopRoute(request, env, url, path) {
 		// Skin eines Minecraft-Namens fuer die 3D-Vorschau im Shop (ueber Mojang, nur textures.minecraft.net)
 		const name = (url.searchParams.get("name") || "").trim();
 		if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return new Response("bad name", { status: 400 });
+		// Mojang sperrt Anfragen aus dem Cloudflare-Netz oft - dann ueber mc-heads.net (liefert dieselbe Skin-Datei)
+		const viaHeads = async () => {
+			const r = await fetch("https://mc-heads.net/skin/" + name, { headers: { "User-Agent": "JenoXx-Shop" } });
+			if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/png") || r.headers.get("x-account-valid") === "false") {
+				return new Response("unknown", { status: 404 });
+			}
+			return new Response(r.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600", "x-name": name } });
+		};
 		try {
 			const p = await fetch("https://api.mojang.com/users/profiles/minecraft/" + name).then((r) => (r.ok ? r.json() : null));
-			if (!p || !p.id) return new Response("unknown", { status: 404 });
+			if (!p || !p.id) return viaHeads();
 			const prof = await fetch("https://sessionserver.mojang.com/session/minecraft/profile/" + p.id).then((r) => (r.ok ? r.json() : null));
 			const tex = prof && (prof.properties || []).find((x) => x.name === "textures");
 			const skin = tex ? JSON.parse(atob(tex.value)).textures.SKIN : null;
 			if (!skin || !/^https?:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]+$/.test(skin.url)) return new Response("no skin", { status: 404 });
 			const png = await fetch(skin.url.replace("http://", "https://"));
-			if (!png.ok) return new Response("no skin", { status: 404 });
+			if (!png.ok) return viaHeads();
 			return new Response(png.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600",
 				"x-slim": skin.metadata && skin.metadata.model === "slim" ? "1" : "0", "x-name": prof.name || name } });
 		} catch (e) {
-			return new Response("error", { status: 502 });
+			return viaHeads().catch(() => new Response("error", { status: 502 }));
 		}
 	}
 	if (path === "/shop/player") {
