@@ -2208,13 +2208,13 @@ function hmFrame(now) {
   }
   // relativ zum gedrehten Koerper (sonst schaut er beim Drehen weg)
   const body = ((HM.rotY + 180) % 360 + 360) % 360 - 180;
-  ty = Math.max(-70, Math.min(70, ty + body));
+  ty = Math.max(-70, Math.min(70, ty - body));
   const k = anim ? .09 : 1;
   const vy = (ty - HMM.yaw) * k; HMM.yaw += vy; HMM.pitch += (tp - HMM.pitch) * k;
   HMM.roll += ((anim ? Math.sin(t * 1.1) * 4 : 0) - vy * 1.4 - HMM.roll) * .08;
   const bob = anim ? Math.sin(t * 2.1) * .28 : 0;
   const B = hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h, hmBodyMat(bob));
-  const H = hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h, hmHeadMat(-HMM.yaw * Math.PI / 180, HMM.pitch * Math.PI / 180, HMM.roll * Math.PI / 180, bob));
+  const H = hmMat(HM.rotX * Math.PI / 180, HM.rotY * Math.PI / 180, w / h, hmHeadMat(HMM.yaw * Math.PI / 180, -HMM.pitch * Math.PI / 180, HMM.roll * Math.PI / 180, bob));
   gl.disable(gl.BLEND);
   if (HM.skin && HM.tex) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, HM.tex); gl.uniform1i(gl.getUniformLocation(HM.prog, "t"), 0);
