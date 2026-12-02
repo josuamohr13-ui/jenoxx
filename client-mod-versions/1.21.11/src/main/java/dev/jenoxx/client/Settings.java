@@ -347,6 +347,12 @@ public final class Settings {
 			.withStatus(SkinTotem::status);
 	public static final Setting TT_NAME = SKIN_TOTEM.text("name", "Player name (empty = your own skin)", "").maxLength(16);
 
+	// ===================== Cloud Sync =====================
+	public static final ClientModule CLOUD_SYNC = new ClientModule(
+			"cloud_sync", "Cloud Sync", "Your profiles, mods, resource packs, shaders and settings follow your Minecraft account to every PC with the JenoXx Launcher. Changes upload when you close the game.",
+			true, ClientModule.none())
+			.withStatus(CloudSync::status);
+
 	// ===================== Chest Item Search =====================
 	public static final ClientModule CHEST_SEARCH = new ClientModule(
 			"chest_search", "Item Radar", "Find items: chests, barrels and shulkers nearby that hold them get marked with brackets and a light beam.",

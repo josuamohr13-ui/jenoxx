@@ -255,6 +255,16 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .item .in { flex: 1; min-width: 0; }
 .item .t { font-weight: 700; display: flex; align-items: center; gap: 7px; min-width: 0; }
 .item .t span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .ii.big { width: 44px; height: 44px; border-radius: 11px; }
+.item .ii.big img { image-rendering: auto; }
+.item .d { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 1px 0 3px; }
+.item.mrow { padding: 10px 12px; }
+.item.hasupd { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.vchip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line2); background: rgba(255,255,255,.05); color: var(--text, #fff); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vchip:hover { background: rgba(255,255,255,.1); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+.vchip.static { cursor: default; }
+.vchip .ic { width: 11px; height: 11px; opacity: .7; }
+.seg.sm button { height: 26px; padding: 0 10px; font-size: 12px; }
 .item .s { font-size: 11.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .toolbar .sp { flex: 1; }
@@ -611,6 +621,7 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
         <div id="m-installed">
           <div class="toolbar">
             <div class="search"><span class="ic" data-i="search"></span><input class="field" id="modFilter" placeholder="Installierte Mods filtern..."></div>
+            <div class="seg sm" id="modShow"></div>
             <div class="sp"></div>
             <span class="info" id="updInfo" style="margin:0"></span>
             <button class="btn sm" id="btnUpd"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span>Updates suchen</button>
@@ -1596,20 +1607,69 @@ async function updateOwnMods() {
 }
 
 /* ---------- Mods: installiert ---------- */
+// Jede Mod wird per SHA-1 auf Modrinth gesucht: Bild, Name, Beschreibung, Versionen und Updates kommen von dort.
 let modTab = "installed", upd = {}, updChecked = false, installedIDs = new Set(), modsCache = [];
+let MH = {}, MV = {}, MP = {}, modFilterMode = "all", modsFor = "", enriching = false;
+// MH: Datei -> SHA-1, MV: SHA-1 -> Modrinth-Version (oder null), MP: Projekt-ID -> Projekt
 async function loadMods() {
   const p = cur(); if (!p || p.kind === "vanilla") return;
   const acts = $("modActs"); acts.textContent = "";
   acts.append(h("button", { class: "btn sm", onclick: () => { const f = $("anyFile"); f.accept = ".jar"; f.multiple = true; f.onchange = () => uploadFiles([...f.files], "mods"); f.click(); } }, icon("upload", 13), "Datei hinzufügen"),
     h("button", { class: "btn sm", onclick: () => api("openfolder", { id: p.id }).catch(() => {}) }, icon("folder", 13), "Ordner"));
   try { const { mods } = await api("mods?id=" + enc(p.id)); modsCache = mods; installedIDs = new Set(mods.map(m => (m.id || "").toLowerCase()).filter(Boolean)); renderModList(); }
-  catch (e) { $("modList").textContent = e.message; }
+  catch (e) { $("modList").textContent = e.message; return; }
+  enrichMods(p);
 }
+async function mrJSON(path, opts) { const r = await mrFetch(path, opts); if (!r.ok) throw new Error("Modrinth antwortet mit HTTP " + r.status); return r.json(); }
+// enrichMods: Modrinth-Infos und Updates holen (im Hintergrund, Ergebnis bleibt im Speicher)
+async function enrichMods(p, force) {
+  if (enriching) return; enriching = true;
+  try {
+    const { hashes } = await api("mods/hashes?id=" + enc(p.id));
+    MH = {}; for (const x of hashes) MH[x.file] = x.sha1;
+    const ask = hashes.map(x => x.sha1).filter(s => !(s in MV));
+    if (ask.length) {
+      const map = await mrJSON("/version_files", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: ask, algorithm: "sha1" }) });
+      for (const s of ask) MV[s] = map[s] || null;
+    }
+    const projs = [...new Set(hashes.map(x => MV[x.sha1] && MV[x.sha1].project_id).filter(id => id && !MP[id]))];
+    for (let i = 0; i < projs.length; i += 100) {
+      const list = await mrJSON("/projects?ids=" + encodeURIComponent(JSON.stringify(projs.slice(i, i + 100))));
+      for (const x of list) MP[x.id] = x;
+    }
+    if (cur() === p) renderModList();
+    if (force || modsFor !== p.id || !updChecked) { modsFor = p.id; await checkUpdates(p, hashes, true); }
+  } catch (e) { $("updInfo").textContent = "Modrinth: " + e.message; }
+  finally { enriching = false; }
+}
+async function checkUpdates(p, hashes, quiet) {
+  if (!hashes) hashes = (await api("mods/hashes?id=" + enc(p.id))).hashes;
+  if (!hashes.length) { $("updInfo").textContent = ""; return; }
+  $("updInfo").textContent = "Suche Updates...";
+  const map = await mrJSON("/version_files/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: hashes.map(x => x.sha1), algorithm: "sha1", loaders: ["fabric"], game_versions: [p.mc] }) });
+  upd = {};
+  for (const x of hashes) {
+    const v = map[x.sha1]; if (!v || (v.files || []).some(f => f.hashes && f.hashes.sha1 === x.sha1)) continue;
+    const f = (v.files || []).find(y => y.primary) || (v.files || [])[0]; if (f) upd[x.file] = { url: f.url, filename: f.filename, version: v.version_number };
+  }
+  updChecked = true; updSummary(); if (cur() === p) renderModList();
+  if (!quiet) toast(Object.keys(upd).length ? Object.keys(upd).length + " Updates gefunden" : "Alle Mods sind aktuell", "ok");
+}
+const modInfo = m => { const v = MV[MH[m.file]]; return { v, pr: v ? MP[v.project_id] : null }; };
 function renderModList() {
   const p = cur(), box = $("modList"); box.textContent = "";
   const q = $("modFilter").value.trim().toLowerCase();
-  const mods = modsCache.filter(m => !q || (m.title || m.name).toLowerCase().includes(q) || m.file.toLowerCase().includes(q));
+  const nUpd = modsCache.filter(m => upd[m.file]).length, nOff = modsCache.filter(m => !m.enabled).length;
+  // Filter-Leiste
+  const seg = $("modShow"); seg.textContent = "";
+  for (const [k, l] of [["all", "Alle " + modsCache.length], ["upd", "Updates " + nUpd], ["off", "Aus " + nOff]]) seg.append(h("button", { class: modFilterMode === k ? "on" : "", onclick: () => { modFilterMode = k; renderModList(); } }, l));
+  const mods = modsCache.filter(m => {
+    const { pr } = modInfo(m);
+    const text = ((pr && pr.title) || m.title || m.name) + " " + m.file + " " + ((pr && pr.description) || "");
+    return (!q || text.toLowerCase().includes(q)) && (modFilterMode === "all" || (modFilterMode === "upd" ? upd[m.file] : !m.enabled));
+  });
   for (const sp of (isSub(p) ? [] : (p.subs || []).map(id => S.profiles.find(x => x.id === id)).filter(Boolean))) {
+    if (modFilterMode !== "all") break;
     box.append(h("div", { class: "item subpack" },
       h("div", { class: "ii" }, icon("layers")),
       h("div", { class: "in" }, h("div", { class: "t" }, h("span", { class: "n" }, sp.name), h("span", { class: "chip blue" }, "Unterpack")), h("div", { class: "s" }, sp.modCount + " Mods · wird beim Start zusätzlich geladen")),
@@ -1617,21 +1677,53 @@ function renderModList() {
       h("button", { class: "btn ibtn sm ghost", title: "Aus dem Profil entfernen", onclick: async () => { if (await setSub(p, sp.id, false)) { toast("„" + sp.name + "“ entfernt"); renderModList(); } } }, icon("x", 15))));
   }
   if (!modsCache.length) { box.append(h("div", { class: "empty" }, icon("cube"), isSub(p) ? "Noch keine Mods in diesem Unterpack. Unter „Entdecken“ hinzufügen." : "Noch keine Mods. Unter „Entdecken“ findest du tausende Mods.")); return; }
-  for (const m of mods) {
-    const cb = h("input", { type: "checkbox" }); cb.checked = m.enabled;
-    cb.onchange = async () => { try { await api("mods/toggle", { id: p.id, file: m.file }); } catch (e) { toast(e.message, "err"); } delete upd[m.file]; loadMods(); refresh(); };
-    const u = upd[m.file];
-    box.append(h("div", { class: "item" + (m.enabled ? "" : " off") },
-      h("div", { class: "ii" }, icon(m.core ? (m.file.startsWith("jenoxx") ? "bolt" : "layers") : "cube")),
-      h("div", { class: "in" }, h("div", { class: "t" }, h("span", { class: "n" }, m.title || m.name), m.core ? h("span", { class: "chip blue" }, m.file.startsWith("jenoxx") ? "JenoXx" : "Basis") : null, u ? h("span", { class: "chip green" }, "Update " + u.version) : null),
-        h("div", { class: "s" }, (m.version ? "Version " + m.version + " · " : "") + fmtSize(m.size) + " · " + m.file)),
-      u ? h("button", { class: "btn sm primary", onclick: async function () { this.disabled = true; try { await installFile(p, u, m.file); delete upd[m.file]; toast((m.title || m.name) + " aktualisiert", "ok"); } catch (e) { toast(e.message, "err"); } updSummary(); loadMods(); } }, "Aktualisieren") : null,
-      h("label", { class: "sw", title: m.enabled ? "Deaktivieren" : "Aktivieren" }, cb, h("span")),
-      h("button", { class: "btn ibtn sm ghost", title: "Löschen", onclick: async () => {
-        if (m.core && !(await confirmBox((m.title || m.name) + " löschen?", "Das ist eine Basis-Mod. Ohne sie startet das Profil eventuell nicht.", "Löschen"))) return;
-        try { await api("mods/delete", { id: p.id, file: m.file }); toast("Gelöscht: " + (m.title || m.name)); } catch (e) { toast(e.message, "err"); }
-        delete upd[m.file]; loadMods(); refresh(); } }, icon("trash", 15))));
-  }
+  if (!mods.length) { box.append(h("div", { class: "empty" }, icon("search"), modFilterMode === "upd" ? "Keine Updates - alles aktuell." : "Keine passenden Mods.")); return; }
+  // Updates zuerst
+  mods.sort((a, b) => (upd[b.file] ? 1 : 0) - (upd[a.file] ? 1 : 0));
+  for (const m of mods) box.append(modRow(p, m));
+}
+function modRow(p, m) {
+  const { v, pr } = modInfo(m), u = upd[m.file];
+  const name = (pr && pr.title) || m.title || m.name;
+  const cb = h("input", { type: "checkbox" }); cb.checked = m.enabled;
+  cb.onchange = async () => { try { await api("mods/toggle", { id: p.id, file: m.file }); } catch (e) { toast(e.message, "err"); } delete upd[m.file]; loadMods(); refresh(); };
+  const img = pr && pr.icon_url ? h("img", { src: pr.icon_url, alt: "", loading: "lazy" }) : icon(m.core ? (m.file.startsWith("jenoxx") ? "bolt" : "layers") : "cube");
+  const ver = (v && v.version_number) || m.version || "";
+  const verBtn = pr ? h("button", { class: "vchip", title: "Version wechseln", onclick: e => versionMenu(e.currentTarget, p, m, pr, v) }, ver || "Version", icon("chevD", 11))
+    : ver ? h("span", { class: "vchip static" }, ver) : null;
+  return h("div", { class: "item mrow" + (m.enabled ? "" : " off") + (u ? " hasupd" : "") },
+    h("div", { class: "ii big" }, img),
+    h("div", { class: "in" },
+      h("div", { class: "t" }, h("span", { class: "n" }, name), m.core ? h("span", { class: "chip blue" }, m.file.startsWith("jenoxx") ? "JenoXx" : "Basis") : null,
+        pr && pr.client_side === "unsupported" ? h("span", { class: "chip" }, "nur Server") : null),
+      pr && pr.description ? h("div", { class: "d" }, pr.description) : null,
+      h("div", { class: "s row", style: "gap:8px" }, verBtn, h("span", {}, fmtSize(m.size)), h("span", { class: "ell", title: m.file }, m.file),
+        !pr && !m.core && MH[m.file] && MH[m.file] in MV ? h("span", { class: "muted" }, "· nicht auf Modrinth") : null)),
+    u ? h("button", { class: "btn sm primary", title: "Neue Version " + u.version, onclick: async function () { this.disabled = true; this.textContent = "Lädt..."; try { await installFile(p, u, m.file); delete upd[m.file]; toast(name + " → " + u.version, "ok"); } catch (e) { toast(e.message, "err"); } updSummary(); loadMods(); } }, icon("download", 12), u.version) : null,
+    pr ? h("button", { class: "btn ibtn sm ghost", title: "Auf Modrinth ansehen", onclick: () => openExternal("https://modrinth.com/mod/" + (pr.slug || pr.id)) }, icon("ext", 14)) : null,
+    h("label", { class: "sw", title: m.enabled ? "Deaktivieren" : "Aktivieren" }, cb, h("span")),
+    h("button", { class: "btn ibtn sm ghost", title: "Löschen", onclick: async () => {
+      if (m.core && !(await confirmBox(name + " löschen?", "Das ist eine Basis-Mod. Ohne sie startet das Profil eventuell nicht.", "Löschen"))) return;
+      try { await api("mods/delete", { id: p.id, file: m.file }); toast("Gelöscht: " + name); } catch (e) { toast(e.message, "err"); }
+      delete upd[m.file]; loadMods(); refresh(); } }, icon("trash", 15)));
+}
+// versionMenu: andere Version derselben Mod waehlen (passend zu Minecraft-Version und Fabric)
+async function versionMenu(anchor, p, m, pr, curV) {
+  openMenu(anchor, [{ head: "Lade Versionen..." }]);
+  let list;
+  try { list = await mrJSON("/project/" + pr.id + "/version?loaders=" + encodeURIComponent('["fabric"]') + "&game_versions=" + encodeURIComponent(JSON.stringify([p.mc]))); }
+  catch (e) { closeMenu(); toast(e.message, "err"); return; }
+  if (!list.length) { openMenu(anchor, [{ head: "Keine Version für Minecraft " + p.mc }]); return; }
+  const typ = { release: "", beta: " · Beta", alpha: " · Alpha" };
+  openMenu(anchor, [{ head: pr.title + " für " + p.mc }, ...list.slice(0, 25).map(x => ({
+    label: x.version_number, sub: new Date(x.date_published).toLocaleDateString("de-DE", { dateStyle: "medium" }) + (typ[x.version_type] || "") + (curV && x.id === curV.id ? " · installiert" : ""), sel: curV && x.id === curV.id,
+    do: async () => {
+      if (curV && x.id === curV.id) return;
+      const f = (x.files || []).find(y => y.primary) || (x.files || [])[0]; if (!f) return;
+      toast(pr.title + ": wechsle zu " + x.version_number + "...");
+      try { await installFile(p, { url: f.url, filename: f.filename }, m.file); delete upd[m.file]; updChecked = false; toast(pr.title + " ist jetzt " + x.version_number, "ok"); } catch (e) { toast(e.message, "err"); }
+      loadMods(); refresh();
+    } }))]);
 }
 $("modFilter").oninput = renderModList;
 function updSummary() {
@@ -1640,19 +1732,8 @@ function updSummary() {
   $("updInfo").textContent = n ? n + (n === 1 ? " Update verfügbar" : " Updates verfügbar") : updChecked ? "Alles aktuell" : "";
 }
 $("btnUpd").onclick = async () => {
-  const p = cur(); if (!p) return; const btn = $("btnUpd"); btn.disabled = true; $("updInfo").textContent = "Suche Updates...";
-  try {
-    const { hashes } = await api("mods/hashes?id=" + enc(p.id));
-    if (!hashes.length) { $("updInfo").textContent = "Keine Mods vorhanden"; return; }
-    const r = await mrFetch("/version_files/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hashes: hashes.map(x => x.sha1), algorithm: "sha1", loaders: ["fabric"], game_versions: [p.mc] }) });
-    if (!r.ok) throw new Error("Modrinth antwortet mit HTTP " + r.status);
-    const map = await r.json(); upd = {};
-    for (const x of hashes) {
-      const v = map[x.sha1]; if (!v || (v.files || []).some(f => f.hashes && f.hashes.sha1 === x.sha1)) continue;
-      const f = (v.files || []).find(y => y.primary) || (v.files || [])[0]; if (f) upd[x.file] = { url: f.url, filename: f.filename, version: v.version_number };
-    }
-    updChecked = true; updSummary(); renderModList();
-  } catch (e) { $("updInfo").textContent = "Fehler: " + e.message; } finally { btn.disabled = false; }
+  const p = cur(); if (!p) return; const btn = $("btnUpd"); btn.disabled = true;
+  try { await checkUpdates(p, null, false); } catch (e) { $("updInfo").textContent = "Fehler: " + e.message; } finally { btn.disabled = false; }
 };
 $("btnUpdAll").onclick = async () => {
   const p = cur(); const files = Object.keys(upd); if (!p || !files.length) return; $("btnUpdAll").disabled = true; let ok = 0;
@@ -2136,7 +2217,7 @@ async function loadCloud() {
   if (CLOUD.on && CLOUD.state !== "login") chip.append(icon(CLOUD.state === "error" ? "warn" : "globe", 13), CLOUD.state === "error" ? "Cloud-Fehler" : CLOUD.state === "sync" ? "Cloud: synchronisiere..." : "Cloud: synchronisiert");
 }
 $("cloudChip").onclick = () => go("settings");
-$("setCloud").onchange = async () => { await saveCfg({ cloudOff: !$("setCloud").checked }); if ($("setCloud").checked) api("cloud/sync", {}).catch(() => {}); setTimeout(loadCloud, 300); };
+$("setCloud").onchange = async () => { try { CLOUD = await api("cloud/enable", { on: $("setCloud").checked }); } catch (e) { toast(e.message, "err"); } setTimeout(loadCloud, 300); };
 $("cloudNow").onclick = async function () { this.disabled = true; try { await api("cloud/sync", {}); toast("Synchronisierung gestartet", "ok"); } catch (e) { toast(e.message, "err"); } setTimeout(() => { this.disabled = false; loadCloud(); }, 2500); };
 setInterval(loadCloud, 20000); setTimeout(loadCloud, 1500);
 

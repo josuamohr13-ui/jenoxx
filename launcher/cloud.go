@@ -217,6 +217,47 @@ func (c *cloudSync) device() string {
 	return c.st.Device
 }
 
+// An/Aus steht in der Datei "cloud.off" im Launcher-Ordner: so kann auch der JenoXx-Mod im Spiel den Sync
+// umschalten (er bekommt den Ordner per -Djenoxx.home, siehe run.go). Fehlt die Datei, ist der Sync an.
+func cloudOffPath() string {
+	wd, err := workDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(wd, "cloud.off")
+}
+
+func cloudEnabled() bool {
+	p := cloudOffPath()
+	return p == "" || !exists(p)
+}
+
+func setCloudEnabled(on bool) error {
+	p := cloudOffPath()
+	if p == "" {
+		return errors.New("Launcher-Ordner nicht gefunden")
+	}
+	if on {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return os.WriteFile(p, []byte("Cloud-Sync ist aus. Datei loeschen = wieder an.\n"), 0o644)
+}
+
+// writeStatusFile: Stand fuer den Mod im Spiel (cloud-status.json im Launcher-Ordner).
+func (c *cloudSync) writeStatusFile() {
+	wd, err := workDir()
+	if err != nil {
+		return
+	}
+	st := c.getStatus()
+	if data, err := json.Marshal(st); err == nil {
+		_ = os.WriteFile(filepath.Join(wd, "cloud-status.json"), data, 0o644)
+	}
+}
+
 func (c *cloudSync) setStatus(fn func(*cloudStatus)) {
 	c.mu.Lock()
 	fn(&c.status)
@@ -227,7 +268,7 @@ func (c *cloudSync) getStatus() cloudStatus {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := c.status
-	s.On = !settings.get().CloudOff
+	s.On = cloudEnabled()
 	if !s.On {
 		s.State = "off"
 	}
@@ -484,6 +525,11 @@ func cloudGet(id string) (cloudEntry, error) {
 // cloudLoop laeuft im Hintergrund, solange der Launcher offen ist.
 func cloudLoop(s *server) {
 	cloud.srv = s
+	if settings.get().CloudOff { // alter Schalter (beta.48) -> Datei
+		if setCloudEnabled(false) == nil {
+			_, _ = settings.set(func(l *launcherSettings) { l.CloudOff = false })
+		}
+	}
 	time.Sleep(4 * time.Second)
 	force := map[string]bool{}
 	for {
@@ -516,7 +562,8 @@ func cloudNow(id string) {
 func (c *cloudSync) once(force map[string]bool) {
 	c.run.Lock()
 	defer c.run.Unlock()
-	if settings.get().CloudOff {
+	defer c.writeStatusFile()
+	if !cloudEnabled() {
 		c.setStatus(func(s *cloudStatus) { s.State, s.Text = "off", "" })
 		return
 	}
@@ -929,6 +976,22 @@ func cloudFetch(f cloudFile, dest string) error {
 // ---------- Oberflaeche ----------
 
 func (s *server) cloudStatusGet(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, cloud.getStatus())
+}
+
+func (s *server) cloudEnable(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		On bool `json:"on"`
+	}
+	if err := decode(r, &b); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if err := setCloudEnabled(b.On); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	cloudNow("")
 	writeJSON(w, 200, cloud.getStatus())
 }
 

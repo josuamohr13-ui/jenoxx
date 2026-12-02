@@ -230,6 +230,7 @@ func (s *server) handler() http.Handler {
 		"api/profile/stop":      s.profileStop,
 		"api/profile/subs":      s.profileSubs,
 		"api/cloud/status":      s.cloudStatusGet,
+		"api/cloud/enable":      s.cloudEnable,
 		"api/cloud/sync":        s.cloudSyncNow,
 		"api/profile/export":    s.profileExport,
 		"api/friends/auth":      s.friendsAuth,

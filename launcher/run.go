@@ -166,6 +166,9 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	args := append([]string(nil), strings.Fields(p.javaArgs())...)
 	args = append(args, jvm...)
 	args = append(args, subPackJVM(p)...) // Mods der Unterpacks zusaetzlich laden
+	if wd, err := workDir(); err == nil {
+		args = append(args, "-Djenoxx.home="+wd) // Launcher-Ordner fuer den Mod (Cloud-Sync-Schalter im Spiel)
+	}
 	args = append(args, v.MainClass)
 	args = append(args, game...)
 	args = append(args, extraGameArgs(p)...)

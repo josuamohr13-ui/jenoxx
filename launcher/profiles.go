@@ -292,7 +292,7 @@ type modInfo struct {
 	Version string `json:"version,omitempty"` // Mod-Version aus fabric.mod.json
 }
 
-var reModFile = regexp.MustCompile(`^[A-Za-z0-9._+()\[\] \-]{1,180}$`)
+var reModFile = regexp.MustCompile(`^[A-Za-z0-9._+()\[\] %!,&'\-]{1,180}$`)
 
 // safeModFile prueft, dass es ein reiner Dateiname auf .jar bzw. .jar.disabled ist.
 func safeModFile(name string, allowDisabled bool) (string, error) {
