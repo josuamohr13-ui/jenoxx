@@ -30,6 +30,7 @@ type launcherSettings struct {
 	DefaultFullscreen bool   `json:"defaultFullscreen"` // neue Profile im Vollbild
 	DownloadWorkers   int    `json:"downloadWorkers"`   // gleichzeitige Downloads
 	HidePreview       bool   `json:"hidePreview"`       // Startseite: 3D-Skin mit Cosmetics ausblenden
+	CloudOff          bool   `json:"cloudOff"`          // Cloud-Sync der Profile ausgeschaltet
 }
 
 // workers: gleichzeitige Downloads (Assets bekommen die volle Zahl, der Rest die Haelfte).

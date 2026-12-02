@@ -260,6 +260,7 @@ func launchGame(p Profile, account string) error {
 			logln("Minecraft wurde beendet.")
 		}
 		ui.emit(event{Type: "game", State: "stopped", Text: p.ID, OK: !crashed})
+		cloudNow(p.ID) // Aenderungen aus dem Spiel sichern - auf anderen PCs kommen sie dann an
 	}()
 	return nil
 }

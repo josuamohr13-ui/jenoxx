@@ -14,6 +14,8 @@
  */
 
 import { verifyKeyAuth } from "./auth.js";
+import { cloudRoute } from "./cloud.js";
+export { CloudStore } from "./cloud.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
@@ -86,6 +88,8 @@ export default {
 			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/status");
 			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
 		}
+		const cloud = await cloudRoute(request, env, url, path);
+		if (cloud) return cloud;
 		const shop = await shopRoute(request, env, url, path);
 		if (shop) return shop;
 		return text("Nicht gefunden", 404);

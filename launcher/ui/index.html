@@ -579,6 +579,7 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
       <div class="toolbar">
         <div class="search"><span class="ic" data-i="search"></span><input class="field" id="pSearch" placeholder="Profile suchen..."></div>
         <div class="sp"></div>
+        <span class="small muted row" id="cloudChip" style="gap:6px;cursor:pointer" title="Cloud-Sync - Einstellungen"></span>
         <button class="btn" id="btnPack"><span class="ic" data-i="download" style="width:16px;height:16px"></span>Modpack importieren</button>
         <button class="btn primary" id="btnNew"><span class="ic" data-i="plus" style="width:16px;height:16px"></span>Neues Profil</button>
       </div>
@@ -696,6 +697,11 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
           <div class="setrow"><div class="st"><b>Gleichzeitige Downloads</b><span id="dlTxt">16</span></div><input type="range" class="range" id="setDl" min="2" max="32" step="2" style="width:180px"></div>
           <div class="setrow"><div class="st"><b>Ordner</b><span>Launcher-Daten oder .minecraft öffnen.</span></div><div class="row" style="gap:8px"><button class="btn sm" id="openLauncherDir">Launcher</button><button class="btn sm" id="openMcDir">.minecraft</button></div></div>
           <div class="setrow"><div class="st"><b>Einstellungen zurücksetzen</b><span>Alles auf Standard (Konten bleiben).</span></div><button class="btn sm ghost" id="setReset">Zurücksetzen</button></div>
+        </div>
+        <div class="card">
+          <h3><span class="ic" data-i="globe"></span>Cloud-Sync</h3>
+          <div class="setrow"><div class="st"><b>Profile mit dem Konto synchronisieren</b><span>Bist du auf mehreren PCs mit demselben Minecraft-Konto angemeldet, wandern Profile, Mods, Ressourcenpakete, Shader und Einstellungen mit - Änderungen kommen nach dem Schließen von Minecraft auf den anderen PCs an. Welten werden nicht synchronisiert.</span></div><label class="sw"><input type="checkbox" id="setCloud"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Status</b><span id="cloudState">...</span></div><button class="btn sm" id="cloudNow"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span>Jetzt synchronisieren</button></div>
         </div>
         <div class="card">
           <h3><span class="ic" data-i="user"></span>Konten</h3>
@@ -1380,6 +1386,7 @@ function profileMenu(anchor, p) {
     { icon: "wrench", label: "Reparieren", do: () => startInstall(p.id, true) },
     { icon: "dup", label: "Duplizieren", do: () => duplicate(p) },
     { icon: "ext", label: "Im offiziellen Launcher öffnen", do: () => playOfficial(p) },
+    ...(p.kind === "vanilla" ? [] : [{ icon: "upload", label: "Als Modpack exportieren", do: () => exportProfile(p) }]),
     "-",
     { icon: "trash", label: "Löschen", danger: true, do: () => deleteProfile(p) }
   ], "right");
@@ -2106,9 +2113,42 @@ function renderSettings() {
   $("setAccentPick").value = CFG.accent || "#3d8bff";
   const cs = $("colors"); cs.textContent = "";
   for (const c of ACCENTS) cs.append(h("button", { class: c === CFG.accent ? "on" : "", style: "background:" + c, title: c, onclick: () => { saveCfg({ accent: c }); renderSettings(); } }));
-  renderUpdCard(); renderAccounts();
+  renderUpdCard(); renderAccounts(); loadCloud();
   api("cf/status").then(r => { $("cfState").textContent = r.ownKey ? "Eigener Schlüssel verbunden." : r.hasKey ? "Automatisch über JenoXx - nichts einzurichten." : "Eigener API-Schlüssel nötig."; $("cfSetup").textContent = r.ownKey ? "Ändern" : "Eigener Schlüssel"; }).catch(() => {});
   $("aboutVer").textContent = "Version " + (S.version || U.version || "?") + " · Kanal " + (CFG.channel === "stable" ? "Stabil" : "Beta") + " · JenoXx-Mod für " + S.ownMC;
+}
+/* ---------- Cloud-Sync ---------- */
+let CLOUD = null;
+function cloudText(c) {
+  if (!c) return "...";
+  if (!c.on || c.state === "off") return "Ausgeschaltet";
+  if (c.state === "login") return c.text || "Nicht angemeldet";
+  if (c.state === "error") return "Fehler: " + c.text;
+  const who = c.account ? " · " + c.account : "";
+  if (c.state === "sync" && !c.last) return "Synchronisiere..." + who;
+  return (c.count ? c.count + (c.count === 1 ? " Profil" : " Profile") + " in der Cloud" : "Noch nichts in der Cloud") + who + (c.last ? " · " + fmtAgo(c.last) : "");
+}
+async function loadCloud() {
+  try { CLOUD = await api("cloud/status", {}); } catch (e) { return; }
+  if ($("cloudState")) $("cloudState").textContent = cloudText(CLOUD);
+  if ($("setCloud")) $("setCloud").checked = !!CLOUD.on;
+  const chip = $("cloudChip"); chip.textContent = "";
+  if (CLOUD.on && CLOUD.state !== "login") chip.append(icon(CLOUD.state === "error" ? "warn" : "globe", 13), CLOUD.state === "error" ? "Cloud-Fehler" : CLOUD.state === "sync" ? "Cloud: synchronisiere..." : "Cloud: synchronisiert");
+}
+$("cloudChip").onclick = () => go("settings");
+$("setCloud").onchange = async () => { await saveCfg({ cloudOff: !$("setCloud").checked }); if ($("setCloud").checked) api("cloud/sync", {}).catch(() => {}); setTimeout(loadCloud, 300); };
+$("cloudNow").onclick = async function () { this.disabled = true; try { await api("cloud/sync", {}); toast("Synchronisierung gestartet", "ok"); } catch (e) { toast(e.message, "err"); } setTimeout(() => { this.disabled = false; loadCloud(); }, 2500); };
+setInterval(loadCloud, 20000); setTimeout(loadCloud, 1500);
+
+/* ---------- Export ---------- */
+async function exportProfile(p) {
+  const cb = h("input", { type: "checkbox" }); cb.checked = true;
+  const ok = await confirmBox("„" + p.name + "“ als Modpack exportieren?", "Erstellt eine .mrpack-Datei in deinem Downloads-Ordner - mit allen Mods" + ((p.subs || []).length ? ", eingehängten Unterpacks" : "") + ", Ressourcenpaketen und Shadern. Andere können sie in JenoXx (Modpack importieren), Modrinth oder Prism öffnen.", "Exportieren",
+    h("label", { class: "row small dim", style: "cursor:pointer" }, cb, "Einstellungen und Mod-Konfiguration mitnehmen"));
+  if (!ok) return;
+  toast("Exportiere „" + p.name + "“...");
+  try { const r = await api("profile/export", { id: p.id, config: cb.checked }); toast("Exportiert: " + r.path.split(/[\\/]/).pop() + " (" + r.files + " Dateien)", "ok"); }
+  catch (e) { toast(e.message, "err"); }
 }
 function renderUpdCard() {
   const box = $("updCard"); box.textContent = "";
@@ -2419,6 +2459,11 @@ function connect() {
         if (!ready) break;
         if (e.ok) { hideModal("mLogin"); toast(e.same ? e.text + " ist schon angemeldet. Für ein weiteres Konto im Microsoft-Fenster ein anderes Konto wählen." : "Angemeldet als " + e.text, e.same ? "" : "ok"); refreshAccount().then(() => { const a = pendingAction; pendingAction = null; if (a && a.id) playProfile(a.id, a.server); }); }
         else { $("loginStatus").textContent = e.text; $("loginStatus2").textContent = "Fehlgeschlagen - bitte erneut versuchen"; toast(e.text, "err"); }
+        break;
+      case "cloud":
+        if (!ready) break;
+        toast("Cloud: " + e.text, "ok"); refresh(); loadCloud();
+        if (page === "profile" && ptab === "mods") loadMods();
         break;
       case "game":
         if (!ready) break;

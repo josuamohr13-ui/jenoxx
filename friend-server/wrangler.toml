@@ -18,9 +18,18 @@ class_name = "FriendHub"
 name = "RELAY"
 class_name = "Relay"
 
+# Cloud-Sync der Launcher-Profile (ein Speicher pro Minecraft-Konto), siehe src/cloud.js
+[[durable_objects.bindings]]
+name = "CLOUD"
+class_name = "CloudStore"
+
 # Der Worker hiess bis Beta 6 "jenoxx": Freunde, Gruppen und Nachrichten (FriendHub) werden von dort
 # uebernommen. Relay hat keine dauerhaften Daten und wird neu angelegt.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Relay"]
 transferred_classes = [{ from = "FriendHub", from_script = "jenoxx", to = "FriendHub" }]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["CloudStore"]

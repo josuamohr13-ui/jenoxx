@@ -229,6 +229,9 @@ func (s *server) handler() http.Handler {
 		"api/profile/play":      s.profilePlay,
 		"api/profile/stop":      s.profileStop,
 		"api/profile/subs":      s.profileSubs,
+		"api/cloud/status":      s.cloudStatusGet,
+		"api/cloud/sync":        s.cloudSyncNow,
+		"api/profile/export":    s.profileExport,
 		"api/friends/auth":      s.friendsAuth,
 		"api/account/login":     s.accountLogin,
 		"api/account/logout":    s.accountLogout,
@@ -964,6 +967,7 @@ func startGUI(noOpen bool) error {
 	pageURL := "http://" + s.addr + "/" + s.token + "/"
 
 	go s.watchdog(time.Now())
+	go cloudLoop(s)
 	if noOpen {
 		fmt.Println(pageURL)
 	} else {

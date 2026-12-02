@@ -1,6 +1,9 @@
 package main
 
 import (
+	"archive/zip"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,5 +71,84 @@ func TestSubPacks(t *testing.T) {
 	dropSub("pvp")
 	if p, _ := profileByID("main"); len(p.Subs) != 1 || p.Subs[0] != "perf" {
 		t.Errorf("nach dropSub: %v", p.Subs)
+	}
+}
+
+func TestExportAndCloudFiles(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("HOME", home)
+	_ = os.MkdirAll(filepath.Join(home, "Downloads"), 0o755)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("{}")) }))
+	defer srv.Close()
+	old := modrinthBase
+	modrinthBase = srv.URL + "/v2"
+	defer func() { modrinthBase = old }()
+	if err := profiles.load(); err != nil {
+		t.Fatal(err)
+	}
+	p := Profile{ID: "exp", Name: "Mein Pack", MC: "1.21.4", Loader: "0.16.10", Subs: []string{"extra"}}
+	sub := Profile{ID: "extra", Name: "Extra", MC: "1.21.4", Kind: kindSub}
+	_ = profiles.add(p)
+	_ = profiles.add(sub)
+	mcDir, _ := minecraftDir()
+	game := profileGameDir(mcDir, p)
+	_ = os.MkdirAll(filepath.Join(game, "mods"), 0o755)
+	fakeMod(t, filepath.Join(game, "mods"), "a.jar", "a", "1")
+	fakeMod(t, filepath.Join(game, "mods"), "fabric-api-1.jar", "fabric-api", "1") // Basis-Mod: nicht im Sync, aber im Export
+	_ = os.MkdirAll(filepath.Join(game, "config", "deep"), 0o755)
+	_ = os.WriteFile(filepath.Join(game, "config", "deep", "x.json"), []byte("{}"), 0o644)
+	_ = os.WriteFile(filepath.Join(game, "options.txt"), []byte("fov:1"), 0o644)
+	sd, _ := modsDirOf(sub)
+	_ = os.MkdirAll(sd, 0o755)
+	fakeMod(t, sd, "b.jar", "b", "1")
+
+	files, err := cloud.cloudFiles(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, f := range files {
+		paths = append(paths, f.Path)
+	}
+	if strings.Join(paths, ",") != "config/deep/x.json,mods/a.jar,options.txt" {
+		t.Errorf("Sync-Dateien: %v", paths)
+	}
+	for _, bad := range []string{"saves/x/level.dat", "mods/sub/x.jar", "../x", "logs/latest.log"} {
+		if cloudPathAllowed(bad) {
+			t.Errorf("%s darf nicht synchronisiert werden", bad)
+		}
+	}
+
+	out, n, err := exportPack(p, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 5 {
+		t.Errorf("Dateien im Export: %d", n)
+	}
+	idx, err := readMrpackIndex(out)
+	if err != nil {
+		t.Fatalf("Export laesst sich nicht wieder einlesen: %v", err)
+	}
+	if idx.Dependencies["fabric-loader"] != "0.16.10" || idx.Name != "Mein Pack" {
+		t.Errorf("Index: %+v", idx)
+	}
+	zr, err := zip.OpenReader(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	var names []string
+	for _, f := range zr.File {
+		names = append(names, f.Name)
+	}
+	got := strings.Join(names, ",")
+	for _, want := range []string{"overrides/mods/a.jar", "overrides/mods/b.jar", "overrides/mods/fabric-api-1.jar", "overrides/options.txt", "overrides/config/deep/x.json"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s fehlt im Export: %s", want, got)
+		}
 	}
 }

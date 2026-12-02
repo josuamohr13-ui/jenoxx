@@ -148,27 +148,34 @@ func (s *server) friendsAuth(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, errors.New("Challenge fehlt"))
 		return
 	}
+	fields, code, err := authFields(b.Challenge)
+	if err != nil {
+		fail(w, code, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"fields": fields})
+}
+
+// authFields signiert eine Challenge mit dem Spieler-Schluessel des aktiven Kontos (Felder der AUTH_KEY-Nachricht).
+// Auch der Cloud-Sync meldet sich so an (cloud.go). code: HTTP-Status fuer Fehler.
+func authFields(challenge string) ([]string, int, error) {
 	sess, err := auth.session()
 	if err != nil {
-		fail(w, 401, err)
-		return
+		return nil, 401, err
 	}
 	c, err := fetchCert(sess)
 	if err != nil {
-		fail(w, 502, err)
-		return
+		return nil, 502, err
 	}
 	if err := signedTextures(c); err != nil {
-		fail(w, 502, err)
-		return
+		return nil, 502, err
 	}
-	sum := sha256.Sum256([]byte("JenoXx-Friends:" + b.Challenge))
+	sum := sha256.Sum256([]byte("JenoXx-Friends:" + challenge))
 	sig, err := rsa.SignPKCS1v15(rand.Reader, c.key, crypto.SHA256, sum[:])
 	if err != nil {
-		fail(w, 500, err)
-		return
+		return nil, 500, err
 	}
 	enc := base64.StdEncoding
-	writeJSON(w, 200, map[string]any{"fields": []string{"AUTH_KEY", sess.UUID, enc.EncodeToString(c.pubDER),
-		strconv.FormatInt(c.expires.UnixMilli(), 10), c.sigV2, enc.EncodeToString(sig), c.texVal, c.texSig}})
+	return []string{"AUTH_KEY", sess.UUID, enc.EncodeToString(c.pubDER),
+		strconv.FormatInt(c.expires.UnixMilli(), 10), c.sigV2, enc.EncodeToString(sig), c.texVal, c.texSig}, 0, nil
 }
