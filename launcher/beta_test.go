@@ -457,6 +457,11 @@ func TestLiveLoginEndToEnd(t *testing.T) {
 	if b.mode != "live" || b.name != "Josua" {
 		t.Fatalf("gespeichert: mode=%s name=%s", b.mode, b.name)
 	}
+	// der Minecraft-Token wurde mitgespeichert: kein erneutes Anmelden nach dem Neustart (HTTP 429)
+	if b.mcToken != "MC" {
+		t.Fatalf("Minecraft-Token nicht gespeichert: %q", b.mcToken)
+	}
+	b.mcToken = "" // abgelaufen: jetzt muss erneuert werden
 	s, err := b.session()
 	if err != nil || s.Token != "MC" || b.refresh != "RT2" {
 		t.Fatalf("Erneuern: %v %+v", err, s)

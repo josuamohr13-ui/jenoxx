@@ -44,8 +44,10 @@ var (
 type accountFile struct {
 	Name    string `json:"name"`
 	UUID    string `json:"uuid"`
-	Refresh string `json:"refresh"`        // base64(DPAPI(refresh_token))
-	Mode    string `json:"mode,omitempty"` // "live" = einfache Anmeldung, "" = eigene Azure-App
+	Refresh string `json:"refresh"`         // base64(DPAPI(refresh_token))
+	Mode    string `json:"mode,omitempty"`  // "live" = einfache Anmeldung, "" = eigene Azure-App
+	MC      string `json:"mc,omitempty"`    // base64(DPAPI(Minecraft-Token)), nur fuer das aktive Konto
+	MCExp   int64  `json:"mcExp,omitempty"` // Ablauf des Minecraft-Tokens (Unix-Sekunden)
 }
 
 type authState struct {
@@ -58,6 +60,9 @@ type authState struct {
 	loggingIn bool
 	others    []accountFile // weitere gespeicherte Konten (Token verschluesselt)
 	mode      string        // Anmeldeart des aktiven Kontos
+	renew     sync.Mutex    // nur eine Erneuerung gleichzeitig (sonst mehrere Anmeldungen -> HTTP 429)
+	coolUntil time.Time     // nach HTTP 429 eine Weile nicht erneut bei Mojang anmelden
+	coolErr   error
 }
 
 var auth = &authState{}
@@ -115,6 +120,14 @@ func (a *authState) load() {
 		return
 	}
 	a.name, a.uuid, a.refresh, a.mode = f.Name, f.UUID, string(plain), f.Mode
+	// gespeicherten Minecraft-Token weiterverwenden (spart die Neuanmeldung bei jedem Start -> kein HTTP 429)
+	if f.MC != "" && f.MCExp > time.Now().Add(10*time.Minute).Unix() {
+		if b, err := base64.StdEncoding.DecodeString(f.MC); err == nil {
+			if tok, err := unprotectData(b); err == nil {
+				a.mcToken, a.mcExpires = string(tok), time.Unix(f.MCExp, 0)
+			}
+		}
+	}
 }
 
 func (a *authState) saveAccountLocked() error {
@@ -133,7 +146,13 @@ func (a *authState) saveAccountLocked() error {
 	if err != nil {
 		return err
 	}
-	out, _ := json.MarshalIndent(accountFile{Name: a.name, UUID: a.uuid, Refresh: base64.StdEncoding.EncodeToString(enc), Mode: a.mode}, "", "  ")
+	f := accountFile{Name: a.name, UUID: a.uuid, Refresh: base64.StdEncoding.EncodeToString(enc), Mode: a.mode}
+	if a.mcToken != "" && time.Until(a.mcExpires) > 10*time.Minute {
+		if mc, err := protectData([]byte(a.mcToken)); err == nil {
+			f.MC, f.MCExp = base64.StdEncoding.EncodeToString(mc), a.mcExpires.Unix()
+		}
+	}
+	out, _ := json.MarshalIndent(f, "", "  ")
 	return os.WriteFile(path, out, 0o600)
 }
 
@@ -574,6 +593,23 @@ func (a *authState) session() (session, error) {
 	}
 	a.mu.Unlock()
 
+	// Nur eine Erneuerung gleichzeitig; wer wartet, bekommt danach den frischen Token.
+	a.renew.Lock()
+	defer a.renew.Unlock()
+	a.mu.Lock()
+	if a.mcToken != "" && time.Until(a.mcExpires) > 5*time.Minute {
+		s := session{a.name, a.uuid, a.mcToken}
+		a.mu.Unlock()
+		return s, nil
+	}
+	if time.Now().Before(a.coolUntil) {
+		err := a.coolErr
+		a.mu.Unlock()
+		return session{}, err
+	}
+	refresh, mode = a.refresh, a.mode
+	a.mu.Unlock()
+
 	var tok struct {
 		AccessToken  string `json:"access_token"`
 		RefreshToken string `json:"refresh_token"`
@@ -591,6 +627,13 @@ func (a *authState) session() (session, error) {
 		return session{}, fmt.Errorf("Anmeldung abgelaufen - bitte neu anmelden (%s)", tok.Error)
 	}
 	if err := a.finishLogin(tok.AccessToken, tok.RefreshToken, mode); err != nil {
+		if strings.Contains(err.Error(), "HTTP 429") {
+			// Mojang drosselt: 2 Minuten Ruhe, damit wir die Sperre nicht verlaengern
+			err = errors.New("Minecraft meldet zu viele Anmeldungen - bitte in ein paar Minuten nochmal versuchen")
+			a.mu.Lock()
+			a.coolUntil, a.coolErr = time.Now().Add(2*time.Minute), err
+			a.mu.Unlock()
+		}
 		return session{}, err
 	}
 	a.mu.Lock()

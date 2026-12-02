@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,11 +24,12 @@ type runningGame struct {
 	name    string // Spielername
 }
 
-// Laufende Spiele: Schluessel = Profil-ID + "|" + Konto-UUID. Ein Profil kann so mehrmals laufen,
-// aber nur einmal je Konto (zwei Konten spielen dasselbe Modpack).
+// Laufende Spiele: Schluessel = Profil-ID + "|" + Konto-UUID + "#" + Zaehler. Ein Profil kann beliebig oft
+// laufen (auch mit demselben Konto; auf Online-Servern geht das aber nur mit verschiedenen Konten).
 var games = struct {
 	sync.Mutex
-	m map[string]*runningGame
+	m   map[string]*runningGame
+	seq int
 }{m: map[string]*runningGame{}}
 
 func gameKey(profile, account string) string { return profile + "|" + account }
@@ -174,12 +176,6 @@ func launchGame(p Profile, account string) error {
 	if err != nil {
 		return err
 	}
-	games.Lock()
-	_, dup := games.m[gameKey(p.ID, s.UUID)]
-	games.Unlock()
-	if dup {
-		return errors.New("Dieses Profil laeuft schon mit " + s.Name + " - fuer einen zweiten Start ein anderes Konto waehlen")
-	}
 	mcDir, err := minecraftDir()
 	if err != nil {
 		return err
@@ -227,8 +223,9 @@ func launchGame(p Profile, account string) error {
 		return fmt.Errorf("Java konnte nicht gestartet werden: %w", err)
 	}
 	g := &runningGame{cmd: cmd, started: time.Now(), profile: p.ID, account: s.UUID, name: s.Name}
-	key := gameKey(p.ID, s.UUID)
 	games.Lock()
+	games.seq++
+	key := gameKey(p.ID, s.UUID) + "#" + strconv.Itoa(games.seq) // jede Instanz eigen (auch gleiches Konto)
 	games.m[key] = g
 	games.Unlock()
 	beginGameLog(p.ID, ring)
