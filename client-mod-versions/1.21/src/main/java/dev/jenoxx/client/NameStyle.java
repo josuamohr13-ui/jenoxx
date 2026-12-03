@@ -272,6 +272,31 @@ public final class NameStyle {
 	 * name = Spielername, wie er im Text steht.
 	 */
 	public static Component applyTo(Component tag, String name, Plus.Style st) {
+		return applyTo(tag, name, st, false);
+	}
+
+	/** Kraeftigere Farbe fuer flache Anzeigen ohne Leucht-Effekt (Tab-Liste): Saettigung hoch, Weiss bleibt Weiss. */
+	static int vivid(int rgb) {
+		float[] hsb = java.awt.Color.RGBtoHSB((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, null);
+		if (hsb[1] < 0.06f) {
+			return rgb;
+		}
+		float s = Math.min(1f, hsb[1] * 1.45f + 0.25f);
+		float b = Math.max(hsb[2], 0.97f);
+		return java.awt.Color.HSBtoRGB(hsb[0], s, b) & 0xFFFFFF;
+	}
+
+	private static MutableComponent vividAll(MutableComponent c) {
+		MutableComponent out = Component.empty();
+		c.visit((style, text) -> {
+			net.minecraft.network.chat.TextColor tc = style.getColor();
+			out.append(Component.literal(text).withStyle(tc == null ? style : style.withColor(vivid(tc.getValue()))));
+			return java.util.Optional.empty();
+		}, Style.EMPTY);
+		return out;
+	}
+
+	public static Component applyTo(Component tag, String name, Plus.Style st, boolean vivid) {
 		if (st.fx().isEmpty() && st.nc() == 0) {
 			return tag;
 		}
@@ -286,7 +311,7 @@ public final class NameStyle {
 				if (at > 0) {
 					out.append(Component.literal(text.substring(0, at)).withStyle(style));
 				}
-				out.append(build(name, st));
+				out.append(vivid ? vividAll(build(name, st)) : build(name, st));
 				if (at + name.length() < text.length()) {
 					out.append(Component.literal(text.substring(at + name.length())).withStyle(style));
 				}

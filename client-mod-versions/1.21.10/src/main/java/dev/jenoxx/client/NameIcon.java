@@ -70,7 +70,7 @@ public final class NameIcon {
 		boolean isMe = player.equals(me);
 		boolean known = isMe || Plus.extras().containsKey(player.toLowerCase(java.util.Locale.ROOT));
 		Plus.Style st = known ? Plus.styleOf(player) : Plus.Style.NONE;
-		Component styled = known ? NameStyle.applyTo(name, player, st) : name;
+		Component styled = known ? NameStyle.applyTo(name, player, st, true) : name;
 		boolean show = isMe || (Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(player));
 		if (!show) {
 			return styled;

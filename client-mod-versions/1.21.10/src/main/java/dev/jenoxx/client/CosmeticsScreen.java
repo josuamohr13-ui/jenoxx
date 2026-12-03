@@ -115,7 +115,7 @@ public final class CosmeticsScreen extends Screen {
 		return Math.max(1, (contentW() + 6) / (minW + 6));
 	}
 
-	private static final int COS_H = 30, EMO_H = 22, SET_H = 42, SET_MIN_W = 220;
+	private static final int COS_W = 84, COS_H = 104, EMO_H = 22, SET_H = 42, SET_MIN_W = 220;
 
 	private int contentHeight() {
 		if (tab == 0) {
@@ -124,7 +124,7 @@ public final class CosmeticsScreen extends Screen {
 				return (n + columns(SET_MIN_W) - 1) / columns(SET_MIN_W) * (SET_H + 5);
 			}
 			int n = Cosmetics.items(slot).size();
-			return (n + columns(120) - 1) / columns(120) * (COS_H + 5);
+			return (n + columns(COS_W) - 1) / columns(COS_W) * (COS_H + 5);
 		}
 		int n = Emotes.ALL.size();
 		return (n + columns(92) - 1) / columns(92) * (EMO_H + 5);
@@ -435,19 +435,26 @@ public final class CosmeticsScreen extends Screen {
 		List<Cosmetics.Item> items = Cosmetics.items(slot);
 		for (int i = 0; i < items.size(); i++) {
 			Cosmetics.Item it = items.get(i);
-			int[] r = card(i, 120, COS_H);
+			int[] r = card(i, COS_W, COS_H);
 			int cy = r[1] - scroll;
 			boolean on = Cosmetics.equipped(it);
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
-			Ui.text(g, f, Ui.fit(f, it.name(), r[2] - 14), r[0] + 7, cy + 5, Ui.TEXT);
+			// Bild des Cosmetics (vorgerendert, wie im Shop auf der Webseite), darunter Name und Zustand
+			int pic = Math.min(r[2] - 12, COS_H - 34);
+			int picX = r[0] + (r[2] - pic) / 2;
+			Ui.fill(g, r[0] + 4, cy + 4, r[2] - 8, pic + 4, 7, on ? Ui.blue(0x30) : 0x16FFFFFF);
+			CosmeticThumbs.draw(g, it.id(), picX, cy + 6, pic);
 			boolean locked = !Plus.owns(it.id());
-			String desc = locked ? "★ " + Plus.euro(Plus.myPrice("item:" + it.id())) + " - " + it.desc()
-					: on ? "Equipped - click to remove" : it.desc();
-			if (it.slot() == Cosmetics.Slot.MINIME && (on || hov)) {
-				desc = "Skin: " + MiniMe.localName() + " - right-click";
+			if (locked) {
+				Ui.text(g, f, "★", r[0] + r[2] - 14, cy + 7, 0xFFFFD27A);
 			}
-			Ui.text(g, f, Ui.fit(f, desc, r[2] - 14), r[0] + 7, cy + 17,
+			Ui.center(g, f, Ui.fit(f, it.name(), r[2] - 8), r[0] + r[2] / 2, cy + pic + 12, Ui.TEXT);
+			String desc = locked ? Plus.euro(Plus.myPrice("item:" + it.id())) : on ? "Equipped" : hov ? "Click to wear" : it.desc();
+			if (it.slot() == Cosmetics.Slot.MINIME && (on || hov)) {
+				desc = "Right-click: skin";
+			}
+			Ui.center(g, f, Ui.fit(f, desc, r[2] - 8), r[0] + r[2] / 2, cy + pic + 23,
 					locked ? 0xFFFFD27A : on ? Ui.BLUE_TEXT : Ui.DIM);
 		}
 		g.disableScissor();
@@ -696,7 +703,7 @@ public final class CosmeticsScreen extends Screen {
 			}
 			List<Cosmetics.Item> items = Cosmetics.items(slot);
 			for (int i = 0; i < items.size(); i++) {
-				int[] r = card(i, 120, COS_H);
+				int[] r = card(i, COS_W, COS_H);
 				if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
 					Cosmetics.Item it = items.get(i);
 					if (button == 1 && it.slot() == Cosmetics.Slot.MINIME) {
