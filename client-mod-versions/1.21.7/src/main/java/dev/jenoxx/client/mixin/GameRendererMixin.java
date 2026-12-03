@@ -31,7 +31,11 @@ public abstract class GameRendererMixin {
 		}
 		float fov = Features.applyZoom(base, partialTick);
 		Features.lastFov = fov;
-		cir.setReturnValue(fov);
+		// Nur eingreifen, wenn JenoXx den FOV wirklich aendert. Sonst springt die Methode hier vorzeitig zurueck
+		// und andere Mods (Zoomify, Ok Zoomer, ...) kommen mit ihrem Zoom nicht mehr dran.
+		if (fov != base || dev.jenoxx.client.Settings.FOV_CHANGER.enabled) {
+			cir.setReturnValue(fov);
+		}
 	}
 
 	/** Glint Colorizer: Staerke des Verzauberungs-Glanzes (ab 1.21.6 ein globaler Shader-Wert). */
