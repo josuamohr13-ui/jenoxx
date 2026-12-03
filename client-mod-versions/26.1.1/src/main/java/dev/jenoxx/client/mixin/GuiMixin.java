@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Potion Status: blendet die Vanilla-Effektanzeige aus, wenn gewuenscht. */
-@Mixin(Gui.class)
+@Mixin(value = Gui.class, priority = 500)
 public abstract class GuiMixin {
 	@Inject(method = "extractEffects(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
 			at = @At("HEAD"), cancellable = true, require = 0)

@@ -16,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Tab Editor (eigene Tab-Liste) und Nick Name (Namen in der Tab-Liste). */
-@Mixin(PlayerTabOverlay.class)
+/** priority 500: unser Abbruch am Anfang laeuft vor dem anderer Tab-Mods, damit die JenoXx-Tab-Liste gewinnt. */
+@Mixin(value = PlayerTabOverlay.class, priority = 500)
 public abstract class PlayerTabOverlayMixin {
 	@Inject(method = "render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
 			at = @At("HEAD"), cancellable = true, require = 0)
@@ -29,8 +30,12 @@ public abstract class PlayerTabOverlayMixin {
 	@Inject(method = "getNameForDisplay(Lnet/minecraft/client/multiplayer/PlayerInfo;)Lnet/minecraft/network/chat/Component;",
 			at = @At("RETURN"), cancellable = true, require = 0)
 	private void jenoxx$nick(PlayerInfo info, CallbackInfoReturnable<Component> cir) {
+		Component name = dev.jenoxx.client.NameIcon.forTab(cir.getReturnValue(), dev.jenoxx.client.NameIcon.profileName(info));
 		if (Settings.NICK.enabled && Settings.NK_TAB.bool()) {
-			cir.setReturnValue(Nick.apply(cir.getReturnValue()));
+			name = Nick.apply(name);
+		}
+		if (name != cir.getReturnValue()) {
+			cir.setReturnValue(name);
 		}
 	}
 }

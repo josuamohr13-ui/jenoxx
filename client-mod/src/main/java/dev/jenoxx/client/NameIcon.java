@@ -51,4 +51,34 @@ public final class NameIcon {
 				.append(Component.literal(" "))
 				.append(styled);
 	}
+
+	/** Name des Spielers aus PlayerInfo (je nach Version getName() oder name()). */
+	public static String profileName(net.minecraft.client.multiplayer.PlayerInfo info) {
+		return info.getProfile().getName();
+	}
+
+	/**
+	 * Tab-Liste: Spezialname (JenoXx+) und JenoXx-Icon vor den Namen. Laeuft in getNameForDisplay, damit auch
+	 * andere Tab-Mods (die diese Methode benutzen) beides zeigen.
+	 */
+	public static Component forTab(Component name, String player) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!Settings.CL_TAB_ICON.bool() || mc.player == null || player == null || name == null) {
+			return name;
+		}
+		String me = mc.player.getName().getString();
+		boolean isMe = player.equals(me);
+		boolean known = isMe || Plus.extras().containsKey(player.toLowerCase(java.util.Locale.ROOT));
+		Plus.Style st = known ? Plus.styleOf(player) : Plus.Style.NONE;
+		Component styled = known ? NameStyle.applyTo(name, player, st) : name;
+		boolean show = isMe || (Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(player));
+		if (!show) {
+			return styled;
+		}
+		boolean plus = Plus.plusUser(player);
+		return Component.empty()
+				.append(NameStyle.icon(plus ? st : null, plus))
+				.append(Component.literal(" "))
+				.append(styled);
+	}
 }
