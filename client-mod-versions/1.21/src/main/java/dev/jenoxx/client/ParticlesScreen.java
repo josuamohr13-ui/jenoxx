@@ -126,7 +126,8 @@ public class ParticlesScreen extends Screen {
 			if (changed) {
 				Ui.fill(g, listX + 4, y + 8, 4, 4, 2, Ui.BLUE);
 			}
-			Ui.text(g, font, Ui.fit(font, ParticleControl.nice(id), amountX() - listX - 22), listX + 12, y + 7,
+			ParticlePreview.draw(g, id, listX + 11, y + 2, 18);
+			Ui.text(g, font, Ui.fit(font, ParticleControl.nice(id), amountX() - listX - 44), listX + 34, y + 7,
 					v[0] == 1 ? Ui.TEXT : Ui.MUTE);
 			slider(g, amountX(), y, 90, v[1] / 500.0, v[1] + "%", v[0] == 1);
 			slider(g, sizeX(), y, 70, (v[2] - 25) / 275.0, v[2] + "%", v[0] == 1);

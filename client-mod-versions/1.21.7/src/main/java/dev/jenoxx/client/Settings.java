@@ -302,7 +302,7 @@ public final class Settings {
 	public static final ClientModule ITEM_COUNTER = new ClientModule(
 			"item_counter", "Item Counter", "Shows an item and how many of it you carry.", false, ClientModule.none());
 	public static final Setting IC_MODE = ITEM_COUNTER.choice("mode", "Which item", 0, "Item in my hand", "Chosen item");
-	public static final Setting IC_ITEM = ITEM_COUNTER.text("item", "Chosen item (e.g. diamond)", "minecraft:diamond")
+	public static final Setting IC_ITEM = ITEM_COUNTER.text("item", "Chosen item", "minecraft:diamond").itemPicker(false)
 			.visibleIf(() -> IC_MODE.get() == 1);
 	public static final Setting IC_OFFHAND = ITEM_COUNTER.toggle("offhand", "Count offhand slot", true);
 	public static final Setting IC_ARMOR = ITEM_COUNTER.toggle("armor", "Count armor slots", false);
@@ -358,7 +358,7 @@ public final class Settings {
 			"chest_search", "Item Radar", "Find items: chests, barrels and shulkers nearby that hold them get marked with brackets and a light beam.",
 			false, ClientModule.none())
 			.withStatus(ChestSearch::status);
-	public static final Setting CS_ITEMS = CHEST_SEARCH.text("items", "Items to find (e.g. diamond, totem)", "diamond").maxLength(400);
+	public static final Setting CS_ITEMS = CHEST_SEARCH.text("items", "Items to find", "diamond").maxLength(400).itemPicker(true);
 	public static final Setting CS_ADD = CHEST_SEARCH.button("Item in your hand", "Add / remove", ChestSearch::toggleHeld);
 	public static final Setting CS_EXACT = CHEST_SEARCH.toggle("exact", "Exact names only (diamond = not diamond_sword)", false);
 	public static final Setting CS_RANGE = CHEST_SEARCH.slider("range", "Range", 8, 96, 4, 32, v -> v + " blocks");
@@ -716,7 +716,7 @@ public final class Settings {
 	private static final java.util.function.IntFunction<String> DEG = v -> v + "\u00b0";
 	public static final Setting IM_H_ITEMS = ITEM_MODEL.header("Which items");
 	public static final Setting IM_FILTER = ITEM_MODEL.choice("filter", "Apply to", 0, "All items", "Only these items", "All except these");
-	public static final Setting IM_ITEMS = ITEM_MODEL.text("items", "Items (e.g. diamond_sword, bow)", "").maxLength(600)
+	public static final Setting IM_ITEMS = ITEM_MODEL.text("items", "Items", "").maxLength(600).itemPicker(true)
 			.visibleIf(() -> IM_FILTER.get() != 0);
 	public static final Setting IM_ADD = ITEM_MODEL.button("Item in your hand", "Add / remove", ItemModel::toggleHeld)
 			.visibleIf(() -> IM_FILTER.get() != 0);

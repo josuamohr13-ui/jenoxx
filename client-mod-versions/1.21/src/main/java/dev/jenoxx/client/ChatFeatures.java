@@ -75,7 +75,24 @@ public final class ChatFeatures {
 				"(?<![A-Za-z0-9_])(" + Pattern.quote(n) + ")(?![A-Za-z0-9_])\\s*(?:[>\\]:»›])"));
 	}
 
-	/** Findet den Spieler, der die Nachricht geschrieben hat (Name steht vorne, danach ":" ">" "]" ...). */
+	/** Alle Spieler, die in dieser Sitzung in der Tabliste waren (Name -> Skin), damit auch Nachrichten
+	 *  ueber Spieler einen Kopf bekommen, die gerade in einer anderen Runde/Welt sind. */
+	private static final Map<String, PlayerSkin> SEEN = Collections.synchronizedMap(new java.util.LinkedHashMap<>(64, .75f, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, PlayerSkin> e) {
+			return size() > 600;
+		}
+	});
+
+	private static Pattern wordPattern(String name) {
+		return PATTERNS.computeIfAbsent("\u0000" + name, n -> Pattern.compile(
+				"(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])"));
+	}
+
+	/**
+	 * Findet den Spieler zur Nachricht: zuerst den Absender (Name vorne, danach ":" ">" "]" ...),
+	 * sonst den ersten Spielernamen, der irgendwo in der Nachricht steht (z. B. "Du hast X besiegt").
+	 */
 	private static Info analyze(String text) {
 		Info info = new Info(text);
 		Minecraft mc = Minecraft.getInstance();
@@ -83,12 +100,21 @@ public final class ChatFeatures {
 		if (conn == null) {
 			return info;
 		}
-		int bestIdx = Integer.MAX_VALUE;
-		PlayerInfo best = null;
-		String bestName = null;
 		for (PlayerInfo pi : conn.getOnlinePlayers()) {
 			String n = pi.getProfile().getName();
-			if (n == null || n.length() < 2 || !text.contains(n)) {
+			if (n != null && n.length() >= 2) {
+				SEEN.put(n, pi.getSkin());
+			}
+		}
+		String[] names;
+		synchronized (SEEN) {
+			names = SEEN.keySet().toArray(new String[0]);
+		}
+		// 1. Absender
+		int bestIdx = Integer.MAX_VALUE;
+		String bestName = null;
+		for (String n : names) {
+			if (!text.contains(n)) {
 				continue;
 			}
 			Matcher m = pattern(n).matcher(text);
@@ -96,14 +122,29 @@ public final class ChatFeatures {
 				int idx = m.start(1);
 				if (idx < bestIdx || (idx == bestIdx && bestName != null && n.length() > bestName.length())) {
 					bestIdx = idx;
-					best = pi;
 					bestName = n;
 				}
 			}
 		}
-		if (best != null) {
+		// 2. Sonst: erster erwaehnter Spieler
+		if (bestName == null) {
+			for (String n : names) {
+				if (!text.contains(n)) {
+					continue;
+				}
+				Matcher m = wordPattern(n).matcher(text);
+				if (m.find()) {
+					int idx = m.start();
+					if (idx < bestIdx || (idx == bestIdx && bestName != null && n.length() > bestName.length())) {
+						bestIdx = idx;
+						bestName = n;
+					}
+				}
+			}
+		}
+		if (bestName != null) {
 			info.sender = bestName;
-			info.skin = best.getSkin();
+			info.skin = SEEN.get(bestName);
 		}
 		return info;
 	}
@@ -194,17 +235,18 @@ public final class ChatFeatures {
 
 	// =============== ChatComponent.render ===============
 
-	public static int drawLine(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y, int color) {
+	public static int drawLine(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y, int color,
+							   com.llamalad7.mixinextras.injector.wrapoperation.Operation<Integer> original) {
 		if (active() && Settings.CHAT_HEADS.bool()) {
 			LineInfo li = LINES.get(seq);
 			if (li != null && li.info().head && li.info().skin != null) {
 				if (li.first()) {
 					Gfx.face(g, li.info().skin, x + 1, y, 8, Argb.color(color >>> 24, 255, 255, 255));
 				}
-				return g.drawString(font, seq, x + HEAD_INDENT, y, color);
+				return original.call(g, font, seq, x + HEAD_INDENT, y, color);
 			}
 		}
-		return g.drawString(font, seq, x, y, color);
+		return original.call(g, font, seq, x, y, color);
 	}
 
 	public static void smoothBegin(GuiGraphics g) {

@@ -34,6 +34,7 @@
 		"LivingEntityRendererMixin",
 		"LocalPlayerMixin",
 		"MouseHandlerMixin",
+		"NameTagStateMixin",
 		"OptionInstanceMixin",
 		"OverlayTextureAccessor",
 		"ParticleEngineMixin",

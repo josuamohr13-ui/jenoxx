@@ -8,6 +8,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -94,10 +96,10 @@ public abstract class ChatComponentMixin implements ChatAccess {
 		ChatFeatures.smoothEnd(g);
 	}
 
-	@Redirect(method = RENDER, at = @At(value = "INVOKE",
+	@WrapOperation(method = RENDER, at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)I"),
 			require = 0)
-	private int jenoxx$draw(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y, int color) {
-		return ChatFeatures.drawLine(g, font, seq, x, y, color);
+	private int jenoxx$draw(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y, int color, Operation<Integer> original) {
+		return ChatFeatures.drawLine(g, font, seq, x, y, color, original);
 	}
 }

@@ -88,6 +88,14 @@ public final class Setting {
 		return s;
 	}
 
+	/** Text-Einstellung mit Item-Auswahl (Klick oeffnet eine Liste aller Items): 0 = keine, 1 = ein Item, 2 = mehrere. */
+	public int itemPicker;
+
+	public Setting itemPicker(boolean multi) {
+		this.itemPicker = multi ? 2 : 1;
+		return this;
+	}
+
 	/** Laengere Texte erlauben (z. B. Namenslisten). */
 	public Setting maxLength(int n) {
 		this.maxLen = n;

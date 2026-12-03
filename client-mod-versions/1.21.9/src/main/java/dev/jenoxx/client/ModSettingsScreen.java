@@ -379,6 +379,14 @@ public class ModSettingsScreen extends Screen {
 				}
 			}
 			case TEXT -> {
+				if (s.itemPicker != 0) {
+					// Item-Auswahl: wie ein Auswahlfeld, Klick oeffnet die Item-Liste
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, hover ? 0x30FFFFFF : 0x1CFFFFFF, 0x14FFFFFF);
+					String v = ItemPickerScreen.summary(s);
+					Ui.text(g, font, Ui.fit(font, v, c[2] - 26), c[0] + 9, c[1] + 4, s.getText().isBlank() ? Ui.MUTE : Ui.TEXT);
+					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
+					break;
+				}
 				boolean editing = editingText == s;
 				Ui.box(g, c[0], c[1], c[2], c[3], 8, 0x40000000, editing ? 0xA0FFFFFF : 0x26FFFFFF);
 				String shown = editing ? s.getText() + ((System.currentTimeMillis() / 400) % 2 == 0 ? "|" : "") : s.display();
@@ -732,7 +740,10 @@ public class ModSettingsScreen extends Screen {
 						s.action.run();
 					}
 				} else if (s.type == Setting.Type.TEXT) {
-					if (button == 0) {
+					if (button == 0 && s.itemPicker != 0) {
+						clickSound();
+						ItemPickerScreen.open(s);
+					} else if (button == 0) {
 						editingText = s;
 						clickSound();
 					} else if (button == 1) {

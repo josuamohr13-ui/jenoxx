@@ -33,10 +33,5 @@ public abstract class EntityRendererMixin {
 		return Settings.NAMETAGS.enabled ? Settings.NAME_BG.get() / 100F : original;
 	}
 
-	/** Setzt das JenoXx-Icon vor den Namen. */
-	@ModifyVariable(method = "renderNameTag", at = @At("HEAD"), argsOnly = true, require = 0)
-	private Component jenoxx$nameIcon(Component name) {
-		Component c = NameIcon.apply(name);
-		return dev.jenoxx.client.Settings.NK_TAGS.bool() ? dev.jenoxx.client.Nick.apply(c) : c;
-	}
+	// Icon/Spezialname/Nick: siehe NameTagStateMixin (Render-Zustand, damit andere Nametag-Mods sie auch zeigen)
 }

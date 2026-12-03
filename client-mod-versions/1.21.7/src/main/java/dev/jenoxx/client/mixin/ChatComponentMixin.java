@@ -8,6 +8,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -95,11 +97,16 @@ public abstract class ChatComponentMixin implements ChatAccess {
 	}
 
 	/** Ab 1.21.6 zeichnet ChatComponent.render die Zeilen in einem Lambda (Name aus den Intermediary-Mappings). */
-	@Redirect(method = "method_71991(ILnet/minecraft/client/gui/GuiGraphics;FIIILnet/minecraft/client/GuiMessage$Line;IF)V",
+	@WrapOperation(method = "method_71991(ILnet/minecraft/client/gui/GuiGraphics;FIIILnet/minecraft/client/GuiMessage$Line;IF)V",
 			at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)V"),
 			require = 0)
-	private void jenoxx$draw(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y, int color) {
-		ChatFeatures.drawLine(g, font, seq, x, y, color);
+	private void jenoxx$draw(GuiGraphics g, Font font, FormattedCharSequence seq, int x, int y, int color, Operation<Void> original) {
+		ChatFeatures.op = original;
+		try {
+			ChatFeatures.drawLine(g, font, seq, x, y, color);
+		} finally {
+			ChatFeatures.op = null;
+		}
 	}
 }

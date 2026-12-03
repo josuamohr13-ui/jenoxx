@@ -6,6 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.util.FormattedCharSequence;
 import org.spongepowered.asm.mixin.Final;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,11 +29,11 @@ public abstract class ChatBackgroundAccessMixin {
 		ChatFeatures.drawHead(graphics, seq, y, opacity);
 	}
 
-	@Redirect(method = HANDLE, at = @At(value = "INVOKE",
+	@WrapOperation(method = HANDLE, at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/gui/ActiveTextCollector;accept(Lnet/minecraft/client/gui/TextAlignment;IILnet/minecraft/client/gui/ActiveTextCollector$Parameters;Lnet/minecraft/util/FormattedCharSequence;)V"),
 			require = 0)
 	private void jenoxx$indent(ActiveTextCollector out, TextAlignment align, int x, int y, ActiveTextCollector.Parameters p,
-							   FormattedCharSequence seq) {
-		out.accept(align, x + ChatFeatures.indent(seq), y, p, seq);
+							   FormattedCharSequence seq, Operation<Void> original) {
+		original.call(out, align, x + ChatFeatures.indent(seq), y, p, seq);
 	}
 }
