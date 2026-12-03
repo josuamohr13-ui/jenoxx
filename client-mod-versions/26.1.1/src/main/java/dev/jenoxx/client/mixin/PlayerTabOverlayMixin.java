@@ -24,6 +24,7 @@ public abstract class PlayerTabOverlayMixin {
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
 			at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$tab(GuiGraphicsExtractor g, int width, Scoreboard sb, Objective obj, CallbackInfo ci) {
+		jenoxx$late.clear();
 		if (TabEditor.render((PlayerTabOverlay) (Object) this, g, width, sb, obj)) {
 			ci.cancel();
 		}
@@ -42,16 +43,35 @@ public abstract class PlayerTabOverlayMixin {
 	}
 
 	/**
-	 * Vanilla zeichnet Namen von Zuschauern (Spectator, z. B. in Warte-Lobbys) halb durchsichtig. JenoXx-Namen
-	 * (mit Stern) bleiben trotzdem voll hell.
+	 * JenoXx-Namen (mit Stern) nicht hier zeichnen, sondern am Ende ganz oben: Vanilla dimmt Zuschauer, und Tab-Mods
+	 * (z. B. VanillaHUD von OneClient) legen Hintergruende darueber oder schneiden ab.
 	 */
 	@WrapOperation(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"), require = 0)
 	private void jenoxx$bright(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, Component text, int x, int y, int color, Operation<Void> original) {
-		if ((color >>> 24) != 0xFF && (color >>> 24) != 0 && jenoxx$marked(text)) {
-			color = color | 0xFF000000;
+		if (jenoxx$marked(text)) {
+			jenoxx$late.add(new Object[] {new org.joml.Matrix3x2f(g.pose()), font, text, x, y, color | 0xFF000000});
+			return;
 		}
 		original.call(g, font, text, x, y, color);
+	}
+
+	private static final java.util.List<Object[]> jenoxx$late = new java.util.ArrayList<>();
+
+	/** Am Ende der Tab-Liste: gemerkte JenoXx-Namen ueber allem anderen zeichnen (voll hell, nicht abgeschnitten). */
+	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V", at = @At("RETURN"), require = 0)
+	private void jenoxx$lateNames(GuiGraphicsExtractor g, int width, Scoreboard sb, Objective obj, CallbackInfo ci) {
+		if (jenoxx$late.isEmpty()) {
+			return;
+		}
+		g.nextStratum();
+		for (Object[] e : jenoxx$late) {
+			g.pose().pushMatrix();
+			g.pose().set((org.joml.Matrix3x2f) e[0]);
+			g.text((net.minecraft.client.gui.Font) e[1], (Component) e[2], (int) e[3], (int) e[4], (int) e[5]);
+			g.pose().popMatrix();
+		}
+		jenoxx$late.clear();
 	}
 
 	private static boolean jenoxx$marked(Component text) {

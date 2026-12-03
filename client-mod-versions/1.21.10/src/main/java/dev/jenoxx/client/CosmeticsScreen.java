@@ -115,6 +115,24 @@ public final class CosmeticsScreen extends Screen {
 		return Math.max(1, (contentW() + 6) / (minW + 6));
 	}
 
+	private static final java.util.Map<String, double[]> HOVER = new java.util.HashMap<>();
+
+	/** Sekunden fuer Animationen (laeuft immer weiter, unabhaengig von Ticks). */
+	private static float animTime() {
+		return (System.currentTimeMillis() % 3_600_000L) / 1000f;
+	}
+
+	/** 0..1, geht beim Drueberfahren weich hoch und danach wieder runter. */
+	private static float hoverAnim(String id, boolean hov) {
+		long now = System.nanoTime();
+		double[] v = HOVER.computeIfAbsent(id, k -> new double[] {0, now});
+		float dt = Math.min(0.1f, (now - (long) v[1]) / 1e9f);
+		v[1] = now;
+		float target = hov ? 1f : 0f;
+		v[0] += (target - v[0]) * Math.min(1f, dt * 14f);
+		return (float) v[0];
+	}
+
 	private static final int COS_W = 84, COS_H = 104, EMO_H = 22, SET_H = 76, SET_MIN_W = 220;
 
 	private int contentHeight() {
@@ -364,9 +382,14 @@ public final class CosmeticsScreen extends Screen {
 		Ui.center(g, f, Ui.fit(f, "JenoXx Cosmetics", previewW() - 8), pcx, py + 16, Ui.TEXT);
 		if (minecraft.player != null) {
 			int x1 = px + 12, y1 = py + 30, x2 = px + 4 + previewW(), y2 = py + ph - 26;
+			// Maus in der Vorschau: Spieler folgt ihr, sonst dreht er sich langsam hin und her (Fluegel, Umhang ... von allen Seiten)
+			boolean inPreview = mouseX >= x1 && mouseX < x2 && mouseY >= y1 && mouseY < y2;
+			float t = animTime();
+			int lookX = inPreview ? mouseX : pcx + Math.round((float) Math.sin(t * 0.7f) * 140f);
+			int lookY = inPreview ? mouseY : y1 + (y2 - y1) / 3 + Math.round((float) Math.sin(t * 0.45f) * 12f);
 			InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.max(24, Math.min(60, (y2 - y1) / 3)),
-					0.0625f, mouseX, mouseY, minecraft.player);
-			Ui.center(g, f, Ui.fit(f, "Move the mouse to turn", previewW() - 8), pcx, py + ph - 22, Ui.MUTE);
+					0.0625f, lookX, lookY, minecraft.player);
+			Ui.center(g, f, Ui.fit(f, "Hover here to turn", previewW() - 8), pcx, py + ph - 22, Ui.MUTE);
 		} else {
 			Ui.center(g, f, "Join a world", pcx, py + ph / 2 - 10, Ui.DIM);
 			Ui.center(g, f, "for the preview", pcx, py + ph / 2 + 2, Ui.DIM);
@@ -474,7 +497,11 @@ public final class CosmeticsScreen extends Screen {
 			int pic = Math.min(r[2] - 12, COS_H - 34);
 			int picX = r[0] + (r[2] - pic) / 2;
 			Ui.fill(g, r[0] + 4, cy + 4, r[2] - 8, pic + 4, 7, on ? Ui.blue(0x30) : 0x16FFFFFF);
-			CosmeticThumbs.draw(g, it.id(), picX, cy + 6, pic);
+			// schwebt leicht; beim Drueberfahren sanft groesser
+			float grow = hoverAnim(it.id(), hov);
+			int g2 = Math.round(grow * 8f) & ~1;
+			int bob = Math.round((float) Math.sin(animTime() * 2.1f + i * 0.85f) * 1.6f * (1f - grow));
+			CosmeticThumbs.draw(g, it.id(), picX - g2 / 2, cy + 6 - g2 / 2 + bob, pic + g2);
 			boolean locked = !Plus.owns(it.id());
 			if (locked) {
 				Ui.text(g, f, "★", r[0] + r[2] - 14, cy + 7, 0xFFFFD27A);
