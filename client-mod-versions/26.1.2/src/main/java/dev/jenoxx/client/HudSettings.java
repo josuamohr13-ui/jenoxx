@@ -29,10 +29,15 @@ public final class HudSettings {
 
 	/** Haengt die HUD-Einstellungen an ein Modul an. */
 	public static HudSettings attach(ClientModule m, int defAnchor, int defX, int defY, boolean text) {
+		return attach(m, defAnchor, defX, defY, text, true);
+	}
+
+	/** Wie oben, mit Vorgabe fuer den Hintergrund (z. B. aus fuer die Vanilla-Effekte). */
+	public static HudSettings attach(ClientModule m, int defAnchor, int defX, int defY, boolean text, boolean bg) {
 		HudSettings h = new HudSettings();
 		m.hud = h;
 		m.header("Appearance");
-		h.background = m.toggle("bg", "Background", true);
+		h.background = m.toggle("bg", "Background", bg);
 		h.opacity = m.slider("bg_opacity", "Background opacity", 0, 100, 5, 40, Setting.PCT)
 				.visibleIf(() -> h.background.bool());
 		h.bgColor = m.color("bg_color", "Background colour", 0x000000)

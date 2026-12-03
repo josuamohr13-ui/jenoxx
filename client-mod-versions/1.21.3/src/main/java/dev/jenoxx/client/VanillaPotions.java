@@ -6,9 +6,17 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.effect.MobEffectInstance;
 
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import java.util.Collection;
 
-/** Vanilla Potion Status: an den normalen Effekt-Symbolen oben rechts klein die Stufe (roemisch) und die Restzeit. */
+/** Vanilla Potion Status: Effekte im Vanilla-Stil mit Stufe (roemisch) und Restzeit, frei verschiebbar. */
 public final class VanillaPotions {
 	private static final String[] ROMAN = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
@@ -26,43 +34,77 @@ public final class VanillaPotions {
 		return s >= 3600 ? (s / 3600) + "h" : String.format("%d:%02d", s / 60, s % 60);
 	}
 
-	/** Am Ende von Gui.renderEffects: gleiche Positionen wie Vanilla. */
+	/** Nur noch Markierung (die Anzeige zeichnet JenoXx jetzt selbst, siehe renderHud). */
 	public static void render(GuiGraphics g) {
 		Hooks.vanillaEffects = true;
-		if (!Settings.VANILLA_POTIONS.enabled) {
+	}
+
+	private static final ResourceLocation BG = ResourceLocation.withDefaultNamespace("hud/effect_background");
+	private static final ResourceLocation BG_AMBIENT = ResourceLocation.withDefaultNamespace("hud/effect_background_ambient");
+
+	/**
+	 * Effekte im Vanilla-Stil (Rahmen, Symbol, Blinken kurz vor Ende) plus Stufe und Restzeit, an der Position aus dem
+	 * HUD-Editor. JenoXx zeichnet das selbst, damit andere Mods, die die Vanilla-Anzeige ersetzen, es nicht verhindern.
+	 */
+	public static void renderHud(GuiGraphics g, Minecraft mc) {
+		if (mc.player == null || (mc.screen != null && mc.screen.showsActiveEffects() && !HudEditorScreen.active)) {
 			return;
 		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null) {
-			return;
+		List<MobEffectInstance> effects = new ArrayList<>();
+		for (MobEffectInstance e : Ordering.natural().reverse().sortedCopy(mc.player.getActiveEffects())) {
+			if (e.showIcon()) {
+				effects.add(e);
+			}
 		}
-		Collection<MobEffectInstance> effects = mc.player.getActiveEffects();
-		if (effects.isEmpty() || (mc.screen != null && mc.screen.showsActiveEffects())) {
-			return;
+		if (effects.isEmpty()) {
+			if (!HudEditorScreen.active) {
+				return;
+			}
+			effects.add(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 95, 1));
+			effects.add(new MobEffectInstance(MobEffects.REGENERATION, 20 * 8, 0));
 		}
-		Font font = mc.font;
-		int color = Settings.VP_COLOR.argb();
 		int good = 0;
 		int bad = 0;
-		g.pose().pushPose();
-		g.pose().translate(0, 0, 200);
-		for (MobEffectInstance e : Ordering.natural().reverse().sortedCopy(effects)) {
-			if (!e.showIcon()) {
-				continue;
-			}
-			int x = g.guiWidth();
-			int y = 1;
-			if (mc.isDemo()) {
-				y += 15;
-			}
+		for (MobEffectInstance e : effects) {
 			if (e.getEffect().value().isBeneficial()) {
 				good++;
-				x -= 25 * good;
 			} else {
 				bad++;
-				x -= 25 * bad;
-				y += 26;
 			}
+		}
+		int w = Math.max(1, Math.max(good, bad)) * 25 - 1;
+		int h = good > 0 && bad > 0 ? 50 : 24;
+		HudSettings hud = Settings.VP_HUD;
+		HudRenderer.begin(g, hud, w, h);
+		HudRenderer.background(g, hud, w, h);
+		Font font = mc.font;
+		int color = Settings.VP_COLOR.argb();
+		int gi = 0;
+		int bi = 0;
+		for (MobEffectInstance e : effects) {
+			int x;
+			int y;
+			if (e.getEffect().value().isBeneficial()) {
+				gi++;
+				x = w - 25 * gi + 1;
+				y = 0;
+			} else {
+				bi++;
+				x = w - 25 * bi + 1;
+				y = good > 0 ? 26 : 0;
+			}
+			g.blitSprite(RenderType::guiTextured, e.isAmbient() ? BG_AMBIENT : BG, x, y, 24, 24);
+			// Blinken wie Vanilla in den letzten 10 Sekunden
+			float alpha = 1f;
+			if (!e.isInfiniteDuration() && e.getDuration() <= 200) {
+				int m = e.getDuration();
+				int n = 10 - m / 20;
+				alpha = net.minecraft.util.Mth.clamp(m / 10f / 5f * 0.5f, 0f, 0.5f)
+						+ net.minecraft.util.Mth.cos(m * (float) Math.PI / 5f) * net.minecraft.util.Mth.clamp(n / 10f * 0.25f, 0f, 0.25f);
+				alpha = net.minecraft.util.Mth.clamp(alpha, 0f, 1f);
+			}
+			TextureAtlasSprite sprite = mc.getMobEffectTextures().get(e.getEffect());
+			g.blitSprite(RenderType::guiTextured, sprite, x + 3, y + 3, 18, 18, ARGB.white(alpha));
 			int level = e.getAmplifier() + 1;
 			if (Settings.VP_LEVEL.bool() && (level > 1 || Settings.VP_LEVEL_ONE.bool())) {
 				small(g, font, roman(level), x + 23, y + 2, color, true);
@@ -71,7 +113,7 @@ public final class VanillaPotions {
 				small(g, font, time(e), x + 12, y + 18, color, false);
 			}
 		}
-		g.pose().popPose();
+		HudRenderer.end(g);
 	}
 
 	/** Kleine Schrift (halbe Groesse); right = rechtsbuendig an x, sonst zentriert. */

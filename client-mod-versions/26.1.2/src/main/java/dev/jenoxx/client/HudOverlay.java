@@ -107,6 +107,9 @@ public final class HudOverlay {
 		if (Settings.POTION.enabled) {
 			PotionHud.render(g, mc);
 		}
+		if (Settings.VANILLA_POTIONS.enabled) {
+			VanillaPotions.renderHud(g, mc);
+		}
 		if (Settings.ARMOR_STATUS.enabled) {
 			ArmorStatusHud.render(g, mc);
 		}

@@ -102,7 +102,7 @@ public final class Settings {
 	public static final ClientModule POTION = new ClientModule(
 			"potion_status", "Potion Status", "Shows your active effects with icon, name and timer.",
 			false, ClientModule.none())
-			.needsHook(() -> Hooks.effects, "join a world");
+;
 	public static final Setting POTION_HIDE_VANILLA = POTION.toggle(
 			"hide_vanilla", "Hide vanilla effect display", true);
 	public static final Setting POTION_NAME = POTION.toggle("show_name", "Show effect name", true);
@@ -799,14 +799,16 @@ public final class Settings {
 
 	// ===================== Vanilla Potion Status =====================
 	public static final ClientModule VANILLA_POTIONS = new ClientModule(
-			"vanilla_potions", "Vanilla Potion Status", "Adds the level and the time left to the normal effect icons.",
+			"vanilla_potions", "Vanilla Potion Status", "The normal effect icons with level and time left - movable in the HUD editor.",
 			false, ClientModule.none())
-			.needsHook(() -> Hooks.vanillaEffects, "get a potion effect");
+;
 	public static final Setting VP_LEVEL = VANILLA_POTIONS.toggle("level", "Level (roman number)", true);
 	public static final Setting VP_LEVEL_ONE = VANILLA_POTIONS.toggle("level_one", "Also show level I", false)
 			.visibleIf(() -> VP_LEVEL.bool());
 	public static final Setting VP_TIME = VANILLA_POTIONS.toggle("time", "Time left", true);
 	public static final Setting VP_COLOR = VANILLA_POTIONS.color("colour", "Text colour", 0xFFFFFF);
+	public static final HudSettings VP_HUD = HudSettings.attach(
+			VANILLA_POTIONS, HudSettings.TOP_RIGHT, 0, 1, false, false);
 
 	// ===================== Nick Name =====================
 	public static final ClientModule NICK = new ClientModule(

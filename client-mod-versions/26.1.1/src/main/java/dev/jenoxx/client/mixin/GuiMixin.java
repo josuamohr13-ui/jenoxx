@@ -19,7 +19,7 @@ public abstract class GuiMixin {
 			at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$hideVanillaEffects(GuiGraphicsExtractor graphics, DeltaTracker tracker, CallbackInfo ci) {
 		Hooks.effects = true;
-		if (Settings.POTION.enabled && Settings.POTION_HIDE_VANILLA.bool()) {
+		if ((Settings.POTION.enabled && Settings.POTION_HIDE_VANILLA.bool()) || Settings.VANILLA_POTIONS.enabled) {
 			ci.cancel();
 		}
 	}
