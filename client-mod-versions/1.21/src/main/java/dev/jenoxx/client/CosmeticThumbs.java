@@ -24,6 +24,11 @@ public final class CosmeticThumbs {
 		});
 	}
 
+	/** Gibt es ein Bild fuer diese ID? */
+	public static boolean has(String id) {
+		return of(id) != NONE;
+	}
+
 	/** Zeichnet das Bild quadratisch (size x size); fehlt es, bleibt die Flaeche leer. */
 	public static void draw(GuiGraphics g, String id, int x, int y, int size) {
 		ResourceLocation loc = of(id);

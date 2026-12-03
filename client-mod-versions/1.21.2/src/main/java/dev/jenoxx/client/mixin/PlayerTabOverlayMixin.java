@@ -9,6 +9,8 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -37,5 +39,32 @@ public abstract class PlayerTabOverlayMixin {
 		if (name != cir.getReturnValue()) {
 			cir.setReturnValue(name);
 		}
+	}
+
+	/**
+	 * Vanilla zeichnet Namen von Zuschauern (Spectator, z. B. in Warte-Lobbys) halb durchsichtig. JenoXx-Namen
+	 * (mit Stern) bleiben trotzdem voll hell.
+	 */
+	@WrapOperation(method = "render(Lnet/minecraft/client/gui/GuiGraphics;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
+			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)I"), require = 0)
+	private int jenoxx$bright(GuiGraphics g, net.minecraft.client.gui.Font font, Component text, int x, int y, int color, Operation<Integer> original) {
+		if ((color >>> 24) != 0xFF && (color >>> 24) != 0 && jenoxx$marked(text)) {
+			color = color | 0xFF000000;
+		}
+		return original.call(g, font, text, x, y, color);
+	}
+
+	private static boolean jenoxx$marked(Component text) {
+		if (text == null || !Settings.CL_TAB_ICON.bool()) {
+			return false;
+		}
+		String s = text.getString();
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c >= '\ue000' && c <= '\uf8ff') {
+				return true;
+			}
+		}
+		return false;
 	}
 }

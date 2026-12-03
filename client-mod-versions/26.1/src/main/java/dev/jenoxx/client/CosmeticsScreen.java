@@ -115,7 +115,7 @@ public final class CosmeticsScreen extends Screen {
 		return Math.max(1, (contentW() + 6) / (minW + 6));
 	}
 
-	private static final int COS_W = 84, COS_H = 104, EMO_H = 22, SET_H = 42, SET_MIN_W = 220;
+	private static final int COS_W = 84, COS_H = 104, EMO_H = 22, SET_H = 76, SET_MIN_W = 220;
 
 	private int contentHeight() {
 		if (tab == 0) {
@@ -140,6 +140,34 @@ public final class CosmeticsScreen extends Screen {
 	private static int setCards() {
 		int o = Cosmetics.outfits().size();
 		return Cosmetics.SETS.size() + o + (o < Cosmetics.maxOutfits() ? 1 : 0);
+	}
+
+	/** Bilder der Teile nebeneinander (Sets und Outfits); was nicht mehr passt, wird als "+N" gezeigt. */
+	private static void pieceStrip(GuiGraphicsExtractor g, net.minecraft.client.gui.Font f, java.util.Map<Cosmetics.Slot, String> pieces, int x, int y, int w) {
+		final int size = 28, step = 31;
+		int fit = Math.max(1, (w + 3) / step);
+		int n = pieces.size();
+		int shown = n > fit ? fit - 1 : n;
+		int i = 0;
+		for (String id : pieces.values()) {
+			if (i >= shown) {
+				break;
+			}
+			int px = x + i * step;
+			Ui.fill(g, px, y, size, size, 6, 0x1CFFFFFF);
+			CosmeticThumbs.draw(g, id, px + 1, y + 1, size - 2);
+			if (!CosmeticThumbs.has(id)) {
+				Cosmetics.Item it = Cosmetics.item(id);
+				String t = it != null && !it.name().isEmpty() ? it.name().substring(0, 1) : "?";
+				Ui.center(g, f, t, px + size / 2, y + 10, Ui.DIM);
+			}
+			i++;
+		}
+		if (shown < n) {
+			int px = x + shown * step;
+			Ui.fill(g, px, y, size, size, 6, 0x1CFFFFFF);
+			Ui.center(g, f, "+" + (n - shown), px + size / 2, y + 10, Ui.DIM);
+		}
 	}
 
 	/** Kurzliste der Teile eines Outfits ("Angel Wings, Galaxy, Crown ..."). */
@@ -393,10 +421,11 @@ public final class CosmeticsScreen extends Screen {
 				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, accent);
 				Ui.text(g, f, Ui.fit(f, set.name(), r[2] - 18), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, set.desc(), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
+				pieceStrip(g, f, set.pieces(), r[0] + 11, cy + 30, r[2] - 18);
 				boolean locked = !Cosmetics.owns(set);
 				String state = locked ? "★ " + Plus.euro(Plus.myPrice("set:" + set.id())) + " - click to buy"
 						: on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
-				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, locked ? 0xFFFFD27A : on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
+				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 63, locked ? 0xFFFFD27A : on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
 			}
 			// Eigene Outfits
 			List<Cosmetics.Outfit> outfits = Cosmetics.outfits();
@@ -411,8 +440,9 @@ public final class CosmeticsScreen extends Screen {
 				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, 0xFFE8E8F0);
 				Ui.text(g, f, Ui.fit(f, o.name(), r[2] - 34), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, pieceNames(o.pieces()), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
+				pieceStrip(g, f, o.pieces(), r[0] + 11, cy + 30, r[2] - 18);
 				String state = on ? "Wearing - click to take off" : hov ? "Click: wear - right-click: save current" : o.pieces().size() + " pieces - click to wear";
-				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 29, on ? Ui.BLUE_TEXT : Ui.MUTE);
+				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 63, on ? Ui.BLUE_TEXT : Ui.MUTE);
 				// Loeschen (x oben rechts)
 				boolean xh = inList(mx, my) && Ui.in(mx, my, r[0] + r[2] - 18, cy + 3, 14, 14);
 				Ui.center(g, f, "x", r[0] + r[2] - 11, cy + 5, xh ? 0xFFFF6B6B : Ui.MUTE);
@@ -423,9 +453,9 @@ public final class CosmeticsScreen extends Screen {
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 				boolean empty = Cosmetics.local().isEmpty();
 				Ui.box(g, r[0], cy, r[2], r[3], 9, hov && !empty ? Ui.CARD_HOVER : 0x18FFFFFF, Ui.CARD_RING);
-				Ui.text(g, f, "+ Save current outfit", r[0] + 11, cy + 9, empty ? Ui.MUTE : Ui.TEXT);
+				Ui.text(g, f, "+ Save current outfit", r[0] + 11, cy + 25, empty ? Ui.MUTE : Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, empty ? "Pick some cosmetics in the other tabs first" : "Saves everything you wear right now", r[2] - 18),
-						r[0] + 11, cy + 23, Ui.DIM);
+						r[0] + 11, cy + 39, Ui.DIM);
 			}
 			g.disableScissor();
 			scrollbar(g);
