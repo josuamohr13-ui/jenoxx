@@ -47,6 +47,7 @@ public class JenoXxClient implements ClientModInitializer {
 
 		ClientTickEvents.START_CLIENT_TICK.register(ToggleSprint::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
+		UpdateCheck.start();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Accent.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
