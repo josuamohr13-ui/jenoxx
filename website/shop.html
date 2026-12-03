@@ -93,9 +93,18 @@ input.txt:focus { border-color: var(--accent); }
 .tabs button:hover { color: var(--text); }
 .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .filter { display: flex; gap: 8px; align-items: center; color: var(--mute); font-size: 13px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.item { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: var(--panel2); transition: .18s; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
-.item:hover { border-color: rgba(61,139,255,.45); transform: translateY(-2px); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.item { position: relative; border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 14px; background: var(--panel2); transition: .18s; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.item:hover { border-color: rgba(61,139,255,.45); transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0,0,0,.35); }
+.item .pic { position: relative; aspect-ratio: 1 / 1; border-radius: 11px; margin-bottom: 8px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(70% 60% at 50% 45%, rgba(61,139,255,.22), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.18)); }
+.item .pic img { width: 86%; height: 86%; object-fit: contain; transition: transform .25s; filter: drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+.item:hover .pic img { transform: scale(1.06) rotate(-1deg); }
+.item .pic.multi { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; padding: 8px; gap: 4px; }
+.item .pic.multi img { width: 100%; height: 100%; }
+.item .pic .slot { position: absolute; left: 8px; bottom: 8px; font-size: 11px; color: var(--dim); background: rgba(0,0,0,.45); padding: 1px 8px; border-radius: 20px; }
+.item .n, .item .d, .item .row { padding: 0 4px; }
+.item.premium .pic { background: radial-gradient(70% 60% at 50% 45%, rgba(255,190,90,.25), transparent 70%), linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.18)); }
 .item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 10px 30px rgba(61,139,255,.18); }
 .item .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .item .n { font-weight: 500; }
@@ -105,8 +114,8 @@ input.txt:focus { border-color: var(--accent); }
 .price s { color: var(--mute); font-weight: 400; margin-right: 6px; }
 .free { color: #3ddc84; font-size: 13px; font-weight: 500; }
 .owned { color: var(--gold); font-size: 13px; font-weight: 500; }
-.badge { position: absolute; top: 12px; right: 12px; font-size: 10.5px; letter-spacing: 1px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: rgba(255,200,110,.16); color: var(--gold); }
-.set { border-left: 3px solid var(--setc, var(--accent)); }
+.badge { position: absolute; top: 16px; right: 16px; z-index: 1; font-size: 10.5px; letter-spacing: 1px; font-weight: 700; padding: 2px 8px; border-radius: 20px; background: rgba(255,200,110,.16); color: var(--gold); }
+.set .pic { box-shadow: inset 0 -3px 0 var(--setc, var(--accent)); }
 
 /* Kaufen */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); display: none; place-items: center; z-index: 50; }
@@ -292,7 +301,13 @@ function skinMeshes(slim, legacy) {
   }
   return { head: mesh(head), body: mesh(body) };
 }
-// Eigene Schaufensterpuppe (wenn kein Name eingegeben ist): Haut, blaues Shirt, dunkle Hose
+// Steve (Standard-Skin von Minecraft, direkt von Mojangs Textur-Server) - wenn kein Name eingegeben ist
+const STEVE = "https://textures.minecraft.net/texture/31f477eb1a7beee631c2ca64d06f8f68fa93a3386d04452ab27f43acdf1b60cb";
+async function loadSteve() {
+  const img = new Image(); img.crossOrigin = "anonymous"; img.src = STEVE;
+  try { await img.decode(); if (!ME || !ME.skin) setSkin(img, false); } catch (e) {}
+}
+// Notfall-Puppe, solange Steve laedt (oder offline)
 function dummySkin() {
   const c = document.createElement("canvas"); c.width = 64; c.height = 64; const x = c.getContext("2d");
   const r = (col, X, Y, W, H) => { x.fillStyle = col; x.fillRect(X, Y, W, H); };
@@ -369,8 +384,10 @@ function frame(now) {
   }
   // Kopf schaut zur Maus (relativ zur Kopfposition auf dem Bildschirm), mit etwas Schwung und leichtem Neigen
   const r = cv.getBoundingClientRect(), hx = r.left + r.width / 2, hy = r.top + r.height * .3;
-  let ty = Math.max(-55, Math.min(55, (G.mx - hx) / r.width * 120)) - (((G.rotY + 180) % 360 + 360) % 360 - 180) * .5;
-  ty = Math.max(-60, Math.min(60, ty));
+  // Blick zur Maus in Bildschirm-Richtung; die Drehung des Koerpers wird herausgerechnet, der Hals dreht hoechstens 70 Grad
+  const look = Math.max(-60, Math.min(60, (G.mx - hx) / r.width * 120));
+  let ty = look - (((G.rotY + 180) % 360 + 360) % 360 - 180);
+  ty = Math.max(-70, Math.min(70, ty));
   const tp = Math.max(-25, Math.min(30, (G.my - hy) / r.height * 70));
   G.hy += (ty - G.hy) * .08; G.hp += (tp - G.hp) * .08;
   const roll = Math.sin(t * 1.3) * 3 + (ty - G.hy) * .12;
@@ -378,7 +395,7 @@ function frame(now) {
   gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.useProgram(G.prog);
   const breathe = Math.sin(t * 2) * .25;
   const V = mul(viewMat(w / h), trans(0, breathe, 0));
-  const H = mul(V, mul(rotY(-G.hy * Math.PI / 180), mul(rotX(G.hp * Math.PI / 180), rotZ(roll * Math.PI / 180))));
+  const H = mul(V, mul(rotY(G.hy * Math.PI / 180), mul(rotX(-G.hp * Math.PI / 180), rotZ(roll * Math.PI / 180))));
   gl.disable(gl.BLEND);
   if (G.tex && G.body) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.tex); gl.uniform1i(gl.getUniformLocation(G.prog, "t"), 0);
@@ -414,6 +431,8 @@ function card(html, cls, onclick) {
   const d = document.createElement("div"); d.className = "item " + cls; d.innerHTML = html; d.onclick = onclick; return d;
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+const SLOT_NAME = Object.fromEntries(SLOTS);
+const thumb = (id) => '<img src="cosmetics/thumbs/' + encodeURIComponent(id) + '.png" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">';
 function renderGrid() {
   const g = $("grid"); g.innerHTML = "";
   const onlyPaid = $("onlyPaid").checked;
@@ -423,7 +442,8 @@ function renderGrid() {
       if (onlyPaid && !paid) continue;
       const on = Object.entries(s.pieces).every(([slot, id]) => worn.get(slot) && worn.get(slot).id === id);
       const status = paid ? (s.pieces && Object.values(s.pieces).every(owned) ? '<span class="owned">Gehört dir</span>' : '<span class="price">' + priceHtml(key) + "</span>") : '<span class="free">Gratis im Spiel</span>';
-      const el = card('<div class="ic"><svg class="i"><use href="#s-SET"/></svg></div>' + (paid ? '<span class="badge">SET</span>' : "")
+      const pics = Object.values(s.pieces).slice(0, 4);
+      const el = card('<div class="pic multi">' + pics.map(thumb).join("") + "</div>" + (paid ? '<span class="badge">SET</span>' : "")
         + '<div class="n">' + esc(s.name) + '</div><div class="d">' + esc(s.desc) + '</div><div class="row">' + status
         + (paid ? '<button class="btn sm primary" data-k="' + key + '">Kaufen</button>' : "") + "</div>", "set" + (on ? " on" : ""), () => wearSet(s));
       el.style.setProperty("--setc", "#" + (s.color >>> 0).toString(16).padStart(6, "0"));
@@ -436,9 +456,9 @@ function renderGrid() {
       if (onlyPaid && !it.paid) continue;
       const key = "item:" + it.id, on = worn.get(it.slot) && worn.get(it.slot).id === it.id;
       const status = it.paid ? (owned(it.id) ? '<span class="owned">Gehört dir</span>' : '<span class="price">' + priceHtml(key) + "</span>") : '<span class="free">Gratis im Spiel</span>';
-      g.append(card('<div class="ic"><svg class="i"><use href="#s-' + it.slot + '"/></svg></div>' + (it.premium ? '<span class="badge">SPECIAL</span>' : "")
+      g.append(card('<div class="pic">' + thumb(it.id) + '<span class="slot">' + esc(SLOT_NAME[it.slot] || it.slotTitle || "") + "</span></div>" + (it.premium ? '<span class="badge">SPECIAL</span>' : "")
         + '<div class="n">' + esc(it.name) + '</div><div class="d">' + esc(it.desc) + '</div><div class="row">' + status
-        + (it.paid && !owned(it.id) ? '<button class="btn sm primary" data-k="' + key + '">Kaufen</button>' : "") + "</div>", on ? "on" : "", () => wear(it)));
+        + (it.paid && !owned(it.id) ? '<button class="btn sm primary" data-k="' + key + '">Kaufen</button>' : "") + "</div>", (on ? "on" : "") + (it.premium ? " premium" : ""), () => wear(it)));
     }
   }
   g.querySelectorAll("button[data-k]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); openBuy(b.dataset.k); });
@@ -485,10 +505,10 @@ async function loadName() {
     if (slim == null) { // ohne Angabe: schmale Arme erkennt man an der leeren Spalte neben dem rechten Arm
       try { const c = document.createElement("canvas"); c.width = 64; c.height = 64; const x = c.getContext("2d"); x.drawImage(img, 0, 0); slim = img.naturalHeight === 64 && x.getImageData(54, 20, 1, 1).data[3] === 0 ? "1" : "0"; } catch (e) { slim = "0"; }
     }
-    setSkin(img, slim === "1");
+    setSkin(img, slim === "1"); ME.skin = true;
   }
   const parts = [];
-  parts.push(sk && sk.ok ? '<span class="ok">Skin geladen</span>' : "Skin nicht gefunden – die Puppe bleibt");
+  parts.push(sk && sk.ok ? '<span class="ok">Skin geladen</span>' : "Skin nicht gefunden – Steve bleibt");
   if (ME.plus) parts.push('<span class="plus">★ JenoXx+ aktiv' + (ME.discount ? " – " + ME.discount + " % Rabatt auf alles" : "") + "</span>");
   $("who").innerHTML = parts.join(" · ");
   renderGrid();
@@ -526,7 +546,7 @@ $("clearBtn").onclick = () => { worn.clear(); renderWorn(); renderGrid(); };
 $("spinBtn").onclick = () => { G.spin = !G.spin; $("spinBtn").classList.toggle("primary", G.spin); };
 
 (async () => {
-  if (glInit()) { setSkin(dummySkin(), false); requestAnimationFrame(frame); }
+  if (glInit()) { setSkin(dummySkin(), false); requestAnimationFrame(frame); loadSteve(); }
   renderTabs();
   const [c, s] = await Promise.all([fetch("cosmetics/catalog.json").then((r) => r.json()).catch(() => null), fetch("shop/catalog").then((r) => r.json()).catch(() => null)]);
   if (c) CAT = c;

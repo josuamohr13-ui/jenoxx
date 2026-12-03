@@ -1,0 +1,5 @@
+Vorschaubilder der Cosmetics fuer den Shop (website/cosmetics/thumbs/<id>.png) neu erzeugen,
+wenn sich website/cosmetics/*.jxz aendern:
+
+  node tools/cosmetic-thumbs/static.cjs website 8931
+  im Browser http://localhost:8931/__gen.html oeffnen und in der Konsole  await runAll()  ausfuehren
