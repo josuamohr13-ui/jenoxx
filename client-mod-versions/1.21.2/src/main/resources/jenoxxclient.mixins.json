@@ -45,6 +45,7 @@
 		"PlayerShieldStateMixin",
 		"PlayerTabOverlayAccessor",
 		"PlayerTabOverlayMixin",
+		"TextAlphaMixin",
 		"RenderStateShardMixin",
 		"ScreenEffectRendererMixin",
 		"ScreenMixin",

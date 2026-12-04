@@ -28,7 +28,7 @@ public final class ChatClicks {
 			Style style = finder.result();
 			if (style != null) {
 				ClickEvent click = style.getClickEvent();
-				if (click instanceof ClickEvent.RunCommand run && Waypoints.handleCommand(run.command())) {
+				if (click instanceof ClickEvent.RunCommand run && (Waypoints.handleCommand(run.command()) || McStory.handleCommand(run.command()))) {
 					Hooks.chatClick = true;
 					return true;
 				}

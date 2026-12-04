@@ -25,6 +25,11 @@ class_name = "CloudStore"
 
 # Der Worker hiess bis Beta 6 "jenoxx": Freunde, Gruppen und Nachrichten (FriendHub) werden von dort
 # uebernommen. Relay hat keine dauerhaften Daten und wird neu angelegt.
+# MCStory: geteilte Screenshots mit Likes und Kommentaren, siehe src/stories.js
+[[durable_objects.bindings]]
+name = "STORY"
+class_name = "StoryHub"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Relay"]
@@ -33,3 +38,7 @@ transferred_classes = [{ from = "FriendHub", from_script = "jenoxx", to = "Frien
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["CloudStore"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["StoryHub"]

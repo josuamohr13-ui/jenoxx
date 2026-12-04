@@ -290,6 +290,8 @@ type modInfo struct {
 	ID      string `json:"id,omitempty"`      // Mod-ID aus fabric.mod.json
 	Title   string `json:"title,omitempty"`   // Anzeigename aus fabric.mod.json
 	Version string `json:"version,omitempty"` // Mod-Version aus fabric.mod.json
+	Loaded   string `json:"loaded,omitempty"`   // letzter Spielstart: ok, missing, error, new
+	LoadNote string `json:"loadNote,omitempty"` // Erklaerung zum Lade-Status
 }
 
 var reModFile = regexp.MustCompile(`^[A-Za-z0-9._+()\[\] %!,&'\-]{1,180}$`)

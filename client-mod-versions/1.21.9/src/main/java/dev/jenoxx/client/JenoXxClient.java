@@ -54,8 +54,10 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(SkinTotem::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(TexturePack::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CloudSync::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Plus.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(McStory::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SkinSync.clearOthers());
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide()) {

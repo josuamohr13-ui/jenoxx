@@ -821,13 +821,17 @@ func (s *server) modsDirFor(id string) (string, error) {
 }
 
 func (s *server) modsList(w http.ResponseWriter, r *http.Request) {
-	dir, err := s.modsDirFor(r.URL.Query().Get("id"))
+	id := r.URL.Query().Get("id")
+	dir, err := s.modsDirFor(id)
 	if err != nil {
 		fail(w, 404, err)
 		return
 	}
 	mods := listMods(dir)
 	fillModMeta(dir, mods)
+	if p, err := profileByID(id); err == nil {
+		applyLoadStatus(dir, mods, loadLogFor(p))
+	}
 	writeJSON(w, 200, map[string]any{"mods": mods})
 }
 

@@ -51,6 +51,31 @@ public final class CrosshairRenderer {
 				&& sprite.getPath().startsWith("hud/crosshair_attack_indicator");
 	}
 
+	/**
+	 * Angriffs-Anzeige (Schwert unter dem Fadenkreuz) in der eingestellten Groesse: skaliert um ihre Mitte.
+	 * true = die Pose wurde verschoben, danach attackPop aufrufen.
+	 */
+	public static boolean attackPush(GuiGraphics g, String path) {
+		if (!Settings.CROSSHAIR.enabled || !path.startsWith("hud/crosshair_attack_indicator")) {
+			return false;
+		}
+		float sc = Settings.CH_ATTACK_SIZE.get() / 100f;
+		if (sc == 1f) {
+			return false;
+		}
+		float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f + 11f;
+		var pose = g.pose();
+		pose.pushPose();
+		pose.translate(cx, cy, 0);
+		pose.scale(sc, sc, 1f);
+		pose.translate(-cx, -cy, 0);
+		return true;
+	}
+
+	public static void attackPop(GuiGraphics g) {
+		g.pose().popPose();
+	}
+
 	private static void draw(GuiGraphics g) {
 		ensureTexture();
 		float sc = Settings.CH_SCALE.get() / 100f;

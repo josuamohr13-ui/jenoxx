@@ -253,6 +253,10 @@ public final class Plus {
 	}
 
 	static void onToken(String purpose, String token) {
+		if (purpose.equals("story")) {
+			McStory.onToken(token);
+			return;
+		}
 		String base = httpBase();
 		if (base == null) {
 			return;

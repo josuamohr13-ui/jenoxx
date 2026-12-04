@@ -15,7 +15,6 @@ import java.util.List;
  * Passt sich an kleine Fenster an (Reiter brechen um, Listen scrollen).
  */
 public final class CosmeticsScreen extends Screen {
-	private static final String[] TABS = {"Cosmetics", "Emotes", "Skins"};
 	static int tab = 0;
 	/** Gewaehlte Kategorie; null = Sets. */
 	private static Cosmetics.Slot slot = null;
@@ -56,8 +55,36 @@ public final class CosmeticsScreen extends Screen {
 	}
 
 	public CosmeticsScreen(Screen parent) {
-		super(Component.literal("Cosmetics"));
+		this(parent, false);
+	}
+
+	/** emotes = eigenes Emote-Menue (eigener Knopf im R-Shift-Menue), sonst Cosmetics und Skins. */
+	public CosmeticsScreen(Screen parent, boolean emotes) {
+		super(Component.literal(emotes ? "Emotes" : "Cosmetics"));
 		this.parent = parent;
+		this.emotes = emotes;
+		if (emotes) {
+			tab = 1;
+		} else if (tab == 1) {
+			tab = 0;
+		}
+	}
+
+	private final boolean emotes;
+	private static final String[] LOOK_TABS = {"Cosmetics", "Skins"};
+	private static final String[] EMOTE_TABS = {"Emotes"};
+
+	private String[] tabs() {
+		return emotes ? EMOTE_TABS : LOOK_TABS;
+	}
+
+	/** Position des aktiven Reiters in der Leiste (tab: 0 Cosmetics, 1 Emotes, 2 Skins). */
+	private int tabIdx() {
+		return emotes ? 0 : (tab == 2 ? 1 : 0);
+	}
+
+	private int tabFrom(int i) {
+		return emotes ? 1 : (i == 1 ? 2 : 0);
 	}
 
 	// ---------- Layout ----------
@@ -379,7 +406,7 @@ public final class CosmeticsScreen extends Screen {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		var f = font;
 		int pcx = px + 8 + previewW() / 2;
-		Ui.center(g, f, Ui.fit(f, "JenoXx Cosmetics", previewW() - 8), pcx, py + 16, Ui.TEXT);
+		Ui.center(g, f, Ui.fit(f, emotes ? "JenoXx Emotes" : "JenoXx Cosmetics", previewW() - 8), pcx, py + 16, Ui.TEXT);
 		if (minecraft.player != null) {
 			int x1 = px + 12, y1 = py + 30, x2 = px + 4 + previewW(), y2 = py + ph - 26;
 			// Maus in der Vorschau: Spieler folgt ihr, sonst dreht er sich langsam hin und her (Fluegel, Umhang ... von allen Seiten)
@@ -395,8 +422,8 @@ public final class CosmeticsScreen extends Screen {
 			Ui.center(g, f, "for the preview", pcx, py + ph / 2 + 2, Ui.DIM);
 		}
 
-		int tw = Ui.segmentedWidth(f, TABS);
-		Ui.segmented(g, f, contentX(), py + 12, tw, 20, TABS, tab, mouseX, mouseY);
+		int tw = Ui.segmentedWidth(f, tabs());
+		Ui.segmented(g, f, contentX(), py + 12, tw, 20, tabs(), tabIdx(), mouseX, mouseY);
 		Ui.iconButton(g, "close", px + pw - 28, py + 12, 20, Ui.in(mouseX, mouseY, px + pw - 28, py + 12, 20, 20), 0x40FFFFFF, Ui.DIM);
 
 		switch (tab) {
@@ -667,10 +694,10 @@ public final class CosmeticsScreen extends Screen {
 			onClose();
 			return true;
 		}
-		int tw = Ui.segmentedWidth(font, TABS);
-		int t = Ui.segmentAt(font, contentX(), py + 12, tw, 20, TABS, mx, my);
-		if (t >= 0 && t != tab) {
-			tab = t;
+		int tw = Ui.segmentedWidth(font, tabs());
+		int t = Ui.segmentAt(font, contentX(), py + 12, tw, 20, tabs(), mx, my);
+		if (t >= 0 && tabFrom(t) != tab) {
+			tab = tabFrom(t);
 			scroll = 0;
 			rebuildWidgets();
 			return true;

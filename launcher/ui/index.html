@@ -1662,11 +1662,12 @@ function renderModList() {
   const nUpd = modsCache.filter(m => upd[m.file]).length, nOff = modsCache.filter(m => !m.enabled).length;
   // Filter-Leiste
   const seg = $("modShow"); seg.textContent = "";
-  for (const [k, l] of [["all", "Alle " + modsCache.length], ["upd", "Updates " + nUpd], ["off", "Aus " + nOff]]) seg.append(h("button", { class: modFilterMode === k ? "on" : "", onclick: () => { modFilterMode = k; renderModList(); } }, l));
+  const nBad = modsCache.filter(m => m.enabled && (m.loaded === "error" || m.loaded === "missing")).length;
+  for (const [k, l] of [["all", "Alle " + modsCache.length], ["upd", "Updates " + nUpd], ["off", "Aus " + nOff]].concat(nBad ? [["bad", "Probleme " + nBad]] : [])) seg.append(h("button", { class: modFilterMode === k ? "on" : "", onclick: () => { modFilterMode = k; renderModList(); } }, l));
   const mods = modsCache.filter(m => {
     const { pr } = modInfo(m);
     const text = ((pr && pr.title) || m.title || m.name) + " " + m.file + " " + ((pr && pr.description) || "");
-    return (!q || text.toLowerCase().includes(q)) && (modFilterMode === "all" || (modFilterMode === "upd" ? upd[m.file] : !m.enabled));
+    return (!q || text.toLowerCase().includes(q)) && (modFilterMode === "all" || (modFilterMode === "upd" ? upd[m.file] : modFilterMode === "bad" ? m.enabled && (m.loaded === "error" || m.loaded === "missing") : !m.enabled));
   });
   for (const sp of (isSub(p) ? [] : (p.subs || []).map(id => S.profiles.find(x => x.id === id)).filter(Boolean))) {
     if (modFilterMode !== "all") break;
@@ -1682,6 +1683,15 @@ function renderModList() {
   mods.sort((a, b) => (upd[b.file] ? 1 : 0) - (upd[a.file] ? 1 : 0));
   for (const m of mods) box.append(modRow(p, m));
 }
+// Lade-Status aus dem letzten Spielstart: erst "laeuft", wenn Fabric die Mod wirklich geladen hat
+function loadChip(m) {
+  if (!m.enabled || !m.loaded) return null;
+  const c = { ok: ["chip green", "Läuft im Spiel", "Beim letzten Spielstart geladen"],
+    new: ["chip", "Neu - noch nicht gestartet", "Wird beim nächsten Spielstart geprüft"],
+    missing: ["chip red", "Nicht geladen", m.loadNote || ""],
+    error: ["chip red", "Fehler beim Start", m.loadNote || ""] }[m.loaded];
+  return c ? h("span", { class: c[0], title: c[2] }, c[1]) : null;
+}
 function modRow(p, m) {
   const { v, pr } = modInfo(m), u = upd[m.file];
   const name = (pr && pr.title) || m.title || m.name;
@@ -1695,7 +1705,8 @@ function modRow(p, m) {
     h("div", { class: "ii big" }, img),
     h("div", { class: "in" },
       h("div", { class: "t" }, h("span", { class: "n" }, name), m.core ? h("span", { class: "chip blue" }, m.file.startsWith("jenoxx") ? "JenoXx" : "Basis") : null,
-        pr && pr.client_side === "unsupported" ? h("span", { class: "chip" }, "nur Server") : null),
+        pr && pr.client_side === "unsupported" ? h("span", { class: "chip" }, "nur Server") : null,
+        loadChip(m)),
       pr && pr.description ? h("div", { class: "d" }, pr.description) : null,
       h("div", { class: "s row", style: "gap:8px" }, verBtn, h("span", {}, fmtSize(m.size)), h("span", { class: "ell", title: m.file }, m.file),
         !pr && !m.core && MH[m.file] && MH[m.file] in MV ? h("span", { class: "muted" }, "· nicht auf Modrinth") : null)),

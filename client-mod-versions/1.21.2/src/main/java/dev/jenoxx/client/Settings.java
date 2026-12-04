@@ -347,6 +347,13 @@ public final class Settings {
 			.withStatus(SkinTotem::status);
 	public static final Setting TT_NAME = SKIN_TOTEM.text("name", "Player name (empty = your own skin)", "").maxLength(16);
 
+	// ===================== Texture Studio =====================
+	public static final ClientModule TEXTURES = new ClientModule(
+			"textures", "Texture Studio", "Your own texture pack: repaint any item pixel by pixel - pen, eraser, fill, colour picker, mirror and undo. Works on top of every other texture pack.",
+			true, ClientModule.none())
+			.withStatus(TexturePack::status);
+	public static final Setting TX_EDIT = TEXTURES.button("Item textures", "Open the studio...", TextureStudioScreen::open);
+
 	// ===================== Cloud Sync =====================
 	public static final ClientModule CLOUD_SYNC = new ClientModule(
 			"cloud_sync", "Cloud Sync", "Your profiles, mods, resource packs, shaders and settings follow your Minecraft account to every PC with the JenoXx Launcher. Changes upload when you close the game.",
@@ -606,6 +613,8 @@ public final class Settings {
 	public static final Setting CH_H_MORE = CROSSHAIR.header("More");
 	public static final Setting CH_THIRD = CROSSHAIR.toggle("third_person", "Show in third person", false);
 	public static final Setting CH_ATTACK = CROSSHAIR.toggle("attack_indicator", "Keep the attack cooldown indicator", true);
+	public static final Setting CH_ATTACK_SIZE = CROSSHAIR.slider("attack_size", "Attack indicator size", 25, 200, 5, 100, Setting.PCT)
+			.visibleIf(() -> CH_ATTACK.bool());
 	public static final Setting CH_DATA = CROSSHAIR.data("pattern", "");
 	public static final Setting CH_IND_DATA = CROSSHAIR.data("indicator_pattern", "");
 
@@ -841,6 +850,7 @@ public final class Settings {
 	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
 	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true);
 	public static final Setting CL_TAB_ICON = CLIENT.toggle("tab_icon", "JenoXx icon and name style in the tab list", true);
+	public static final Setting CL_MCSTORY_CHAT = CLIENT.toggle("mcstory_chat", "MCStory buttons under new screenshots (F2)", true);
 	public static final Setting CL_H_COSMETICS = CLIENT.header("Cosmetics & Emotes");
 	public static final Setting CL_EMOTE_KEY = CLIENT.keyBind("emote_key", "Key for the emote wheel (hold)", EmoteWheelScreen::open)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_B));

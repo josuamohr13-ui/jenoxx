@@ -16,6 +16,7 @@
 import { verifyKeyAuth } from "./auth.js";
 import { cloudRoute } from "./cloud.js";
 export { CloudStore } from "./cloud.js";
+export { StoryHub } from "./stories.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
@@ -61,6 +62,17 @@ async function verifyMojang(name, serverId) {
 	return { why };
 }
 
+/** Dauer in Tagen lesbar: "3 hours", "4 days", "5 years" ... */
+export function spanText(days) {
+	const r = (n) => Math.round(n * 10) / 10;
+	const unit = (n, w) => r(n) + " " + w + (r(n) === 1 ? "" : "s");
+	if (days < 1) return unit(days * 24, "hour");
+	if (days >= 365 && Math.abs(days / 365 - Math.round(days / 365)) < 0.01) return unit(days / 365, "year");
+	if (days >= 31 && Math.abs(days / 31 - Math.round(days / 31)) < 0.01) return unit(days / 31, "month");
+	if (days >= 7 && Math.abs(days / 7 - Math.round(days / 7)) < 0.01) return unit(days / 7, "week");
+	return unit(days, "day");
+}
+
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
@@ -70,6 +82,11 @@ export default {
 		if (path === "/friends") {
 			if (!ws) return text("WebSocket erwartet", 426);
 			return env.HUB.get(env.HUB.idFromName("global")).fetch(request);
+		}
+		if (path.startsWith("/story/")) {
+			// MCStory (src/stories.js)
+			if (!env.STORY) return text("MCStory ist noch nicht eingerichtet", 503);
+			return env.STORY.get(env.STORY.idFromName("global")).fetch(request);
 		}
 		if (path === "/relay/status") {
 			// Vor dem Beitreten: ist der Host gerade ueber das Relay erreichbar?
@@ -939,9 +956,11 @@ export class FriendHub {
 				this.syncAround(target);
 				return done("JenoXx+ removed from " + p[2] + ".");
 			}
+			if (days > 0 && days < 1 / 24 - 1e-9) return this.error(ws, "At least 1 hour.");
 			await this.grant(target, "", days < 0 ? -1 : days);
-			this.notice(target, "You got JenoXx+ " + (days < 0 ? "forever" : "for " + days + " days") + " from JenoXx!");
-			return done("JenoXx+ given to " + p[2] + (days < 0 ? " (forever)." : " (" + days + " days)."));
+			const span = days < 0 ? "forever" : "for " + spanText(days);
+			this.notice(target, "You got JenoXx+ " + span + " from JenoXx!");
+			return done("JenoXx+ given to " + p[2] + " (" + span + ").");
 		}
 		if (op === "ITEM" || op === "UNITEM") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");

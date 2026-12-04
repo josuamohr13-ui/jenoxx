@@ -71,6 +71,10 @@ public final class NameIcon {
 		boolean known = isMe || Plus.extras().containsKey(player.toLowerCase(java.util.Locale.ROOT));
 		Plus.Style st = known ? Plus.styleOf(player) : Plus.Style.NONE;
 		Component styled = known ? NameStyle.applyTo(name, player, st, true) : name;
+		if (known) {
+			// Zuschauer bekommen von Vanilla Kursiv - JenoXx-Namen bleiben gerade
+			styled = styled.copy().withStyle(s -> s.withItalic(false));
+		}
 		boolean show = isMe || (Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(player));
 		if (!show) {
 			return styled;
@@ -80,5 +84,21 @@ public final class NameIcon {
 				.append(NameStyle.icon(plus ? st : null, plus))
 				.append(Component.literal(" "))
 				.append(styled);
+	}
+
+	/** Enthaelt der Text das JenoXx-Sternsymbol (Zeichen aus dem privaten Bereich der Icon-Schrift)? */
+	public static boolean hasIcon(net.minecraft.util.FormattedCharSequence text) {
+		if (text == null) {
+			return false;
+		}
+		boolean[] found = {false};
+		text.accept((i, style, cp) -> {
+			if (cp >= 0xE000 && cp <= 0xF8FF) {
+				found[0] = true;
+				return false;
+			}
+			return true;
+		});
+		return found[0];
 	}
 }

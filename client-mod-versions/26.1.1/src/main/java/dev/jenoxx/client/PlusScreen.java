@@ -34,6 +34,21 @@ public class PlusScreen extends Screen {
 	private static String giftName = "";
 	private static String adminName = "";
 	private static int adminItem;
+	/** Owner: eigene Dauer fuer JenoXx+ (Zahl + Einheit). */
+	private static String customAmount = "3";
+	private static int customUnit = 1;
+	private static final String[] UNITS = {"hours", "days", "weeks", "months", "years"};
+	private static final double[] UNIT_DAYS = {1 / 24d, 1, 7, 31, 365};
+
+	/** Eigene Dauer in Tagen (Stunden als Bruchteil), 0 = ungueltig. */
+	private static double customDays() {
+		try {
+			double n = Double.parseDouble(customAmount.replace(',', '.'));
+			return n > 0 && n <= 100000 ? n * UNIT_DAYS[customUnit] : 0;
+		} catch (NumberFormatException e) {
+			return 0;
+		}
+	}
 	/** Entwurf des Stils (bis "Save"). */
 	private static Plus.Style draft;
 	/** Farbwaehler: 0 = zu, 1 = Name A, 2 = Name B, 3 = Stern A, 4 = Stern B. */
@@ -260,6 +275,23 @@ public class PlusScreen extends Screen {
 		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "+ 1 year", 2, b -> Plus.admin("PLUS", adminName, "366")));
 		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "+ forever", 2, b -> Plus.admin("PLUS", adminName, "-1")));
 		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Remove", 3, b -> Plus.admin("PLUS", adminName, "0")));
+		// eigene Dauer: z. B. 3 hours, 4 days, 5 years
+		y += 24;
+		FlatEditBox amount = new FlatEditBox(font, cx + 70, y + 1, 50, 18, Component.literal("Amount"));
+		amount.setMaxLength(7);
+		amount.setValue(customAmount);
+		amount.setResponder(v -> customAmount = v.replaceAll("[^0-9.,]", ""));
+		addRenderableWidget(amount);
+		addRenderableWidget(new GlassButton(cx + 126, y, 70, 20, UNITS[customUnit], 0, b -> {
+			customUnit = (customUnit + 1) % UNITS.length;
+			((GlassButton) b).setLabel(UNITS[customUnit]);
+		}));
+		addRenderableWidget(new GlassButton(cx + 202, y, 90, 20, "+ give", 2, b -> {
+			double d = customDays();
+			if (d > 0) {
+				Plus.admin("PLUS", adminName, String.format(java.util.Locale.ROOT, "%.5f", d));
+			}
+		}));
 		y += 50;
 		addRenderableWidget(new GlassButton(cx, y, 20, 20, "<", 0, b -> {
 			adminItem = (adminItem - 1 + CATALOG.length) % CATALOG.length;
@@ -573,10 +605,11 @@ public class PlusScreen extends Screen {
 	private void renderOwner(GuiGraphicsExtractor g, int cx, int cw, int top) {
 		Ui.text(g, font, "Player:", cx, top + 9, Ui.DIM);
 		String key = CATALOG[adminItem];
-		Ui.text(g, font, "Cosmetic / set:", cx, top + 68, Ui.DIM);
-		Ui.center(g, font, key.substring(key.indexOf(':') + 1) + "  (" + Plus.euro(Plus.price(key)) + ")", cx + 105, top + 86, Ui.TEXT);
-		Ui.text(g, font, Ui.fit(font, "Gifts and changes are saved on the server and show up for the player right away.", cw), cx, top + 136, Ui.MUTE);
-		Ui.text(g, font, Ui.fit(font, "\"Free for all\" unlocks a paid cosmetic or set for every player.", cw), cx, top + 150, Ui.MUTE);
+		Ui.text(g, font, "Custom time:", cx, top + 60, Ui.DIM);
+		Ui.text(g, font, "Cosmetic / set:", cx, top + 92, Ui.DIM);
+		Ui.center(g, font, key.substring(key.indexOf(':') + 1) + "  (" + Plus.euro(Plus.price(key)) + ")", cx + 105, top + 110, Ui.TEXT);
+		Ui.text(g, font, Ui.fit(font, "Gifts and changes are saved on the server and show up for the player right away.", cw), cx, top + 160, Ui.MUTE);
+		Ui.text(g, font, Ui.fit(font, "\"Free for all\" unlocks a paid cosmetic or set for every player.", cw), cx, top + 174, Ui.MUTE);
 	}
 
 	private void renderPicker(GuiGraphicsExtractor g) {

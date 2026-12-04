@@ -1,6 +1,7 @@
 package dev.jenoxx.client;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -48,13 +49,17 @@ public class HudEditorScreen extends Screen {
 		int w = 132;
 		addRenderableWidget(new GlassButton((width - w) / 2, height / 2 - 4, w, 24, "MODS", 4,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
-		addRenderableWidget(new GlassButton(width / 2 - 12 + 38, height / 2 + 28, 24, 24, "friends", 5,
-				b -> minecraft.setScreen(new FriendsScreen(this))));
-		addRenderableWidget(new GlassButton(width / 2 - 12 - 38, height / 2 + 28, 24, 24, "shirt", 5,
-				b -> minecraft.setScreen(new CosmeticsScreen(this))));
-		// Cosmetics, JenoXx+ (Stern) und Freunde nebeneinander unter dem Mods-Knopf
-		addRenderableWidget(new GlassButton(width / 2 - 12, height / 2 + 28, 24, 24, "star", 5,
-				b -> PlusScreen.open(this)));
+		// unter dem Mods-Knopf, in dieser Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
+		String[] icons = {"shirt", "emote", "star", "friends", "camera"};
+		Button.OnPress[] actions = {
+				b -> minecraft.setScreen(new CosmeticsScreen(this)),
+				b -> minecraft.setScreen(new CosmeticsScreen(this, true)),
+				b -> PlusScreen.open(this),
+				b -> minecraft.setScreen(new FriendsScreen(this)),
+				b -> minecraft.setScreen(new McStoryScreen(this))};
+		for (int i = 0; i < icons.length; i++) {
+			addRenderableWidget(new GlassButton(width / 2 - 12 + (i - 2) * 34, height / 2 + 28, 24, 24, icons[i], 5, actions[i]));
+		}
 	}
 
 	@Override

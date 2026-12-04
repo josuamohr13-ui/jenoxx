@@ -83,7 +83,7 @@ public final class SkinTotem {
 				Path tex = dir.resolve("assets/minecraft/textures/item/totem_of_undying.png");
 				boolean same = Files.exists(tex) && Arrays.equals(Files.readAllBytes(tex), png);
 				Files.createDirectories(tex.getParent());
-				Files.writeString(dir.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":34,\"supported_formats\":[0,999],"
+				Files.writeString(dir.resolve("pack.mcmeta"), "{\"pack\":{\"pack_format\":34,\"supported_formats\":[0,999],\"min_format\":0,\"max_format\":999,"
 						+ "\"description\":\"Made by JenoXx Client (Skin Totem)\"}}", StandardCharsets.UTF_8);
 				Files.write(tex, png);
 				Files.write(dir.resolve("pack.png"), png(scaled(figure(skin), 4)));

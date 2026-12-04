@@ -44,7 +44,11 @@ public abstract class GuiMixin {
 		if (dev.jenoxx.client.CrosshairRenderer.replace(g, sprite, x, y, w, h)) {
 			return;
 		}
+		boolean jxScaled = dev.jenoxx.client.CrosshairRenderer.attackPush(g, sprite.getPath());
 		g.blitSprite(type, sprite, x, y, w, h);
+		if (jxScaled) {
+			dev.jenoxx.client.CrosshairRenderer.attackPop(g);
+		}
 	}
 
 	/** Crosshair: Fortschritt der Angriffs-Anzeige ausblenden, wenn gewuenscht. */
@@ -54,7 +58,11 @@ public abstract class GuiMixin {
 	private void jenoxx$attackProgress(GuiGraphics g, java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.RenderType> type,
 									   net.minecraft.resources.ResourceLocation sprite, int a, int b, int c, int d, int e, int f, int h, int i) {
 		if (!dev.jenoxx.client.CrosshairRenderer.hideAttackIndicator(sprite)) {
+			boolean jxScaled = dev.jenoxx.client.CrosshairRenderer.attackPush(g, sprite.getPath());
 			g.blitSprite(type, sprite, a, b, c, d, e, f, h, i);
+			if (jxScaled) {
+				dev.jenoxx.client.CrosshairRenderer.attackPop(g);
+			}
 		}
 	}
 

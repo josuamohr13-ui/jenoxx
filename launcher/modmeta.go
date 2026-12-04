@@ -19,6 +19,7 @@ type modMeta struct {
 	ID      string
 	Name    string
 	Version string
+	Mixins  []string // Mixin-Konfigurationen (fuer den Lade-Status)
 }
 
 var metaCache = struct {
@@ -52,9 +53,21 @@ func readModMeta(path string) modMeta {
 					ID      string `json:"id"`
 					Name    string `json:"name"`
 					Version string `json:"version"`
+					Mixins  []json.RawMessage `json:"mixins"`
 				}
 				if json.Unmarshal(data, &j) == nil {
 					meta = modMeta{ID: j.ID, Name: j.Name, Version: j.Version}
+					for _, raw := range j.Mixins {
+						var name string
+						var obj struct {
+							Config string `json:"config"`
+						}
+						if json.Unmarshal(raw, &name) == nil && name != "" {
+							meta.Mixins = append(meta.Mixins, name)
+						} else if json.Unmarshal(raw, &obj) == nil && obj.Config != "" {
+							meta.Mixins = append(meta.Mixins, obj.Config)
+						}
+					}
 				}
 			}
 			break

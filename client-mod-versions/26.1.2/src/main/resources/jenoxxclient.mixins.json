@@ -50,6 +50,7 @@
 		"PlayerModelMixin",
 		"PlayerTabOverlayAccessor",
 		"PlayerTabOverlayMixin",
+		"TextAlphaMixin",
 		"RenderStateShardMixin",
 		"ScreenEffectRendererMixin",
 		"ScreenMixin",
