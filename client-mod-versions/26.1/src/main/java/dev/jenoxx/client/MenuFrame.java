@@ -73,17 +73,13 @@ public final class MenuFrame {
 	/** Hintergrund (weichgezeichnet im Spiel) + Panel + Schimmer + Seitenleiste. */
 	public void drawPanel(GuiGraphicsExtractor g) {
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.fill(g, px, py, pw, ph, 14, Ui.BG);
-		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + SIDE_W + 70, py + 6, 150, Ui.blue(0x2A));
-		Ui.glow(g, px + pw - 30, py + ph, 120, Ui.blue(0x16));
-		g.disableScissor();
+		Ui.fill(g, px, py, pw, ph, 14, 0xF40B0D12); // flach und fast deckend: ruhiger als Verlauf + Schimmer
 		// Seitenleiste (links abgerundet, rechts gerade)
 		g.enableScissor(px, py, px + SIDE_W, py + ph);
-		Ui.fill(g, px, py, SIDE_W + 20, ph, 14, Ui.SIDEBAR);
+		Ui.fill(g, px, py, SIDE_W + 20, ph, 14, 0x30000000);
 		g.disableScissor();
 		g.fill(px + SIDE_W, py + 10, px + SIDE_W + 1, py + ph - 10, Ui.LINE);
-		Ui.ring(g, px, py, pw, ph, 14, 0x22FFFFFF);
+		Ui.ring(g, px, py, pw, ph, 14, 0x16FFFFFF);
 	}
 
 	/** Seitenleiste in die Panel-Hoehe einpassen: erst Profil weglassen, dann enger, dann ohne Gruppen-Titel. */
@@ -153,15 +149,14 @@ public final class MenuFrame {
 				selAnimY = target;
 			}
 			int sy = Math.round(selAnimY);
-			Ui.fill(g, x, sy, w, navH, 7, Ui.BLUE_SOFT);
-			Ui.fill(g, x, sy + 5, 2, navH - 10, 1, Ui.BLUE);
+			Ui.fill(g, x, sy, w, navH, 7, 0x16FFFFFF);
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			int y = navY(i);
 			boolean sel = NAV_IDS[i] == page;
 			boolean hov = Ui.in(mx, my, x, y, w, navH);
 			if (!sel && hov) {
-				Ui.fill(g, x, y, w, navH, 7, 0x10FFFFFF);
+				Ui.fill(g, x, y, w, navH, 7, 0x0AFFFFFF);
 			}
 			Ui.icon(g, NAV_ICONS[i], x + 9, y + (navH - 10) / 2, 10, sel ? Ui.BLUE_TEXT : (hov ? 0xFFFFFFFF : Ui.DIM));
 			Ui.text(g, font, NAV_NAMES[i], x + 25, y + (navH - 8) / 2, sel || hov ? 0xFFFFFFFF : Ui.DIM);

@@ -20,6 +20,10 @@ public abstract class NameTagStateMixin {
 	@Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V",
 			at = @At("RETURN"), require = 0)
 	private void jenoxx$nameTag(Entity entity, EntityRenderState state, float partialTick, CallbackInfo ci) {
+		if (dev.jenoxx.client.EmotePreview.isPreview(entity.getId())) {
+			state.nameTag = null; // Emote-Vorschau im Menue: kein Namensschild
+			return;
+		}
 		if (state.nameTag == null) {
 			return;
 		}

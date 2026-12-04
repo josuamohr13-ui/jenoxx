@@ -459,70 +459,74 @@ public class ModMenuScreen extends Screen {
 	private void renderCard(GuiGraphicsExtractor g, ClientModule m, int x, int y, int w, int mouseX, int mouseY, float[] a, float vis) {
 		float on = a[0];
 		float hov = a[1];
-		Ui.fill(g, x, y, w, CARD_H, 11, mulA(lerpColor(Ui.TILE, Ui.TILE_HOVER, hov), vis));
-		Ui.ring(g, x, y, w, CARD_H, 11, mulA(lerpColor(0x12FFFFFF, Ui.blue(0x70), on * 0.85f + hov * 0.15f), vis));
-		if (on > 0.02f) {
-			Ui.glow(g, x + w / 2, y + 26, 30, mulA(Ui.blue(0x34), on * vis));
+		// flache Karte ohne Rahmen; aktiv = Symbol-Plakette und Schalter in Akzentfarbe
+		Ui.fill(g, x, y, w, CARD_H, 10, mulA(lerpColor(0x0CFFFFFF, 0x16FFFFFF, hov), vis));
+		if (hov > 0.02f) {
+			Ui.ring(g, x, y, w, CARD_H, 10, mulA(0x14FFFFFF, hov * vis));
 		}
 
-		// Symbol (hebt sich beim Hover leicht an)
-		int is = 26;
-		int iy = y + 13 - Math.round(hov * 2);
-		ModIcons.draw(g, m.id, x + (w - is) / 2, iy, is, mulA(lerpColor(0xFFA9B3C6, 0xFFFFFFFF, Math.max(on, hov * 0.6f)), vis));
+		// Symbol auf runder Plakette (hebt sich beim Hover leicht an)
+		int bs = 30;
+		int bx = x + (w - bs) / 2, byy = y + 12 - Math.round(hov * 2);
+		Ui.fill(g, bx, byy, bs, bs, 9, mulA(lerpColor(0x10FFFFFF, Ui.blue(0x30), on), vis));
+		ModIcons.draw(g, m.id, bx + 6, byy + 6, 18, mulA(lerpColor(0xFF9AA4B8, 0xFFFFFFFF, Math.max(on, hov * 0.5f)), vis));
 
 		// Name (immer ganz: wenn noetig etwas kleiner)
 		int textW = w - 14;
 		int nw = Ui.width(font, m.name);
-		int nameCol = mulA(0xFFFFFFFF, vis);
+		int nameCol = mulA(lerpColor(0xFFD9DEE8, 0xFFFFFFFF, Math.max(on, hov)), vis);
 		if (nw <= textW) {
-			Ui.center(g, font, m.name, x + w / 2, y + 45, nameCol);
+			Ui.center(g, font, m.name, x + w / 2, y + 47, nameCol);
 		} else {
 			float sc = Math.max(0.7f, textW / (float) nw);
 			String n = nw * sc <= textW ? m.name : Ui.fit(font, m.name, (int) (textW / sc));
 			float tw = Ui.width(font, n) * sc;
-			Ui.textScaled(g, font, n, Ui.REG, x + (w - tw) / 2f, y + 45 + (1 - sc) * 4, nameCol, sc);
-		}
-		if (m.isBound()) {
-			String key = Ui.fit(font, m.keyName(), w - 30);
-			int kw = (int) (Ui.width(font, key) * 0.7f) + 8;
-			int kx = x + (w - kw) / 2;
-			Ui.fill(g, kx, y + 56, kw, 9, 4, mulA(0x1CFFFFFF, vis));
-			Ui.textScaled(g, font, key, Ui.REG, kx + 4, y + 57.5f, mulA(Ui.DIM, vis), 0.7f);
+			Ui.textScaled(g, font, n, Ui.REG, x + (w - tw) / 2f, y + 47 + (1 - sc) * 4, nameCol, sc);
 		}
 
-		// Stern (Favorit) und Zahnrad oben in den Ecken
+		// Stern (Favorit) und Zahnrad oben in den Ecken - nur bei Hover (Stern bleibt, wenn Favorit)
 		boolean fav = isFav(m);
 		boolean starHover = in(mouseX, mouseY, x + 4, y + 4, 16, 16);
 		if (fav || hov > 0.05f) {
-			int sc = fav ? (starHover ? 0xFFFFD27A : 0xFFFFC24D) : (starHover ? 0xFFFFFFFF : mulA(0x70FFFFFF, hov));
-			Ui.icon(g, "star", x + 7, y + 7, 10, mulA(sc, vis));
+			int sc = fav ? (starHover ? 0xFFFFD27A : 0xFFFFC24D) : (starHover ? 0xFFFFFFFF : mulA(0x60FFFFFF, hov));
+			Ui.icon(g, "star", x + 7, y + 7, 9, mulA(sc, vis));
 		}
 		boolean gearHover = in(mouseX, mouseY, cardGearX(x) - 2, y + 4, 18, 18);
 		if (hov > 0.05f || gearHover) {
-			Ui.fill(g, cardGearX(x) - 2, y + 4, 18, 18, 9, mulA(gearHover ? 0x40FFFFFF : 0x14FFFFFF, hov * vis));
+			Ui.fill(g, cardGearX(x) - 2, y + 4, 18, 18, 9, mulA(gearHover ? 0x30FFFFFF : 0x0CFFFFFF, hov * vis));
+			Ui.icon(g, "gear", cardGearX(x) + 2, y + 8, 10, mulA(gearHover ? 0xFFFFFFFF : mulA(Ui.DIM, hov), vis));
 		}
-		Ui.icon(g, "gear", cardGearX(x) + 2, y + 8, 10, mulA(gearHover ? 0xFFFFFFFF : lerpColor(0x50FFFFFF, Ui.DIM, hov), vis));
 
-		// An/Aus-Leiste
+		// unten: Zustand links (oder Taste), Schalter rechts
 		int by = cardBarY(y);
-		boolean barHover = in(mouseX, mouseY, x + 6, by, w - 12, 18);
-		int off = barHover ? 0x26FFFFFF : 0x14FFFFFF;
-		int onCol = barHover ? Ui.BLUE_HI : Ui.BLUE;
-		Ui.fill(g, x + 6, by, w - 12, 18, 7, mulA(lerpColor(off, onCol, on), vis));
-		String label = m.enabled ? "ENABLED" : "DISABLED";
-		float lw = Ui.width(font, label, Ui.BOLD) * 0.72f;
-		Ui.textScaled(g, font, label, Ui.BOLD, x + (w - lw) / 2f, by + 6, mulA(lerpColor(Ui.DIM, 0xFFFFFFFF, Math.max(on, barHover ? 0.6f : 0)), vis), 0.72f);
+		g.fill(x + 8, by - 4, x + w - 8, by - 3, mulA(0x0CFFFFFF, vis));
+		String label = m.enabled ? "On" : "Off";
+		if (m.isBound()) {
+			label += "  ·  " + m.keyName();
+		}
+		label = Ui.fit(font, label, (int) ((w - 48) / 0.78f));
+		Ui.textScaled(g, font, label, Ui.REG, x + 9, by + 5, mulA(lerpColor(Ui.MUTE, Ui.BLUE_TEXT, on), vis), 0.78f);
+		boolean barHover = in(mouseX, mouseY, x, by - 4, w, 22);
+		toggle(g, x + w - 32, by + 3, 22, 12, on, barHover, vis);
+	}
+
+	/** Schalter mit gleitendem Knopf (on = 0..1 animiert). */
+	private static void toggle(GuiGraphicsExtractor g, int x, int y, int w, int h, float on, boolean hover, float vis) {
+		int off = hover ? 0x40FFFFFF : 0x26FFFFFF;
+		Ui.fill(g, x, y, w, h, h / 2, mulA(lerpColor(off, hover ? Ui.BLUE_HI : Ui.BLUE, on), vis));
+		int d = h - 4;
+		int kx = Math.round(x + 2 + (w - d - 4) * on);
+		Ui.fill(g, kx, y + 2, d, d, d / 2, mulA(lerpColor(0xFFC9D0DC, 0xFFFFFFFF, on), vis));
 	}
 
 	/** Kompakte Kachel (Listen-Ansicht): Symbol, Name, Zustand, Zahnrad und Schalter. */
 	private void renderTile(GuiGraphicsExtractor g, ClientModule m, int x, int y, int w, int mouseX, int mouseY, float[] a, float vis) {
 		float on = a[0];
-		Ui.fill(g, x, y, w, TILE_H, 10, mulA(lerpColor(Ui.TILE, Ui.TILE_HOVER, a[1]), vis));
-		Ui.ring(g, x, y, w, TILE_H, 10, mulA(lerpColor(0x10FFFFFF, Ui.blue(0x60), on), vis));
+		Ui.fill(g, x, y, w, TILE_H, 10, mulA(lerpColor(0x0CFFFFFF, 0x16FFFFFF, a[1]), vis));
 
 		// Symbol
-		Ui.fill(g, x + 6, y + 6, 28, 28, 8, mulA(lerpColor(0x12FFFFFF, Ui.blue(0x38), on), vis));
-		ModIcons.draw(g, m.id, x + 10, y + 10, 20, mulA(lerpColor(0xFFC9D2E2, 0xFFFFFFFF, on), vis));
+		Ui.fill(g, x + 6, y + 6, 28, 28, 8, mulA(lerpColor(0x10FFFFFF, Ui.blue(0x30), on), vis));
+		ModIcons.draw(g, m.id, x + 11, y + 11, 18, mulA(lerpColor(0xFF9AA4B8, 0xFFFFFFFF, on), vis));
 
 		// Name + Zustand
 		int textW = gearX(x) - (x + 42) - 6;
@@ -555,7 +559,7 @@ public class ModMenuScreen extends Screen {
 		boolean gearHover = in(mouseX, mouseY, gearX(x), y + 11, 18, 18);
 		Ui.iconButton(g, "gear", gearX(x), y + 11, 18, gearHover, 0x40FFFFFF, Ui.DIM);
 		boolean swHover = in(mouseX, mouseY, switchX(x), y + 13, 24, 14);
-		Ui.toggle(g, switchX(x), y + 13, 24, 14, m.enabled, swHover);
+		toggle(g, switchX(x), y + 13, 24, 14, on, swHover, vis);
 	}
 
 	/** Farbe mit zusaetzlichem Deckungsfaktor (fuer das Einblenden). */

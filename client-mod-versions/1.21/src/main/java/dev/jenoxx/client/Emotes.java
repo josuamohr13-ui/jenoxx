@@ -52,15 +52,25 @@ public final class Emotes {
 
 	private static final List<Emote> SOLO = List.of(
 			new Emote("wave", "Wave", 60, (p, t) -> {
-				p.rightArm().zRot = 2.6f + s(t * 0.5f) * 0.35f;
-				p.head().zRot = 0.05f;
+				float w = s(t * 0.55f);
+				p.rightArm().zRot = 2.55f + 0.38f * w;
+				p.rightArm().xRot = -0.15f;
+				p.leftArm().zRot = -0.1f - 0.04f * w; // lockerer Arm schwingt leicht mit
+				p.body().zRot = 0.035f * w;
+				p.head().zRot = 0.08f + 0.04f * w;
+				p.head().yRot = 0.12f;
+				p.root()[2] = 0.25f * (1 - c(t * 1.1f)); // leichtes Wippen auf den Zehen
 			}),
 			new Emote("clap", "Clap", 60, (p, t) -> {
 				float k = 0.5f + 0.5f * s(t * 0.9f);
-				p.rightArm().xRot = -1.25f;
-				p.leftArm().xRot = -1.25f;
+				float hit = (float) Math.pow(1 - k, 3); // kurzer Ruck beim Zusammenklatschen
+				p.rightArm().xRot = -1.25f - 0.08f * hit;
+				p.leftArm().xRot = -1.25f - 0.08f * hit;
 				p.rightArm().yRot = -0.05f - 0.26f * k;
 				p.leftArm().yRot = 0.05f + 0.26f * k;
+				p.body().xRot = 0.06f + 0.03f * hit;
+				p.head().xRot = 0.05f + 0.08f * hit;
+				p.root()[2] = 0.3f * hit;
 			}),
 			new Emote("dab", "Dab", 40, (p, t) -> {
 				p.rightArm().zRot = 2.3f;
@@ -88,11 +98,16 @@ public final class Emotes {
 				p.head().zRot = 0.18f * s(t * 0.3f);
 			}),
 			new Emote("cheer", "Cheer", 0, (p, t) -> {
-				p.rightArm().zRot = 2.8f + s(t * 0.7f) * 0.25f;
-				p.leftArm().zRot = -2.8f - s(t * 0.7f + 1) * 0.25f;
-				p.head().xRot = -0.25f;
-				p.rightLeg().xRot = 0.15f * s(t * 0.7f);
-				p.leftLeg().xRot = -0.15f * s(t * 0.7f);
+				float hop = Math.max(0, s(t * 0.38f));
+				float air = hop * hop; // kleine Spruenge
+				p.rightArm().zRot = 2.75f + 0.25f * s(t * 0.76f);
+				p.leftArm().zRot = -2.75f - 0.25f * s(t * 0.76f + 1);
+				p.rightArm().xRot = -0.15f * air;
+				p.leftArm().xRot = -0.15f * air;
+				p.head().xRot = -0.3f + 0.12f * (1 - air);
+				p.rightLeg().xRot = -0.35f * air;
+				p.leftLeg().xRot = 0.25f * air;
+				p.root()[2] = 3.2f * air;
 			}),
 			new Emote("point", "Point", 50, (p, t) -> {
 				p.rightArm().xRot = -1.57f;
@@ -129,14 +144,23 @@ public final class Emotes {
 				p.body().yRot = 0.12f * a;
 				p.rightLeg().zRot = -0.08f * a;
 				p.leftLeg().zRot = -0.08f * a;
+				p.root()[1] = -0.05f * a; // Huefte schwingt gegen die Arme
+				p.root()[2] = 0.35f * Math.abs(b);
+				p.head().zRot = 0.06f * a;
 			}),
 			new Emote("dance", "Dance", 0, (p, t) -> {
 				float a = s(t * 0.4f);
+				float beat = Math.abs(s(t * 0.8f));
 				p.rightArm().zRot = 1.6f + 0.9f * a;
 				p.leftArm().zRot = -1.6f + 0.9f * a;
 				p.rightLeg().xRot = 0.35f * s(t * 0.8f);
 				p.leftLeg().xRot = -0.35f * s(t * 0.8f);
-				p.head().xRot = 0.15f * Math.abs(s(t * 0.8f));
+				p.body().yRot = 0.14f * a;
+				p.body().zRot = -0.05f * a;
+				p.head().xRot = 0.15f * beat;
+				p.head().zRot = 0.08f * a;
+				p.root()[2] = 0.9f * beat; // auf jeden Schlag hochwippen
+				p.root()[1] = 0.03f * a;
 			}),
 			new Emote("disco", "Disco", 0, (p, t) -> {
 				float k = 0.5f + 0.5f * s(t * 0.26f); // weich zwischen oben und unten
@@ -159,6 +183,8 @@ public final class Emotes {
 				p.leftArm().zRot = -(0.2f + 2.6f * k);
 				p.rightLeg().zRot = 0.35f * k;
 				p.leftLeg().zRot = -0.35f * k;
+				p.root()[2] = 1.8f * Math.abs(s(t * 0.45f)); // springt bei jedem Wechsel
+				p.head().xRot = -0.05f * k;
 			}),
 			new Emote("think", "Think", 60, (p, t) -> {
 				p.rightArm().xRot = -2.0f;
@@ -366,7 +392,68 @@ public final class Emotes {
 				p.rightArm().yRot = -0.3f;
 				p.leftArm().yRot = 0.3f;
 				p.head().xRot = 0.35f + 0.03f * s(t * 0.2f);
+			}),
+			// ---- neu (beta.63): ganzer Koerper dreht/kippt um die Huefte ----
+			new Emote("backflip", "Backflip", 42, (p, t) -> {
+				float crouch = bellIn(t, 0, 10);
+				float fly = smooth((t - 8) / 22f);
+				float air = bellIn(t, 8, 32);
+				float land = bellIn(t, 28, 42);
+				p.rightArm().xRot = 0.7f * crouch - 2.9f * air;
+				p.leftArm().xRot = 0.7f * crouch - 2.9f * air;
+				p.rightArm().zRot = 0.9f * land;
+				p.leftArm().zRot = -0.9f * land;
+				p.body().xRot = 0.25f * crouch + 0.1f * land;
+				p.head().xRot = 0.2f * crouch - 0.3f * air;
+				p.rightLeg().xRot = -0.9f * air;
+				p.leftLeg().xRot = -0.9f * air;
+				p.root()[0] = -2 * PI * fly; // ganze Rolle rueckwaerts
+				p.root()[2] = 13f * air - 1.2f * crouch - 0.8f * land;
+				p.root()[4] = 12; // um die Huefte drehen
+			}),
+			new Emote("sit", "Sit", 0, (p, t) -> {
+				p.rightLeg().xRot = -1.45f;
+				p.leftLeg().xRot = -1.45f;
+				p.rightLeg().yRot = 0.2f;
+				p.leftLeg().yRot = -0.2f;
+				p.rightArm().xRot = -0.7f;
+				p.leftArm().xRot = -0.7f;
+				p.rightArm().zRot = -0.12f;
+				p.leftArm().zRot = 0.12f;
+				p.body().xRot = 0.04f * s(t * 0.12f); // atmen
+				p.head().yRot = 0.45f * s(t * 0.035f);
+				p.head().xRot = 0.08f + 0.05f * s(t * 0.05f);
+				p.root()[2] = -10f; // Huefte auf den Boden
+			}),
+			new Emote("spin", "Spin", 46, (p, t) -> {
+				float k = smooth((t - 4) / 34f);
+				float open = bellIn(t, 0, 46);
+				p.rightArm().zRot = 1.5f * open;
+				p.leftArm().zRot = -1.5f * open;
+				p.head().xRot = -0.2f * open;
+				p.rightLeg().zRot = 0.08f * open;
+				p.leftLeg().zRot = -0.08f * open;
+				p.root()[3] = 2 * PI * k; // eine ganze Drehung
+				p.root()[2] = 1.2f * bellIn(t, 4, 38);
+			}),
+			new Emote("chill", "Chill", 0, (p, t) -> {
+				p.rightArm().xRot = -2.9f;
+				p.leftArm().xRot = -2.9f;
+				p.rightArm().zRot = 0.55f;
+				p.leftArm().zRot = -0.55f;
+				p.head().xRot = -0.25f;
+				p.leftLeg().xRot = -0.45f;
+				p.rightLeg().xRot = 0.05f * s(t * 0.15f);
+				p.body().xRot = 0.015f * s(t * 0.12f);
+				p.root()[0] = -1.5f; // auf dem Ruecken liegen
+				p.root()[2] = 2.2f;
+				p.root()[3] = 1.3f; // fast quer zur Blickrichtung (von hinten sieht man dich liegen)
 			}));
+
+	/** 0..1..0 zwischen a und b (sanft). */
+	private static float bellIn(float t, float a, float b) {
+		return t <= a || t >= b ? 0 : s(PI * (t - a) / (b - a));
+	}
 
 	/** Alle Emotes im Rad: die normalen plus die Duo-Emotes (laden den Spieler neben dir ein). */
 	public static final List<Emote> ALL = withDuo();
@@ -527,7 +614,36 @@ public final class Emotes {
 		}
 	}
 
+	/** Menue-Vorschaufiguren (EmotePreview): Entity-ID -> Emote in Schleife. */
+	private static final Map<Integer, Active> PREVIEW = new ConcurrentHashMap<>();
+
+	/** Was die Vorschau zeigt: Duo-Emotes zeigen ihre erste Rolle. */
+	static Emote previewOf(Emote e) {
+		if (e.id().startsWith("duo_") && e.length() <= 1) {
+			Emote role = find(e.id() + "_a");
+			return role != null ? role : e;
+		}
+		return e;
+	}
+
+	static void restartPreview(int entityId, Emote e) {
+		if (e == null) {
+			PREVIEW.remove(entityId);
+		} else {
+			PREVIEW.put(entityId, new Active(e, System.currentTimeMillis(), -1));
+		}
+	}
+
 	private static Active activeFor(int entityId) {
+		Active pv = PREVIEW.isEmpty() ? null : PREVIEW.get(entityId);
+		if (pv != null) {
+			// Schleife: Emote zu Ende + kurze Pause -> von vorn
+			if (pv.emote().length() > 0 && pv.ticks() >= pv.emote().length() + EmotePreview.GAP) {
+				pv = new Active(pv.emote(), System.currentTimeMillis(), -1);
+				PREVIEW.put(entityId, pv);
+			}
+			return pv;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null && entityId == mc.player.getId()) {
 			return local;
@@ -564,7 +680,7 @@ public final class Emotes {
 			parts[i].yRot = 0;
 			parts[i].zRot = 0;
 		}
-		float[] root = new float[3];
+		float[] root = new float[5]; // Kippen, seitlich, Anheben, Drehen, Drehpunkt-Hoehe
 		a.emote().anim().apply(new Parts(head, body, rightArm, leftArm, rightLeg, leftLeg, root), a.ticks());
 		if (w < 1) {
 			for (int i = 0; i < 6; i++) {
@@ -574,20 +690,27 @@ public final class Emotes {
 			}
 		}
 		followBody(head, body, rightArm, leftArm);
-		if (root[0] != 0 || root[1] != 0 || root[2] != 0) {
-			applyRoot(parts, root[0] * w, root[1] * w, root[2] * w);
+		if (root[0] != 0 || root[1] != 0 || root[2] != 0 || root[3] != 0) {
+			applyRoot(parts, wrap(root[0]) * w, wrap(root[1]) * w, root[2] * w, wrap(root[3]) * w, root[4]);
 		}
 		return true;
 	}
 
+	/** Winkel auf -PI..PI (ganze Drehungen blenden sonst rueckwaerts aus). */
+	private static float wrap(float a) {
+		a = (float) Math.IEEEremainder(a, 2 * Math.PI);
+		return a;
+	}
+
 	/** Ganzen Koerper um die Fuesse kippen (pitch = vor/zurueck, roll = seitlich) und anheben (lift, Pixel). */
-	private static void applyRoot(ModelPart[] parts, float pitch, float roll, float lift) {
-		org.joml.Matrix3f r = new org.joml.Matrix3f().rotationZYX(roll, 0, pitch);
+	private static void applyRoot(ModelPart[] parts, float pitch, float roll, float lift, float yaw, float pivot) {
+		org.joml.Matrix3f r = new org.joml.Matrix3f().rotationZYX(roll, yaw, pitch);
 		org.joml.Vector3f euler = new org.joml.Vector3f();
+		float py = 24 - pivot; // Drehpunkt: Fuesse (0) oder hoeher, z. B. Huefte (12)
 		for (ModelPart m : parts) {
-			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m.x, m.y - 24, m.z));
+			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m.x, m.y - py, m.z));
 			m.x = off.x;
-			m.y = 24 + off.y - lift;
+			m.y = py + off.y - lift;
 			m.z = off.z;
 			new org.joml.Matrix3f(r).mul(new org.joml.Matrix3f().rotationZYX(m.zRot, m.yRot, m.xRot)).getEulerAnglesZYX(euler);
 			m.xRot = euler.x;

@@ -71,6 +71,8 @@ public final class CosmeticsScreen extends Screen {
 	}
 
 	private final boolean emotes;
+	/** Emote-Kachel unter der Maus (grosse Vorschau links). */
+	private Emotes.Emote hoverEmote;
 	private static final String[] LOOK_TABS = {"Cosmetics", "Skins"};
 	private static final String[] EMOTE_TABS = {"Emotes"};
 
@@ -160,7 +162,7 @@ public final class CosmeticsScreen extends Screen {
 		return (float) v[0];
 	}
 
-	private static final int COS_W = 84, COS_H = 104, EMO_H = 22, SET_H = 76, SET_MIN_W = 220;
+	private static final int COS_W = 84, COS_H = 104, EMO_H = 88, SET_H = 76, SET_MIN_W = 220;
 
 	private int contentHeight() {
 		if (tab == 0) {
@@ -414,8 +416,12 @@ public final class CosmeticsScreen extends Screen {
 			float t = animTime();
 			int lookX = inPreview ? mouseX : pcx + Math.round((float) Math.sin(t * 0.7f) * 140f);
 			int lookY = inPreview ? mouseY : y1 + (y2 - y1) / 3 + Math.round((float) Math.sin(t * 0.45f) * 12f);
-			InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.max(24, Math.min(60, (y2 - y1) / 3)),
-					0.0625f, lookX, lookY, minecraft.player);
+			// Emotes-Reiter: Maus auf einer Kachel = gross vorfuehren (solange du selbst kein Emote spielst)
+			Emotes.Emote show = tab == 1 && Emotes.current() == null ? hoverEmote : null;
+			if (show == null || !EmotePreview.draw(g, 60, show, x1, y1, x2, y2, Math.max(24, Math.min(60, (y2 - y1) / 3)), (float) Math.sin(t * 0.7f) * 0.5f)) {
+				InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.max(24, Math.min(60, (y2 - y1) / 3)),
+						0.0625f, lookX, lookY, minecraft.player);
+			}
 			Ui.center(g, f, Ui.fit(f, "Hover here to turn", previewW() - 8), pcx, py + ph - 22, Ui.MUTE);
 		} else {
 			Ui.center(g, f, "Join a world", pcx, py + ph / 2 - 10, Ui.DIM);
@@ -554,6 +560,7 @@ public final class CosmeticsScreen extends Screen {
 				contentX(), contentY() + 2, Ui.DIM);
 		List<Emotes.Emote> all = Emotes.ALL;
 		Emotes.Emote cur = Emotes.current();
+		hoverEmote = null;
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
 		for (int i = 0; i < all.size(); i++) {
 			Emotes.Emote e = all.get(i);
@@ -561,12 +568,25 @@ public final class CosmeticsScreen extends Screen {
 			int cy = r[1] - scroll;
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 			boolean playing = e == cur;
-			Ui.box(g, r[0], cy, r[2], r[3], 11, playing ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD),
-					playing ? Ui.blue(0xC0) : Ui.CARD_RING);
-			Ui.text(g, f, Ui.fit(f, e.name(), r[2] - 30), r[0] + 9, cy + 7, Ui.TEXT);
+			if (hov) {
+				hoverEmote = e;
+			}
+			if (cy + r[3] < listY() || cy > listBottom()) {
+				continue;
+			}
+			Ui.box(g, r[0], cy, r[2], r[3], 11, playing ? Ui.blue(0x40) : (hov ? Ui.CARD_HOVER : Ui.CARD),
+					playing ? Ui.blue(0xC0) : (hov ? 0x40FFFFFF : Ui.CARD_RING));
+			// kleine Figur fuehrt das Emote in Schleife vor
+			if (!EmotePreview.draw(g, i, e, r[0] + 2, cy + 2, r[0] + r[2] - 2, cy + r[3] - 16, (r[3] - 18) * 2 / 5, 0.3f)) {
+				Ui.center(g, f, "?", r[0] + r[2] / 2, cy + r[3] / 2 - 10, Ui.MUTE);
+			}
+			Ui.fill(g, r[0] + 1, cy + r[3] - 17, r[2] - 2, 16, 10, 0x40000000);
+			Ui.center(g, f, Ui.fit(f, e.name(), r[2] - 8), r[0] + r[2] / 2, cy + r[3] - 13, playing ? Ui.BLUE_TEXT : (hov ? Ui.TEXT : Ui.DIM));
 			boolean star = Emotes.onWheel(e);
 			boolean starHov = hov && Ui.in(mx, my, r[0] + r[2] - 20, cy + 2, 18, 18);
-			Ui.center(g, f, star ? "★" : "☆", r[0] + r[2] - 11, cy + 7, star ? 0xFFFFD54A : (starHov ? Ui.TEXT : Ui.MUTE));
+			if (star || hov) {
+				Ui.center(g, f, star ? "★" : "☆", r[0] + r[2] - 11, cy + 6, star ? 0xFFFFD54A : (starHov ? Ui.TEXT : Ui.MUTE));
+			}
 		}
 		g.disableScissor();
 		scrollbar(g);
@@ -834,6 +854,12 @@ public final class CosmeticsScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() {
 		return false;
+	}
+
+	@Override
+	public void removed() {
+		EmotePreview.clear();
+		super.removed();
 	}
 
 	@Override
