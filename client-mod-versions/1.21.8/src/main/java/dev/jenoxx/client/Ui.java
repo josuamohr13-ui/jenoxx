@@ -15,9 +15,9 @@ public final class Ui {
 	// ---- Palette ----
 	public static final int PANEL = 0xB0101420;
 	public static final int PANEL_RING = 0x3CFFFFFF;
-	public static final int CARD = 0x1AFFFFFF;
-	public static final int CARD_HOVER = 0x2AFFFFFF;
-	public static final int CARD_RING = 0x22FFFFFF;
+	public static final int CARD = 0x0EFFFFFF;
+	public static final int CARD_HOVER = 0x1AFFFFFF;
+	public static final int CARD_RING = 0x0CFFFFFF;
 	public static final int FIELD = 0x30000000;
 	public static int ACCENT = 0xFF5CB8FF;
 	public static int ACCENT_DEEP = 0xFF2F7FE0;
@@ -258,15 +258,14 @@ public final class Ui {
 
 	/** Segment-Schalter: alle Optionen sichtbar, die gewaehlte ist blau hinterlegt. Gibt die Options-Breiten zurueck. */
 	public static void segmented(GuiGraphics g, Font f, int x, int y, int w, int h, String[] opts, int sel, int mx, int my) {
-		fill(g, x, y, w, h, h / 2, 0x30000000);
-		ring(g, x, y, w, h, h / 2, 0x18FFFFFF);
+		fill(g, x, y, w, h, h / 2, 0x0EFFFFFF);
 		int[] xs = segmentEdges(f, x, w, opts);
 		for (int i = 0; i < opts.length; i++) {
 			int sx = xs[i];
 			int sw = xs[i + 1] - xs[i];
 			boolean hov = mx >= sx && mx < sx + sw && my >= y && my < y + h;
 			if (i == sel) {
-				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, BLUE);
+				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, 0x2CFFFFFF);
 			} else if (hov) {
 				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, 0x1CFFFFFF);
 			}

@@ -52,6 +52,11 @@
 		"ScreenMixin",
 		"ShieldEventsMixin",
 		"ShieldRendererMixin",
+		"SkyColorMixin",
+		"SunsetColorMixin",
+		"SkyFogColorMixin",
+		"ContainerLabelMixin",
+		"ScreenshotKeyMixin",
 		"ShieldTintMixin",
 		"ShulkerBoxBlockMixin",
 		"WindowMixin"

@@ -354,6 +354,39 @@ public final class Settings {
 			.withStatus(TexturePack::status);
 	public static final Setting TX_EDIT = TEXTURES.button("Item textures", "Open the studio...", TextureStudioScreen::open);
 
+	// ===================== Custom Sky =====================
+	public static final ClientModule CUSTOM_SKY = new ClientModule(
+			"custom_sky", "Custom Sky", "A new sky: realistic, clear, golden, purple, aurora, blood moon ... or your own colours. Day, night, sunsets, rain and stars all change with it.",
+			false, ClientModule.none())
+			.needsHook(() -> Hooks.sky, "join a world");
+	public static final Setting SKY_PRESET = CUSTOM_SKY.choice("preset", "Sky", 1, CustomSky.NAMES);
+	public static final Setting SKY_STRENGTH = CUSTOM_SKY.slider("strength", "Strength", 10, 100, 5, 100, Setting.PCT);
+	public static final Setting SKY_DAY = CUSTOM_SKY.color("day", "Day sky", 0x5AA0FF).visibleIf(() -> SKY_PRESET.get() == 0);
+	public static final Setting SKY_NIGHT = CUSTOM_SKY.color("night", "Night sky", 0x070B1C).visibleIf(() -> SKY_PRESET.get() == 0);
+	public static final Setting SKY_SUNSET = CUSTOM_SKY.color("sunset", "Sunrise / sunset", 0xFF8A4C).visibleIf(() -> SKY_PRESET.get() == 0);
+	public static final Setting SKY_HAZE = CUSTOM_SKY.slider("haze", "Horizon haze", 0, 90, 5, 55, Setting.PCT).visibleIf(() -> SKY_PRESET.get() == 0);
+	public static final Setting SKY_STARS = CUSTOM_SKY.slider("stars", "Stars", 0, 300, 10, 150, Setting.PCT).visibleIf(() -> SKY_PRESET.get() == 0);
+
+	// ===================== Custom Inventory =====================
+	public static final ClientModule CUSTOM_INV = new ClientModule(
+			"custom_inventory", "Custom Inventory", "A new look for your inventory, chests, furnaces, the hotbar and the buttons in the pause menu - pick a theme or mix your own colours. Works on top of every texture pack.",
+			false, ClientModule.none())
+			.withStatus(CustomInventory::status);
+	public static final Setting CI_THEME = CUSTOM_INV.choice("theme", "Theme", 1, CustomInventory.NAMES);
+	public static final Setting CI_OPACITY = CUSTOM_INV.slider("opacity", "Opacity", 40, 100, 5, 100, Setting.PCT);
+	public static final Setting CI_HOTBAR = CUSTOM_INV.toggle("hotbar", "Hotbar too", true);
+	public static final Setting CI_BUTTONS = CUSTOM_INV.toggle("buttons", "Buttons too (pause menu, settings ...)", true);
+	public static final Setting CI_BG = CUSTOM_INV.color("background", "Background", 0x1E2431).visibleIf(() -> CI_THEME.get() == 0);
+	public static final Setting CI_SLOT = CUSTOM_INV.color("slot", "Slots", 0x141922).visibleIf(() -> CI_THEME.get() == 0);
+	public static final Setting CI_ACCENT = CUSTOM_INV.color("accent", "Accent (selected slot, hovered button)", 0x3D8BFF).visibleIf(() -> CI_THEME.get() == 0);
+	public static final Setting CI_APPLY = CUSTOM_INV.button("Apply", "Apply now", CustomInventory::applyNow);
+
+	// ===================== HD Screenshots =====================
+	public static final ClientModule HD_SHOTS = new ClientModule(
+			"hd_screenshots", "HD Screenshots", "F2 takes the world in 2x to 4x your screen resolution - razor sharp pictures of the world (without HUD and hand). MCStory uploads keep much more detail too.",
+			false, ClientModule.none());
+	public static final Setting HD_SCALE = HD_SHOTS.slider("scale", "Resolution", 2, 4, 1, 2, v -> v + "x screen");
+
 	// ===================== Cloud Sync =====================
 	public static final ClientModule CLOUD_SYNC = new ClientModule(
 			"cloud_sync", "Cloud Sync", "Your profiles, mods, resource packs, shaders and settings follow your Minecraft account to every PC with the JenoXx Launcher. Changes upload when you close the game.",

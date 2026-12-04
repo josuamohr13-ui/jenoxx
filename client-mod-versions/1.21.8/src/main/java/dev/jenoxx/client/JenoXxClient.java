@@ -53,6 +53,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(SkinTotem::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(CustomInventory::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(TexturePack::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CloudSync::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Plus.tick());

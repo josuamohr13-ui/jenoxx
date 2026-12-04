@@ -11,6 +11,7 @@ import java.util.Optional;
 /** Diagnose: Ist die Mixin-Konfiguration vorhanden und sind die Eingriffe schon gelaufen? */
 public final class Hooks {
 	public static boolean fov;
+	public static boolean sky;
 	public static boolean cosmetics;
 	public static boolean emotes;
 	public static boolean hitColor;

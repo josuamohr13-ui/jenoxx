@@ -339,13 +339,21 @@ public final class McStory {
 		}
 	}
 
-	/** Bild verkleinern (max. 1920 breit) und als JPEG hochladen. */
+	/** Bild in bester Qualitaet hochladen, die unter das Server-Limit passt (bis 2560 breit, JPEG ohne Farb-Unterabtastung). */
 	public static void upload(Path png, String caption, Consumer<Result> done) {
 		withToken(() -> {
 			try {
-				byte[] jpeg = toJpeg(png, 1920, 0.88f);
-				if (jpeg.length > 1_700_000) {
-					jpeg = toJpeg(png, 1280, 0.8f);
+				BufferedImage src = javax.imageio.ImageIO.read(png.toFile());
+				if (src == null) {
+					throw new java.io.IOException("no image");
+				}
+				int[][] steps = {{2560, 95}, {2560, 90}, {1920, 93}, {1920, 88}, {1600, 88}, {1280, 85}, {1280, 75}};
+				byte[] jpeg = null;
+				for (int[] st : steps) {
+					jpeg = toJpeg(src, st[0], st[1] / 100f);
+					if (jpeg.length <= 1_750_000) {
+						break;
+					}
 				}
 				done.accept(call("POST", "/story/upload", jpeg, caption));
 			} catch (Exception e) {
@@ -359,24 +367,55 @@ public final class McStory {
 		if (src == null) {
 			throw new java.io.IOException("no image");
 		}
+		return toJpeg(src, maxW, quality);
+	}
+
+	/** Verkleinern in Halbierungs-Schritten (scharf, ohne Treppen) und als JPEG 4:4:4 speichern. */
+	static byte[] toJpeg(BufferedImage src, int maxW, float quality) throws java.io.IOException {
 		int w = src.getWidth(), h = src.getHeight();
 		if (w > maxW) {
 			h = Math.max(1, h * maxW / w);
 			w = maxW;
 		}
-		BufferedImage rgb = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-		java.awt.Graphics2D g = rgb.createGraphics();
-		g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		g.drawImage(src, 0, 0, w, h, null);
-		g.dispose();
+		BufferedImage cur = src;
+		int cw = src.getWidth(), ch = src.getHeight();
+		do {
+			int nw = Math.max(w, cw / 2), nh = Math.max(h, ch / 2);
+			if (cur != src && nw == cw) {
+				break;
+			}
+			BufferedImage next = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = next.createGraphics();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+			g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+			g.drawImage(cur, 0, 0, nw, nh, null);
+			g.dispose();
+			cur = next;
+			cw = nw;
+			ch = nh;
+		} while (cw > w);
 		var writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpg").next();
 		var param = writer.getDefaultWriteParam();
 		param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);
 		param.setCompressionQuality(quality);
+		javax.imageio.metadata.IIOMetadata meta = writer.getDefaultImageMetadata(new javax.imageio.ImageTypeSpecifier(cur), param);
+		try {
+			// volle Farbaufloesung (4:4:4): kein Farbsaum an Kanten, Pixel-Texturen bleiben knackig
+			var tree = (javax.imageio.metadata.IIOMetadataNode) meta.getAsTree("javax_imageio_jpeg_image_1.0");
+			var comps = tree.getElementsByTagName("componentSpec");
+			for (int i = 0; i < comps.getLength(); i++) {
+				var c = (javax.imageio.metadata.IIOMetadataNode) comps.item(i);
+				c.setAttribute("HsamplingFactor", "1");
+				c.setAttribute("VsamplingFactor", "1");
+			}
+			meta.setFromTree("javax_imageio_jpeg_image_1.0", tree);
+		} catch (Exception ignored) {
+			// ohne Metadaten geht es auch (dann 4:2:0)
+		}
 		ByteArrayOutputStream out = new ByteArrayOutputStream();
 		try (var ios = javax.imageio.ImageIO.createImageOutputStream(out)) {
 			writer.setOutput(ios);
-			writer.write(null, new javax.imageio.IIOImage(rgb, null, null), param);
+			writer.write(null, new javax.imageio.IIOImage(cur, null, meta), param);
 		} finally {
 			writer.dispose();
 		}

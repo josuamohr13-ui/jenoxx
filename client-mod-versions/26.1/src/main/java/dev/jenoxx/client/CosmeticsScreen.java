@@ -399,8 +399,8 @@ public final class CosmeticsScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractBackground(g, mouseX, mouseY, partialTick);
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
-		Ui.fill(g, px + 8, py + 8, previewW(), ph - 16, 10, 0x30000000);
+		Ui.box(g, px, py, pw, ph, 14, 0xF40B0D12, 0x16FFFFFF);
+		Ui.fill(g, px + 8, py + 8, previewW(), ph - 16, 10, 0x08FFFFFF);
 	}
 
 	@Override
@@ -459,7 +459,7 @@ public final class CosmeticsScreen extends Screen {
 			int[] c = chips.get(i);
 			boolean sel = slotAt(i) == slot;
 			boolean hov = Ui.in(mx, my, c[0], c[1], c[2], 16);
-			Ui.box(g, c[0], c[1], c[2], 16, 8, sel ? Ui.BLUE : (hov ? Ui.CARD_HOVER : Ui.CARD), sel ? 0 : Ui.CARD_RING);
+			Ui.box(g, c[0], c[1], c[2], 16, 8, sel ? 0x2CFFFFFF : (hov ? Ui.CARD_HOVER : Ui.CARD), 0);
 			Ui.center(g, f, cats[i], c[0] + c[2] / 2, c[1] + 4, 0xFFFFFFFF);
 		}
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
@@ -493,7 +493,6 @@ public final class CosmeticsScreen extends Screen {
 				boolean on = Cosmetics.wearing(o);
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
-				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, 0xFFE8E8F0);
 				Ui.text(g, f, Ui.fit(f, o.name(), r[2] - 34), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, pieceNames(o.pieces()), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
 				pieceStrip(g, f, o.pieces(), r[0] + 11, cy + 30, r[2] - 18);

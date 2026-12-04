@@ -448,6 +448,43 @@ public final class Emotes {
 				p.root()[0] = -1.5f; // auf dem Ruecken liegen
 				p.root()[2] = 2.2f;
 				p.root()[3] = 1.3f; // fast quer zur Blickrichtung (von hinten sieht man dich liegen)
+			}),
+			// ---- neu (beta.64) ----
+			new Emote("fist_pump", "Fist Pump", 48, (p, t) -> {
+				float up = Math.max(0, s(t * 0.42f));
+				float hit = up * up * up;
+				p.rightArm().zRot = 0.5f + 2.2f * hit;
+				p.rightArm().xRot = -0.3f - 0.5f * hit;
+				p.leftArm().xRot = -0.9f;
+				p.leftArm().yRot = 0.5f;
+				p.body().yRot = -0.12f * hit;
+				p.head().xRot = -0.25f * hit;
+				p.root()[2] = 2.4f * hit; // springt bei jedem Hoch mit
+				p.rightLeg().xRot = -0.25f * hit;
+			}),
+			new Emote("sleepy", "Sleepy", 0, (p, t) -> {
+				float nod = smooth(((t % 70) - 30) / 25f) * (1 - smooth(((t % 70) - 58) / 6f)); // langsam einnicken, dann hochschrecken
+				p.head().xRot = 0.15f + 0.55f * nod;
+				p.head().zRot = 0.12f * nod;
+				p.body().xRot = 0.08f * nod;
+				p.rightArm().xRot = 0.1f * nod;
+				p.leftArm().xRot = 0.1f * nod;
+				p.rightArm().zRot = 0.05f;
+				p.leftArm().zRot = -0.05f;
+				p.root()[2] = -0.4f * nod;
+			}),
+			new Emote("bounce", "Bounce", 0, (p, t) -> {
+				float b = Math.abs(s(t * 0.5f));
+				float sw = s(t * 0.25f);
+				p.rightArm().zRot = 0.35f + 0.25f * b;
+				p.leftArm().zRot = -0.35f - 0.25f * b;
+				p.rightArm().xRot = -0.6f * sw;
+				p.leftArm().xRot = 0.6f * sw;
+				p.head().xRot = 0.12f * b;
+				p.head().yRot = 0.25f * sw;
+				p.body().yRot = 0.1f * sw;
+				p.root()[2] = 1.6f * b;
+				p.root()[1] = 0.04f * sw;
 			}));
 
 	/** 0..1..0 zwischen a und b (sanft). */
