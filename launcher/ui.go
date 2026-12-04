@@ -218,6 +218,7 @@ func (s *server) handler() http.Handler {
 		"api/worlds":            s.worlds,
 		"api/world/icon":        s.worldIcon,
 		"api/log":               s.logHistory,
+		"api/import/local":      s.importLocalList,
 	}
 	post := map[string]http.HandlerFunc{
 		"api/profile/create":    s.profileCreate,
@@ -248,6 +249,7 @@ func (s *server) handler() http.Handler {
 		"api/cf/install":        s.cfInstallHandler,
 		"api/modpack/import":    s.modpackImport,
 		"api/modpack/upload":    s.modpackUpload,
+		"api/import/local/run":  s.importLocalRun,
 		"api/quit":              s.quit,
 		"api/account/switch":    s.accountSwitch,
 		"api/account/remove":    s.accountRemove,

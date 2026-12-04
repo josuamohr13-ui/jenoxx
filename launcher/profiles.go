@@ -57,7 +57,8 @@ type Profile struct {
 	Kind        string   `json:"kind,omitempty"`       // "" = Fabric, "vanilla" = ohne Mods
 	Icon        string   `json:"icon,omitempty"`       // Symbol in der Oberflaeche
 	Created     string   `json:"created,omitempty"`
-	Subs        []string `json:"subs,omitempty"` // eingehaengte Unterpacks (IDs), siehe subpacks.go
+	Subs        []string `json:"subs,omitempty"`   // eingehaengte Unterpacks (IDs), siehe subpacks.go
+	Origin      string   `json:"origin,omitempty"` // importiert aus (z. B. "OneClient")
 }
 
 // isVanilla: Profil ohne Fabric/Mods (z. B. 1.8.9).
@@ -282,14 +283,14 @@ func fabricGameVersions() ([]string, error) {
 // ---------- Mods verwalten ----------
 
 type modInfo struct {
-	File    string `json:"file"`
-	Name    string `json:"name"`
-	Enabled bool   `json:"enabled"`
-	Size    int64  `json:"size"`
-	Core    bool   `json:"core"`
-	ID      string `json:"id,omitempty"`      // Mod-ID aus fabric.mod.json
-	Title   string `json:"title,omitempty"`   // Anzeigename aus fabric.mod.json
-	Version string `json:"version,omitempty"` // Mod-Version aus fabric.mod.json
+	File     string `json:"file"`
+	Name     string `json:"name"`
+	Enabled  bool   `json:"enabled"`
+	Size     int64  `json:"size"`
+	Core     bool   `json:"core"`
+	ID       string `json:"id,omitempty"`       // Mod-ID aus fabric.mod.json
+	Title    string `json:"title,omitempty"`    // Anzeigename aus fabric.mod.json
+	Version  string `json:"version,omitempty"`  // Mod-Version aus fabric.mod.json
 	Loaded   string `json:"loaded,omitempty"`   // letzter Spielstart: ok, missing, error, new
 	LoadNote string `json:"loadNote,omitempty"` // Erklaerung zum Lade-Status
 }

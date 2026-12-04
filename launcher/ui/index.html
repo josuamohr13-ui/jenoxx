@@ -373,6 +373,21 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .overlay.show { display: grid; animation: fadeIn .18s; }
 .modal { width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 60px); overflow: auto; padding: 22px 24px; border-radius: 18px; background: rgba(16,20,32,.97); border: 1px solid var(--line2); box-shadow: 0 30px 90px rgba(0,0,0,.6); animation: popIn .22s cubic-bezier(.2,1.2,.4,1); }
 .modal.wide { width: min(900px, calc(100vw - 40px)); }
+.pcl { display: flex; flex-direction: column; gap: 8px; }
+.pci { border: 1px solid var(--line); border-radius: 13px; background: var(--tile); transition: background .15s, border-color .15s; animation: fadeIn .25s both; }
+.pci:hover { background: var(--tile-h); border-color: var(--line2); }
+.pci.off { opacity: .55; }
+.pci .top { display: flex; align-items: center; gap: 12px; padding: 11px 12px; }
+.pci .lg { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; flex: none; letter-spacing: .3px; }
+.pci .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pci .sub { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.pci .grow { flex: 1; min-width: 0; }
+.pci .opts { display: none; padding: 2px 12px 12px 62px; }
+.pci.open .opts { display: block; animation: fadeIn .2s; }
+.pci .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 14px; margin: 4px 0 12px; }
+.pci .checks label { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--dim); font-size: 12.5px; }
+.pci .checks label.dis { opacity: .4; pointer-events: none; }
+.pcgrp { font-size: 10.5px; font-weight: 700; letter-spacing: 1px; color: var(--mute); margin: 10px 2px 2px; }
 @keyframes popIn { from { opacity: 0; transform: scale(.96) translateY(8px); } }
 .modal h2 { margin: 0 0 6px; font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
 .modal h2 .sp { flex: 1; }
@@ -759,10 +774,12 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 
 <div class="overlay" id="mPack"><div class="modal wide">
   <h2>Modpack importieren<span class="sp"></span><button class="btn ghost ibtn sm" data-close><span class="ic" data-i="x" style="width:15px;height:15px"></span></button></h2>
-  <p>Fabric-Modpacks von Modrinth oder eine eigene .mrpack-Datei.</p>
-  <div class="toolbar"><div class="search"><span class="ic" data-i="search"></span><input class="field" id="packQ" placeholder="Modpacks suchen..."></div><button class="btn" id="packFile"><span class="ic" data-i="upload" style="width:15px;height:15px"></span>.mrpack-Datei</button><input type="file" id="packInput" accept=".mrpack" class="hide"></div>
+  <p>Fabric-Modpacks von Modrinth, eine .mrpack-Datei oder deine Instanzen aus anderen Launchern und Clients.</p>
+  <div class="seg" id="packSeg" style="margin-bottom:14px"><button data-k="mr" class="on"><span class="ic" data-i="search"></span>Modrinth</button><button data-k="pc"><span class="ic" data-i="folder"></span>Von anderen Launchern</button></div>
+  <div id="packMr"><div class="toolbar"><div class="search"><span class="ic" data-i="search"></span><input class="field" id="packQ" placeholder="Modpacks suchen..."></div><button class="btn" id="packFile"><span class="ic" data-i="upload" style="width:15px;height:15px"></span>.mrpack-Datei</button><input type="file" id="packInput" accept=".mrpack" class="hide"></div>
   <div class="info" id="packInfo"></div>
-  <div class="grid mgrid" id="packRes"></div>
+  <div class="grid mgrid" id="packRes"></div></div>
+  <div id="packPc" class="hide"><div class="toolbar"><div class="info" id="pcInfo" style="margin:0;flex:1"></div><button class="btn sm" id="pcReload"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span>Neu suchen</button></div><div class="pcl" id="pcRes"></div></div>
 </div></div>
 
 <div class="overlay" id="mLogin"><div class="modal">
@@ -1963,7 +1980,54 @@ async function searchPacks() {
     if (!j.hits.length) box.append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Keine Modpacks gefunden."));
   } catch (e) { info.textContent = "Modrinth nicht erreichbar: " + e.message; }
 }
-$("btnPack").onclick = () => { showModal("mPack"); if (!$("packRes").children.length) searchPacks(); };
+$("btnPack").onclick = () => { showModal("mPack"); if (packTab === "pc") loadLocal(); else if (!$("packRes").children.length) searchPacks(); };
+
+/* ---------- Import aus anderen Launchern ---------- */
+let packTab = "mr";
+const LCOL = { "OneClient": ["#3b5bff", "#1d2f9e"], "NoRisk Client": ["#e5484d", "#8f1d22"], "CurseForge": ["#f16436", "#9c3214"], "Modrinth App": ["#1bd96a", "#0b7a3b"],
+  "Prism Launcher": ["#9a6cf0", "#4f2fa0"], "PolyMC": ["#9a6cf0", "#4f2fa0"], "MultiMC": ["#7c8a99", "#3b4652"], "ATLauncher": ["#7aa7ff", "#2a4f9e"], "GDLauncher": ["#3fb0e8", "#155f86"],
+  "Feather": ["#ff8a3d", "#a3470e"], "Lunar Client": ["#4fd1c5", "#1c6f68"], "Ender Client": ["#b06bff", "#5a2a9e"], "Minecraft Launcher": ["#5aa55a", "#2d5f2d"] };
+function launcherBadge(l) { const c = LCOL[l] || ["#64748b", "#2f3a4b"]; const ini = l.replace(/Client|Launcher|App/g, "").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "MC";
+  return h("div", { class: "lg", style: "background:linear-gradient(135deg," + c[0] + "," + c[1] + ")" }, ini); }
+const LOADERS = { fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge", vanilla: "Vanilla" };
+async function loadLocal() {
+  const box = $("pcRes"), info = $("pcInfo"); box.textContent = ""; info.textContent = "Suche Instanzen auf diesem PC...";
+  let items; try { items = (await api("import/local")).items; } catch (e) { info.textContent = e.message; return; }
+  const ok = items.filter(x => x.supported).length;
+  info.textContent = items.length ? items.length + " Instanzen gefunden · " + ok + " importierbar" : "";
+  if (!items.length) { box.append(h("div", { class: "empty" }, icon("folder"), "Keine Instanzen gefunden. Unterstützt: OneClient, NoRisk, CurseForge, Modrinth App, Prism, MultiMC, ATLauncher, GDLauncher, Feather, Lunar, Ender Client und der Minecraft Launcher.")); return; }
+  let last = "";
+  items.forEach((x, i) => {
+    const grp = x.supported ? "IMPORTIERBAR" : "NICHT MÖGLICH"; if (grp !== last) { box.append(h("div", { class: "pcgrp" }, grp)); last = grp; }
+    const cb = (k, label, on, dis) => h("label", { class: dis ? "dis" : "" }, h("input", { type: "checkbox", "data-k": k, checked: on && !dis }), label);
+    const name = h("input", { class: "field", value: x.name, maxlength: 40, style: "max-width:320px;height:34px" });
+    const card = h("div", { class: "pci" + (x.supported ? "" : " off"), style: "animation-delay:" + Math.min(i, 15) * 25 + "ms" });
+    const go = h("button", { class: "btn primary sm" }, icon("download", 14), "Importieren");
+    go.onclick = async () => {
+      const parts = {}; card.querySelectorAll("input[data-k]").forEach(c => parts[c.dataset.k] = c.checked);
+      go.disabled = true; go.textContent = "Kopiere...";
+      try { const prof = await api("import/local/run", { id: x.id, name: name.value, parts }); toast("Importiert: " + prof.name + " (aus " + x.launcher + ")", "ok"); afterImport(prof); }
+      catch (e) { toast(e.message, "err"); go.disabled = false; go.textContent = "Importieren"; }
+    };
+    const chips = [h("span", { class: "chip" }, x.launcher), x.mc ? h("span", { class: "chip blue" }, "Minecraft " + x.mc) : null, x.loader ? h("span", { class: "chip" }, LOADERS[x.loader] || x.loader) : null,
+      x.mods ? h("span", { class: "chip" }, h("b", {}, x.mods), " Mods") : null, x.worlds ? h("span", { class: "chip" }, h("b", {}, x.worlds), " Welten") : null,
+      x.lastPlayed ? h("span", { class: "chip" }, "Zuletzt " + fmtDate(x.lastPlayed)) : null, x.note ? h("span", { class: "chip " + (x.supported ? "amber" : "red") }, x.note) : null];
+    card.append(h("div", { class: "top" }, launcherBadge(x.launcher), h("div", { class: "grow" }, h("div", { class: "nm" }, x.name), h("div", { class: "sub" }, chips)),
+      x.supported ? h("button", { class: "btn sm", onclick: () => card.classList.toggle("open") }, "Auswählen") : null),
+      h("div", { class: "opts" }, h("div", { class: "checks" }, cb("mods", "Mods (" + x.mods + ")", true, !x.mods), cb("config", "Mod-Einstellungen (config)", true, !x.hasConfig),
+        cb("packs", "Ressourcenpakete & Shader" + (x.packs ? " (" + x.packs + ")" : ""), true, !x.packs), cb("options", "Spieleinstellungen & Serverliste", true, !x.hasOptions),
+        cb("worlds", "Welten" + (x.worlds ? " (" + x.worlds + ")" : "") + " – kann dauern", false, !x.worlds)),
+        h("div", { class: "row", style: "gap:8px" }, name, h("span", { class: "sp", style: "flex:1" }), go),
+        h("div", { class: "small muted", style: "margin-top:8px" }, "Wird kopiert – " + x.launcher + " bleibt unverändert. Danach installiert JenoXx Fabric und den JenoXx-Mod dazu.")));
+    box.append(card);
+  });
+}
+$("pcReload").onclick = loadLocal;
+document.querySelectorAll("#packSeg button").forEach(b => b.onclick = () => {
+  packTab = b.dataset.k; document.querySelectorAll("#packSeg button").forEach(x => x.classList.toggle("on", x === b));
+  $("packMr").classList.toggle("hide", packTab !== "mr"); $("packPc").classList.toggle("hide", packTab !== "pc");
+  if (packTab === "pc") loadLocal(); else if (!$("packRes").children.length) searchPacks();
+});
 $("packQ").onkeydown = e => { if (e.key === "Enter") searchPacks(); };
 $("packFile").onclick = () => $("packInput").click();
 $("packInput").onchange = () => { const f = $("packInput").files[0]; $("packInput").value = ""; if (f) uploadFiles([f]); };

@@ -778,9 +778,22 @@ public final class Settings {
 			"lyrics", "Lyrics", "The lyrics of the song you are listening to (when timed lyrics exist).",
 			false, ClientModule.none())
 			.withStatus(LyricsHud::status);
-	public static final Setting LY_LINES = LYRICS.choice("lines", "Lines", 1, "Current", "Current + next", "Before + current + next");
+	public static final Setting LY_H_TEXT = LYRICS.header("Text");
+	public static final Setting LY_SHOW = LYRICS.choice("show", "Show", 1, "Whole line", "Karaoke", "Sung word only", "Words so far");
+	public static final Setting LY_SUNG = LYRICS.color("sung", "Sung words colour", 0x7CC4FF)
+			.visibleIf(() -> LY_SHOW.get() == 1);
+	public static final Setting LY_BEFORE = LYRICS.slider("before", "Lines before", 0, 6, 1, 1, v -> v == 0 ? "None" : String.valueOf(v))
+			.visibleIf(() -> LY_SHOW.get() != 2);
+	public static final Setting LY_AFTER = LYRICS.slider("after", "Lines after", 0, 6, 1, 2, v -> v == 0 ? "None" : String.valueOf(v))
+			.visibleIf(() -> LY_SHOW.get() != 2);
+	public static final Setting LY_FADE = LYRICS.toggle("fade", "Fade lines further away", true)
+			.visibleIf(() -> LY_SHOW.get() != 2);
+	public static final Setting LY_SMOOTH = LYRICS.toggle("smooth", "Smooth scrolling", true);
+	public static final Setting LY_WRAP = LYRICS.toggle("wrap", "Wrap long lines (instead of cutting)", true);
+	public static final Setting LY_BIG = LYRICS.slider("current_size", "Size of the current line", 100, 200, 10, 100, Setting.PCT);
+	public static final Setting LY_H_LAYOUT = LYRICS.header("Layout");
 	public static final Setting LY_ALIGN = LYRICS.choice("align", "Align", 1, "Left", "Center", "Right");
-	public static final Setting LY_WIDTH = LYRICS.slider("width", "Max width", 120, 400, 10, 260, Setting.PX);
+	public static final Setting LY_WIDTH = LYRICS.slider("width", "Max width", 120, 480, 10, 260, Setting.PX);
 	public static final Setting LY_OFFSET = LYRICS.slider("offset", "Timing", -3000, 3000, 100, 0,
 			v -> String.format(java.util.Locale.ROOT, "%+.1f s", v / 1000.0));
 	public static final HudSettings LY_HUD = HudSettings.attach(LYRICS, HudSettings.BOTTOM_CENTER, 0, 72, true);
@@ -864,6 +877,8 @@ public final class Settings {
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
 	public static final Setting CO_MINIME_NAME = CLIENT.data("minime_name", "");
+	public static final Setting CL_MENU_VIEW = CLIENT.data("menu_view", "grid");
+	public static final Setting CL_FAVORITES = CLIENT.data("favorites", "").maxLength(4000);
 	public static final Setting CO_SKIN_FAVS = CLIENT.data("skin_favourites", "");
 	public static final Setting CO_SKIN_RECENT = CLIENT.data("skin_recent", "");
 	public static final Setting CO_WHEEL = CLIENT.data("emote_wheel", "wave,clap,dab,floss,cheer,facepalm,heart,dance");

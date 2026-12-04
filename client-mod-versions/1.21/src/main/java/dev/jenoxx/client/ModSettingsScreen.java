@@ -655,6 +655,7 @@ public class ModSettingsScreen extends Screen {
 						: nav == MenuFrame.NAV_TODO ? ModMenuScreen.TAB_TODO : ModMenuScreen.TAB_MODS;
 				if (nav == MenuFrame.NAV_MODS) {
 					ModMenuScreen.category = ModIcons.CAT_ALL;
+					ModMenuScreen.favorites = false;
 				} else if (nav >= MenuFrame.NAV_CATEGORY) {
 					ModMenuScreen.category = nav - MenuFrame.NAV_CATEGORY;
 				}
