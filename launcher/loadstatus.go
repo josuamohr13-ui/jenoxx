@@ -22,7 +22,7 @@ type gameLoadLog struct {
 
 var (
 	reLoadingMods = regexp.MustCompile(`Loading \d+ mods:`)
-	reModLine     = regexp.MustCompile(`^\s+(?:- |[|\\]-- )([a-z0-9_.\-]+) \S`)
+	reModLine     = regexp.MustCompile(`^\s+[|\s]*(?:- |[|\\]-- )([a-zA-Z0-9_.\-]+) \S`)
 	reMixinFail   = regexp.MustCompile(`Failed to select mixin config: ([^\s]+)`)
 	reMixinApply  = regexp.MustCompile(`Mixin apply for mod ([a-z0-9_.\-]+) failed`)
 )

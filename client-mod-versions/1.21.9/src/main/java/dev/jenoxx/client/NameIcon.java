@@ -101,4 +101,71 @@ public final class NameIcon {
 		});
 		return found[0];
 	}
+	// ---------- Tab-Liste mit VanillaHUD (OneClient) ----------
+
+	public static final boolean VANILLA_HUD = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("vanillahud");
+
+	/** Bild jedes Icon-Zeichens (wie in font/icons.json). */
+	private static ResourceLocation iconTexture(int cp) {
+		if (cp == 0xE000) {
+			return ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/font/logo.png");
+		}
+		if (cp == 0xE001) {
+			return ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/font/logo_plus.png");
+		}
+		if (cp >= 0xE010 && cp <= 0xE017) {
+			return ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/font/star_band_" + (cp - 0xE010) + ".png");
+		}
+		return null;
+	}
+
+	/**
+	 * VanillaHUD nimmt Tab-Text nur auf, wenn er keine eigene Schrift benutzt - sonst bleibt er unter den
+	 * Hintergruenden von VanillaHUD liegen (wirkt blass, "wie hinter einer dreckigen Scheibe"). Darum hier: Stern als
+	 * Bild, Name als normaler Text (ohne eigene Schriften), beides voll deckend. Beides wird von VanillaHUD
+	 * aufgenommen und ueber den Hintergruenden gezeichnet.
+	 */
+	public static void drawTabCapturable(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.gui.Font font, Component text, int x, int y, int color) {
+		int base = color | 0xFF000000;
+		java.util.List<Object[]> chars = new java.util.ArrayList<>();
+		text.getVisualOrderText().accept((i, style, cp) -> {
+			chars.add(new Object[] {style, cp});
+			return true;
+		});
+		float pen = x;
+		int restX = -1;
+		java.util.List<Object[]> rest = new java.util.ArrayList<>();
+		for (Object[] c : chars) {
+			net.minecraft.network.chat.Style st = (net.minecraft.network.chat.Style) c[0];
+			int cp = (int) c[1];
+			int adv = font.width(net.minecraft.util.FormattedCharSequence.codepoint(cp, st));
+			ResourceLocation tex = iconTexture(cp);
+			if (tex != null) {
+				int col = st.getColor() != null ? 0xFF000000 | st.getColor().getValue() : base;
+				int shadow = 0xFF000000 | ((col >> 16 & 0xFF) / 4) << 16 | ((col >> 8 & 0xFF) / 4) << 8 | (col & 0xFF) / 4;
+				int ix = Math.round(pen);
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, ix + 1, y, 0f, 0f, 9, 9, 144, 144, 144, 144, shadow);
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, ix, y - 1, 0f, 0f, 9, 9, 144, 144, 144, 144, col);
+			} else if (cp >= 0xE000 && cp <= 0xF8FF) {
+				// Abstandszeichen der Icon-Schrift (z. B. zurueckspringen)
+			} else {
+				if (restX < 0) {
+					restX = Math.round(pen);
+				}
+				rest.add(new Object[] {st.withFont(net.minecraft.network.chat.FontDescription.DEFAULT), cp});
+			}
+			pen += adv;
+		}
+		if (!rest.isEmpty()) {
+			net.minecraft.util.FormattedCharSequence seq = sink -> {
+				for (int i = 0; i < rest.size(); i++) {
+					if (!sink.accept(i, (net.minecraft.network.chat.Style) rest.get(i)[0], (int) rest.get(i)[1])) {
+						return false;
+					}
+				}
+				return true;
+			};
+			g.drawString(font, seq, restX, y, base, true);
+		}
+	}
 }

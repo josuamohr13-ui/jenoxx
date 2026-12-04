@@ -49,6 +49,11 @@ public abstract class PlayerTabOverlayMixin {
 	@WrapOperation(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;ILnet/minecraft/world/scores/Scoreboard;Lnet/minecraft/world/scores/Objective;)V",
 			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V"), require = 0)
 	private void jenoxx$bright(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, Component text, int x, int y, int color, Operation<Void> original) {
+		if (jenoxx$marked(text) && dev.jenoxx.client.NameIcon.VANILLA_HUD) {
+			// VanillaHUD (OneClient) zeichnet die Tab-Liste selbst nach: Name so zeichnen, dass es ihn mitnimmt
+			dev.jenoxx.client.NameIcon.drawTabCapturable(g, font, text, x, y, color);
+			return;
+		}
 		if (jenoxx$marked(text)) {
 			jenoxx$late.add(new Object[] {new org.joml.Matrix3x2f(g.pose()), font, text, x, y, color | 0xFF000000});
 			return;

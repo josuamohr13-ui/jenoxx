@@ -12,7 +12,7 @@ func TestLoadStatus(t *testing.T) {
 	game := t.TempDir()
 	os.MkdirAll(filepath.Join(game, "logs"), 0o755)
 	os.MkdirAll(filepath.Join(game, "mods"), 0o755)
-	log := "[14:03:52] [main/INFO]: Loading 4 mods:\n\t- essential-container 1.0.0\n\t   \\-- essential-loader 1.3.3\n\t- sodium 0.8\n\t   |-- inner 1.0\n\t- jenoxxclient 1.0.0\n[14:03:55] [main/INFO]: Starting Essential v1.5.2.1\n[14:03:56] [main/WARN]: Failed to select mixin config: mixins.essential.json\n"
+	log := "[14:03:52] [main/INFO]: Loading 4 mods:\n\t- essential-container 1.0.0\n\t   \\-- essential-loader 1.3.3\n\t- sodium 0.8\n\t   |-- inner 1.0\n\t        |    |-- deep 1.0\n\t        |    \\-- deeper 1.0\n\t- jenoxxclient 1.0.0\n[14:03:55] [main/INFO]: Starting Essential v1.5.2.1\n[14:03:56] [main/WARN]: Failed to select mixin config: mixins.essential.json\n"
 	writeJar(t, filepath.Join(game, "mods", "essential.jar"), `{"id":"essential-container","mixins":[{"config":"mixins.essential.json"}]}`)
 	writeJar(t, filepath.Join(game, "mods", "sodium.jar"), `{"id":"sodium","mixins":["sodium.mixins.json"]}`)
 	writeJar(t, filepath.Join(game, "mods", "gone.jar"), `{"id":"gone"}`)
@@ -24,7 +24,7 @@ func TestLoadStatus(t *testing.T) {
 	os.WriteFile(filepath.Join(game, "logs", "latest.log"), []byte(log), 0o644)
 	os.Chtimes(filepath.Join(game, "logs", "latest.log"), time.Now().Add(-time.Minute), time.Now().Add(-time.Minute))
 	g := readLoadLog(game)
-	if g == nil || !g.Loaded["inner"] || !g.Loaded["essential-loader"] || !g.Loaded["jenoxxclient"] {
+	if g == nil || !g.Loaded["inner"] || !g.Loaded["essential-loader"] || !g.Loaded["jenoxxclient"] || !g.Loaded["deep"] || !g.Loaded["deeper"] {
 		t.Fatalf("Mod-Liste falsch gelesen: %+v", g)
 	}
 	dir := filepath.Join(game, "mods")
