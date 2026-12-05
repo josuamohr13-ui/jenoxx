@@ -46,9 +46,9 @@ public class HudEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		active = true;
-		// beta.72: schlanke Leiste in der Mitte - "Mods" und kleine Symbol-Knoepfe (Name als Tooltip)
-		int x = dockX(), y = dockY() + 4;
-		addRenderableWidget(new GlassButton(x + 4, y, 58, 16, "Mods", 7,
+		// beta.74: senkrecht gestapelt - oben das Zeichen, darunter der Mods-Knopf, darunter runde Symbol-Knoepfe
+		int y = dockY();
+		addRenderableWidget(new GlassButton(width / 2 - 60, y + 44, 120, 22, "Mods", 7,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
 		// Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
 		String[] icons = {"shirt|Cosmetics", "emote|Emotes", "star|JenoXx+", "friends|Friends", "camera|MCStory"};
@@ -59,17 +59,13 @@ public class HudEditorScreen extends Screen {
 				b -> minecraft.setScreen(new FriendsScreen(this)),
 				b -> minecraft.setScreen(new McStoryScreen(this))};
 		for (int i = 0; i < icons.length; i++) {
-			addRenderableWidget(new GlassButton(x + 71 + i * 20, y, 18, 16, icons[i], 6, actions[i]));
+			addRenderableWidget(new GlassButton(width / 2 - 75 + i * 31, y + 76, 26, 26, icons[i], 6, actions[i]));
 		}
 	}
 
-	private static final int DOCK_W = 75 + 5 * 20;
-	private static final int DOCK_H = 24;
+	private static final int DOCK_H = 102;
 
-	private int dockX() {
-		return (width - DOCK_W) / 2;
-	}
-
+	/** Oberkante des Stapels (Zeichen, Mods, Symbol-Knoepfe), mittig im Bild. */
 	private int dockY() {
 		return height / 2 - DOCK_H / 2;
 	}
@@ -83,10 +79,11 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		g.fillGradient(0, 0, width, height, 0x50040810, 0x60081224);
-		int x = dockX(), y = dockY();
-		Ui.shadow(g, x, y, DOCK_W, DOCK_H, 7);
-		Ui.box(g, x, y, DOCK_W, DOCK_H, 7, 0xF4101114, 0xFF26282E);
-		g.fill(x + 67, y + 6, x + 68, y + DOCK_H - 6, 0xFF26282E);
+		// Zeichen: Logo in einem leuchtenden Kreis
+		int cx = width / 2, y = dockY();
+		Ui.glow(g, cx, y + 18, 44, Ui.blue(0x55));
+		Ui.box(g, cx - 18, y, 36, 36, 18, 0xF00B0C0F, Ui.blue(0xA0));
+		ModIcons.draw(g, "logo", cx - 10, y + 8, 20, 0xFFFFFFFF);
 	}
 
 	private List<ClientModule> modules() {
@@ -229,12 +226,6 @@ public class HudEditorScreen extends Screen {
 			WaypointsTab.tooltip(g, font, tip, mouseX, mouseY);
 		}
 
-		// Marke ueber der Leiste
-		int jw = Ui.width(font, "JENOXX", Ui.BOLD);
-		int mw = 16 + jw + 6;
-		int my0 = dockY() - 20;
-		ModIcons.draw(g, "logo", width / 2 - mw / 2, my0 - 1, 11, 0xFFFFFFFF);
-		Ui.spaced(g, font, "JENOXX", Ui.BOLD, width / 2 - mw / 2 + 16, my0 + 1, Ui.BLUE_TEXT, 1.2f, 1.0f);
 		if (!Hooks.configOk) {
 			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, dockY() + DOCK_H + 8, 0xFFFF6B6B);
 		}

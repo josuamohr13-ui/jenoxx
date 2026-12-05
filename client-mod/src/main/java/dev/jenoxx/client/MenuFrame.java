@@ -203,7 +203,7 @@ public final class MenuFrame {
 	}
 
 	/** Kopf des eigenen Skins (im Spiel), sonst ein runder Buchstabe. */
-	private static void drawFace(GuiGraphics g, Font font, Minecraft mc, String name, int x, int y, int size) {
+	static void drawFace(GuiGraphics g, Font font, Minecraft mc, String name, int x, int y, int size) {
 		Ui.fill(g, x - 1, y - 1, size + 2, size + 2, 5, 0x30FFFFFF);
 		var conn = mc.getConnection();
 		var info = conn != null && mc.player != null ? conn.getPlayerInfo(mc.player.getUUID()) : null;

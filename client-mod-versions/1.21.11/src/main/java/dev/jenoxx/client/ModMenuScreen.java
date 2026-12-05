@@ -15,9 +15,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * JenoXx Mod-Menue: schwarzes Glas, Akzentfarbe als Zweitfarbe. Seitenleiste mit Seiten, oben Kategorie-Reiter mit
- * gleitender Linie, darunter Karten (gross mit Symbol und An/Aus-Leiste wie bei grossen Clients) oder eine kompakte Liste.
- * Klick auf eine Karte schaltet um, Rechtsklick oder Zahnrad oeffnet die Einstellungen, der Stern merkt Favoriten.
+ * JenoXx Mod-Menue (beta.74): Vollbild ohne Fenster. Oben eine Leiste mit Marke, Seiten und Profil, mittig Suche und
+ * Kategorie-Chips, darunter ein App-Raster aus runden Kacheln (an = Akzentfarbe). Klick schaltet um, Rechtsklick oeffnet
+ * die Einstellungen, Mittelklick oder Stern merkt Favoriten.
  */
 public class ModMenuScreen extends Screen {
 	/** Menue wird auf eine feste Groesse skaliert (wirkt wie GUI-Groesse 2). */
@@ -83,7 +83,7 @@ public class ModMenuScreen extends Screen {
 		uiScale = MenuFrame.scale();
 		vw = (int) (width / uiScale);
 		vh = (int) (height / uiScale);
-		f = MenuFrame.layout(vw, vh);
+		layoutFrame();
 		listX = f.cx;
 		listW = f.cw;
 		listY = f.cy + HEAD + 6;
@@ -190,66 +190,77 @@ public class ModMenuScreen extends Screen {
 	// ---- Raster ----
 
 	/**
-	 * beta.72: komplett neu - flach und klar wie bei grossen Clients. Oben Titel, Filter, Sortierung und Ansicht,
-	 * darunter Kategorie-Reiter mit Anzahl, dann Karten (Symbol + Namensleiste, die Leiste schaltet um) oder Zeilen.
+	 * beta.74: komplett neu - kein Fenster und keine Seitenleiste mehr. Oben eine Leiste ueber die ganze Breite
+	 * (Marke, Seiten, Profil), darunter mittig Suche und Kategorie-Chips, dann ein App-Raster: jeder Mod ist eine
+	 * runde Kachel mit Symbol, eingeschaltet in der Akzentfarbe mit Leuchten. Klick schaltet um, Rechtsklick oeffnet
+	 * die Einstellungen, Mittelklick merkt Favoriten. Unten zeigt eine Info-Leiste den Mod unter der Maus.
 	 */
-	private static final int C_CARD = 0xFF141519;
-	private static final int C_CARD_H = 0xFF1A1C21;
-	private static final int C_LINE = 0xFF212329;
-	private static final int C_LINE_H = 0xFF2F323A;
-	private static final int C_BAR = 0xFF202227;
-	private static final int C_BAR_H = 0xFF2A2D34;
+	static final int TOP = 34;
+	private static final int CELL_W = 80;
+	private static final int CELL_H = 80;
+	private static final int TILE = 44;
 	private static final String[] SORT_NAMES = {"Default", "A-Z", "Active"};
+	private static final String[] NAV_NAMES = {"Mods", "HUD Editor", "Waypoints", "To-Do", "Settings", "Friends", "Cosmetics", "MCStory"};
+	private static final String[] NAV_ICONS = {"grid", "layout", "pin", "check", "gear", "friends", "shirt", "camera"};
+	private static final int[] NAV_IDS = {MenuFrame.NAV_MODS, MenuFrame.NAV_HUD, MenuFrame.NAV_WAYPOINTS, MenuFrame.NAV_TODO,
+			MenuFrame.NAV_SETTINGS, MenuFrame.NAV_FRIENDS, MenuFrame.NAV_COSMETICS, MenuFrame.NAV_STORY};
 	static int sort = 0;
 	private int gx, gw;
-	private final int[] tabXs = new int[TAB_NAMES.length];
-	private final int[] tabWs = new int[TAB_NAMES.length];
-	private boolean tabCounts = true;
-	private float tabLine = -1, tabLineW = 0;
+	private final int[] navXs = new int[NAV_IDS.length];
+	private final int[] navWs = new int[NAV_IDS.length];
+	private boolean navLabels = true;
+	private float navPill = -1, navPillW = 0;
+	private final int[] chipXs = new int[TAB_NAMES.length];
+	private final int[] chipWs = new int[TAB_NAMES.length];
+	private boolean chipCounts = true;
+	private float chipPill = -1, chipPillW = 0;
+
+	private boolean compact() {
+		return vh < 300;
+	}
+
+	/** Rahmen fuer Wegpunkte / To-Do: mittige Flaeche unter der oberen Leiste. */
+	private void layoutFrame() {
+		f = new MenuFrame();
+		f.pw = Math.min(780, vw - 24);
+		f.px = (vw - f.pw) / 2;
+		f.py = TOP + 10;
+		f.ph = vh - f.py - 10;
+		f.sideW = 0;
+		f.cx = f.px + 16;
+		f.cy = f.py + 14;
+		f.cw = f.pw - 32;
+		f.ch = f.ph - 28;
+	}
 
 	private void layoutColumns() {
-		gx = f.cx;
-		gw = f.cw - 8;
-	}
-
-	private int tabY() {
-		return f.cy + 26;
-	}
-
-	private int gridY() {
-		return f.cy + 52;
-	}
-
-	private int gridH() {
-		return f.py + f.ph - 12 - FOOT_H - gridY();
+		int cols = Math.max(1, Math.min(vw - 48, 960) / CELL_W);
+		gw = cols * CELL_W;
+		gx = (vw - gw) / 2;
 	}
 
 	private int columns() {
-		if (grid()) {
-			return Mth.clamp((gw + GAP) / (112 + GAP), 1, 7);
-		}
-		return gw >= 440 ? 2 : 1;
+		return Math.max(1, gw / CELL_W);
 	}
 
-	private int itemH() {
-		return grid() ? CARD_H : TILE_H;
-	}
-
-	private int tileW() {
-		return (gw - GAP * (columns() - 1)) / columns();
-	}
+	private int searchY() { return compact() ? TOP + 8 : TOP + 16; }
+	private int searchH() { return compact() ? 18 : 22; }
+	private int tabY() { return searchY() + searchH() + (compact() ? 6 : 10); }
+	private int gridY() { return tabY() + 16 + (compact() ? 4 : 10); }
+	private int gridH() { return vh - 20 - gridY(); }
 
 	private int tileX(int i) {
-		return gx + (i % columns()) * (tileW() + GAP);
+		return gx + (i % columns()) * CELL_W;
 	}
 
+	/** Oberkante der Kachel (darueber 6 Pixel Luft fuer Abzeichen und Anheben). */
 	private int tileY(int i) {
-		return gridY() + (i / columns()) * (itemH() + GAP) - Math.round(scrollAnim);
+		return gridY() + 7 + (i / columns()) * CELL_H - Math.round(scrollAnim);
 	}
 
 	private int contentH(int count) {
 		int rows = (count + columns() - 1) / columns();
-		return Math.max(0, rows * (itemH() + GAP) - GAP);
+		return rows == 0 ? 0 : rows * CELL_H + 4;
 	}
 
 	private int maxScroll(int count) {
@@ -261,51 +272,88 @@ public class ModMenuScreen extends Screen {
 	}
 
 	private boolean inList(double mx, double my) {
-		return in(mx, my, gx - 2, gridY(), gw + 4, gridH());
+		return in(mx, my, gx - 4, gridY(), gw + 8, gridH());
 	}
 
 	private int barX() {
-		return gx + gw + 3;
+		return Math.min(vw - 8, gx + gw + 6);
 	}
 
-	// Karte: Namensleiste unten, Stern oben links, Zahnrad oben rechts
-	private int cardBarY(int y) { return y + CARD_H - 24; }
-	// Zeile: Schalter, Zahnrad und Stern rechts
-	private int rowSwitchX(int x) { return x + tileW() - 32; }
-	private int rowGearX(int x) { return x + tileW() - 52; }
-	private int rowStarX(int x) { return x + tileW() - 68; }
+	/** Trefferflaeche einer Kachel samt Name. */
+	private boolean inCell(double mx, double my, int x, int y) {
+		return in(mx, my, x + 6, y - 3, CELL_W - 12, TILE + 22);
+	}
 
-	private int headY() { return f.cy; }
-	private int closeX() { return f.cx + f.cw - 18; }
-	private int searchW() { return f.cw < 440 ? 92 : 150; }
-	private int searchX() { return closeX() - 6 - searchW(); }
-	private int sortW() { return Ui.width(font, SORT_NAMES[sort]) + 24; }
-	private int sortX() { return searchX() - 6 - sortW(); }
-	private int viewX() { return sortX() - 6 - 38; }
-	private int titleBlockW = 0;
-	/** Sortierung und Ansicht nur, wenn sie nicht in den Titel ragen (kleine Fenster). */
-	private boolean showSort() { return sortX() >= f.cx + titleBlockW + 8; }
-	private boolean showView() { return showSort() && viewX() >= f.cx + titleBlockW + 8; }
+	private int tileLeft(int x) { return x + (CELL_W - TILE) / 2; }
+	private int starX(int x) { return tileLeft(x) - 5; }
+	private int gearX(int x) { return tileLeft(x) + TILE - 9; }
+	private int badgeY(int y) { return y - 5; }
 
+	private int closeX() { return vw - 28; }
+	private int faceX() { return closeX() - 24; }
+	private int searchW() { return Math.min(compact() ? 200 : 270, vw - 150); }
+	private int searchX() { return (vw - searchW()) / 2; }
+	private int sortW() { return Ui.width(font, SORT_NAMES[sort]) + 26; }
+	private int sortX() { return searchX() + searchW() + 6; }
+
+	/** Seiten oben: mit Namen, wenn Platz ist, sonst nur Symbole. */
+	private void layoutNav() {
+		int left = vw >= 520 ? 104 : 34;
+		int right = faceX() - 10;
+		for (int pass = 0; pass < 2; pass++) {
+			navLabels = pass == 0;
+			int total = 0;
+			for (int i = 0; i < NAV_IDS.length; i++) {
+				navWs[i] = navLabels ? Ui.width(font, NAV_NAMES[i]) + 30 : 22;
+				total += navWs[i] + (i == 4 ? 15 : 2);
+			}
+			total -= 2;
+			int x = Math.max(left, (vw - total) / 2);
+			if (x + total > right && pass == 0) {
+				continue;
+			}
+			for (int i = 0; i < NAV_IDS.length; i++) {
+				navXs[i] = x;
+				x += navWs[i] + (i == 4 ? 15 : 2);
+			}
+			return;
+		}
+	}
+
+	private int navHit(double mx, double my) {
+		for (int i = 0; i < NAV_IDS.length; i++) {
+			if (in(mx, my, navXs[i], 7, navWs[i], 20)) {
+				return NAV_IDS[i];
+			}
+		}
+		return 0;
+	}
+
+	/** Kategorie-Chips mittig; ohne Anzahl, wenn es zu eng wird. */
 	private void layoutTabs() {
 		for (int pass = 0; pass < 2; pass++) {
-			tabCounts = pass == 0;
-			int x = f.cx;
+			chipCounts = pass == 0;
+			int total = 0;
 			for (int i = 0; i < TAB_NAMES.length; i++) {
-				int w = Ui.width(font, TAB_NAMES[i]) + (tabCounts ? (int) (Ui.width(font, String.valueOf(tabCount(i))) * 0.75f) + 5 : 0);
-				tabXs[i] = x;
-				tabWs[i] = w;
-				x += w + (tabCounts ? 16 : 10);
+				chipWs[i] = Ui.width(font, TAB_NAMES[i]) + 16 + (chipCounts ? (int) (Ui.width(font, String.valueOf(tabCount(i))) * 0.7f) + 5 : 0);
+				total += chipWs[i] + 5;
 			}
-			if (x - 10 <= f.cx + f.cw) {
-				return;
+			total -= 5;
+			if (total > vw - 24 && pass == 0) {
+				continue;
 			}
+			int x = (vw - total) / 2;
+			for (int i = 0; i < TAB_NAMES.length; i++) {
+				chipXs[i] = x;
+				x += chipWs[i] + 5;
+			}
+			return;
 		}
 	}
 
 	private int tabHit(double mx, double my) {
 		for (int i = 0; i < TAB_NAMES.length; i++) {
-			if (in(mx, my, tabXs[i] - 4, tabY() - 3, tabWs[i] + 8, 20)) {
+			if (in(mx, my, chipXs[i], tabY(), chipWs[i], 16)) {
 				return i;
 			}
 		}
@@ -355,38 +403,23 @@ public class ModMenuScreen extends Screen {
 		long now = System.currentTimeMillis();
 		float dt = Math.min(0.1f, (now - lastFrame) / 1000f);
 		lastFrame = now;
-		f.drawPanel(g);
+		g.fill(0, 0, vw, vh, 0xB0050608);
 		boolean popup = tab == TAB_WAYPOINTS && waypointsTab.blocksHover();
 		int page = tab == TAB_MODS ? MenuFrame.NAV_MODS : tab == TAB_TODO ? MenuFrame.NAV_TODO : MenuFrame.NAV_WAYPOINTS;
-		f.drawSidebar(g, font, page, category, popup ? -1 : mouseX, popup ? -1 : mouseY);
-		if (tab == TAB_WAYPOINTS) {
-			waypointsTab.render(g, mouseX, mouseY);
-			return;
-		}
-		if (tab == TAB_TODO) {
-			todoTab.render(g, mouseX, mouseY);
+		renderTopBar(g, page, popup ? -1 : mouseX, popup ? -1 : mouseY, dt);
+		if (tab == TAB_WAYPOINTS || tab == TAB_TODO) {
+			Ui.shadow(g, f.px, f.py, f.pw, f.ph, 12);
+			Ui.box(g, f.px, f.py, f.pw, f.ph, 12, 0xF40D0E11, 0xFF202328);
+			if (tab == TAB_WAYPOINTS) {
+				waypointsTab.render(g, mouseX, mouseY);
+			} else {
+				todoTab.render(g, mouseX, mouseY);
+			}
 			return;
 		}
 
 		List<ClientModule> mods = filtered();
-		int on = 0;
-		for (ClientModule m : mods) {
-			if (m.enabled) {
-				on++;
-			}
-		}
-		// Kopf: Titel, Anzahl, Ansicht, Sortierung, Filter, Schliessen
-		String title = searchText.isBlank() ? "Mods" : "Search";
-		String sub = mods.size() + (mods.size() == 1 ? " mod" : " mods") + "  ·  " + on + " on";
-		int tw = (int) (Ui.width(font, title, Ui.BOLD) * 1.4f);
-		titleBlockW = tw;
-		Ui.textScaled(g, font, title, Ui.BOLD, f.cx, headY() + 3, 0xFFFFFFFF, 1.4f);
-		int subW = (int) (Ui.width(font, sub) * 0.75f);
-		int limit = showView() ? viewX() : showSort() ? sortX() : searchX();
-		if (f.cx + tw + 8 + subW + 6 <= limit) {
-			Ui.textScaled(g, font, sub, Ui.REG, f.cx + tw + 8, headY() + 7.5f, Ui.MUTE, 0.75f);
-		}
-		renderHead(g, mouseX, mouseY);
+		renderSearch(g, mouseX, mouseY);
 		renderTabs(g, mouseX, mouseY, dt);
 
 		scroll = Mth.clamp(scroll, 0, maxScroll(mods.size()));
@@ -395,41 +428,36 @@ public class ModMenuScreen extends Screen {
 			scrollAnim = scroll;
 		}
 		if (mods.isEmpty()) {
-			int cy = gridY() + gridH() / 2;
+			int cy = gridY() + gridH() / 2 - 10;
 			boolean favEmpty = favorites && searchText.isBlank();
-			Ui.icon(g, favEmpty ? "star" : "search", gx + gw / 2 - 8, cy - 22, 16, 0x50FFFFFF);
-			Ui.center(g, font, favEmpty ? "No favorites yet" : enabledOnly && searchText.isBlank() ? "No mods enabled" : "No mods found", gx + gw / 2, cy, Ui.DIM);
+			Ui.box(g, vw / 2 - 18, cy - 44, 36, 36, 12, 0xFF141619, 0xFF26292F);
+			Ui.icon(g, favEmpty ? "star" : "search", vw / 2 - 7, cy - 33, 14, 0x80FFFFFF);
+			Ui.center(g, font, favEmpty ? "No favorites yet" : enabledOnly && searchText.isBlank() ? "No mods enabled" : "No mods found", vw / 2, cy, Ui.TEXT);
 			if (favEmpty) {
-				Ui.center(g, font, "Hover a mod and click the star to pin it here.", gx + gw / 2, cy + 12, Ui.MUTE);
+				Ui.center(g, font, "Middle-click a mod or use its star to pin it here.", vw / 2, cy + 12, Ui.MUTE);
 			}
 		}
 		hovered = null;
-		g.enableScissor(gx - 2, gridY(), gx + gw + 2, gridY() + gridH());
-		int w = tileW();
+		g.enableScissor(gx - 4, gridY(), gx + gw + 4, gridY() + gridH());
 		boolean canHover = inList(mouseX, mouseY) && !dragBar;
 		for (int i = 0; i < mods.size(); i++) {
 			ClientModule m = mods.get(i);
 			int x = tileX(i);
 			int y = tileY(i);
 			float[] a = anim.computeIfAbsent(m, k -> new float[]{k.enabled ? 1 : 0, 0});
-			boolean hov = canHover && in(mouseX, mouseY, x, y, w, itemH());
+			boolean hov = canHover && inCell(mouseX, mouseY, x, y);
 			if (hov) {
 				hovered = m;
 			}
 			a[0] += ((m.enabled ? 1 : 0) - a[0]) * Math.min(1f, dt * 14f);
 			a[1] += ((hov ? 1 : 0) - a[1]) * Math.min(1f, dt * 18f);
-			if (y + itemH() < gridY() || y > gridY() + gridH()) {
+			if (y + CELL_H < gridY() || y - 8 > gridY() + gridH()) {
 				continue;
 			}
-			// Karten blenden nacheinander ein
-			float t = Mth.clamp((now - shownAt - Math.min(i, 30) * 10) / 180f, 0f, 1f);
+			// Kacheln steigen nacheinander auf
+			float t = Mth.clamp((now - shownAt - Math.min(i, 40) * 8) / 200f, 0f, 1f);
 			float e = 1f - (1f - t) * (1f - t);
-			int dy = Math.round((1f - e) * 6);
-			if (grid()) {
-				renderCard(g, m, x, y + dy, w, canHover ? mouseX : -1, mouseY, a, e);
-			} else {
-				renderTile(g, m, x, y + dy, w, canHover ? mouseX : -1, mouseY, a, e);
-			}
+			renderApp(g, m, x, y + Math.round((1f - e) * 10), canHover ? mouseX : -1, mouseY, a, e);
 		}
 		g.disableScissor();
 		int max = maxScroll(mods.size());
@@ -437,175 +465,207 @@ public class ModMenuScreen extends Screen {
 			Ui.scrollbar(g, barX(), gridY(), gridH(), contentH(mods.size()), gridH(), Math.round(scrollAnim),
 					dragBar || in(mouseX, mouseY, barX() - 3, gridY(), 10, gridH()));
 		}
-		renderFooter(g);
+		renderInfo(g, mods);
 	}
 
-	/** Kategorie-Reiter mit Anzahl und gleitender Akzent-Linie. */
-	private void renderTabs(GuiGraphics g, int mouseX, int mouseY, float dt) {
-		layoutTabs();
-		int y = tabY();
-		g.fill(f.cx, y + 15, f.cx + f.cw, y + 16, C_LINE);
-		int sel = searchText.isBlank() ? tabIndex() : -1;
-		for (int i = 0; i < TAB_NAMES.length; i++) {
-			boolean on = i == sel;
-			boolean hov = in(mouseX, mouseY, tabXs[i] - 4, y - 3, tabWs[i] + 8, 20);
-			int col = on ? 0xFFFFFFFF : hov ? Ui.TEXT : 0xFF8A919D;
-			Ui.text(g, font, TAB_NAMES[i], on ? Ui.BOLD : Ui.REG, tabXs[i], y + 2, col);
-			if (tabCounts) {
-				int nx = tabXs[i] + Ui.width(font, TAB_NAMES[i], on ? Ui.BOLD : Ui.REG) + 5;
-				Ui.textScaled(g, font, String.valueOf(tabCount(i)), Ui.REG, nx, y + 3.5f, on ? Ui.BLUE_TEXT : Ui.MUTE, 0.75f);
+	/** Obere Leiste ueber die ganze Breite: Marke, Seiten (aktive in einer gleitenden Akzent-Pille), Profil, Schliessen. */
+	private void renderTopBar(GuiGraphics g, int page, int mouseX, int mouseY, float dt) {
+		g.fill(0, 0, vw, TOP, 0xE608090B);
+		g.fill(0, TOP, vw, TOP + 1, 0x14FFFFFF);
+		// Marke
+		ModIcons.draw(g, "logo", 12, 10, 14, 0xFFFFFFFF);
+		if (vw >= 520) {
+			Ui.spaced(g, font, "JENOXX", Ui.BOLD, 31, 13, 0xFFFFFFFF, 1.8f, 1.0f);
+		}
+		// Seiten
+		layoutNav();
+		int sel = -1;
+		for (int i = 0; i < NAV_IDS.length; i++) {
+			if (NAV_IDS[i] == page) {
+				sel = i;
 			}
 		}
 		if (sel >= 0) {
-			if (tabLine < 0) {
-				tabLine = tabXs[sel];
-				tabLineW = tabWs[sel];
+			if (navPill < 0) {
+				navPill = navXs[sel];
+				navPillW = navWs[sel];
 			}
-			float k = Math.min(1f, dt * 18f);
-			tabLine += (tabXs[sel] - tabLine) * k;
-			tabLineW += (tabWs[sel] - tabLineW) * k;
-			Ui.fill(g, Math.round(tabLine), y + 14, Math.round(tabLineW), 2, 1, Ui.BLUE);
+			float k = Math.min(1f, dt * 16f);
+			navPill += (navXs[sel] - navPill) * k;
+			navPillW += (navWs[sel] - navPillW) * k;
+			Ui.box(g, Math.round(navPill), 7, Math.round(navPillW), 20, 10, Ui.blue(0x30), Ui.blue(0x60));
+		}
+		g.fill(navXs[4] + navWs[4] + 7, 12, navXs[4] + navWs[4] + 8, 22, 0x1CFFFFFF);
+		for (int i = 0; i < NAV_IDS.length; i++) {
+			boolean on = i == sel;
+			boolean hov = in(mouseX, mouseY, navXs[i], 7, navWs[i], 20);
+			int col = on ? 0xFFFFFFFF : hov ? 0xFFDDE1E7 : 0xFF7A808B;
+			if (navLabels) {
+				Ui.icon(g, NAV_ICONS[i], navXs[i] + 10, 13, 9, on ? Ui.BLUE_TEXT : col);
+				Ui.text(g, font, NAV_NAMES[i], on ? Ui.BOLD : Ui.REG, navXs[i] + 23, 13, col);
+			} else {
+				Ui.icon(g, NAV_ICONS[i], navXs[i] + 6, 12, 10, on ? Ui.BLUE_TEXT : col);
+			}
+			if (NAV_IDS[i] == MenuFrame.NAV_FRIENDS && FriendClient.unread() > 0) {
+				Ui.fill(g, navXs[i] + navWs[i] - 7, 8, 5, 5, 2, 0xFFFF5A5F);
+			}
+		}
+		// Profil und Schliessen
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		MenuFrame.drawFace(g, font, mc, mc.getUser().getName(), faceX(), 9, 16);
+		if (Plus.active() || Plus.owner()) {
+			Ui.fill(g, faceX() + 12, 21, 6, 6, 3, Ui.BLUE_HI);
+		}
+		int cx = closeX();
+		boolean hc = in(mouseX, mouseY, cx, 7, 20, 20);
+		Ui.box(g, cx, 7, 20, 20, 10, hc ? 0xFFD2494F : 0x10FFFFFF, hc ? 0xFFD2494F : 0x24FFFFFF);
+		Ui.icon(g, "close", cx + 6, 13, 8, hc ? 0xFFFFFFFF : Ui.DIM);
+		if (!Hooks.configOk) {
+			Ui.textScaled(g, font, "Mixin config missing!", Ui.BOLD, 12, TOP + 4, 0xFFFF6B6B, 0.62f);
 		}
 	}
 
-	/** Rechts im Kopf: Ansicht (Karten / Liste), Sortierung, Filter-Feld und Schliessen. */
-	private void renderHead(GuiGraphics g, int mouseX, int mouseY) {
-		int y = headY();
-		int cx = closeX();
-		boolean hc = in(mouseX, mouseY, cx, y, 18, 18);
-		Ui.box(g, cx, y, 18, 18, 5, hc ? 0xFFD2494F : C_CARD, hc ? 0xFFD2494F : C_LINE);
-		Ui.icon(g, "close", cx + 5, y + 5, 8, hc ? 0xFFFFFFFF : Ui.DIM);
-		// Filter
+	/** Suche als grosse runde Pille in der Mitte, rechts daneben die Sortierung. */
+	private void renderSearch(GuiGraphics g, int mouseX, int mouseY) {
 		int sx = searchX();
+		int sy = searchY();
 		int sw = searchW();
-		boolean sh = in(mouseX, mouseY, sx, y, sw, 18);
-		Ui.box(g, sx, y, sw, 18, 5, searchFocused ? 0xFF101114 : sh ? C_CARD_H : C_CARD, searchFocused ? Ui.BLUE : sh ? C_LINE_H : C_LINE);
-		Ui.icon(g, "search", sx + 6, y + 5, 8, searchFocused ? 0xFFFFFFFF : Ui.MUTE);
+		int sh = searchH();
+		boolean hov = in(mouseX, mouseY, sx, sy, sw, sh);
+		Ui.box(g, sx, sy, sw, sh, sh / 2, searchFocused ? 0xFF0E0F12 : hov ? 0xFF1B1D22 : 0xFF141619,
+				searchFocused ? Ui.BLUE : hov ? 0xFF383B43 : 0xFF292C33);
+		int ty = sy + (sh - 8) / 2 + 1;
+		Ui.icon(g, "search", sx + 10, sy + (sh - 9) / 2, 9, searchFocused ? 0xFFFFFFFF : 0xFF6E7480);
 		if (searchText.isEmpty() && !searchFocused) {
-			Ui.text(g, font, "Filter mods", sx + 19, y + 5, Ui.MUTE);
-			if (sw >= 130) {
+			Ui.text(g, font, "Search " + ClientModule.ALL.stream().filter(m -> !m.menuHidden).count() + " mods", sx + 25, ty, 0xFF6E7480);
+			if (sw >= 200) {
 				String k = "Ctrl F";
-				int kw = (int) (Ui.width(font, k) * 0.68f) + 8;
-				Ui.box(g, sx + sw - kw - 4, y + 4, kw, 10, 3, 0xFF1E2025, C_LINE_H);
-				Ui.textScaled(g, font, k, Ui.REG, sx + sw - kw, y + 6.3f, Ui.MUTE, 0.68f);
+				int kw = (int) (Ui.width(font, k) * 0.68f) + 10;
+				Ui.box(g, sx + sw - kw - 6, sy + (sh - 11) / 2, kw, 11, 5, 0xFF1E2025, 0xFF2F323A);
+				Ui.textScaled(g, font, k, Ui.REG, sx + sw - kw - 1, sy + (sh - 11) / 2 + 2.6f, Ui.MUTE, 0.68f);
 			}
 		} else {
 			String shown = searchText;
-			while (Ui.width(font, shown) > sw - 28 && shown.length() > 1) {
+			while (Ui.width(font, shown) > sw - 36 && shown.length() > 1) {
 				shown = shown.substring(1);
 			}
 			boolean caret = searchFocused && (System.currentTimeMillis() / 450) % 2 == 0;
-			Ui.text(g, font, shown + (caret ? "|" : ""), sx + 19, y + 5, Ui.TEXT);
+			Ui.text(g, font, shown + (caret ? "|" : ""), sx + 25, ty, 0xFFFFFFFF);
 		}
-		if (!showSort()) {
-			return;
-		}
-		// Sortierung (Klick wechselt)
 		int ox = sortX();
 		int ow = sortW();
-		boolean oh = in(mouseX, mouseY, ox, y, ow, 18);
-		Ui.box(g, ox, y, ow, 18, 5, oh ? C_CARD_H : C_CARD, oh ? C_LINE_H : C_LINE);
-		Ui.icon(g, "sliders", ox + 6, y + 5, 8, sort != 0 ? Ui.BLUE_TEXT : Ui.MUTE);
-		Ui.text(g, font, SORT_NAMES[sort], ox + 18, y + 5, oh ? 0xFFFFFFFF : Ui.DIM);
-		if (!showView()) {
+		boolean oh = in(mouseX, mouseY, ox, sy, ow, sh);
+		Ui.box(g, ox, sy, ow, sh, sh / 2, oh ? 0xFF1B1D22 : 0xFF141619, oh ? 0xFF383B43 : 0xFF292C33);
+		Ui.icon(g, "sliders", ox + 9, sy + (sh - 8) / 2, 8, sort != 0 ? Ui.BLUE_TEXT : 0xFF6E7480);
+		Ui.text(g, font, SORT_NAMES[sort], ox + 20, ty, oh ? 0xFFFFFFFF : Ui.DIM);
+	}
+
+	/** Kategorie-Chips: die aktive ist eine weisse Pille mit dunkler Schrift, die zur neuen Wahl gleitet. */
+	private void renderTabs(GuiGraphics g, int mouseX, int mouseY, float dt) {
+		layoutTabs();
+		int y = tabY();
+		int sel = searchText.isBlank() ? tabIndex() : -1;
+		for (int i = 0; i < TAB_NAMES.length; i++) {
+			boolean hov = in(mouseX, mouseY, chipXs[i], y, chipWs[i], 16);
+			Ui.box(g, chipXs[i], y, chipWs[i], 16, 8, hov ? 0x1CFFFFFF : 0x0DFFFFFF, hov ? 0x30FFFFFF : 0x1AFFFFFF);
+		}
+		if (sel >= 0) {
+			if (chipPill < 0) {
+				chipPill = chipXs[sel];
+				chipPillW = chipWs[sel];
+			}
+			float k = Math.min(1f, dt * 16f);
+			chipPill += (chipXs[sel] - chipPill) * k;
+			chipPillW += (chipWs[sel] - chipPillW) * k;
+			Ui.fill(g, Math.round(chipPill), y, Math.round(chipPillW), 16, 8, 0xFFF2F4F7);
+		}
+		for (int i = 0; i < TAB_NAMES.length; i++) {
+			boolean on = i == sel;
+			boolean hov = in(mouseX, mouseY, chipXs[i], y, chipWs[i], 16);
+			Ui.text(g, font, TAB_NAMES[i], on ? Ui.BOLD : Ui.REG, chipXs[i] + 8, y + 4, on ? 0xFF0B0C0F : hov ? 0xFFFFFFFF : 0xFF9AA0AA);
+			if (chipCounts) {
+				int nx = chipXs[i] + 8 + Ui.width(font, TAB_NAMES[i], on ? Ui.BOLD : Ui.REG) + 5;
+				Ui.textScaled(g, font, String.valueOf(tabCount(i)), Ui.REG, nx, y + 5.3f, on ? 0xA00B0C0F : 0xFF5F6570, 0.7f);
+			}
+		}
+	}
+
+	/** Info-Leiste unten: Mod unter der Maus (Name, Beschreibung, Taste), sonst Anzahl und kurze Hilfe. */
+	private void renderInfo(GuiGraphics g, List<ClientModule> mods) {
+		int y = vh - 14;
+		if (hovered != null) {
+			ClientModule m = hovered;
+			String state = m.enabled ? "ON" : "OFF";
+			String desc = m.description == null ? "" : m.description;
+			String key = m.isBound() ? "   Key " + m.keyName() : "";
+			int nw = Ui.width(font, m.name, Ui.BOLD);
+			int stw = (int) (Ui.width(font, state, Ui.BOLD) * 0.65f) + 8;
+			int room = Math.min(vw - 40, 640) - nw - stw - 14;
+			String rest = Ui.fit(font, desc + key, (int) (room / 0.75f));
+			int total = nw + 6 + stw + 8 + (int) (Ui.width(font, rest) * 0.75f);
+			int x = (vw - total) / 2;
+			Ui.text(g, font, m.name, Ui.BOLD, x, y - 1, 0xFFFFFFFF);
+			x += nw + 6;
+			Ui.fill(g, x, y - 1, stw, 9, 4, m.enabled ? Ui.BLUE : 0xFF2A2D34);
+			Ui.textScaled(g, font, state, Ui.BOLD, x + 4, y + 1.2f, m.enabled ? 0xFFFFFFFF : Ui.DIM, 0.65f);
+			x += stw + 8;
+			Ui.textScaled(g, font, rest, Ui.REG, x, y + 0.5f, Ui.DIM, 0.75f);
 			return;
 		}
-		int vx = viewX();
-		boolean gr = grid();
-		Ui.box(g, vx, y, 38, 18, 5, C_CARD, C_LINE);
-		Ui.fill(g, gr ? vx + 2 : vx + 19, y + 2, 17, 14, 4, 0xFF26292F);
-		boolean h1 = in(mouseX, mouseY, vx, y, 19, 18), h2 = in(mouseX, mouseY, vx + 19, y, 19, 18);
-		Ui.icon(g, "grid", vx + 6, y + 5, 8, gr ? 0xFFFFFFFF : h1 ? Ui.TEXT : Ui.MUTE);
-		Ui.icon(g, "list", vx + 23, y + 5, 8, !gr ? 0xFFFFFFFF : h2 ? Ui.TEXT : Ui.MUTE);
-	}
-
-	/** Fusszeile: Beschreibung des Mods unter der Maus, sonst kurze Hilfe. */
-	private void renderFooter(GuiGraphics g) {
-		int y = f.py + f.ph - 10 - FOOT_H + 6;
-		if (hovered != null && hovered.description != null && !hovered.description.isBlank()) {
-			String n = hovered.name + "   ";
-			Ui.textScaled(g, font, n, Ui.BOLD, gx, y, 0xFFFFFFFF, 0.78f);
-			int nw = (int) (Ui.width(font, n, Ui.BOLD) * 0.78f);
-			Ui.textScaled(g, font, Ui.fit(font, hovered.description, (int) ((gw - nw) / 0.78f)), Ui.REG, gx + nw, y, Ui.DIM, 0.78f);
-		} else {
-			String help = grid() ? "Name bar: on / off   ·   Card or right-click: settings   ·   Star or middle-click: favorite   ·   Just type to filter"
-					: "Click: on / off   ·   Gear or right-click: settings   ·   Star or middle-click: favorite   ·   Just type to filter";
-			Ui.textScaled(g, font, Ui.fit(font, help, (int) (gw / 0.75f)), Ui.REG, gx, y, Ui.MUTE, 0.75f);
+		int on = 0;
+		for (ClientModule m : mods) {
+			if (m.enabled) {
+				on++;
+			}
 		}
+		String help = on + " of " + mods.size() + " enabled   ·   Click: on / off   ·   Right-click: settings   ·   Middle-click: favorite   ·   Just type to search";
+		help = Ui.fit(font, help, (int) ((vw - 30) / 0.72f));
+		Ui.textScaled(g, font, help, Ui.REG, (vw - Ui.width(font, help) * 0.72f) / 2f, y + 0.5f, 0xFF5F6570, 0.72f);
 	}
 
-	/** Karte: grosses Symbol in der Mitte, unten die Namensleiste (Akzentfarbe = an), Stern und Zahnrad bei Hover. */
-	private void renderCard(GuiGraphics g, ClientModule m, int x, int y, int w, int mouseX, int mouseY, float[] a, float vis) {
+	/** App-Kachel: abgerundetes Quadrat mit Symbol; an = Akzentfarbe mit Leuchten. Darunter der Name. */
+	private void renderApp(GuiGraphics g, ClientModule m, int x, int y, int mouseX, int mouseY, float[] a, float vis) {
 		float on = a[0];
 		float hov = a[1];
-		int h = CARD_H;
-		Ui.box(g, x, y, w, h, 6, mulA(lerpColor(C_CARD, C_CARD_H, hov), vis), mulA(lerpColor(C_LINE, C_LINE_H, hov), vis));
-		int is = 24;
-		int iy = y + 13 - Math.round(hov * 2);
-		ModIcons.draw(g, m.id, x + (w - is) / 2, iy, is, mulA(lerpColor(0xFF7F8794, 0xFFFFFFFF, Math.max(on, hov * 0.7f)), vis));
-		// Namensleiste
-		int bx = x + 5;
-		int by = cardBarY(y);
-		int bw = w - 10;
-		boolean barHov = in(mouseX, mouseY, bx, by, bw, 19);
-		Ui.fill(g, bx, by, bw, 19, 4, mulA(lerpColor(barHov ? C_BAR_H : C_BAR, barHov ? Ui.BLUE_HI : Ui.BLUE, on), vis));
-		String n = Ui.fit(font, m.name, bw - 10);
-		int nw = Ui.width(font, n, Ui.BOLD);
-		Ui.text(g, font, n, Ui.BOLD, bx + (bw - nw) / 2, by + 6, mulA(lerpColor(0xFFA9B0BB, 0xFFFFFFFF, Math.max(on, barHov ? 1 : 0)), vis));
-		// Stern oben links (Favorit bleibt sichtbar)
-		boolean fav = isFav(m);
-		if (fav || hov > 0.05f) {
-			boolean sh = in(mouseX, mouseY, x + 3, y + 3, 14, 14);
-			int sc = fav ? (sh ? 0xFFFFD27A : 0xFFFFC24D) : (sh ? 0xFFFFFFFF : mulA(0x60FFFFFF, hov));
-			Ui.icon(g, "star", x + 6, y + 6, 8, mulA(sc, vis));
-		}
-		// Zahnrad oben rechts bei Hover, sonst die Taste
-		if (hov > 0.05f) {
-			boolean gh = in(mouseX, mouseY, x + w - 17, y + 3, 14, 14);
-			Ui.icon(g, "gear", x + w - 14, y + 6, 8, mulA(gh ? 0xFFFFFFFF : mulA(0x90FFFFFF, hov), vis));
-		} else if (m.isBound()) {
-			String k = Ui.fit(font, m.keyName(), 40);
-			int kw = (int) (Ui.width(font, k) * 0.66f) + 7;
-			Ui.box(g, x + w - kw - 5, y + 5, kw, 10, 3, mulA(0xFF1E2025, vis), mulA(C_LINE_H, vis));
-			Ui.textScaled(g, font, k, Ui.REG, x + w - kw - 1.5f, y + 7.3f, mulA(Ui.DIM, vis), 0.66f);
-		}
-	}
-
-	/** Kleiner Schalter mit gleitendem Knopf (on = 0..1 animiert). */
-	private static void toggle(GuiGraphics g, int x, int y, int w, int h, float on, boolean hover, float vis) {
-		int off = hover ? 0xFF3A3D45 : 0xFF2C2F36;
-		Ui.fill(g, x, y, w, h, h / 2, mulA(lerpColor(off, hover ? Ui.BLUE_HI : Ui.BLUE, on), vis));
-		int d = h - 4;
-		int kx = Math.round(x + 2 + (w - d - 4) * on);
-		Ui.fill(g, kx, y + 2, d, d, d / 2, mulA(lerpColor(0xFFB9C0CC, 0xFFFFFFFF, on), vis));
-	}
-
-	/** Zeile (Listen-Ansicht): Symbol, Name, Beschreibung; an = Akzent-Schimmer. Rechts Stern, Zahnrad, Schalter. */
-	private void renderTile(GuiGraphics g, ClientModule m, int x, int y, int w, int mouseX, int mouseY, float[] a, float vis) {
-		float on = a[0];
-		float hov = a[1];
-		int h = TILE_H;
-		Ui.box(g, x, y, w, h, 6, mulA(lerpColor(C_CARD, C_CARD_H, hov), vis), mulA(lerpColor(lerpColor(C_LINE, C_LINE_H, hov), Ui.blue(0x70), on), vis));
+		int grow = Math.round(hov * 2);
+		int s = TILE + grow * 2;
+		int tx = tileLeft(x) - grow;
+		int ty = y - grow - Math.round(hov * 2);
 		if (on > 0.02f) {
-			Ui.fill(g, x + 1, y + 1, w - 2, h - 2, 5, mulA(Ui.blue(0x1A), on * vis));
+			Ui.glow(g, tx + s / 2, ty + s / 2 + 2, s / 2 + 14, mulA(Ui.blue(0x48), on * vis));
 		}
-		ModIcons.draw(g, m.id, x + 9, y + (h - 16) / 2, 16, mulA(lerpColor(0xFF7F8794, 0xFFFFFFFF, Math.max(on, hov * 0.7f)), vis));
-		int textX = x + 33;
-		int room = (hov > 0.05f || isFav(m) ? rowStarX(x) : rowSwitchX(x)) - 6 - textX;
-		Ui.text(g, font, Ui.fit(font, m.name, room), Ui.BOLD, textX, y + 7, mulA(0xFFFFFFFF, vis));
-		if (m.description != null) {
-			Ui.textScaled(g, font, Ui.fit(font, m.description, (int) (room / 0.72f)), Ui.REG, textX, y + 18, mulA(Ui.MUTE, vis), 0.72f);
+		int off = lerpColor(0xFF15171B, 0xFF1E2126, hov);
+		int offRing = lerpColor(0xFF272A31, 0xFF41454E, hov);
+		Ui.box(g, tx, ty, s, s, 14, mulA(lerpColor(off, hov > 0.5f ? Ui.BLUE_HI : Ui.BLUE, on), vis),
+				mulA(lerpColor(offRing, Ui.BLUE_HI, on), vis));
+		if (on > 0.02f) {
+			// heller Schimmer oben
+			Ui.fill(g, tx + 3, ty + 2, s - 6, s / 2 - 2, 12, mulA(0x0EFFFFFF, on * vis));
 		}
+		int is = 22;
+		ModIcons.draw(g, m.id, tx + (s - is) / 2, ty + (s - is) / 2, is,
+				mulA(lerpColor(lerpColor(0xFF7D8490, 0xFFE4E7EC, hov), 0xFFFFFFFF, on), vis));
+		// Name
+		boolean bold = on > 0.5f;
+		String n = Ui.fit(font, m.name, (int) ((CELL_W - 6) / 0.8f));
+		float nw = Ui.width(font, n, bold ? Ui.BOLD : Ui.REG) * 0.8f;
+		Ui.textScaled(g, font, n, bold ? Ui.BOLD : Ui.REG, x + (CELL_W - nw) / 2f, y + TILE + 7,
+				mulA(lerpColor(lerpColor(0xFF8D94A0, 0xFFFFFFFF, hov), 0xFFFFFFFF, on), vis), 0.8f);
+		// Abzeichen: Stern links oben, Zahnrad rechts oben (bei Hover); Favorit bleibt sichtbar
 		boolean fav = isFav(m);
+		int by = badgeY(y);
 		if (fav || hov > 0.05f) {
-			boolean sh = in(mouseX, mouseY, rowStarX(x) - 3, y + 8, 14, 14);
-			Ui.icon(g, "star", rowStarX(x), y + 11, 8, mulA(fav ? 0xFFFFC24D : sh ? 0xFFFFFFFF : mulA(0x60FFFFFF, hov), vis));
+			boolean sh = in(mouseX, mouseY, starX(x), by, 14, 14);
+			float k = fav ? vis : hov * vis;
+			Ui.box(g, starX(x), by, 14, 14, 7, mulA(0xFF0C0D10, k), mulA(fav ? 0xFF6B5523 : sh ? 0xFF50545D : 0xFF2C2F36, k));
+			Ui.icon(g, "star", starX(x) + 3, by + 3, 8, mulA(fav ? 0xFFFFC24D : sh ? 0xFFFFFFFF : 0xFF8A909B, k));
 		}
 		if (hov > 0.05f) {
-			boolean gh = in(mouseX, mouseY, rowGearX(x) - 3, y + 8, 14, 14);
-			Ui.icon(g, "gear", rowGearX(x), y + 11, 8, mulA(gh ? 0xFFFFFFFF : mulA(0x90FFFFFF, hov), vis));
+			boolean gh = in(mouseX, mouseY, gearX(x), by, 14, 14);
+			float k = hov * vis;
+			Ui.box(g, gearX(x), by, 14, 14, 7, mulA(0xFF0C0D10, k), mulA(gh ? 0xFF50545D : 0xFF2C2F36, k));
+			Ui.icon(g, "gear", gearX(x) + 3, by + 3, 8, mulA(gh ? 0xFFFFFFFF : 0xFF8A909B, k));
 		}
-		toggle(g, rowSwitchX(x), y + (h - 12) / 2, 22, 12, on, in(mouseX, mouseY, rowSwitchX(x), y, 24, h), vis);
 	}
 
 	/** Farbe mit zusaetzlichem Deckungsfaktor (fuer das Einblenden). */
@@ -641,13 +701,13 @@ public class ModMenuScreen extends Screen {
 
 	/** Klick in Menue-Koordinaten; true = verarbeitet. */
 	private boolean clicked(double mx, double my, int button) {
-		if (tab == TAB_WAYPOINTS && waypointsTab.mouseClicked(mx, my, button)) {
+		if (button == 0 && in(mx, my, closeX(), 7, 20, 20)) {
+			MenuFrame.click();
+			onClose();
 			return true;
 		}
-		if (tab == TAB_TODO && todoTab.mouseClicked(mx, my, button)) {
-			return true;
-		}
-		int nav = button == 0 ? f.sidebarHit(mx, my) : 0;
+		layoutNav();
+		int nav = button == 0 && my < TOP ? navHit(mx, my) : 0;
 		if (nav != 0) {
 			if (nav == MenuFrame.NAV_WAYPOINTS) {
 				MenuFrame.click();
@@ -666,34 +726,24 @@ public class ModMenuScreen extends Screen {
 			}
 			return true;
 		}
+		if (tab == TAB_WAYPOINTS && waypointsTab.mouseClicked(mx, my, button)) {
+			return true;
+		}
+		if (tab == TAB_TODO && todoTab.mouseClicked(mx, my, button)) {
+			return true;
+		}
 		if (tab != TAB_MODS) {
 			return false;
 		}
 
-		int y0 = headY();
-		if (button == 0 && in(mx, my, closeX(), y0, 18, 18)) {
-			MenuFrame.click();
-			onClose();
-			return true;
-		}
-		searchFocused = button == 0 && in(mx, my, searchX(), y0, searchW(), 18);
+		searchFocused = button == 0 && in(mx, my, searchX(), searchY(), searchW(), searchH());
 		if (searchFocused) {
 			return true;
 		}
-		if (button == 0 && showSort() && in(mx, my, sortX(), y0, sortW(), 18)) {
+		if (button == 0 && in(mx, my, sortX(), searchY(), sortW(), searchH())) {
 			sort = (sort + 1) % SORT_NAMES.length;
 			MenuFrame.click();
 			resetAnim();
-			return true;
-		}
-		if (button == 0 && showView() && in(mx, my, viewX(), y0, 38, 18)) {
-			boolean toList = mx >= viewX() + 19;
-			if (toList == grid()) {
-				Settings.CL_MENU_VIEW.setText(toList ? "list" : "grid");
-				Settings.save();
-				MenuFrame.click();
-				resetAnim();
-			}
 			return true;
 		}
 		layoutTabs();
@@ -720,30 +770,21 @@ public class ModMenuScreen extends Screen {
 		if (!inList(mx, my)) {
 			return false;
 		}
-		int w = tileW();
 		for (int i = 0; i < mods.size(); i++) {
 			ClientModule m = mods.get(i);
 			int x = tileX(i);
 			int y = tileY(i);
-			if (!in(mx, my, x, y, w, itemH())) {
+			boolean star = in(mx, my, starX(x), badgeY(y), 14, 14);
+			boolean gear = in(mx, my, gearX(x), badgeY(y), 14, 14);
+			if (!star && !gear && !inCell(mx, my, x, y)) {
 				continue;
-			}
-			boolean star, gear, toggle;
-			if (grid()) {
-				star = in(mx, my, x + 3, y + 3, 14, 14);
-				gear = in(mx, my, x + w - 17, y + 3, 14, 14);
-				toggle = in(mx, my, x + 5, cardBarY(y), w - 10, 19);
-			} else {
-				star = in(mx, my, rowStarX(x) - 3, y + 8, 14, 14);
-				gear = in(mx, my, rowGearX(x) - 3, y + 8, 14, 14);
-				toggle = !star && !gear;
 			}
 			if (button == 2 || button == 0 && star) {
 				toggleFav(m);
 				MenuFrame.click();
 				return true;
 			}
-			if (button == 1 || button == 0 && (gear || !toggle)) {
+			if (button == 1 || button == 0 && gear) {
 				MenuFrame.click();
 				minecraft.setScreen(new ModSettingsScreen(this, m));
 				return true;

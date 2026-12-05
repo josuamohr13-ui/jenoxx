@@ -24,19 +24,19 @@ public final class GlassButton extends Button {
 
 	@Override
 	protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		if (kind == 6) { // kleiner Symbol-Knopf (label = "symbol|Name"), Name als Tooltip
+		if (kind == 6) { // runder Symbol-Knopf (label = "symbol|Name"), Name als Tooltip darunter
 			boolean hov = isHoveredOrFocused() && active;
 			var font = Minecraft.getInstance().font;
 			int bar = label.indexOf('|');
 			String icon = bar < 0 ? label : label.substring(0, bar);
 			String name = bar < 0 ? "" : label.substring(bar + 1);
 			int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-			if (hov) {
-				Ui.fill(g, x, y, w, h, 4, 0xFF1F2127);
-			}
-			Ui.icon(g, icon, x + (w - 9) / 2, y + (h - 9) / 2, 9, hov ? 0xFFFFFFFF : 0xFF9AA1AD);
+			int r = Math.min(w, h) / 2;
+			Ui.box(g, x, y, w, h, r, hov ? Ui.blue(0x40) : 0xD00B0C0F, hov ? Ui.BLUE_HI : 0x38FFFFFF);
+			int is = Math.max(9, h / 2 - 2);
+			Ui.icon(g, icon, x + (w - is) / 2, y + (h - is) / 2, is, hov ? 0xFFFFFFFF : 0xFFB4BAC4);
 			if (FriendClient.unread() > 0 && icon.equals("friends")) {
-				Ui.fill(g, x + w - 5, y + 1, 5, 5, 2, Ui.BLUE);
+				Ui.fill(g, x + w - 7, y, 7, 7, 3, 0xFFFF5A5F);
 			}
 			if (hov && !name.isEmpty()) {
 				int tw = (int) (Ui.width(font, name) * 0.75f) + 10;
@@ -46,14 +46,18 @@ public final class GlassButton extends Button {
 			}
 			return;
 		}
-		if (kind == 7) { // kompakter Akzent-Knopf mit Symbol
+		if (kind == 7) { // weisse Pille mit dunkler Schrift (bei Hover Akzentfarbe)
 			boolean hov = isHoveredOrFocused() && active;
 			var font = Minecraft.getInstance().font;
 			int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-			Ui.fill(g, x, y, w, h, 4, hov ? Ui.BLUE_HI : Ui.BLUE);
-			int lw = Ui.width(font, label, Ui.BOLD) + 13;
-			Ui.icon(g, "grid", x + (w - lw) / 2, y + (h - 8) / 2, 8, 0xFFFFFFFF);
-			Ui.text(g, font, label, Ui.BOLD, x + (w - lw) / 2 + 13, y + (h - 8) / 2, 0xFFFFFFFF);
+			if (hov) {
+				Ui.glow(g, x + w / 2, y + h / 2, w / 2 + 6, Ui.blue(0x40));
+			}
+			Ui.fill(g, x, y, w, h, h / 2, hov ? Ui.BLUE : 0xFFF2F4F7);
+			int col = hov ? 0xFFFFFFFF : 0xFF0B0C0F;
+			int lw = Ui.width(font, label, Ui.BOLD) + 14;
+			Ui.icon(g, "grid", x + (w - lw) / 2, y + (h - 8) / 2, 8, col);
+			Ui.text(g, font, label, Ui.BOLD, x + (w - lw) / 2 + 14, y + (h - 8) / 2, col);
 			return;
 		}
 		if (kind == 5) { // runder Glas-Knopf mit Symbol (label = Symbolname)
