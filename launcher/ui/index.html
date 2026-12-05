@@ -746,6 +746,109 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .jxmods .jm .t b { display: block; font-size: 13px; overflow-wrap: anywhere; }
 .jxmods .jm .t span { display: block; font-size: 11.5px; color: var(--mute); overflow-wrap: anywhere; }
 .jxmods .jm.off { opacity: .55; }
+
+/* ---------- beta.70: Neues Design - ein zusammenhaengendes Glas-Fenster wie bei grossen Clients ---------- */
+:root { --accent2: color-mix(in srgb, var(--accent) 62%, #9a6bff); --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.12);
+  --card: rgba(255,255,255,.035); --card-h: rgba(255,255,255,.06); --ring-a: color-mix(in srgb, var(--accent) 50%, transparent); }
+.bg[data-mode="default"]::before { background:
+  radial-gradient(1100px 620px at 72% -18%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 62%),
+  radial-gradient(900px 640px at -12% 112%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 60%),
+  #05060a; }
+/* Fenster: Seitenleiste und Inhalt sind eine Einheit */
+.app { padding: 14px; gap: 0; grid-template-columns: 250px 1fr; }
+.side.glass { border-radius: 22px 0 0 22px; border: 1px solid rgba(255,255,255,.07); border-right: 0; padding: 22px 14px 14px;
+  background: linear-gradient(180deg, rgba(10,12,18,.86), rgba(7,8,12,.9)); backdrop-filter: blur(30px) saturate(1.3); box-shadow: -20px 30px 80px rgba(0,0,0,.35); }
+.main.glass { border-radius: 0 22px 22px 0; border: 1px solid rgba(255,255,255,.07); padding: 22px 22px 0 28px !important;
+  background: linear-gradient(180deg, rgba(16,18,25,.74), rgba(11,13,18,.8)); backdrop-filter: blur(30px) saturate(1.3);
+  box-shadow: 20px 30px 80px rgba(0,0,0,.4), inset 1px 0 0 rgba(255,255,255,.04); }
+/* Marke: grosser Schriftzug mit Verlauf */
+.brand { padding: 0 8px 24px; gap: 12px; }
+.brand img { width: 36px; height: 36px; filter: drop-shadow(0 0 14px var(--ring-a)); }
+.brand .b1 { font-size: 21px; letter-spacing: 4.5px; background: linear-gradient(90deg, #fff 10%, var(--accent-text) 60%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+.brand .b2 { font-size: 9.5px; letter-spacing: 6.5px; color: #7d889c; }
+.brand .beta { background: transparent; border: 1px solid var(--ring-a); color: var(--accent-text); }
+/* Navigation: ruhiges Glas + Akzent-Strich statt bunter Pille */
+.nav { gap: 2px; }
+.nav .sec { font-size: 9.5px; letter-spacing: 2.2px; color: #586172; padding: 18px 14px 8px; border-top: 1px solid rgba(255,255,255,.05); margin-top: 10px; }
+.nav button { height: 42px; padding: 0 14px; border-radius: 12px; color: #98a1b3; font-weight: 500; background: transparent; box-shadow: none; }
+.nav button:hover { background: rgba(255,255,255,.045); color: #fff; }
+.nav button.on { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 16%, transparent), rgba(255,255,255,.04)); color: #fff; font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+.nav button.on::before { display: block; content: ""; position: absolute; left: 0; top: 11px; bottom: 11px; width: 3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+.nav button.on .ic { color: var(--accent-text); }
+.nav button.on .badge { background: var(--accent); color: #fff; }
+.acc { border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); padding: 10px; }
+.acc .head { border-radius: 10px; }
+/* Kopfzeile */
+.topbar { height: 54px; padding: 0 2px 14px; }
+.topbar h1 { font-size: 28px; font-weight: 700; letter-spacing: -.6px; }
+.topbar .crumb { padding: 5px 10px 5px 6px; border-radius: 10px; background: rgba(255,255,255,.04); border: 1px solid var(--line); margin-right: 4px; }
+.page { padding: 0 2px 26px; }
+.page.on { animation: pageIn70 .38s cubic-bezier(.2,.8,.2,1); }
+@keyframes pageIn70 { from { opacity: 0; transform: translateY(10px) scale(.995); } }
+/* Profil-Reiter: Unterstrich-Leiste */
+.ptabs { margin: 18px 0 18px; border-bottom: 1px solid var(--line); }
+.ptabs .seg { display: flex; gap: 24px; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: transparent; border: 0; padding: 0; border-radius: 0; }
+.ptabs .seg::-webkit-scrollbar { display: none; }
+.ptabs .seg button { position: relative; height: 42px; padding: 0 2px; border-radius: 0; border: 0; background: transparent !important; box-shadow: none !important; color: var(--dim); font-weight: 500; }
+.ptabs .seg button:hover { color: #fff; }
+.ptabs .seg button.on { color: #fff; font-weight: 600; }
+.ptabs .seg button.on .ic { color: var(--accent-text); }
+.ptabs .seg button::after { content: ""; position: absolute; left: 50%; right: 50%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 12px var(--accent); transition: left .25s cubic-bezier(.2,.8,.2,1), right .25s cubic-bezier(.2,.8,.2,1); }
+.ptabs .seg button.on::after { left: 0; right: 0; }
+/* Segment-Schalter: ruhig, aktive Option als helle Glas-Flaeche */
+.seg:not(#ptabs) { background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+.seg:not(#ptabs) button { height: 30px; padding: 0 14px; border-radius: 9px; background: transparent; border: 0; box-shadow: none; font-weight: 500; }
+.seg:not(#ptabs) button:hover { background: rgba(255,255,255,.05); }
+.seg:not(#ptabs) button.on { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.08)); color: #fff; font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 2px 10px rgba(0,0,0,.3); }
+.seg:not(#ptabs) button.on .ic { color: var(--accent-text); }
+.seg.sm:not(#ptabs) button { height: 26px; padding: 0 11px; }
+/* Knoepfe */
+.btn { border-radius: 11px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.08); font-weight: 600; }
+.btn:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.14); }
+.btn.primary { background: linear-gradient(135deg, var(--accent-hi), var(--accent) 55%, var(--accent2)); border-color: transparent;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.28); }
+.btn.primary:hover { filter: brightness(1.1); background: linear-gradient(135deg, var(--accent-hi), var(--accent) 55%, var(--accent2)); }
+.btn.ghost { background: transparent; border-color: transparent; }
+.playgroup .playbtn { border-radius: 18px 0 0 18px; letter-spacing: 2px; background: linear-gradient(135deg, var(--accent-hi), var(--accent) 60%, var(--accent2)); }
+.playsel { border-radius: 0 18px 18px 0; }
+.playgroup { filter: drop-shadow(0 14px 34px color-mix(in srgb, var(--accent) 42%, transparent)); }
+/* Eingabefelder */
+.field { border-radius: 11px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.08); }
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft), 0 0 20px color-mix(in srgb, var(--accent) 20%, transparent); }
+/* Karten: feines Glas, beim Hover Akzent-Rand und leichtes Anheben */
+.card, .pcard, .newscard, .stat, .hsrv, .item, .phead { background: var(--card); border: 1px solid rgba(255,255,255,.075); box-shadow: none; }
+.card { border-radius: 18px; padding: 20px; }
+.card:hover { border-color: rgba(255,255,255,.11); }
+.pcard { border-radius: 18px; }
+.pcard:hover { transform: translateY(-4px); background: var(--card-h); border-color: var(--ring-a);
+  box-shadow: 0 20px 44px rgba(0,0,0,.42), 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent), 0 0 34px color-mix(in srgb, var(--accent) 14%, transparent); }
+.pcard.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--ring-a), 0 12px 34px color-mix(in srgb, var(--accent) 26%, transparent); }
+.pcard.new { background: transparent; border: 1px dashed rgba(255,255,255,.14); }
+.item { border-radius: 14px; }
+.item:hover { background: var(--card-h); border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+.newscard:hover { border-color: var(--ring-a); background: var(--card-h); }
+.phead { border-radius: 22px; background: radial-gradient(600px 220px at 0% 0%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%), var(--card); }
+.hstage { border-radius: 24px; border: 1px solid rgba(255,255,255,.07); }
+.hinfo h2 { font-size: 34px; letter-spacing: -.8px; }
+.hbtn { border-radius: 14px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); }
+.hbtn:hover { border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.07); }
+.jxmods { border-radius: 20px; }
+/* Karten erscheinen nacheinander */
+.pgrid > *, .newslist > *, #modList > *, .jxmods .jm { animation: cardIn70 .42s cubic-bezier(.2,.8,.2,1) both; }
+.pgrid > :nth-child(2), #modList > :nth-child(2), .newslist > :nth-child(2) { animation-delay: .03s; }
+.pgrid > :nth-child(3), #modList > :nth-child(3), .newslist > :nth-child(3) { animation-delay: .06s; }
+.pgrid > :nth-child(4), #modList > :nth-child(4), .newslist > :nth-child(4) { animation-delay: .09s; }
+.pgrid > :nth-child(5), #modList > :nth-child(5) { animation-delay: .12s; }
+.pgrid > :nth-child(n+6), #modList > :nth-child(n+6) { animation-delay: .15s; }
+@keyframes cardIn70 { from { opacity: 0; transform: translateY(8px); } }
+/* Menues und Fenster: Glas */
+.dd, .menu { background: rgba(15,17,24,.94); backdrop-filter: blur(26px) saturate(1.3); border: 1px solid rgba(255,255,255,.09); border-radius: 18px; }
+.modal { background: rgba(15,17,24,.96); border: 1px solid rgba(255,255,255,.09); border-radius: 22px; box-shadow: 0 40px 100px rgba(0,0,0,.6); }
+.overlay { background: rgba(3,4,7,.6); backdrop-filter: blur(6px); }
+.sw input:checked + span { background: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 50%, transparent); }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); }
 </style>
 </head>
 <body>

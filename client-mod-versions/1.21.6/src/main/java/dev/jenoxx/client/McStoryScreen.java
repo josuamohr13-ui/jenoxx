@@ -25,6 +25,9 @@ import java.util.Map;
 public class McStoryScreen extends Screen {
 	private final Screen parent;
 	private int px, py, pw, ph;
+	/** beta.70: im gemeinsamen Menue-Rahmen (Seitenleiste) und in fester Menue-Groesse wie die anderen Seiten. */
+	private float uiScale = 1f;
+	private MenuFrame f;
 	private int scroll;
 	private int view; // 0 Feed, 1 Story, 2 Upload
 	private String status = "Loading stories ...";
@@ -93,10 +96,12 @@ public class McStoryScreen extends Screen {
 
 	@Override
 	protected void init() {
-		pw = Math.min(640, width - 16);
-		ph = Math.min(360, height - 16);
-		px = (width - pw) / 2;
-		py = (height - ph) / 2;
+		uiScale = MenuFrame.scale();
+		f = MenuFrame.layout((int) (width / uiScale), (int) (height / uiScale));
+		px = f.cx - 14;
+		py = f.cy - 12;
+		pw = f.cw + 28;
+		ph = f.py + f.ph - py;
 		int bx = px + pw - 28;
 		if (view == 0) {
 			addRenderableWidget(new GlassButton(bx - 196, py + 12, 104, 20, "+ Post screenshot", 1, b -> openUpload()));
@@ -368,22 +373,53 @@ public class McStoryScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		super.renderBackground(g, mouseX, mouseY, partialTick);
-		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		// Neuere Versionen zeichnen den Hintergrund ausserhalb von render(): dann hier selbst skalieren
+		if (!inScaled) {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+			g.pose().pushMatrix();
+			g.pose().scale(uiScale, uiScale);
+			drawFrame(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale));
+			g.pose().popMatrix();
+			return;
+		}
+		g.pose().pushMatrix();
+		g.pose().scale(1f / uiScale, 1f / uiScale);
+		super.renderBackground(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
+		g.pose().popMatrix();
+		drawFrame(g, mouseX, mouseY);
+	}
+
+	private boolean inScaled;
+
+	/** Panel (und Seitenleiste) in Menue-Koordinaten. */
+	private void drawFrame(GuiGraphics g, int mouseX, int mouseY) {
+		f.drawPanel(g);
+		f.drawSidebar(g, font, MenuFrame.NAV_STORY, -1, mouseX, mouseY);
 	}
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		g.pose().pushMatrix();
+		g.pose().scale(uiScale, uiScale);
+		inScaled = true;
+		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale), partialTick);
+		inScaled = false;
+		g.pose().popMatrix();
+	}
+
+	private void renderScaled(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
-		Ui.iconButton(g, "close", px + pw - 28, py + 12, 20, Ui.in(mouseX, mouseY, px + pw - 28, py + 12, 20, 20), 0x40FFFFFF, Ui.DIM);
+		boolean ch = Ui.in(mouseX, mouseY, px + pw - 28, py + 12, 20, 20);
+		Ui.fill(g, px + pw - 28, py + 12, 20, 20, 10, ch ? 0xC0D2494F : 0x0CFFFFFF);
+		Ui.icon(g, "close", px + pw - 23, py + 17, 10, ch ? 0xFFFFFFFF : Ui.DIM);
 		switch (view) {
 			case 1 -> renderStory(g, mouseX, mouseY);
 			case 2 -> renderUpload(g, mouseX, mouseY);
 			default -> renderFeed(g, mouseX, mouseY);
 		}
 		if (!status.isEmpty()) {
-			Ui.text(g, font, Ui.fit(font, status, cw() - 200), view == 0 ? cx() + 60 : view == 2 ? cx() + 180 : cx() + 70, py + 18, statusError ? 0xFFFF8A8A : Ui.MUTE);
+			int sx = view == 0 ? cx() + (int) (Ui.width(font, "MCStory", Ui.BOLD) * 1.5f) + 12 : view == 2 ? cx() + 180 : cx() + 70;
+			Ui.text(g, font, Ui.fit(font, status, px + pw - 230 - sx), sx, py + 18, statusError ? 0xFFFF8A8A : Ui.MUTE);
 		}
 	}
 
@@ -393,7 +429,7 @@ public class McStoryScreen extends Screen {
 	}
 
 	private void renderFeed(GuiGraphics g, int mx, int my) {
-		Ui.text(g, font, "MCStory", Ui.BOLD, cx(), py + 18, Ui.TEXT);
+		Ui.textScaled(g, font, "MCStory", Ui.BOLD, cx(), py + 15, 0xFFFFFFFF, 1.5f);
 		int listH = bottom() - top();
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, contentHeight() - listH)));
 		g.enableScissor(cx() - 2, top(), cx() + cw() + 2, bottom());
@@ -406,7 +442,7 @@ public class McStoryScreen extends Screen {
 				continue;
 			}
 			boolean hov = my >= top() && my < bottom() && Ui.in(mx, my, x, y, cardW(), cardH());
-			Ui.box(g, x, y, cardW(), cardH(), 9, hov ? Ui.CARD_HOVER : Ui.CARD, s.mine() ? Ui.blue(0xA0) : Ui.CARD_RING);
+			Ui.box(g, x, y, cardW(), cardH(), 11, hov ? 0x12FFFFFF : 0x09FFFFFF, s.mine() ? Ui.blue(0xA0) : hov ? 0x34FFFFFF : 0x1AFFFFFF);
 			int ih = cardW() * 9 / 16;
 			drawImage(g, storyImage(s.id(), 480), x + 3, y + 3, cardW() - 6, ih - 4);
 			int cwid = counts(g, 0, 0, s, false);
@@ -529,6 +565,13 @@ public class McStoryScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		mx /= uiScale;
+		my /= uiScale;
+		int nav = button == 0 ? f.sidebarHit(mx, my) : 0;
+		if (nav != 0 && nav != MenuFrame.NAV_STORY) {
+			MenuFrame.navigate(nav, parent);
+			return true;
+		}
 		if (Ui.in(mx, my, px + pw - 28, py + 12, 20, 20)) {
 			onClose();
 			return true;
@@ -559,6 +602,16 @@ public class McStoryScreen extends Screen {
 			}
 		}
 		return false;
+	}
+
+	@Override
+	public boolean mouseReleased(double mx, double my, int button) {
+		return super.mouseReleased(mx / uiScale, my / uiScale, button);
+	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		return super.mouseDragged(mx / uiScale, my / uiScale, button, dx / uiScale, dy / uiScale);
 	}
 
 	@Override

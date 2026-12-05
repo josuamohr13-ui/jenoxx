@@ -20,8 +20,8 @@ public class ModSettingsScreen extends Screen {
 	public static ClientModule lastModule;
 	int vw, vh;
 
-	private static final int ROW_H = 24;
-	private static final int HEADER_H = 22;
+	private static final int ROW_H = 26;
+	private static final int HEADER_H = 24;
 
 
 	private static final int SPECIAL_NONE = 0;
@@ -175,9 +175,14 @@ public class ModSettingsScreen extends Screen {
 		return listY + r.y - scroll;
 	}
 
+	/** Bedienelemente in der (hoeheren) Zeile vertikal mittig. */
+	private int ctlY(int y) {
+		return y + 1;
+	}
+
 	/** Rechteck {x, y, w, h} des klickbaren Elements einer Zeile. */
 	private int[] controlRect(Row r) {
-		int y = rowScreenY(r);
+		int y = ctlY(rowScreenY(r));
 		if (r.special == SPECIAL_ENABLED) {
 			return new int[]{controlRight() - 28, y + 5, 28, 14};
 		}
@@ -248,8 +253,11 @@ public class ModSettingsScreen extends Screen {
 				popup ? -1 : mouseX, popup ? -1 : mouseY);
 		int hx = f.cx;
 		boolean backHover = !popup && Ui.in(mouseX, mouseY, hx, f.cy + 2, 20, 20);
-		Ui.iconButton(g, "chevron_left", hx, f.cy + 2, 20, backHover, 0x40FFFFFF, Ui.TEXT);
-		Ui.fill(g, hx + 28, f.cy, 24, 24, 7, module.enabled ? Ui.blue(0x38) : 0x14FFFFFF);
+		if (backHover) {
+			Ui.fill(g, hx, f.cy + 2, 20, 20, 10, 0x18FFFFFF);
+		}
+		Ui.icon(g, "chevron_left", hx + 5, f.cy + 7, 10, backHover ? 0xFFFFFFFF : Ui.DIM);
+		Ui.box(g, hx + 28, f.cy, 24, 24, 7, module.enabled ? Ui.blue(0xC0) : 0x10FFFFFF, module.enabled ? 0x50FFFFFF : 0x1CFFFFFF);
 		ModIcons.draw(g, module.id, hx + 31, f.cy + 3, 18, 0xFFFFFFFF);
 		String sub;
 		int subColor = Ui.MUTE;
@@ -293,6 +301,27 @@ public class ModSettingsScreen extends Screen {
 		scroll = Mth.clamp(scroll, 0, maxScroll(rows));
 
 		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+		// beta.70: zusammenhaengende Zeilen liegen in einer Glas-Karte, getrennt durch feine Linien
+		java.util.Set<Row> firstInGroup = new java.util.HashSet<>();
+		Row gStart = null, gEnd = null;
+		for (int i = 0; i <= rows.size(); i++) {
+			Row r = i < rows.size() ? rows.get(i) : null;
+			boolean plain = r != null && !r.header && r.special != SPECIAL_HOOK && r.special != SPECIAL_STATUS;
+			if (plain) {
+				if (gStart == null) {
+					gStart = r;
+					firstInGroup.add(r);
+				}
+				gEnd = r;
+				continue;
+			}
+			if (gStart != null) {
+				int gy = rowScreenY(gStart);
+				int gh = rowScreenY(gEnd) + gEnd.height() - gy;
+				Ui.box(g, listX, gy + 1, listW, gh - 2, 10, 0x0AFFFFFF, 0x18FFFFFF);
+				gStart = null;
+			}
+		}
 		for (Row r : rows) {
 			int y = rowScreenY(r);
 			if (y + r.height() < listY || y > listY + listH) {
@@ -300,9 +329,7 @@ public class ModSettingsScreen extends Screen {
 			}
 			if (r.header) {
 				String hl = r.label.toUpperCase(java.util.Locale.ROOT);
-				Ui.textScaled(g, font, hl, Ui.BOLD, listX + 4, y + 9, Ui.BLUE_TEXT, 0.75f);
-				int lw = (int) (Ui.width(font, hl, Ui.BOLD) * 0.75f);
-				g.fill(listX + 4 + lw + 8, y + 12, listX + listW - 4, y + 13, Ui.LINE);
+				Ui.spaced(g, font, hl, Ui.BOLD, listX + 4, y + 11, Ui.BLUE_TEXT, 0.8f, 0.7f);
 				continue;
 			}
 			if (r.special == SPECIAL_STATUS) {
@@ -315,9 +342,12 @@ public class ModSettingsScreen extends Screen {
 				drawHookStatus(g, y);
 				continue;
 			}
-			Ui.fill(g, listX, y + 1, listW, ROW_H - 2, 8, Ui.TILE);
+			if (!firstInGroup.contains(r)) {
+				g.fill(listX + 12, y, listX + listW - 12, y + 1, 0x0FFFFFFF);
+			}
 			int[] cr = controlRect(r);
-			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, cr[0] - listX - 22)), listX + 10, y + 8, Ui.TEXT);
+			int labelRoom = cr[0] - listX - 22 - (r.setting != null && r.setting.type == Setting.Type.INT ? 50 : 0);
+			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, 0xFFFFFFFF);
 			drawControl(g, r, mx, my);
 		}
 		g.disableScissor();
@@ -403,15 +433,21 @@ public class ModSettingsScreen extends Screen {
 			}
 			case INT -> {
 				// Wert links neben dem Regler, Regler rechts
+				// Wert in einem kleinen Feld links, Regler rechts (duenne Spur, runder Knopf)
 				String value = s.display();
-				Ui.right(g, font, value, c[0] - 10, c[1] + 3, Ui.DIM);
-				int trackY = c[1] + c[3] / 2 - 2;
-				Ui.fill(g, c[0], trackY, c[2], 4, 2, 0x40FFFFFF);
+				int vw = Math.max(36, Ui.width(font, value) + 10);
+				Ui.box(g, c[0] - vw - 10, c[1], vw, c[3], 5, 0x26000000, 0x1CFFFFFF);
+				Ui.center(g, font, value, c[0] - 10 - vw / 2, c[1] + 3, Ui.TEXT);
+				int trackY = c[1] + c[3] / 2 - 1;
+				Ui.fill(g, c[0], trackY, c[2], 3, 1, 0x30FFFFFF);
 				int filled = (int) Math.round(c[2] * s.fraction());
-				Ui.fill(g, c[0], trackY, Math.max(4, filled), 4, 2, Ui.BLUE);
+				Ui.fill(g, c[0], trackY, Math.max(3, filled), 3, 1, Ui.BLUE);
 				boolean active = hover || dragging == s;
-				Ui.fill(g, Mth.clamp(c[0] + filled - 5, c[0] - 1, c[0] + c[2] - 9), c[1] + 2, 10, c[3] - 4, 5,
-						active ? 0xFFFFFFFF : 0xFFE0E6F2);
+				int kx = Mth.clamp(c[0] + filled - 5, c[0] - 1, c[0] + c[2] - 9);
+				if (active) {
+					Ui.glow(g, kx + 5, trackY + 1, 10, Ui.blue(0x60));
+				}
+				Ui.fill(g, kx, trackY - 4, 10, 10, 5, active ? 0xFFFFFFFF : 0xFFE6EBF3);
 			}
 			default -> { }
 		}

@@ -243,10 +243,13 @@ public final class CosmeticsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		pw = Math.min(600, width - 16);
-		ph = Math.min(340, height - 16);
-		px = (width - pw) / 2;
-		py = (height - ph) / 2;
+		// beta.70: feste Menue-Groesse wie die anderen JenoXx-Seiten (nicht riesig bei grosser GUI)
+		uiScale = MenuFrame.scale();
+		int vw = (int) (width / uiScale), vh = (int) (height / uiScale);
+		pw = Math.min(Math.max(600, (int) (vw * 0.78)), vw - 16);
+		ph = Math.min(Math.max(340, (int) (vh * 0.8)), vh - 16);
+		px = (vw - pw) / 2;
+		py = (vh - ph) / 2;
 		clampScroll();
 		if (tab == 2) {
 			int y = contentY();
@@ -397,14 +400,52 @@ public final class CosmeticsScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		super.renderBackground(g, mouseX, mouseY, partialTick);
-		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, 0xF40B0D12, 0x16FFFFFF);
-		Ui.fill(g, px + 8, py + 8, previewW(), ph - 16, 10, 0x08FFFFFF);
+		// Neuere Versionen zeichnen den Hintergrund ausserhalb von render(): dann hier selbst skalieren
+		if (!inScaled) {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+			g.pose().pushMatrix();
+			g.pose().scale(uiScale, uiScale);
+			drawFrame(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale));
+			g.pose().popMatrix();
+			return;
+		}
+		g.pose().pushMatrix();
+		g.pose().scale(1f / uiScale, 1f / uiScale);
+		super.renderBackground(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
+		g.pose().popMatrix();
+		drawFrame(g, mouseX, mouseY);
 	}
+
+	private boolean inScaled;
+
+	/** 3D-Figuren werden ab 1.21.6 ausserhalb der Skalierung gezeichnet: Koordinaten selbst umrechnen. */
+	private int s(int v) {
+		return Math.round(v * uiScale);
+	}
+
+	/** Panel (und Seitenleiste) in Menue-Koordinaten. */
+	private void drawFrame(GuiGraphics g, int mouseX, int mouseY) {
+		Ui.shadow(g, px, py, pw, ph, 18);
+		Ui.box(g, px, py, pw, ph, 18, 0xCC0A0C12, 0x24FFFFFF);
+		g.enableScissor(px, py, px + pw, py + ph);
+		Ui.glow(g, px + 8 + previewW() / 2, py + ph / 2, previewW(), Ui.blue(0x14));
+		g.disableScissor();
+		Ui.box(g, px + 8, py + 8, previewW(), ph - 16, 12, 0x0AFFFFFF, 0x16FFFFFF);
+	}
+
+	private float uiScale = 1f;
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		g.pose().pushMatrix();
+		g.pose().scale(uiScale, uiScale);
+		inScaled = true;
+		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale), partialTick);
+		inScaled = false;
+		g.pose().popMatrix();
+	}
+
+	private void renderScaled(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
 		var f = font;
 		int pcx = px + 8 + previewW() / 2;
@@ -418,9 +459,9 @@ public final class CosmeticsScreen extends Screen {
 			int lookY = inPreview ? mouseY : y1 + (y2 - y1) / 3 + Math.round((float) Math.sin(t * 0.45f) * 12f);
 			// Emotes-Reiter: Maus auf einer Kachel = gross vorfuehren (solange du selbst kein Emote spielst)
 			Emotes.Emote show = tab == 1 && Emotes.current() == null ? hoverEmote : null;
-			if (show == null || !EmotePreview.draw(g, 60, show, x1, y1, x2, y2, Math.max(24, Math.min(60, (y2 - y1) / 3)), (float) Math.sin(t * 0.7f) * 0.5f)) {
-				InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, Math.max(24, Math.min(60, (y2 - y1) / 3)),
-						0.0625f, lookX, lookY, minecraft.player);
+			if (show == null || !EmotePreview.draw(g, 60, show, s(x1), s(y1), s(x2), s(y2), s(Math.max(24, Math.min(60, (y2 - y1) / 3))), (float) Math.sin(t * 0.7f) * 0.5f)) {
+				InventoryScreen.renderEntityInInventoryFollowsMouse(g, s(x1), s(y1), s(x2), s(y2), s(Math.max(24, Math.min(60, (y2 - y1) / 3))),
+						0.0625f, s(lookX), s(lookY), minecraft.player);
 			}
 			Ui.center(g, f, Ui.fit(f, "Hover here to turn", previewW() - 8), pcx, py + ph - 22, Ui.MUTE);
 		} else {
@@ -576,7 +617,7 @@ public final class CosmeticsScreen extends Screen {
 			Ui.box(g, r[0], cy, r[2], r[3], 11, playing ? Ui.blue(0x40) : (hov ? Ui.CARD_HOVER : Ui.CARD),
 					playing ? Ui.blue(0xC0) : (hov ? 0x40FFFFFF : Ui.CARD_RING));
 			// kleine Figur fuehrt das Emote in Schleife vor
-			if (!EmotePreview.draw(g, i, e, r[0] + 2, cy + 2, r[0] + r[2] - 2, cy + r[3] - 16, (r[3] - 18) * 2 / 5, 0.3f)) {
+			if (!EmotePreview.draw(g, i, e, s(r[0] + 2), s(cy + 2), s(r[0] + r[2] - 2), s(cy + r[3] - 16), s((r[3] - 18) * 2 / 5), 0.3f)) {
 				Ui.center(g, f, "?", r[0] + r[2] / 2, cy + r[3] / 2 - 10, Ui.MUTE);
 			}
 			Ui.fill(g, r[0] + 1, cy + r[3] - 17, r[2] - 2, 16, 10, 0x40000000);
@@ -689,6 +730,16 @@ public final class CosmeticsScreen extends Screen {
 	// ---------- Eingaben ----------
 
 	@Override
+	public boolean mouseReleased(double mx, double my, int button) {
+		return super.mouseReleased(mx / uiScale, my / uiScale, button);
+	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		return super.mouseDragged(mx / uiScale, my / uiScale, button, dx / uiScale, dy / uiScale);
+	}
+
+	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (tab != 2) {
 			scroll -= (int) Math.round(scrollY * 20);
@@ -702,6 +753,8 @@ public final class CosmeticsScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		mx /= uiScale;
+		my /= uiScale;
 		if (super.mouseClicked(mx, my, button)) {
 			return true;
 		}

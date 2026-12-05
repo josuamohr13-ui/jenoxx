@@ -243,10 +243,13 @@ public final class CosmeticsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		pw = Math.min(600, width - 16);
-		ph = Math.min(340, height - 16);
-		px = (width - pw) / 2;
-		py = (height - ph) / 2;
+		// beta.70: feste Menue-Groesse wie die anderen JenoXx-Seiten (nicht riesig bei grosser GUI)
+		uiScale = MenuFrame.scale();
+		int vw = (int) (width / uiScale), vh = (int) (height / uiScale);
+		pw = Math.min(Math.max(600, (int) (vw * 0.78)), vw - 16);
+		ph = Math.min(Math.max(340, (int) (vh * 0.8)), vh - 16);
+		px = (vw - pw) / 2;
+		py = (vh - ph) / 2;
 		clampScroll();
 		if (tab == 2) {
 			int y = contentY();
@@ -397,14 +400,47 @@ public final class CosmeticsScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		super.renderBackground(g, mouseX, mouseY, partialTick);
-		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, 0xF40B0D12, 0x16FFFFFF);
-		Ui.fill(g, px + 8, py + 8, previewW(), ph - 16, 10, 0x08FFFFFF);
+		// Neuere Versionen zeichnen den Hintergrund ausserhalb von render(): dann hier selbst skalieren
+		if (!inScaled) {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+			g.pose().pushPose();
+			g.pose().scale(uiScale, uiScale, 1f);
+			drawFrame(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale));
+			g.pose().popPose();
+			return;
+		}
+		g.pose().pushPose();
+		g.pose().scale(1f / uiScale, 1f / uiScale, 1f);
+		super.renderBackground(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
+		g.pose().popPose();
+		drawFrame(g, mouseX, mouseY);
 	}
+
+	private boolean inScaled;
+
+	/** Panel (und Seitenleiste) in Menue-Koordinaten. */
+	private void drawFrame(GuiGraphics g, int mouseX, int mouseY) {
+		Ui.shadow(g, px, py, pw, ph, 18);
+		Ui.box(g, px, py, pw, ph, 18, 0xCC0A0C12, 0x24FFFFFF);
+		g.enableScissor(px, py, px + pw, py + ph);
+		Ui.glow(g, px + 8 + previewW() / 2, py + ph / 2, previewW(), Ui.blue(0x14));
+		g.disableScissor();
+		Ui.box(g, px + 8, py + 8, previewW(), ph - 16, 12, 0x0AFFFFFF, 0x16FFFFFF);
+	}
+
+	private float uiScale = 1f;
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		g.pose().pushPose();
+		g.pose().scale(uiScale, uiScale, 1f);
+		inScaled = true;
+		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale), partialTick);
+		inScaled = false;
+		g.pose().popPose();
+	}
+
+	private void renderScaled(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
 		var f = font;
 		int pcx = px + 8 + previewW() / 2;
@@ -689,6 +725,16 @@ public final class CosmeticsScreen extends Screen {
 	// ---------- Eingaben ----------
 
 	@Override
+	public boolean mouseReleased(double mx, double my, int button) {
+		return super.mouseReleased(mx / uiScale, my / uiScale, button);
+	}
+
+	@Override
+	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		return super.mouseDragged(mx / uiScale, my / uiScale, button, dx / uiScale, dy / uiScale);
+	}
+
+	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (tab != 2) {
 			scroll -= (int) Math.round(scrollY * 20);
@@ -702,6 +748,8 @@ public final class CosmeticsScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		mx /= uiScale;
+		my /= uiScale;
 		if (super.mouseClicked(mx, my, button)) {
 			return true;
 		}

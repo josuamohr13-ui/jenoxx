@@ -22,9 +22,9 @@ public final class MenuFrame {
 	public static final int NAV_STORY = 8;
 	public static final int NAV_CATEGORY = 100;
 
-	public static final int SIDE_W = 116;
+	public static final int SIDE_W = 138;
 	/** Hoehen der Seitenleiste (passen sich kleinen Fenstern an, siehe fitSidebar). */
-	private int navH = 20, navStep = 22, groupH = 17;
+	private int navH = 22, navStep = 24, groupH = 22;
 	private boolean showProfile = true;
 	/** Seitenleiste in zwei Gruppen (wie bei grossen Clients): erst der Client, dann alles Soziale. */
 	private static final String[] GROUPS = {"CLIENT", "SOCIAL"};
@@ -58,45 +58,55 @@ public final class MenuFrame {
 
 	public static MenuFrame layout(int width, int height) {
 		MenuFrame f = new MenuFrame();
-		f.pw = Math.min(Mth.clamp((int) (width * 0.68), 460, 680), width - 12);
-		f.ph = Math.min(Mth.clamp((int) (height * 0.74), 270, 400), height - 12);
+		// beta.70: grosses Glas-Panel (fast bildfuellend wie bei grossen Clients)
+		f.pw = Math.min(Mth.clamp((int) (width * 0.86), 460, 860), width - 12);
+		f.ph = Math.min(Mth.clamp((int) (height * 0.84), 270, 520), height - 12);
 		f.px = (width - f.pw) / 2;
 		f.py = (height - f.ph) / 2;
-		f.cx = f.px + SIDE_W + 16;
-		f.cy = f.py + 14;
-		f.cw = f.pw - SIDE_W - 32;
-		f.ch = f.ph - 26;
+		f.cx = f.px + SIDE_W + 18;
+		f.cy = f.py + 16;
+		f.cw = f.pw - SIDE_W - 36;
+		f.ch = f.ph - 30;
 		f.fitSidebar();
 		return f;
 	}
 
 	/** Hintergrund (weichgezeichnet im Spiel) + Panel + Schimmer + Seitenleiste. */
 	public void drawPanel(GuiGraphics g) {
-		// beta.69 Glow-up: tiefes Glas, weicher Akzent-Schimmer, feine Lichtkante oben
-		Ui.shadow(g, px, py, pw, ph, 16);
-		Ui.fill(g, px, py, pw, ph, 16, 0xF2090B10);
+		// beta.70: durchscheinendes Glas - die (weichgezeichnete) Welt schimmert durch
+		Ui.shadow(g, px, py, pw, ph, 18);
+		Ui.fill(g, px, py, pw, ph, 18, 0xCC0A0C12);
 		g.enableScissor(px, py, px + pw, py + ph);
-		Ui.glow(g, px + SIDE_W + 70, py - 10, 150, Ui.blue(0x1C));
-		Ui.glow(g, px + pw - 40, py + ph + 20, 130, Ui.blue(0x10));
+		Ui.glow(g, px + pw * 3 / 5, py - 40, 230, Ui.blue(0x12));
+		Ui.glow(g, px + 40, py + ph + 20, 170, Ui.blue(0x0E));
 		g.disableScissor();
-		// Seitenleiste (links abgerundet, rechts gerade)
+		// Seitenleiste etwas dunkler, durchgehende feine Trennlinie
 		g.enableScissor(px, py, px + SIDE_W, py + ph);
-		Ui.fill(g, px, py, SIDE_W + 20, ph, 16, 0x38000000);
+		Ui.fill(g, px, py, SIDE_W + 24, ph, 18, 0x30000000);
 		g.disableScissor();
-		g.fill(px + SIDE_W, py + 12, px + SIDE_W + 1, py + ph - 12, 0x10FFFFFF);
-		g.fill(px + 18, py, px + pw - 18, py + 1, 0x14FFFFFF);
-		Ui.ring(g, px, py, pw, ph, 16, 0x1AFFFFFF);
+		g.fill(px + SIDE_W, py + 1, px + SIDE_W + 1, py + ph - 1, 0x14FFFFFF);
+		g.fill(px + 20, py, px + pw - 20, py + 1, 0x18FFFFFF);
+		Ui.ring(g, px, py, pw, ph, 18, 0x24FFFFFF);
 	}
 
 	/** Seitenleiste in die Panel-Hoehe einpassen: erst Profil weglassen, dann enger, dann ohne Gruppen-Titel. */
 	private void fitSidebar() {
 		int n = NAV_IDS.length;
-		int avail = ph - 44 - 8;
-		if (GROUPS.length * 17 + 4 + n * 22 + 44 <= avail) {
+		int avail = ph - 52 - 8;
+		if (GROUPS.length * 22 + 8 + n * 24 + 48 <= avail) {
+			return;
+		}
+		if (GROUPS.length * 17 + 8 + n * 22 + 48 <= avail) {
+			groupH = 17;
+			navStep = 22;
+			navH = 20;
 			return;
 		}
 		showProfile = false;
-		if (GROUPS.length * 17 + 4 + n * 22 <= avail) {
+		groupH = 17;
+		navStep = 22;
+		navH = 20;
+		if (GROUPS.length * 17 + 8 + n * 22 <= avail) {
 			return;
 		}
 		groupH = 13;
@@ -115,7 +125,7 @@ public final class MenuFrame {
 				groups++;
 			}
 		}
-		return py + 44 + groups * groupH + i * navStep + (groups > 1 ? 4 : 0);
+		return py + 52 + groups * groupH + i * navStep + (groups > 1 ? 8 : 0);
 	}
 
 	/**
@@ -124,19 +134,24 @@ public final class MenuFrame {
 	 * @param category wird nicht mehr in der Seitenleiste gezeigt (Kategorien sind Reiter ueber den Mods)
 	 */
 	public void drawSidebar(GuiGraphics g, Font font, int page, int category, int mx, int my) {
-		// Marke: Logo + JENOXX (dick) / CLIENT (duenn)
-		Ui.glow(g, px + 24, py + 24, 26, Ui.blue(0x48));
-		ModIcons.draw(g, "logo", px + 14, py + 14, 20, 0xFFFFFFFF);
-		Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 40, py + 14, Ui.BLUE_TEXT, 1.4f);
-		Ui.spaced(g, font, "CLIENT", Ui.LIGHT, px + 40, py + 24, 0xFF8E99AE, 1.1f, 0.72f);
+		// Marke: Logo + JENOXX (dick, Akzent) / CLIENT (duenn)
+		Ui.glow(g, px + 27, py + 27, 30, Ui.blue(0x40));
+		ModIcons.draw(g, "logo", px + 16, py + 16, 22, 0xFFFFFFFF);
+		Ui.glow(g, px + 76, py + 22, 40, Ui.blue(0x14));
+		Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 45, py + 15, Ui.BLUE_TEXT, 1.6f, 1.12f);
+		Ui.spaced(g, font, "CLIENT", Ui.LIGHT, px + 45, py + 28, 0xFF8E99AE, 1.7f, 0.68f);
 
-		int x = px + 8;
-		int w = SIDE_W - 16;
+		int x = px + 10;
+		int w = SIDE_W - 20;
 		for (int gi = 0; gi < GROUPS.length && groupH > 0; gi++) {
-			int gy = navY(GROUP_START[gi]) - groupH + 5;
-			Ui.textScaled(g, font, GROUPS[gi], Ui.BOLD, x + 6, gy, Ui.MUTE, 0.68f);
+			int gy = navY(GROUP_START[gi]) - groupH + 6;
+			if (gi > 0) {
+				g.fill(px + 12, gy - 7, px + SIDE_W - 12, gy - 6, 0x12FFFFFF);
+			}
+			Ui.spaced(g, font, GROUPS[gi], Ui.BOLD, x + 6, gy + 1, Ui.MUTE, 0.9f, 0.62f);
+			Ui.icon(g, "chevron_down", x + w - 14, gy, 7, 0x50FFFFFF);
 		}
-		// gleitende Markierung
+		// gleitende Markierung: feines Glas + Akzent-Strich links
 		int target = -1;
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			if (NAV_IDS[i] == page) {
@@ -155,37 +170,37 @@ public final class MenuFrame {
 				selAnimY = target;
 			}
 			int sy = Math.round(selAnimY);
-			Ui.glow(g, x + w / 2, sy + navH / 2, w / 2 + 6, Ui.blue(0x26));
-			Ui.fill(g, x, sy, w, navH, 7, Ui.BLUE);
-			g.fill(x + 7, sy, x + w - 7, sy + 1, 0x30FFFFFF);
+			Ui.box(g, x, sy, w, navH, 8, 0x16FFFFFF, 0x20FFFFFF);
+			Ui.glow(g, x + 2, sy + navH / 2, 16, Ui.blue(0x50));
+			Ui.fill(g, x, sy + 5, 3, navH - 10, 1, Ui.BLUE);
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			int y = navY(i);
 			boolean sel = NAV_IDS[i] == page;
 			boolean hov = Ui.in(mx, my, x, y, w, navH);
 			if (!sel && hov) {
-				Ui.fill(g, x, y, w, navH, 7, 0x0AFFFFFF);
+				Ui.fill(g, x, y, w, navH, 8, 0x0BFFFFFF);
 			}
-			Ui.icon(g, NAV_ICONS[i], x + 9, y + (navH - 10) / 2, 10, sel || hov ? 0xFFFFFFFF : Ui.DIM);
-			Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 25, y + (navH - 8) / 2, sel || hov ? 0xFFFFFFFF : Ui.DIM);
+			Ui.icon(g, NAV_ICONS[i], x + 10, y + (navH - 11) / 2, 11, sel ? Ui.BLUE_TEXT : hov ? 0xFFFFFFFF : Ui.DIM);
+			Ui.text(g, font, NAV_NAMES[i], Ui.REG, x + 28, y + (navH - 8) / 2, sel || hov ? 0xFFFFFFFF : Ui.DIM);
 			if (NAV_IDS[i] == NAV_FRIENDS && FriendClient.unread() > 0) {
 				String n = String.valueOf(Math.min(99, FriendClient.unread()));
 				int bw = Math.max(12, Ui.width(font, n) + 6);
-				Ui.fill(g, x + w - bw - 6, y + (navH - 12) / 2, bw, 12, 6, sel ? 0xFFFFFFFF : Ui.BLUE);
+				Ui.fill(g, x + w - bw - 6, y + (navH - 12) / 2, bw, 12, 6, Ui.BLUE);
 				Ui.center(g, font, n, x + w - 6 - bw / 2, y + (navH - 8) / 2, 0xFFFFFFFF);
 			}
 		}
 
-		// eigenes Profil unten (wie bei OneClient/Lunar)
-		int cardY = py + ph - 38;
+		// eigenes Profil unten als kleine Glas-Karte
+		int cardY = py + ph - 42;
 		if (showProfile && cardY > navY(NAV_IDS.length - 1) + navH + 6) {
 			Minecraft mc = Minecraft.getInstance();
 			String name = mc.getUser().getName();
-			g.fill(x + 2, cardY - 6, x + w - 2, cardY - 5, Ui.LINE);
-			drawFace(g, font, mc, name, x + 4, cardY + 2, 20);
-			Ui.text(g, font, Ui.fit(font, name, w - 34), Ui.BOLD, x + 30, cardY + 3, 0xFFFFFFFF);
+			Ui.box(g, x, cardY, w, 32, 9, 0x0CFFFFFF, 0x16FFFFFF);
+			drawFace(g, font, mc, name, x + 6, cardY + 6, 20);
+			Ui.text(g, font, Ui.fit(font, name, w - 38), Ui.BOLD, x + 32, cardY + 7, 0xFFFFFFFF);
 			String sub = Plus.owner() ? "Owner" : Plus.active() ? "JenoXx+" : "Minecraft " + MC_VERSION;
-			Ui.textScaled(g, font, sub, Ui.REG, x + 30, cardY + 14, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : Ui.MUTE, 0.75f);
+			Ui.textScaled(g, font, sub, Ui.REG, x + 32, cardY + 18, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : Ui.MUTE, 0.75f);
 		}
 
 		if (!Hooks.configOk) {
@@ -220,8 +235,8 @@ public final class MenuFrame {
 
 	/** Was wurde in der Seitenleiste angeklickt? 0 = nichts, sonst NAV_*. */
 	public int sidebarHit(double mx, double my) {
-		int x = px + 8;
-		int w = SIDE_W - 16;
+		int x = px + 10;
+		int w = SIDE_W - 20;
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			if (Ui.in(mx, my, x, navY(i), w, navH)) {
 				return NAV_IDS[i];
@@ -258,9 +273,9 @@ public final class MenuFrame {
 
 	/** Kopfzeile der Inhaltsflaeche: grosser Titel + Untertitel. */
 	public void title(GuiGraphics g, Font font, String title, String subtitle, int x, int subColor) {
-		Ui.textScaled(g, font, title, Ui.BOLD, x, cy + 1, 0xFFFFFFFF, 1.45f);
+		Ui.textScaled(g, font, title, Ui.BOLD, x, cy + 1, 0xFFFFFFFF, 1.5f);
 		if (subtitle != null && !subtitle.isEmpty()) {
-			Ui.textScaled(g, font, subtitle, Ui.REG, x, cy + 17, subColor, 0.8f);
+			Ui.textScaled(g, font, subtitle, Ui.REG, x, cy + 17, subColor, 0.78f);
 		}
 	}
 
