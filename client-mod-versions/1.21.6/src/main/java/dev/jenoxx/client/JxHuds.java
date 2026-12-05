@@ -73,7 +73,7 @@ public final class JxHuds {
 		float pitch = Settings.PP_LOOK.bool() ? Math.max(-30f, Math.min(30f, mc.player.getXRot())) : 0f;
 		float my = (float) (cy + 40 * Math.tan(pitch / 20.0));
 		int scale = Math.max(8, Math.round(size * s));
-		InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, 0.0625f, mx, my, mc.player);
+		PreviewDraw.draw(g, x1, y1, x2, y2, scale, 0.0625f, mx, my, mc.player);
 	}
 
 	// ---------------- Item Tracker ----------------
