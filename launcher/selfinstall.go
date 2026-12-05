@@ -34,6 +34,11 @@ func selfInstall() {
 	if runtime.GOOS != "windows" || os.Getenv("JENOXX_PORTABLE") == "1" {
 		return
 	}
+	// Lokale Test-Builds (ohne Update-Adresse) duerfen nie den echten Launcher ersetzen oder Verknuepfungen
+	// umbiegen - sonst startet man ueber den Desktop einen Build, der sich nie mehr aktualisiert.
+	if strings.TrimSpace(updateURLTxt) == "" {
+		return
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return
@@ -135,6 +140,9 @@ func shortcutIcon(dir string) string {
 // ensureShortcuts legt fehlende "JenoXx Client"-Verknuepfungen an (ueber IShellLink, siehe shortcut_windows.go)
 // und erneuert vorhandene, wenn sich das Symbol geaendert hat (sonst zeigt der Desktop noch das alte).
 func ensureShortcuts(target string) {
+	if inTempDir(target) {
+		return // nie auf eine Datei im Temp-Ordner zeigen (wird irgendwann geloescht)
+	}
 	icon := shortcutIcon(filepath.Dir(target))
 	if icon == "" {
 		icon = target
@@ -163,4 +171,11 @@ func ensureShortcuts(target string) {
 	if len(changed) > 0 {
 		refreshShellIcons(changed)
 	}
+}
+
+// inTempDir: liegt p im Temp-Ordner des Benutzers?
+func inTempDir(p string) bool {
+	tmp := filepath.Clean(os.TempDir())
+	rel, err := filepath.Rel(tmp, filepath.Clean(p))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
