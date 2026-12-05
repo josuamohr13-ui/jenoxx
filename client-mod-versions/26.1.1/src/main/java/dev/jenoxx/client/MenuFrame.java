@@ -8,8 +8,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
 /**
- * Gemeinsamer Rahmen des JenoXx-Menues: schwarzes Glas-Panel mit blauem Schimmer und Seitenleiste
- * (Logo, Mods / Waypoints / HUD Editor und die Kategorien). Wird vom Mod-Menue und den Einstellungen genutzt.
+ * Gemeinsamer Rahmen des JenoXx-Menues (beta.72): flaches dunkles Fenster mit schmaler Seitenleiste
+ * (Marke, Seiten in zwei Gruppen, Profil unten). Wird vom Mod-Menue und den Einstellungen genutzt.
  */
 public final class MenuFrame {
 	public static final int NAV_MODS = 1;
@@ -22,9 +22,6 @@ public final class MenuFrame {
 	public static final int NAV_STORY = 8;
 	public static final int NAV_CATEGORY = 100;
 
-	public static final int SIDE_W = 138;
-	/** Hoehen der Seitenleiste (passen sich kleinen Fenstern an, siehe fitSidebar). */
-	private int navH = 22, navStep = 24, groupH = 22;
 	private boolean showProfile = true;
 	/** Seitenleiste in zwei Gruppen (wie bei grossen Clients): erst der Client, dann alles Soziale. */
 	private static final String[] GROUPS = {"CLIENT", "SOCIAL"};
@@ -58,79 +55,62 @@ public final class MenuFrame {
 
 	public static MenuFrame layout(int width, int height) {
 		MenuFrame f = new MenuFrame();
-		// beta.70: grosses Glas-Panel (fast bildfuellend wie bei grossen Clients)
-		// beta.71: grosses Fenster mit Navigation oben (wie moderne Clients)
-		f.pw = Math.min(Mth.clamp((int) (width * 0.92), 460, 980), width - 12);
-		f.ph = Math.min(Mth.clamp((int) (height * 0.9), 270, 580), height - 12);
+		// beta.72: flaches, dunkles Fenster - links schmale Seitenleiste, rechts der Inhalt
+		f.pw = Math.min(Mth.clamp((int) (width * 0.9), 440, 940), width - 12);
+		f.ph = Math.min(Mth.clamp((int) (height * 0.88), 240, 560), height - 12);
 		f.px = (width - f.pw) / 2;
 		f.py = (height - f.ph) / 2;
-		f.cx = f.px + 16;
-		f.cy = f.py + TOP_H + 12;
-		f.cw = f.pw - 32;
-		f.ch = f.ph - TOP_H - 24;
+		f.sideW = f.pw >= 560 ? 128 : 34;
+		f.cx = f.px + f.sideW + 16;
+		f.cy = f.py + 14;
+		f.cw = f.pw - f.sideW - 30;
+		f.ch = f.ph - 28;
 		f.fitSidebar();
 		return f;
 	}
 
-	/** Hintergrund (weichgezeichnet im Spiel) + Panel + Schimmer + Seitenleiste. */
+	/** Fenster: dunkle Flaeche, Seitenleiste noch etwas dunkler, feine Linien statt Leuchten. */
 	public void drawPanel(GuiGraphicsExtractor g) {
-		// beta.71: ein grosses Glas-Fenster, oben die Navigationsleiste
-		Ui.shadow(g, px, py, pw, ph, 18);
-		Ui.fill(g, px, py, pw, ph, 18, 0xD40A0C12);
-		g.enableScissor(px, py, px + pw, py + ph);
-		Ui.glow(g, px + pw / 2, py - 60, 300, Ui.blue(0x16));
-		Ui.glow(g, px + pw - 60, py + ph + 30, 200, Ui.blue(0x0C));
-		Ui.glow(g, px + 40, py + ph + 10, 160, Ui.blue(0x08));
+		Ui.shadow(g, px, py, pw, ph, 10);
+		Ui.fill(g, px, py, pw, ph, 10, 0xF6101114);
+		g.enableScissor(px, py, px + sideW, py + ph);
+		Ui.fill(g, px, py, sideW + 12, ph, 10, 0xFF0B0C0F);
 		g.disableScissor();
-		g.enableScissor(px, py, px + pw, py + TOP_H);
-		Ui.fill(g, px, py, pw, TOP_H + 24, 18, 0x2C000000);
-		g.disableScissor();
-		g.fill(px + 1, py + TOP_H, px + pw - 1, py + TOP_H + 1, 0x16FFFFFF);
-		g.fill(px + 22, py, px + pw - 22, py + 1, 0x1CFFFFFF);
-		Ui.ring(g, px, py, pw, ph, 18, 0x26FFFFFF);
+		g.fill(px + sideW, py + 1, px + sideW + 1, py + ph - 1, 0xFF1D1F24);
+		Ui.ring(g, px, py, pw, ph, 10, 0xFF24262C);
 	}
 
-	/** Hoehe der Navigationsleiste oben. */
-	public static final int TOP_H = 40;
-	private final int[] navX = new int[NAV_IDS.length];
-	private final int[] navW = new int[NAV_IDS.length];
-	private boolean[] navLabel = new boolean[NAV_IDS.length];
-	private int brandW = 118;
+	/** Breite der Seitenleiste (schmal = nur Symbole). */
+	public int sideW = 128;
+	private final int[] navY = new int[NAV_IDS.length];
+	private boolean showGroups = true;
+	private int itemH = 20;
 
-	/** Navigation in die Breite einpassen: erst Profil kleiner, dann soziale Seiten nur als Symbol, dann alle. */
+	private boolean labels() {
+		return sideW > 60;
+	}
+
+	/** Seitenleiste in die Hoehe einpassen: erst ohne Gruppen-Titel, dann enger, dann ohne Profil. */
 	private void fitSidebar() {
-		Font font = Minecraft.getInstance().font;
-		int n = NAV_IDS.length;
-		for (int mode = 0; mode < 4; mode++) {
+		for (int mode = 0; mode < 3; mode++) {
+			showGroups = mode == 0 && labels();
 			showProfile = mode < 2;
-			brandW = mode < 3 ? 118 : 34;
-			int right = px + pw - 12 - (showProfile ? profileW(font) + 10 : 0);
-			int left = px + 12 + brandW;
-			int total = 0;
-			for (int i = 0; i < n; i++) {
-				navLabel[i] = mode == 0 || (mode == 1 && i < GROUP_START[1]) || (mode == 2 && i < GROUP_START[1]);
-				if (mode == 3) {
-					navLabel[i] = false;
+			itemH = mode < 2 ? 20 : 17;
+			int step = itemH + (mode == 0 ? 2 : 1);
+			int y = py + (labels() ? 42 : 36);
+			for (int i = 0; i < NAV_IDS.length; i++) {
+				if (showGroups && (i == GROUP_START[0] || i == GROUP_START[1])) {
+					y += i == 0 ? 13 : 19;
+				} else if (i == GROUP_START[1]) {
+					y += 7;
 				}
-				navW[i] = navLabel[i] ? Ui.width(font, NAV_NAMES[i]) + 34 : 26;
-				total += navW[i] + (i > 0 ? (i == GROUP_START[1] ? 13 : 3) : 0);
+				navY[i] = y;
+				y += step;
 			}
-			if (total <= right - left || mode == 3) {
-				int x = left + Math.max(0, (right - left - total) / 2);
-				for (int i = 0; i < n; i++) {
-					if (i > 0) {
-						x += i == GROUP_START[1] ? 13 : 3;
-					}
-					navX[i] = x;
-					x += navW[i];
-				}
+			if (y + 4 <= py + ph - (showProfile ? 38 : 6) || mode == 2) {
 				return;
 			}
 		}
-	}
-
-	private int profileW(Font font) {
-		return 30 + Math.max(Ui.width(font, Minecraft.getInstance().getUser().getName(), Ui.BOLD), 44);
 	}
 
 	/**
@@ -139,19 +119,23 @@ public final class MenuFrame {
 	 * @param category wird nicht mehr in der Seitenleiste gezeigt (Kategorien sind Reiter ueber den Mods)
 	 */
 	public void drawSidebar(GuiGraphicsExtractor g, Font font, int page, int category, int mx, int my) {
-		// Marke links: Logo + JENOXX / CLIENT
-		Ui.glow(g, px + 23, py + TOP_H / 2, 22, Ui.blue(0x40));
-		ModIcons.draw(g, "logo", px + 14, py + 11, 18, 0xFFFFFFFF);
-		if (brandW > 40) {
-			Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 38, py + 12, Ui.BLUE_TEXT, 1.5f, 1.0f);
-			Ui.spaced(g, font, "CLIENT", Ui.REG, px + 38, py + 22, 0xFFA3AEC2, 1.6f, 0.64f);
+		int x = px + 7;
+		int w = sideW - 14;
+		// Marke: Logo + Schriftzug in der Akzentfarbe
+		if (labels()) {
+			ModIcons.draw(g, "logo", px + 12, py + 14, 13, 0xFFFFFFFF);
+			Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 30, py + 17, Ui.BLUE_TEXT, 1.7f, 1.0f);
+		} else {
+			ModIcons.draw(g, "logo", px + (sideW - 14) / 2, py + 12, 14, 0xFFFFFFFF);
 		}
-		int y = py + 9;
-		int h = TOP_H - 18;
-		// Trennstrich zwischen Client- und Sozial-Seiten
-		int dx = navX[GROUP_START[1]] - 7;
-		g.fill(dx, py + 13, dx + 1, py + TOP_H - 13, 0x18FFFFFF);
-		// gleitende Markierung: Glas-Pille + leuchtende Linie an der Unterkante
+		if (showGroups) {
+			for (int gi = 0; gi < GROUPS.length; gi++) {
+				Ui.spaced(g, font, GROUPS[gi], Ui.BOLD, x + 5, navY[GROUP_START[gi]] - 11, 0xFF5B616C, 1.2f, 0.62f);
+			}
+		} else {
+			g.fill(x + 4, navY[GROUP_START[1]] - 4, x + w - 4, navY[GROUP_START[1]] - 3, 0xFF1D1F24);
+		}
+		// gleitende Markierung der aktiven Seite
 		int target = -1;
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			if (NAV_IDS[i] == page) {
@@ -160,60 +144,61 @@ public final class MenuFrame {
 		}
 		if (target >= 0) {
 			long now = System.currentTimeMillis();
-			float tx = navX[target];
-			if (selAnimY < 0 || Math.abs(selAnimY - tx) > 600) {
-				selAnimY = tx;
+			float ty = navY[target];
+			if (selAnimY < 0 || Math.abs(selAnimY - ty) > 400) {
+				selAnimY = ty;
 			}
 			float dt = Math.min(0.1f, (now - selAnimAt) / 1000f);
 			selAnimAt = now;
-			selAnimY += (tx - selAnimY) * Math.min(1f, dt * 16f);
-			if (Math.abs(selAnimY - tx) < 0.5f) {
-				selAnimY = tx;
+			selAnimY += (ty - selAnimY) * Math.min(1f, dt * 18f);
+			if (Math.abs(selAnimY - ty) < 0.5f) {
+				selAnimY = ty;
 			}
-			int sx = Math.round(selAnimY);
-			int sw = navW[target];
-			Ui.box(g, sx, y, sw, h, 8, 0x18FFFFFF, 0x22FFFFFF);
-			Ui.glow(g, sx + sw / 2, py + TOP_H, sw / 2 + 6, Ui.blue(0x50));
-			Ui.fill(g, sx + 6, py + TOP_H - 2, sw - 12, 2, 1, Ui.BLUE);
+			int sy = Math.round(selAnimY);
+			Ui.box(g, x, sy, w, itemH, 5, 0xFF1B1D22, 0xFF26282F);
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
-			int x = navX[i];
-			int w = navW[i];
+			int y = navY[i];
 			boolean sel = NAV_IDS[i] == page;
-			boolean hov = Ui.in(mx, my, x, y, w, h);
+			boolean hov = Ui.in(mx, my, x, y, w, itemH);
 			if (!sel && hov) {
-				Ui.fill(g, x, y, w, h, 8, 0x0EFFFFFF);
+				Ui.fill(g, x, y, w, itemH, 5, 0xFF15171B);
 			}
-			int col = sel || hov ? 0xFFFFFFFF : Ui.DIM;
-			if (navLabel[i]) {
-				Ui.icon(g, NAV_ICONS[i], x + 9, y + (h - 10) / 2, 10, sel ? Ui.BLUE_TEXT : col);
-				Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 25, y + (h - 8) / 2, col);
+			int col = sel ? 0xFFFFFFFF : hov ? Ui.TEXT : 0xFF8A919D;
+			int iy = y + (itemH - 9) / 2;
+			if (labels()) {
+				Ui.icon(g, NAV_ICONS[i], x + 7, iy, 9, sel ? Ui.BLUE_TEXT : col);
+				Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 22, y + (itemH - 8) / 2, col);
 			} else {
-				Ui.icon(g, NAV_ICONS[i], x + (w - 10) / 2, y + (h - 10) / 2, 10, sel ? Ui.BLUE_TEXT : col);
+				Ui.icon(g, NAV_ICONS[i], x + (w - 9) / 2, iy, 9, sel ? Ui.BLUE_TEXT : col);
 			}
 			if (NAV_IDS[i] == NAV_FRIENDS && FriendClient.unread() > 0) {
 				String n = String.valueOf(Math.min(99, FriendClient.unread()));
 				int bw = Math.max(10, (int) (Ui.width(font, n) * 0.7f) + 6);
-				Ui.fill(g, x + w - bw + 2, y - 3, bw, 10, 5, Ui.BLUE);
-				Ui.textScaled(g, font, n, Ui.BOLD, x + w - bw + 5, y - 1, 0xFFFFFFFF, 0.7f);
+				int bx = labels() ? x + w - bw - 5 : x + w - bw + 2;
+				Ui.fill(g, bx, y + (labels() ? (itemH - 10) / 2 : -2), bw, 10, 5, Ui.BLUE);
+				Ui.textScaled(g, font, n, Ui.BOLD, bx + 3, y + (labels() ? (itemH - 10) / 2 + 2 : 0), 0xFFFFFFFF, 0.7f);
 			}
 		}
 
-		// eigenes Profil rechts als Glas-Pille
+		// eigenes Profil unten
 		if (showProfile) {
 			Minecraft mc = Minecraft.getInstance();
 			String name = mc.getUser().getName();
-			int w = profileW(font);
-			int x = px + pw - 12 - w;
-			Ui.box(g, x, y - 1, w, h + 2, (h + 2) / 2, 0x0CFFFFFF, 0x18FFFFFF);
-			drawFace(g, font, mc, name, x + 4, y + 3, 16);
-			Ui.text(g, font, Ui.fit(font, name, w - 30), Ui.BOLD, x + 25, y + 2, 0xFFFFFFFF);
-			String sub = Plus.owner() ? "Owner" : Plus.active() ? "JenoXx+" : "Minecraft " + MC_VERSION;
-			Ui.textScaled(g, font, sub, Ui.REG, x + 25, y + 12, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : Ui.MUTE, 0.68f);
+			int by = py + ph - 32;
+			g.fill(px + 8, by - 4, px + sideW - 8, by - 3, 0xFF1D1F24);
+			if (labels()) {
+				drawFace(g, font, mc, name, px + 12, by + 6, 16);
+				Ui.text(g, font, Ui.fit(font, name, sideW - 44), Ui.BOLD, px + 34, by + 6, 0xFFFFFFFF);
+				String sub = Plus.owner() ? "Owner" : Plus.active() ? "JenoXx+" : "Fabric " + MC_VERSION;
+				Ui.textScaled(g, font, sub, Ui.REG, px + 34, by + 16, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : Ui.MUTE, 0.68f);
+			} else {
+				drawFace(g, font, mc, name, px + (sideW - 16) / 2, by + 6, 16);
+			}
 		}
 
 		if (!Hooks.configOk) {
-			Ui.textScaled(g, font, "Mixin config missing!", Ui.BOLD, px + 16, py + ph - 10, 0xFFFF6B6B, 0.75f);
+			Ui.textScaled(g, font, "Mixin config missing!", Ui.BOLD, px + 8, py + ph - (showProfile ? 46 : 12), 0xFFFF6B6B, 0.62f);
 		}
 	}
 
@@ -245,7 +230,7 @@ public final class MenuFrame {
 	/** Was wurde in der Seitenleiste angeklickt? 0 = nichts, sonst NAV_*. */
 	public int sidebarHit(double mx, double my) {
 		for (int i = 0; i < NAV_IDS.length; i++) {
-			if (Ui.in(mx, my, navX[i], py + 6, navW[i], TOP_H - 12)) {
+			if (Ui.in(mx, my, px + 7, navY[i], sideW - 14, itemH)) {
 				return NAV_IDS[i];
 			}
 		}

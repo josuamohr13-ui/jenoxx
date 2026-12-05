@@ -888,6 +888,68 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .hsrv { border-radius: 22px; }
 @media (max-width: 1180px) { .nav button span.lb { display: none; } .nav button { padding: 0 12px; } .nav button.on::before { left: 10px; right: 10px; } }
 @media (max-width: 1080px) { .brand .t, .brand .beta, .verline, .acc .txt, .acc .chev { display: none; } .acc { padding: 4px; } .nav button { justify-content: center; } }
+
+/* ---------- beta.72: Neuer Stil - flach, dunkel, klare Linien (wie das neue Mod-Menue im Spiel) ---------- */
+:root { --c-bg: #0b0c0f; --c-panel: #101114; --c-side: #0c0d10; --c-card: #141519; --c-card-h: #1a1c21; --c-line: #212329; --c-line-h: #2f323a; --c-bar: #202227; }
+.bg[data-mode="default"]::before { background: radial-gradient(1000px 500px at 50% -20%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), var(--c-bg); }
+.glass, .main.glass, .side.glass { backdrop-filter: none !important; box-shadow: none !important; }
+.app { gap: 10px; padding: 10px; grid-template-rows: 58px minmax(0, 1fr); }
+.side.glass { background: var(--c-side); border: 1px solid var(--c-line); border-radius: 12px; }
+.side.glass::after { display: none; }
+.main.glass { background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 12px; padding: 18px 22px 0 22px !important; }
+.brand img { filter: none; width: 26px; height: 26px; }
+.brand .b1 { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--accent-text); font-size: 16px; letter-spacing: 4px; }
+.brand .b2 { display: none; }
+.brand .beta { border-radius: 5px; border: 1px solid var(--c-line-h); color: var(--dim); font-size: 9px; padding: 2px 6px; }
+.nav button { height: 34px; border-radius: 8px; padding: 0 12px; color: #8a919d; font-size: 13px; }
+.nav button:hover { background: #15171b; color: #fff; }
+.nav button.on { background: #1b1d22 !important; box-shadow: inset 0 0 0 1px #26282f !important; color: #fff; }
+.nav button.on::before { bottom: -12px; left: 12px; right: 12px; height: 2px; box-shadow: none; }
+.nav .sec { background: var(--c-line); }
+.acc { background: var(--c-card); border: 1px solid var(--c-line); border-radius: 10px; }
+.acc:hover { background: var(--c-card-h); }
+.topbar h1 { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #fff; font-size: 24px; letter-spacing: -.4px; }
+.page.on { animation: pageIn72 .22s ease-out; }
+@keyframes pageIn72 { from { opacity: 0; transform: translateY(4px); } }
+/* Knoepfe, Felder, Schalter */
+.btn { border-radius: 8px; background: var(--c-card); border: 1px solid var(--c-line); box-shadow: none; font-weight: 600; }
+.btn:hover { background: var(--c-card-h); border-color: var(--c-line-h); }
+.btn.primary, .btn.primary:hover { background: var(--accent); border-color: transparent; box-shadow: none; filter: none; }
+.btn.primary:hover { background: var(--accent-hi); }
+.btn.ghost { background: transparent; border-color: transparent; }
+.playgroup { filter: none !important; box-shadow: none !important; }
+.playgroup .playbtn { background: var(--accent); border-radius: 10px 0 0 10px; letter-spacing: 1.5px; box-shadow: none; }
+.playgroup .playbtn:hover { background: var(--accent-hi); }
+.playsel { border-radius: 0 10px 10px 0; }
+.field { border-radius: 8px; background: #0e0f12; border: 1px solid var(--c-line); }
+.field:focus { border-color: var(--accent); box-shadow: none; }
+.sw input:checked + span { background: var(--accent); box-shadow: none; }
+.seg:not(#ptabs) { background: var(--c-card); border: 1px solid var(--c-line); border-radius: 8px; padding: 2px; }
+.seg:not(#ptabs) button { height: 28px; border-radius: 6px; }
+.seg:not(#ptabs) button.on { background: #24272d; box-shadow: none; }
+.ptabs .seg button::after { box-shadow: none; }
+/* Karten: flach mit feiner Linie */
+.card, .pcard, .newscard, .stat, .hsrv, .item, .phead, .jxmods, .hbtn { background: var(--c-card); border: 1px solid var(--c-line); box-shadow: none; }
+.card { border-radius: 10px; }
+.pcard, .item, .hsrv, .jxmods { border-radius: 10px; }
+.phead { border-radius: 12px; background: var(--c-card); }
+.hbtn { border-radius: 9px; }
+.card:hover, .item:hover, .newscard:hover, .hbtn:hover { background: var(--c-card-h); border-color: var(--c-line-h); }
+.pcard:hover { transform: none; background: var(--c-card-h); border-color: var(--c-line-h); box-shadow: none; }
+.pcard.sel { border-color: var(--accent); box-shadow: none; }
+.pgrid > *, .newslist > *, #modList > *, .jxmods .jm { animation-duration: .25s; }
+/* Start: ruhige Buehne */
+.hstage { border-radius: 12px; border: 1px solid var(--c-line); box-shadow: none; }
+.hstage:not(.custom) { background: radial-gradient(480px 340px at 50% 64%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 72%), #0d0e11; }
+.hinfo h2 { font-size: 32px; letter-spacing: -.8px; }
+.hstage .hinfo .hi { letter-spacing: 2px; font-size: 10.5px; }
+/* Menues und Fenster */
+.dd, .menu, .modal, .toast { background: #121317; border: 1px solid #26282e; border-radius: 12px; backdrop-filter: none; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+.overlay { backdrop-filter: none; background: rgba(4,5,7,.7); }
+/* Akzentfarben: umbrechen statt aus der Karte zu ragen */
+.setrow .st { min-width: 0; }
+.colors { flex-wrap: wrap; justify-content: flex-end; gap: 6px; min-width: 0; max-width: 60%; }
+.colors button, .colors .grad { flex: none; width: 22px; height: 22px; }
 </style>
 </head>
 <body>

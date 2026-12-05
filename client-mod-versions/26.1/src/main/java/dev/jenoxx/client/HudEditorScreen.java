@@ -13,14 +13,14 @@ import java.util.List;
  * HUD-Editor (Rechte Umschalt-Taste): alle HUDs lassen sich mit der Maus frei verschieben.
  * Pro HUD: Punkt unten rechts = Groesse aendern, Kreuz oben rechts = entfernen, Zahnrad oben links = Einstellungen.
  * Beim Verschieben zeigen Hilfslinien, wenn ein HUD genau mit einem anderen bzw. der Bildschirmmitte fluchtet.
- * In der Mitte: Start-Karte mit "Open Mods" und Kacheln fuer Cosmetics, Emotes, JenoXx+, Freunde und MCStory.
+ * In der Mitte: schlanke Leiste mit "Mods" und Symbol-Knoepfen fuer Cosmetics, Emotes, JenoXx+, Freunde und MCStory.
  */
 public class HudEditorScreen extends Screen {
 	/** true, solange der Editor offen ist: HUDs ohne Inhalt zeigen dann Beispieldaten. */
 	public static boolean active = false;
 
-	private static final int CHIP = 13;
-	private static final int CHIP_HIT = 8;
+	private static final int CHIP = 9;
+	private static final int CHIP_HIT = 6;
 
 	private static final int GUIDE_CENTER = 0xE0FFC857;
 	private static final int GUIDE_HUD = 0xE05CE1FF;
@@ -46,9 +46,9 @@ public class HudEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		active = true;
-		// beta.71: Start-Karte in der Mitte - Logo, grosser "Open Mods"-Knopf, darunter beschriftete Kacheln
-		int cw = cardW(), cx = (width - cw) / 2, cy = cardY();
-		addRenderableWidget(new GlassButton(cx + 14, cy + 78, cw - 28, 28, "Open Mods", 7,
+		// beta.72: schlanke Leiste in der Mitte - "Mods" und kleine Symbol-Knoepfe (Name als Tooltip)
+		int x = dockX(), y = dockY() + 4;
+		addRenderableWidget(new GlassButton(x + 4, y, 58, 16, "Mods", 7,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
 		// Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
 		String[] icons = {"shirt|Cosmetics", "emote|Emotes", "star|JenoXx+", "friends|Friends", "camera|MCStory"};
@@ -58,21 +58,21 @@ public class HudEditorScreen extends Screen {
 				b -> PlusScreen.open(this),
 				b -> minecraft.setScreen(new FriendsScreen(this)),
 				b -> minecraft.setScreen(new McStoryScreen(this))};
-		int tw = (cw - 28 - 4 * 6) / 5;
 		for (int i = 0; i < icons.length; i++) {
-			addRenderableWidget(new GlassButton(cx + 14 + i * (tw + 6), cy + 114, tw, 46, icons[i], 6, actions[i]));
+			addRenderableWidget(new GlassButton(x + 71 + i * 20, y, 18, 16, icons[i], 6, actions[i]));
 		}
 	}
 
-	private int cardW() {
-		return Math.min(320, width - 16);
+	private static final int DOCK_W = 75 + 5 * 20;
+	private static final int DOCK_H = 24;
+
+	private int dockX() {
+		return (width - DOCK_W) / 2;
 	}
 
-	private int cardY() {
-		return Math.max(4, height / 2 - 94);
+	private int dockY() {
+		return height / 2 - DOCK_H / 2;
 	}
-
-	private static final int CARD_H = 174;
 
 	@Override
 	public void removed() {
@@ -83,11 +83,10 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		g.fillGradient(0, 0, width, height, 0x50040810, 0x60081224);
-		int cw = cardW(), cx = (width - cw) / 2, cy = cardY();
-		Ui.glow(g, width / 2, cy + CARD_H / 2, cw / 2 + 40, Ui.blue(0x22));
-		Ui.shadow(g, cx, cy, cw, CARD_H, 18);
-		Ui.box(g, cx, cy, cw, CARD_H, 18, 0xC40A0C12, 0x2AFFFFFF);
-		g.fill(cx + 18, cy, cx + cw - 18, cy + 1, 0x24FFFFFF);
+		int x = dockX(), y = dockY();
+		Ui.shadow(g, x, y, DOCK_W, DOCK_H, 7);
+		Ui.box(g, x, y, DOCK_W, DOCK_H, 7, 0xF4101114, 0xFF26282E);
+		g.fill(x + 67, y + 6, x + 68, y + DOCK_H - 6, 0xFF26282E);
 	}
 
 	private List<ClientModule> modules() {
@@ -174,7 +173,7 @@ public class HudEditorScreen extends Screen {
 		int r = CHIP / 2;
 		Ui.shadow(g, cx - r, cy - r, CHIP, CHIP, r);
 		Ui.box(g, cx - r, cy - r, CHIP, CHIP, r, hover ? hoverColor : 0xF5101520, hover ? 0x60FFFFFF : 0x40FFFFFF);
-		Ui.icon(g, icon, cx - 3, cy - 3, 7, hover ? 0xFFFFFFFF : 0xFFD5DEEE);
+		Ui.icon(g, icon, cx - 2, cy - 2, 5, hover ? 0xFFFFFFFF : 0xFFD5DEEE);
 	}
 
 	@Override
@@ -230,32 +229,14 @@ public class HudEditorScreen extends Screen {
 			WaypointsTab.tooltip(g, font, tip, mouseX, mouseY);
 		}
 
-		// Logo, Name und Status in der Start-Karte
-		int cw = cardW(), cy = cardY();
-		Ui.glow(g, width / 2, cy + 26, 30, Ui.blue(0x40));
-		ModIcons.draw(g, "logo", width / 2 - 13, cy + 12, 26, 0xFFFFFFFF);
+		// Marke ueber der Leiste
 		int jw = Ui.width(font, "JENOXX", Ui.BOLD);
-		int tw = jw + 5 + Ui.width(font, "CLIENT", Ui.LIGHT);
-		Ui.text(g, font, "JENOXX", Ui.BOLD, width / 2 - tw / 2, cy + 44, 0xFFFFFFFF);
-		Ui.text(g, font, "CLIENT", Ui.LIGHT, width / 2 - tw / 2 + jw + 5, cy + 44, 0xFFE0E6F2);
-		int huds = 0;
-		for (ClientModule m : modules()) {
-			if (m.enabled && m.hud != null) {
-				huds++;
-			}
-		}
-		String sub = "HUD Editor  ·  " + huds + (huds == 1 ? " HUD" : " HUDs") + " on screen";
-		float sw = Ui.width(font, sub) * 0.75f;
-		Ui.textScaled(g, font, sub, Ui.REG, width / 2f - sw / 2f, cy + 58, Ui.MUTE, 0.75f);
-		// Hilfe unten
-		String help = "Drag a HUD to move  ·  Corner dot: resize  ·  Right-click: reset  ·  Hold Alt: no snapping";
-		float hw = Ui.width(font, help) * 0.72f;
-		if (hw + 24 < width) {
-			Ui.box(g, Math.round(width / 2f - hw / 2f - 10), cy + CARD_H + 8, Math.round(hw + 20), 14, 7, 0xB00A0C12, 0x20FFFFFF);
-			Ui.textScaled(g, font, help, Ui.REG, width / 2f - hw / 2f, cy + CARD_H + 11.5f, Ui.DIM, 0.72f);
-		}
+		int mw = 16 + jw + 6;
+		int my0 = dockY() - 20;
+		ModIcons.draw(g, "logo", width / 2 - mw / 2, my0 - 1, 11, 0xFFFFFFFF);
+		Ui.spaced(g, font, "JENOXX", Ui.BOLD, width / 2 - mw / 2 + 16, my0 + 1, Ui.BLUE_TEXT, 1.2f, 1.0f);
 		if (!Hooks.configOk) {
-			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, cy + CARD_H + 28, 0xFFFF6B6B);
+			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, dockY() + DOCK_H + 8, 0xFFFF6B6B);
 		}
 	}
 
