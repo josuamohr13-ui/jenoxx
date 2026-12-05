@@ -146,8 +146,15 @@ func (s *server) backgroundDelete(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if settings.get().BgImage == b.ID {
-		_, _ = settings.set(func(l *launcherSettings) { l.BgImage = "" })
+	if cur := settings.get(); cur.BgImage == b.ID || cur.StageImage == b.ID {
+		_, _ = settings.set(func(l *launcherSettings) {
+			if l.BgImage == b.ID {
+				l.BgImage = ""
+			}
+			if l.StageImage == b.ID {
+				l.StageImage = ""
+			}
+		})
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -185,4 +192,28 @@ func cleanBackground(b *launcherSettings) {
 	clamp(&b.BgBlur, 0, 30)
 	clamp(&b.BgAngle, 0, 360)
 	clamp(&b.BgPatternAlpha, 0, 100)
+
+	switch b.StageMode {
+	case "", "default", "clear", "color", "gradient", "image":
+	default:
+		b.StageMode = ""
+	}
+	switch b.StagePattern {
+	case "", "none", "grid", "dots", "lines", "checks", "hex", "waves", "stars", "pixels", "circuit":
+	default:
+		b.StagePattern = ""
+	}
+	if b.StageColor != "" && !reHexColor.MatchString(b.StageColor) {
+		b.StageColor = ""
+	}
+	if b.StageColor2 != "" && !reHexColor.MatchString(b.StageColor2) {
+		b.StageColor2 = ""
+	}
+	if b.StageImage != "" && !reBgID.MatchString(b.StageImage) {
+		b.StageImage = ""
+	}
+	clamp(&b.StageDim, 0, 90)
+	clamp(&b.StageBlur, 0, 30)
+	clamp(&b.StageAngle, 0, 360)
+	clamp(&b.StagePatternAlpha, 0, 100)
 }

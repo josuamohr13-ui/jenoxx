@@ -42,6 +42,17 @@ type launcherSettings struct {
 	BgDim          int    `json:"bgDim"`          // Bild abdunkeln 0..90 %
 	BgBlur         int    `json:"bgBlur"`         // Bild weichzeichnen 0..30 px
 	BgNoGlow       bool   `json:"bgNoGlow"`       // Leuchtflecken in Akzentfarbe aus
+	// Skin-Buehne auf der Startseite (eigener Hintergrund hinter dem 3D-Skin)
+	StageMode         string `json:"stageMode"` // "" = Standard, clear, color, gradient, image
+	StageColor        string `json:"stageColor"`
+	StageColor2       string `json:"stageColor2"`
+	StageAngle        int    `json:"stageAngle"`
+	StageImage        string `json:"stageImage"` // Datei in backgrounds (gleiche Bilder wie der Hintergrund)
+	StageDim          int    `json:"stageDim"`
+	StageBlur         int    `json:"stageBlur"`
+	StagePattern      string `json:"stagePattern"` // "" = keins
+	StagePatternAlpha int    `json:"stagePatternAlpha"`
+	StageNoLight      bool   `json:"stageNoLight"` // Licht hinter dem Skin aus
 }
 
 // workers: gleichzeitige Downloads (Assets bekommen die volle Zahl, der Rest die Haelfte).

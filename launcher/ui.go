@@ -207,6 +207,7 @@ func (s *server) handler() http.Handler {
 		"api/settings":          s.settingsGet,
 		"api/skin/profile":      s.skinProfile,
 		"api/skin/texture":      s.skinTexture,
+		"api/skin/home":         s.skinHome,
 		"api/cosmetics/preview": s.cosmeticsPreview,
 		"api/background/list":   s.backgroundList,
 		"api/background/image":  s.backgroundImage,

@@ -39,18 +39,24 @@ type cachedHead struct {
 
 // skinURL liest die Skin-Adresse aus dem Profil (Eigenschaft "textures", Base64-JSON).
 func skinURL(uuid string) (string, error) {
+	u, _, err := skinInfo(uuid)
+	return u, err
+}
+
+// skinInfo wie skinURL, zusaetzlich ob das schmale Modell (Alex, "slim") genutzt wird.
+func skinInfo(uuid string) (string, bool, error) {
 	req, err := http.NewRequest(http.MethodGet, sessionBase+"/session/minecraft/profile/"+uuid, nil)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := authClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("Profil nicht abrufbar (HTTP %d)", resp.StatusCode)
+		return "", false, fmt.Errorf("Profil nicht abrufbar (HTTP %d)", resp.StatusCode)
 	}
 	var prof struct {
 		Properties []struct {
@@ -59,7 +65,7 @@ func skinURL(uuid string) (string, error) {
 		} `json:"properties"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&prof); err != nil {
-		return "", err
+		return "", false, err
 	}
 	for _, p := range prof.Properties {
 		if p.Name != "textures" {
@@ -67,23 +73,26 @@ func skinURL(uuid string) (string, error) {
 		}
 		raw, err := base64.StdEncoding.DecodeString(p.Value)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		var tex struct {
 			Textures struct {
 				Skin struct {
-					URL string `json:"url"`
+					URL      string `json:"url"`
+					Metadata struct {
+						Model string `json:"model"`
+					} `json:"metadata"`
 				} `json:"SKIN"`
 			} `json:"textures"`
 		}
 		if err := json.Unmarshal(raw, &tex); err != nil {
-			return "", err
+			return "", false, err
 		}
 		if tex.Textures.Skin.URL != "" {
-			return tex.Textures.Skin.URL, nil
+			return tex.Textures.Skin.URL, tex.Textures.Skin.Metadata.Model == "slim", nil
 		}
 	}
-	return "", errors.New("kein eigener Skin vorhanden")
+	return "", false, errors.New("kein eigener Skin vorhanden")
 }
 
 // headFromSkin schneidet Gesicht (8,8) und Hut-Ebene (40,8) aus und vergroessert auf 64x64.
