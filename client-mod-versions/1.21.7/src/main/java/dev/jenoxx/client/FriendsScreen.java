@@ -155,14 +155,20 @@ public class FriendsScreen extends Screen {
 
 		if (!FriendClient.connected()) {
 			int cy = (listTop() + listBottom()) / 2 - 30;
-			Ui.icon(g, "friends", x() + w() / 2 - 10, cy - 24, 20, 0x50FFFFFF);
+			int ex = x() + w() / 2;
+			Ui.box(g, ex - 130, cy - 62, 260, 124, 16, 0x0BFFFFFF, 0x1CFFFFFF);
+			Ui.glow(g, ex, cy - 28, 44, Ui.blue(0x30));
+			Ui.box(g, ex - 18, cy - 46, 36, 36, 11, Ui.blue(0x30), Ui.blue(0x90));
+			Ui.icon(g, "friends", ex - 9, cy - 37, 18, 0xFFFFFFFF);
 			Ui.center(g, font, "Not connected to a friend server", x() + w() / 2, cy, Ui.TEXT);
 			Ui.center(g, font, "Server: " + FriendClient.serverLabel(), x() + w() / 2, cy + 14, Ui.MUTE);
 			int bw = 120;
 			int bx = x() + w() / 2 - bw / 2;
 			boolean h = Ui.in(mx, my, bx, cy + 32, bw, 20);
-			Ui.fill(g, bx, cy + 32, bw, 20, 10, h ? Ui.BLUE_HI : Ui.BLUE);
-			Ui.center(g, font, "Open settings", bx + bw / 2, cy + 38, 0xFFFFFFFF);
+			Ui.glow(g, bx + bw / 2, cy + 42, bw / 2 + 6, Ui.blue(h ? 0x50 : 0x30));
+			Ui.box(g, bx, cy + 32, bw, 20, 7, h ? Ui.BLUE_HI : Ui.BLUE, 0x50FFFFFF);
+			Ui.icon(g, "gear", bx + 14, cy + 37, 10, 0xFFFFFFFF);
+			Ui.text(g, font, "Open settings", Ui.BOLD, bx + 30, cy + 38, 0xFFFFFFFF);
 			return;
 		}
 

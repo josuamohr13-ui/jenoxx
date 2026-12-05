@@ -13,7 +13,7 @@ import java.util.List;
  * HUD-Editor (Rechte Umschalt-Taste): alle HUDs lassen sich mit der Maus frei verschieben.
  * Pro HUD: Punkt unten rechts = Groesse aendern, Kreuz oben rechts = entfernen, Zahnrad oben links = Einstellungen.
  * Beim Verschieben zeigen Hilfslinien, wenn ein HUD genau mit einem anderen bzw. der Bildschirmmitte fluchtet.
- * Einziger Button: "Mods" (Mitte) oeffnet das Mod-Menue.
+ * In der Mitte: Start-Karte mit "Open Mods" und Kacheln fuer Cosmetics, Emotes, JenoXx+, Freunde und MCStory.
  */
 public class HudEditorScreen extends Screen {
 	/** true, solange der Editor offen ist: HUDs ohne Inhalt zeigen dann Beispieldaten. */
@@ -46,21 +46,33 @@ public class HudEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		active = true;
-		int w = 132;
-		addRenderableWidget(new GlassButton((width - w) / 2, height / 2 - 4, w, 24, "MODS", 4,
+		// beta.71: Start-Karte in der Mitte - Logo, grosser "Open Mods"-Knopf, darunter beschriftete Kacheln
+		int cw = cardW(), cx = (width - cw) / 2, cy = cardY();
+		addRenderableWidget(new GlassButton(cx + 14, cy + 78, cw - 28, 28, "Open Mods", 7,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
-		// unter dem Mods-Knopf, in dieser Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
-		String[] icons = {"shirt", "emote", "star", "friends", "camera"};
+		// Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
+		String[] icons = {"shirt|Cosmetics", "emote|Emotes", "star|JenoXx+", "friends|Friends", "camera|MCStory"};
 		Button.OnPress[] actions = {
 				b -> minecraft.setScreen(new CosmeticsScreen(this)),
 				b -> minecraft.setScreen(new CosmeticsScreen(this, true)),
 				b -> PlusScreen.open(this),
 				b -> minecraft.setScreen(new FriendsScreen(this)),
 				b -> minecraft.setScreen(new McStoryScreen(this))};
+		int tw = (cw - 28 - 4 * 6) / 5;
 		for (int i = 0; i < icons.length; i++) {
-			addRenderableWidget(new GlassButton(width / 2 - 12 + (i - 2) * 34, height / 2 + 28, 24, 24, icons[i], 5, actions[i]));
+			addRenderableWidget(new GlassButton(cx + 14 + i * (tw + 6), cy + 114, tw, 46, icons[i], 6, actions[i]));
 		}
 	}
+
+	private int cardW() {
+		return Math.min(320, width - 16);
+	}
+
+	private int cardY() {
+		return Math.max(4, height / 2 - 94);
+	}
+
+	private static final int CARD_H = 174;
 
 	@Override
 	public void removed() {
@@ -71,6 +83,11 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		g.fillGradient(0, 0, width, height, 0x50040810, 0x60081224);
+		int cw = cardW(), cx = (width - cw) / 2, cy = cardY();
+		Ui.glow(g, width / 2, cy + CARD_H / 2, cw / 2 + 40, Ui.blue(0x22));
+		Ui.shadow(g, cx, cy, cw, CARD_H, 18);
+		Ui.box(g, cx, cy, cw, CARD_H, 18, 0xC40A0C12, 0x2AFFFFFF);
+		g.fill(cx + 18, cy, cx + cw - 18, cy + 1, 0x24FFFFFF);
 	}
 
 	private List<ClientModule> modules() {
@@ -213,13 +230,32 @@ public class HudEditorScreen extends Screen {
 			WaypointsTab.tooltip(g, font, tip, mouseX, mouseY);
 		}
 
-		// Logo + Name ueber dem Mods-Button
-		ModIcons.draw(g, "logo", width / 2 - 17, height / 2 - 58, 34, 0xFFFFFFFF);
-		int tw = Ui.width(font, "JENOXX", Ui.BOLD) + 5 + Ui.width(font, "CLIENT", Ui.LIGHT);
-		Ui.text(g, font, "JENOXX", Ui.BOLD, width / 2 - tw / 2, height / 2 - 20, 0xFFFFFFFF);
-		Ui.text(g, font, "CLIENT", Ui.LIGHT, width / 2 - tw / 2 + Ui.width(font, "JENOXX", Ui.BOLD) + 5, height / 2 - 20, 0xFFE0E6F2);
+		// Logo, Name und Status in der Start-Karte
+		int cw = cardW(), cy = cardY();
+		Ui.glow(g, width / 2, cy + 26, 30, Ui.blue(0x40));
+		ModIcons.draw(g, "logo", width / 2 - 13, cy + 12, 26, 0xFFFFFFFF);
+		int jw = Ui.width(font, "JENOXX", Ui.BOLD);
+		int tw = jw + 5 + Ui.width(font, "CLIENT", Ui.LIGHT);
+		Ui.text(g, font, "JENOXX", Ui.BOLD, width / 2 - tw / 2, cy + 44, 0xFFFFFFFF);
+		Ui.text(g, font, "CLIENT", Ui.LIGHT, width / 2 - tw / 2 + jw + 5, cy + 44, 0xFFE0E6F2);
+		int huds = 0;
+		for (ClientModule m : modules()) {
+			if (m.enabled && m.hud != null) {
+				huds++;
+			}
+		}
+		String sub = "HUD Editor  ·  " + huds + (huds == 1 ? " HUD" : " HUDs") + " on screen";
+		float sw = Ui.width(font, sub) * 0.75f;
+		Ui.textScaled(g, font, sub, Ui.REG, width / 2f - sw / 2f, cy + 58, Ui.MUTE, 0.75f);
+		// Hilfe unten
+		String help = "Drag a HUD to move  ·  Corner dot: resize  ·  Right-click: reset  ·  Hold Alt: no snapping";
+		float hw = Ui.width(font, help) * 0.72f;
+		if (hw + 24 < width) {
+			Ui.box(g, Math.round(width / 2f - hw / 2f - 10), cy + CARD_H + 8, Math.round(hw + 20), 14, 7, 0xB00A0C12, 0x20FFFFFF);
+			Ui.textScaled(g, font, help, Ui.REG, width / 2f - hw / 2f, cy + CARD_H + 11.5f, Ui.DIM, 0.72f);
+		}
 		if (!Hooks.configOk) {
-			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, height / 2 + 30, 0xFFFF6B6B);
+			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, cy + CARD_H + 28, 0xFFFF6B6B);
 		}
 	}
 
