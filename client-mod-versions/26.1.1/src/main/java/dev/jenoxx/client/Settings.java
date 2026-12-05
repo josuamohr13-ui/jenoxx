@@ -1203,6 +1203,50 @@ public final class Settings {
 		}
 	}
 
+	// ===================== JenoXx 2.0 (beta.75): neue Mods =====================
+	public static final ClientModule FPS_BOOST = new ClientModule(
+			"fps_boost", "FPS Boost",
+			"More FPS: lowers the frame rate while the game is in the background and applies optimized video settings with one click.",
+			false, ClientModule.none());
+	public static final Setting FB_H_BG = FPS_BOOST.header("Background");
+	public static final Setting FB_BACKGROUND = FPS_BOOST.toggle("background", "Lower FPS when the game is not focused", true);
+	public static final Setting FB_BG_FPS = FPS_BOOST.slider("background_fps", "FPS in the background", 10, 60, 10, 20, v -> v + " FPS")
+			.visibleIf(() -> FB_BACKGROUND.bool());
+	public static final Setting FB_H_VIDEO = FPS_BOOST.header("Video settings");
+	public static final Setting FB_APPLY = FPS_BOOST.button("Clouds off, no entity shadows, fast biome blend", "Apply", ExtraMods::applyPreset);
+	public static final Setting FB_UNDO = FPS_BOOST.button("Back to your old video settings", "Undo", ExtraMods::undoPreset);
+	public static final Setting FB_BACKUP = FPS_BOOST.data("backup", "");
+
+	public static final ClientModule LOW_HP = new ClientModule(
+			"low_health", "Low Health Warning",
+			"Red, pulsing screen edges and a warning sound when your health gets low.", false, ClientModule.none());
+	public static final Setting LH_AT = LOW_HP.slider("at", "Warn at", 1, 10, 1, 4, v -> v + (v == 1 ? " heart" : " hearts"));
+	public static final Setting LH_STRENGTH = LOW_HP.slider("strength", "Strength", 10, 100, 5, 80, Setting.PCT);
+	public static final Setting LH_PULSE = LOW_HP.toggle("pulse", "Pulse", true);
+	public static final Setting LH_SOUND = LOW_HP.toggle("sound", "Warning sound", true);
+
+	public static final ClientModule MEMORY = new ClientModule(
+			"memory", "Memory", "Shows how much RAM Minecraft is using right now.", false, ClientModule.none());
+	public static final Setting MEM_FORMAT = MEMORY.choice("format", "Format", 0, "RAM 45%", "1.8 / 4.0 GB", "45%");
+	public static final Setting MEM_COLOR = MEMORY.toggle("colour", "Colour by usage", true);
+	public static final HudSettings MEM_HUD = HudSettings.attach(MEMORY, HudSettings.TOP_LEFT, 4, 170, true);
+
+	public static final ClientModule DURABILITY = new ClientModule(
+			"durability_alert", "Durability Alert",
+			"Warns you with a sound and a HUD line before your tool, weapon or armour breaks.", false, ClientModule.none());
+	public static final Setting DA_AT = DURABILITY.slider("at", "Warn at", 5, 50, 5, 10, v -> v + "% left");
+	public static final Setting DA_ARMOR = DURABILITY.toggle("armor", "Also check armour", true);
+	public static final Setting DA_SOUND = DURABILITY.toggle("sound", "Warning sound", true);
+	public static final HudSettings DA_HUD = HudSettings.attach(DURABILITY, HudSettings.TOP_CENTER, 0, 44, true);
+
+	public static final ClientModule COMBO = new ClientModule(
+			"combo", "Combo Counter", "Counts your hits in a row. Resets when you get hit or stop hitting.",
+			false, ClientModule.none());
+	public static final Setting CO_RESET = COMBO.slider("reset", "Reset after", 1, 10, 1, 3, v -> v + " s");
+	public static final Setting CO_FORMAT = COMBO.choice("format", "Format", 0, "Combo: 5", "5 Combo", "5");
+	public static final Setting CO_ZERO = COMBO.toggle("zero", "Show when 0", false);
+	public static final HudSettings CO_HUD = HudSettings.attach(COMBO, HudSettings.TOP_LEFT, 4, 184, true);
+
 	// ===================== Waypoints (eigener Tab im Menue) =====================
 	public static final ClientModule WAYPOINTS = new ClientModule(
 			"waypoints", "Waypoints", "Shows your waypoints in the world.", true, ClientModule.none())

@@ -11,13 +11,14 @@ import java.util.Map;
 
 /** Icons der Module (assets/jenoxxclient/textures/gui/mods/&lt;id&gt;.png, 128x128) und Kategorien fuer das Mod-Menue. */
 public final class ModIcons {
-	public static final String[] CATEGORIES = {"ALL", "HUD", "CAMERA", "VISUAL", "GAMEPLAY"};
+	public static final String[] CATEGORIES = {"ALL", "HUD", "CAMERA", "VISUAL", "GAMEPLAY", "CHAT", "PERFORMANCE"};
 	public static final int CAT_ALL = 0;
 	public static final int CAT_HUD = 1;
 	public static final int CAT_CAMERA = 2;
 	public static final int CAT_VISUAL = 3;
 	public static final int CAT_GAMEPLAY = 4;
 	public static final int CAT_CHAT = 5;
+	public static final int CAT_PERFORMANCE = 6;
 
 	private static final Map<String, ResourceLocation> CACHE = new HashMap<>();
 
@@ -26,13 +27,14 @@ public final class ModIcons {
 	/** Kategorie eines Moduls (Index in CATEGORIES). */
 	public static int categoryOf(String id) {
 		return switch (id) {
-			case "coordinates", "fps", "direction", "clock", "timer", "stopwatch", "potion_status", "keystrokes",
-				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "height_limit", "saturation", "scoreboard", "cps", "ping", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3",
+			case "fps_boost", "no_clouds", "fps", "memory", "ping" -> CAT_PERFORMANCE;
+			case "coordinates", "durability_alert", "combo", "direction", "clock", "timer", "stopwatch", "potion_status", "keystrokes",
+				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "height_limit", "saturation", "scoreboard", "cps", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3",
 				 "shield_status", "streamer", "armor_hud", "player_preview", "item_tracker", "reach", "shader_hud", "pack_hud" -> CAT_HUD;
 			case "pings" -> CAT_GAMEPLAY;
 			case "zoom", "freelook", "fullbright", "motion_blur", "low_fire", "low_shield", "time_changer",
 				 "weather_changer", "no_hurtcam", "fov_changer" -> CAT_CAMERA;
-			case "toggle_sneak", "inventory", "shulker_tooltip", "tab_editor", "nick", "chat", "drop_stack", "todo", "borderless", "confirm_disconnect", "chest_search", "sound_muffler", "kill_sound", "calculator" -> CAT_GAMEPLAY;
+			case "toggle_sneak", "low_health", "inventory", "shulker_tooltip", "tab_editor", "nick", "chat", "drop_stack", "todo", "borderless", "confirm_disconnect", "chest_search", "sound_muffler", "kill_sound", "calculator" -> CAT_GAMEPLAY;
 			default -> CAT_VISUAL;
 		};
 	}

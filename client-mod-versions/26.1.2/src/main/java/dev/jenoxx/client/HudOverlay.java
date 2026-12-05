@@ -46,6 +46,9 @@ public final class HudOverlay {
 			return;
 		}
 		LocalPlayer p = mc.player;
+		if (Settings.LOW_HP.enabled) {
+			ExtraMods.renderHealth(g, mc);
+		}
 
 		if (Settings.FPS.enabled) {
 			String text = Settings.FPS_STYLE.get() == 0 ? fps + " FPS" : "FPS: " + fps;
@@ -142,6 +145,15 @@ public final class HudOverlay {
 		}
 		if (Settings.PING.enabled) {
 			InfoHuds.renderPing(g, mc);
+		}
+		if (Settings.MEMORY.enabled) {
+			ExtraMods.renderMemory(g, mc);
+		}
+		if (Settings.DURABILITY.enabled) {
+			ExtraMods.renderDurability(g, mc);
+		}
+		if (Settings.COMBO.enabled) {
+			ExtraMods.renderCombo(g, mc);
 		}
 		if (Settings.UPTIME.enabled) {
 			InfoHuds.renderUptime(g, mc);

@@ -8,8 +8,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
 /**
- * Gemeinsamer Rahmen des JenoXx-Menues (beta.72): flaches dunkles Fenster mit schmaler Seitenleiste
- * (Marke, Seiten in zwei Gruppen, Profil unten). Wird vom Mod-Menue und den Einstellungen genutzt.
+ * Gemeinsamer Rahmen des JenoXx-Menues (JenoXx 2.0): grosses Glas-Fenster mit Seitenleiste
+ * (Marke, Suche, Seiten in zwei Gruppen, Profil mit Zahnrad unten). Wird vom Mod-Menue und den Einstellungen genutzt.
  */
 public final class MenuFrame {
 	public static final int NAV_MODS = 1;
@@ -20,6 +20,7 @@ public final class MenuFrame {
 	public static final int NAV_SETTINGS = 6;
 	public static final int NAV_COSMETICS = 7;
 	public static final int NAV_STORY = 8;
+	public static final int NAV_SEARCH = 9;
 	public static final int NAV_CATEGORY = 100;
 
 	private boolean showProfile = true;
@@ -55,39 +56,44 @@ public final class MenuFrame {
 
 	public static MenuFrame layout(int width, int height) {
 		MenuFrame f = new MenuFrame();
-		// beta.72: flaches, dunkles Fenster - links schmale Seitenleiste, rechts der Inhalt
-		f.pw = Math.min(Mth.clamp((int) (width * 0.9), 440, 940), width - 12);
-		f.ph = Math.min(Mth.clamp((int) (height * 0.88), 240, 560), height - 12);
+		// JenoXx 2.0: grosses, leicht durchsichtiges Fenster - links die Seitenleiste (Suche, Gruppen, Profil), rechts der Inhalt
+		f.pw = Math.min(Mth.clamp((int) (width * 0.92), 440, 1060), width - 10);
+		f.ph = Math.min(Mth.clamp((int) (height * 0.9), 240, 620), height - 10);
 		f.px = (width - f.pw) / 2;
 		f.py = (height - f.ph) / 2;
-		f.sideW = f.pw >= 560 ? 128 : 34;
-		f.cx = f.px + f.sideW + 16;
-		f.cy = f.py + 14;
-		f.cw = f.pw - f.sideW - 30;
-		f.ch = f.ph - 28;
+		f.sideW = f.pw >= 600 ? 148 : 38;
+		f.cx = f.px + f.sideW + 18;
+		f.cy = f.py + 16;
+		f.cw = f.pw - f.sideW - 34;
+		f.ch = f.ph - 30;
 		f.fitSidebar();
 		return f;
 	}
 
-	/** Fenster: dunkle Flaeche, Seitenleiste noch etwas dunkler, feine Linien statt Leuchten. */
+	/** Fenster: dunkles Glas, Seitenleiste noch dunkler, feiner heller Rand. */
 	public void drawPanel(GuiGraphics g) {
-		Ui.shadow(g, px, py, pw, ph, 10);
-		Ui.fill(g, px, py, pw, ph, 10, 0xF6101114);
+		Ui.shadow(g, px, py, pw, ph, 14);
+		Ui.fill(g, px, py, pw, ph, 14, 0xEC0B0C10);
 		g.enableScissor(px, py, px + sideW, py + ph);
-		Ui.fill(g, px, py, sideW + 12, ph, 10, 0xFF0B0C0F);
+		Ui.fill(g, px, py, sideW + 16, ph, 14, 0x90040506);
 		g.disableScissor();
-		g.fill(px + sideW, py + 1, px + sideW + 1, py + ph - 1, 0xFF1D1F24);
-		Ui.ring(g, px, py, pw, ph, 10, 0xFF24262C);
+		g.fill(px + sideW, py + 12, px + sideW + 1, py + ph - 12, 0x14FFFFFF);
+		Ui.ring(g, px, py, pw, ph, 14, 0x24FFFFFF);
 	}
 
 	/** Breite der Seitenleiste (schmal = nur Symbole). */
-	public int sideW = 128;
+	public int sideW = 148;
 	private final int[] navY = new int[NAV_IDS.length];
 	private boolean showGroups = true;
 	private int itemH = 20;
+	private int searchY;
 
 	private boolean labels() {
 		return sideW > 60;
+	}
+
+	private int profileY() {
+		return py + ph - 36;
 	}
 
 	/** Seitenleiste in die Hoehe einpassen: erst ohne Gruppen-Titel, dann enger, dann ohne Profil. */
@@ -96,44 +102,61 @@ public final class MenuFrame {
 			showGroups = mode == 0 && labels();
 			showProfile = mode < 2;
 			itemH = mode < 2 ? 20 : 17;
-			int step = itemH + (mode == 0 ? 2 : 1);
-			int y = py + (labels() ? 42 : 36);
+			int step = itemH + (mode == 0 ? 3 : 1);
+			searchY = py + (labels() ? 40 : 34);
+			int y = searchY + itemH + (mode == 0 ? 10 : 6);
 			for (int i = 0; i < NAV_IDS.length; i++) {
 				if (showGroups && (i == GROUP_START[0] || i == GROUP_START[1])) {
-					y += i == 0 ? 13 : 19;
+					y += i == 0 ? 14 : 22;
 				} else if (i == GROUP_START[1]) {
-					y += 7;
+					y += 8;
 				}
 				navY[i] = y;
 				y += step;
 			}
-			if (y + 4 <= py + ph - (showProfile ? 38 : 6) || mode == 2) {
+			if (y + 4 <= (showProfile ? profileY() - 8 : py + ph - 6) || mode == 2) {
 				return;
 			}
 		}
 	}
 
 	/**
-	 * Zeichnet die Seitenleiste: Marke, Seiten in Gruppen (aktive Seite mit gleitender Markierung) und unten das eigene Profil.
+	 * Zeichnet die Seitenleiste: Marke, Suche, Seiten in Gruppen (aktive Seite in Akzent-Glas mit gleitender Markierung)
+	 * und unten das eigene Profil mit Zahnrad.
 	 * @param page     aktive Seite (NAV_*)
 	 * @param category wird nicht mehr in der Seitenleiste gezeigt (Kategorien sind Reiter ueber den Mods)
 	 */
 	public void drawSidebar(GuiGraphics g, Font font, int page, int category, int mx, int my) {
-		int x = px + 7;
-		int w = sideW - 14;
-		// Marke: Logo + Schriftzug in der Akzentfarbe
+		int x = px + 8;
+		int w = sideW - 16;
+		// Marke: Logo + grosser Schriftzug in der Akzentfarbe
 		if (labels()) {
-			ModIcons.draw(g, "logo", px + 12, py + 14, 13, 0xFFFFFFFF);
-			Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 30, py + 17, Ui.BLUE_TEXT, 1.7f, 1.0f);
+			ModIcons.draw(g, "logo", px + 13, py + 14, 14, 0xFFFFFFFF);
+			Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 32, py + 15, Ui.BLUE_TEXT, 1.6f, 1.25f);
 		} else {
 			ModIcons.draw(g, "logo", px + (sideW - 14) / 2, py + 12, 14, 0xFFFFFFFF);
 		}
+		// Suche
+		boolean sh = Ui.in(mx, my, x, searchY, w, itemH);
+		Ui.box(g, x, searchY, w, itemH, 6, sh ? 0x14FFFFFF : 0x0AFFFFFF, sh ? 0x2AFFFFFF : 0x16FFFFFF);
+		if (labels()) {
+			Ui.icon(g, "search", x + 7, searchY + (itemH - 9) / 2, 9, sh ? 0xFFFFFFFF : 0xFF8A919D);
+			Ui.text(g, font, "Search", Ui.REG, x + 22, searchY + (itemH - 8) / 2, sh ? 0xFFFFFFFF : 0xFF8A919D);
+			String k = "Ctrl F";
+			int kw = (int) (Ui.width(font, k) * 0.66f) + 8;
+			Ui.box(g, x + w - kw - 5, searchY + (itemH - 11) / 2, kw, 11, 4, 0x10FFFFFF, 0x1CFFFFFF);
+			Ui.textScaled(g, font, k, Ui.REG, x + w - kw - 1, searchY + (itemH - 11) / 2 + 2.6f, 0xFF7A808B, 0.66f);
+		} else {
+			Ui.icon(g, "search", x + (w - 9) / 2, searchY + (itemH - 9) / 2, 9, sh ? 0xFFFFFFFF : 0xFF8A919D);
+		}
 		if (showGroups) {
 			for (int gi = 0; gi < GROUPS.length; gi++) {
-				Ui.spaced(g, font, GROUPS[gi], Ui.BOLD, x + 5, navY[GROUP_START[gi]] - 11, 0xFF5B616C, 1.2f, 0.62f);
+				int gy = navY[GROUP_START[gi]] - 12;
+				Ui.spaced(g, font, GROUPS[gi], Ui.BOLD, x + 6, gy, 0xFF5D636E, 1.3f, 0.62f);
+				Ui.icon(g, "chevron_down", x + w - 12, gy - 1, 7, 0xFF4E545E);
 			}
 		} else {
-			g.fill(x + 4, navY[GROUP_START[1]] - 4, x + w - 4, navY[GROUP_START[1]] - 3, 0xFF1D1F24);
+			g.fill(x + 4, navY[GROUP_START[1]] - 5, x + w - 4, navY[GROUP_START[1]] - 4, 0x14FFFFFF);
 		}
 		// gleitende Markierung der aktiven Seite
 		int target = -1;
@@ -155,22 +178,23 @@ public final class MenuFrame {
 				selAnimY = ty;
 			}
 			int sy = Math.round(selAnimY);
-			Ui.box(g, x, sy, w, itemH, 5, 0xFF1B1D22, 0xFF26282F);
+			Ui.box(g, x, sy, w, itemH, 6, Ui.blue(0x26), Ui.blue(0x50));
+			Ui.fill(g, x - 8, sy + 4, 3, itemH - 8, 1, Ui.BLUE);
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			int y = navY[i];
 			boolean sel = NAV_IDS[i] == page;
 			boolean hov = Ui.in(mx, my, x, y, w, itemH);
 			if (!sel && hov) {
-				Ui.fill(g, x, y, w, itemH, 5, 0xFF15171B);
+				Ui.fill(g, x, y, w, itemH, 6, 0x0FFFFFFF);
 			}
-			int col = sel ? 0xFFFFFFFF : hov ? Ui.TEXT : 0xFF8A919D;
-			int iy = y + (itemH - 9) / 2;
+			int col = sel ? 0xFFFFFFFF : hov ? 0xFFE2E5EA : 0xFF8A919D;
+			int iy = y + (itemH - 10) / 2;
 			if (labels()) {
-				Ui.icon(g, NAV_ICONS[i], x + 7, iy, 9, sel ? Ui.BLUE_TEXT : col);
-				Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 22, y + (itemH - 8) / 2, col);
+				Ui.icon(g, NAV_ICONS[i], x + 7, iy, 10, sel ? Ui.BLUE_TEXT : col);
+				Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 23, y + (itemH - 8) / 2, col);
 			} else {
-				Ui.icon(g, NAV_ICONS[i], x + (w - 9) / 2, iy, 9, sel ? Ui.BLUE_TEXT : col);
+				Ui.icon(g, NAV_ICONS[i], x + (w - 10) / 2, iy, 10, sel ? Ui.BLUE_TEXT : col);
 			}
 			if (NAV_IDS[i] == NAV_FRIENDS && FriendClient.unread() > 0) {
 				String n = String.valueOf(Math.min(99, FriendClient.unread()));
@@ -181,19 +205,22 @@ public final class MenuFrame {
 			}
 		}
 
-		// eigenes Profil unten
+		// eigenes Profil unten: Kopf, Name, Version / Rang und Zahnrad
 		if (showProfile) {
 			Minecraft mc = Minecraft.getInstance();
 			String name = mc.getUser().getName();
-			int by = py + ph - 32;
-			g.fill(px + 8, by - 4, px + sideW - 8, by - 3, 0xFF1D1F24);
+			int by = profileY();
+			g.fill(px + 10, by - 6, px + sideW - 10, by - 5, 0x14FFFFFF);
 			if (labels()) {
-				drawFace(g, font, mc, name, px + 12, by + 6, 16);
-				Ui.text(g, font, Ui.fit(font, name, sideW - 44), Ui.BOLD, px + 34, by + 6, 0xFFFFFFFF);
+				drawFace(g, font, mc, name, px + 12, by + 7, 18);
+				Ui.text(g, font, Ui.fit(font, name, sideW - 62), Ui.BOLD, px + 36, by + 7, 0xFFFFFFFF);
 				String sub = Plus.owner() ? "Owner" : Plus.active() ? "JenoXx+" : "Fabric " + MC_VERSION;
-				Ui.textScaled(g, font, sub, Ui.REG, px + 34, by + 16, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : Ui.MUTE, 0.68f);
+				Ui.textScaled(g, font, sub, Ui.REG, px + 36, by + 18, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : 0xFF7A808B, 0.7f);
+				boolean gh = Ui.in(mx, my, px + sideW - 26, by + 6, 18, 18);
+				Ui.fill(g, px + sideW - 26, by + 6, 18, 18, 9, gh ? 0x1CFFFFFF : 0);
+				Ui.icon(g, "gear", px + sideW - 21, by + 11, 8, gh ? 0xFFFFFFFF : 0xFF7A808B);
 			} else {
-				drawFace(g, font, mc, name, px + (sideW - 16) / 2, by + 6, 16);
+				drawFace(g, font, mc, name, px + (sideW - 16) / 2, by + 8, 16);
 			}
 		}
 
@@ -229,8 +256,14 @@ public final class MenuFrame {
 
 	/** Was wurde in der Seitenleiste angeklickt? 0 = nichts, sonst NAV_*. */
 	public int sidebarHit(double mx, double my) {
+		if (Ui.in(mx, my, px + 8, searchY, sideW - 16, itemH)) {
+			return NAV_SEARCH;
+		}
+		if (showProfile && labels() && Ui.in(mx, my, px + sideW - 26, profileY() + 6, 18, 18)) {
+			return NAV_SETTINGS;
+		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
-			if (Ui.in(mx, my, px + 7, navY[i], sideW - 14, itemH)) {
+			if (Ui.in(mx, my, px + 8, navY[i], sideW - 16, itemH)) {
 				return NAV_IDS[i];
 			}
 		}
@@ -242,7 +275,10 @@ public final class MenuFrame {
 		Minecraft mc = Minecraft.getInstance();
 		click();
 		Settings.save();
-		if (nav == NAV_HUD) {
+		if (nav == NAV_SEARCH) {
+			ModMenuScreen.focusSearch = true;
+			ModMenuScreen.open(null, ModMenuScreen.TAB_MODS, -1);
+		} else if (nav == NAV_HUD) {
 			mc.setScreen(new HudEditorScreen(null));
 		} else if (nav == NAV_FRIENDS) {
 			mc.setScreen(new FriendsScreen(menuParent));
