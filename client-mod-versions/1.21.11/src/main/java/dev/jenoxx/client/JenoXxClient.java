@@ -38,6 +38,7 @@ public class JenoXxClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		Settings.load();
 		ChatHistory.startup();
+		repairPackMeta();
 		Accent.tick();
 		Hooks.check();
 
@@ -264,5 +265,31 @@ public class JenoXxClient implements ClientModInitializer {
 		Streamer.tick(mc);
 		syncMenuKey(mc);
 		InventoryTools.tick(mc);
+	}
+
+	/**
+	 * Von JenoXx erzeugte Ressourcenpakete aelterer Versionen haben noch kein min_format/max_format - ab 1.21.9
+	 * lehnt Minecraft sie dann ab ("missing mandatory fields"). Beim Start reparieren.
+	 */
+	private static void repairPackMeta() {
+		java.nio.file.Path root = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("resourcepacks");
+		try (var dirs = java.nio.file.Files.newDirectoryStream(root, "JenoXx*")) {
+			for (java.nio.file.Path d : dirs) {
+				java.nio.file.Path meta = d.resolve("pack.mcmeta");
+				if (!java.nio.file.Files.isRegularFile(meta)) {
+					continue;
+				}
+				String s = java.nio.file.Files.readString(meta);
+				if (s.contains("min_format")) {
+					continue;
+				}
+				var m = java.util.regex.Pattern.compile("\"description\"\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")").matcher(s);
+				String desc = m.find() ? m.group(1) : "\"Made by JenoXx Client\"";
+				java.nio.file.Files.writeString(meta, "{\"pack\":{\"pack_format\":34,\"supported_formats\":[0,999],\"min_format\":0,"
+						+ "\"max_format\":999,\"description\":" + desc + "}}");
+			}
+		} catch (Exception ignored) {
+			// kein Ordner / nicht lesbar: nichts zu tun
+		}
 	}
 }

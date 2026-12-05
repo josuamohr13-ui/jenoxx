@@ -114,6 +114,26 @@ public final class CustomSky {
 		return (alpha << 24) | rgb;
 	}
 
+	/** Wolkenfarbe (ARGB oder RGB): in den Farbton der Vorlage tauchen, Helligkeit von Vanilla behalten. */
+	public static int clouds(int argb) {
+		if (!Settings.SKY_CLOUDS.bool()) {
+			return argb;
+		}
+		Preset p = preset();
+		int rgb = argb & 0xFFFFFF;
+		int tint;
+		if (p == null) {
+			tint = 0xFFF6EC; // Realistisch: leicht warmes Weiss
+		} else {
+			tint = mix(0xFFFFFF, mix(p.haze(), p.day(), 0.35f), 0.6f);
+		}
+		int r = ((rgb >> 16) & 255) * ((tint >> 16) & 255) / 255;
+		int g = ((rgb >> 8) & 255) * ((tint >> 8) & 255) / 255;
+		int b = (rgb & 255) * (tint & 255) / 255;
+		int out = mix(rgb, (r << 16) | (g << 8) | b, strength());
+		return (argb & 0xFF000000) | out;
+	}
+
 	/** Sterne-Helligkeit (0..1). */
 	public static float stars(float v) {
 		Preset p = preset();

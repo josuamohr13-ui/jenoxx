@@ -485,7 +485,14 @@ public final class Emotes {
 				p.body().yRot = 0.1f * sw;
 				p.root()[2] = 1.6f * b;
 				p.root()[1] = 0.04f * sw;
-			}));
+			}),
+			// ---- neu (beta.65) ----
+			new Emote("l_dance", "L Dance", 0, BlockbenchAnim.L_DANCE::apply));
+
+	/** Emotes, die immer in die 3. Person wechseln (man soll sie sehen). */
+	private static boolean forceThird(Emote e) {
+		return e.id().equals("l_dance");
+	}
 
 	/** 0..1..0 zwischen a und b (sanft). */
 	private static float bellIn(float t, float a, float b) {
@@ -592,7 +599,7 @@ public final class Emotes {
 		}
 		local = new Active(e, System.currentTimeMillis(), -1);
 		FriendClient.sendEmote(e.id());
-		if (Settings.CO_THIRD.bool() && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
+		if ((Settings.CO_THIRD.bool() || forceThird(e)) && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
 			savedCamera = CameraType.FIRST_PERSON;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		}
@@ -628,7 +635,8 @@ public final class Emotes {
 				float t = local.ticks();
 				var o = mc.options;
 				boolean moving = mc.screen == null && (o.keyUp.isDown() || o.keyDown.isDown() || o.keyLeft.isDown()
-						|| o.keyRight.isDown() || o.keyJump.isDown() || o.keyShift.isDown() || o.keyAttack.isDown());
+						|| o.keyRight.isDown() || o.keyJump.isDown() || o.keyShift.isDown() || o.keyAttack.isDown()
+						|| o.keyUse.isDown());
 				if ((moving && t > 5) || (local.emote().length() > 0 && t >= local.emote().length() - BLEND)) {
 					stop();
 				}
@@ -770,7 +778,7 @@ public final class Emotes {
 		org.joml.Vector3f hip = r.transform(new org.joml.Vector3f(0, 12, 0));
 		float px = -hip.x, py = y0 + 12 - hip.y, pz = -hip.z; // neuer Drehpunkt des Rumpfes (Hals)
 		for (ModelPart m : new ModelPart[]{head, rightArm, leftArm}) {
-			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m == head ? 0 : m.x, m.y - y0, 0));
+			org.joml.Vector3f off = r.transform(new org.joml.Vector3f(m == head ? 0 : m.x, m.y - y0, m.z - body.z));
 			m.x = px + off.x;
 			m.y = py + off.y;
 			m.z = pz + off.z;

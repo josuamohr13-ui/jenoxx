@@ -165,7 +165,8 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	jvm, game := buildArgs(v, vars)
 	args := append([]string(nil), strings.Fields(p.javaArgs())...)
 	args = append(args, jvm...)
-	args = append(args, subPackJVM(p)...) // Mods der Unterpacks zusaetzlich laden
+	args = append(args, subPackJVM(p)...)        // Mods der Unterpacks zusaetzlich laden
+	args = append(args, essentialOrderJVM(p)...) // Essential vor allen anderen preLaunch-Mods starten
 	if wd, err := workDir(); err == nil {
 		args = append(args, "-Djenoxx.home="+wd) // Launcher-Ordner fuer den Mod (Cloud-Sync-Schalter im Spiel)
 	}
@@ -223,6 +224,7 @@ func launchGame(p Profile, account string) error {
 	}}
 	cmd.Stdout, cmd.Stderr = w, w
 	hideWindow(cmd)
+	gamePriority(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("Java konnte nicht gestartet werden: %w", err)
 	}

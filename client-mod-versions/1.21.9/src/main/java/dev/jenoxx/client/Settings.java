@@ -361,6 +361,7 @@ public final class Settings {
 			.needsHook(() -> Hooks.sky, "join a world");
 	public static final Setting SKY_PRESET = CUSTOM_SKY.choice("preset", "Sky", 1, CustomSky.NAMES);
 	public static final Setting SKY_STRENGTH = CUSTOM_SKY.slider("strength", "Strength", 10, 100, 5, 100, Setting.PCT);
+	public static final Setting SKY_CLOUDS = CUSTOM_SKY.toggle("clouds", "Tint clouds", true);
 	public static final Setting SKY_DAY = CUSTOM_SKY.color("day", "Day sky", 0x5AA0FF).visibleIf(() -> SKY_PRESET.get() == 0);
 	public static final Setting SKY_NIGHT = CUSTOM_SKY.color("night", "Night sky", 0x070B1C).visibleIf(() -> SKY_PRESET.get() == 0);
 	public static final Setting SKY_SUNSET = CUSTOM_SKY.color("sunset", "Sunrise / sunset", 0xFF8A4C).visibleIf(() -> SKY_PRESET.get() == 0);

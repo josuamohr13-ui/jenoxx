@@ -50,6 +50,7 @@
 		"SkyColorMixin",
 		"SunsetColorMixin",
 		"SkyFogColorMixin",
+		"CloudColorMixin",
 		"ContainerLabelMixin",
 		"ScreenshotKeyMixin",
 		"ShieldTintMixin",

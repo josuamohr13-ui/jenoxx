@@ -96,7 +96,14 @@ func scanLocalInstances() []localInst {
 	nrMeta := noriskProfiles(filepath.Join(nr, "profiles.json.migrated"))
 	for _, d := range subDirs(filepath.Join(nr, "data", "profiles")) {
 		if strings.EqualFold(filepath.Base(d), "noriskclient") {
-			continue // Basis-Ordner der eingebauten NoRisk-Profile
+			// eingebaute NoRisk-Profile (Hypixel, Bedwars ...): je ein Unterordner, Mods aus dem Cache laut Log
+			for _, sub := range subDirs(d) {
+				in := localInst{Launcher: "NoRisk Client", Name: "NoRisk " + filepath.Base(sub), dir: sub}
+				in.extraMods = noriskCacheMods(sub, filepath.Join(nr, "meta", "mod_cache"))
+				in.extraMods = append(in.extraMods, jarsIn(filepath.Join(sub, "custom_mods"))...)
+				add(in)
+			}
+			continue
 		}
 		in := localInst{Launcher: "NoRisk Client", Name: filepath.Base(d), dir: d}
 		if m, ok := nrMeta[strings.ToLower(filepath.Base(d))]; ok {
@@ -185,6 +192,12 @@ func scanLocalInstances() []localInst {
 
 	// Lunar Client: eigene Fabric-Mods in ~/.lunarclient/profiles/.../mods/fabric-<Version>
 	lunar := filepath.Join(home, ".lunarclient", "profiles")
+	for _, d := range subDirs(lunar) {
+		if len(jarsIn(filepath.Join(d, "mods"))) == 0 {
+			continue // altes Layout (mods/fabric-<Version>) - siehe unten
+		}
+		add(localInst{Launcher: "Lunar Client", Name: "Lunar " + filepath.Base(d), MC: versionIn(filepath.Base(d)), dir: d})
+	}
 	_ = filepath.WalkDir(lunar, func(p string, d os.DirEntry, err error) error {
 		if err != nil || !d.IsDir() {
 			return nil
@@ -200,6 +213,53 @@ func scanLocalInstances() []localInst {
 		}
 		return nil
 	})
+
+	// X Minecraft Launcher (XMCL): %APPDATA%/xmcl/instances/<Name>/instance.json
+	for _, root := range []string{filepath.Join(appData, "xmcl", "instances"), filepath.Join(home, ".xmcl", "instances")} {
+		for _, d := range subDirs(root) {
+			var j struct {
+				Name    string `json:"name"`
+				Runtime struct {
+					MC     string `json:"minecraft"`
+					Fabric string `json:"fabricLoader"`
+					Quilt  string `json:"quiltLoader"`
+					Forge  string `json:"forge"`
+					Neo    string `json:"neoForged"`
+				} `json:"runtime"`
+			}
+			readJSONFile(filepath.Join(d, "instance.json"), &j)
+			loader := ""
+			switch {
+			case j.Runtime.Fabric != "":
+				loader = "fabric"
+			case j.Runtime.Quilt != "":
+				loader = "quilt"
+			case j.Runtime.Forge != "":
+				loader = "forge"
+			case j.Runtime.Neo != "":
+				loader = "neoforge"
+			}
+			add(localInst{Launcher: "XMCL", Name: orDefault(j.Name, filepath.Base(d)), MC: j.Runtime.MC, Loader: loader, dir: d})
+		}
+	}
+
+	// FTB App: ~/.ftba/instances/<uuid>/instance.json (aeltere Versionen unter %LOCALAPPDATA%)
+	for _, root := range []string{filepath.Join(home, ".ftba", "instances"), filepath.Join(os.Getenv("LOCALAPPDATA"), ".ftba", "instances")} {
+		for _, d := range subDirs(root) {
+			var j struct {
+				Name      string `json:"name"`
+				MC        string `json:"mcVersion"`
+				ModLoader string `json:"modLoader"`
+			}
+			readJSONFile(filepath.Join(d, "instance.json"), &j)
+			add(localInst{Launcher: "FTB App", Name: orDefault(j.Name, filepath.Base(d)), MC: j.MC, Loader: loaderFromName(j.ModLoader), dir: d})
+		}
+	}
+
+	// Technic Launcher: %APPDATA%/.technic/modpacks/<Name>
+	for _, d := range subDirs(filepath.Join(appData, ".technic", "modpacks")) {
+		add(localInst{Launcher: "Technic", Name: filepath.Base(d), dir: d})
+	}
 
 	// Ender Client
 	for _, d := range subDirs(filepath.Join(appData, "enderclient-launcher", "minecraft", "profiles")) {
@@ -311,6 +371,9 @@ func finishInst(in *localInst) {
 	}
 
 	switch {
+	case (in.Loader == "forge" || in.Loader == "neoforge") && in.MC != "" && fabricSupported(in.MC):
+		in.Supported = true
+		in.Note = "Forge-Mods werden beim Import gegen ihre Fabric-Versionen getauscht (soweit es sie gibt)"
 	case in.Loader == "forge" || in.Loader == "neoforge":
 		in.Note = "Forge/NeoForge-Mods laufen nicht mit Fabric"
 	case in.MC == "":
@@ -325,6 +388,22 @@ func finishInst(in *localInst) {
 	default:
 		in.Supported = true
 	}
+}
+
+// loaderFromName: "fabric-loader-0.16", "neoforge-21.1", "forge-47" ... -> Loader.
+func loaderFromName(s string) string {
+	s = strings.ToLower(s)
+	switch {
+	case strings.Contains(s, "neoforge"):
+		return "neoforge"
+	case strings.Contains(s, "forge"):
+		return "forge"
+	case strings.Contains(s, "quilt"):
+		return "quilt"
+	case strings.Contains(s, "fabric"):
+		return "fabric"
+	}
+	return ""
 }
 
 func mcFromLog(path string) (string, string) {
@@ -562,7 +641,17 @@ func importLocal(mcDir string, in localInst, parts importParts, name string) (Pr
 		return Profile{}, 0, err
 	}
 
-	if parts.Mods && kind == "" {
+	if parts.Mods && kind == "" && (in.Loader == "forge" || in.Loader == "neoforge") {
+		mods := filepath.Join(dst, "mods")
+		got, missing, err := convertToFabric(append(jarsIn(in.modsDir), in.extraMods...), in.MC, mods)
+		if err != nil {
+			return fail(err)
+		}
+		copied = got
+		if missing > 0 {
+			logln(fmt.Sprintf("Import: %d Forge-Mods gibt es nicht fuer Fabric - sie fehlen im neuen Profil", missing))
+		}
+	} else if parts.Mods && kind == "" {
 		mods := filepath.Join(dst, "mods")
 		if err := os.MkdirAll(mods, 0o755); err != nil {
 			return fail(err)

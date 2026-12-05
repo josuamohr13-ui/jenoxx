@@ -24,6 +24,10 @@ import (
 // heisst richtig G1ReservePercent; Java 25 (Minecraft 26.x) startet damit gar nicht.
 const defaultJVMArgs = "-XX:+UseG1GC"
 
+// perfJVMArgs ersetzt den Standard beim Start: G1 mit kurzen Pausen und grossen Regionen.
+const perfJVMArgs = "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 " +
+	"-XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC"
+
 // fixJVMArgs: leere oder alte, fehlerhafte Argumente durch lauffaehige ersetzen.
 func fixJVMArgs(a string) string {
 	a = strings.TrimSpace(strings.ReplaceAll(a, "G1ReservedPercent", "G1ReservePercent"))
@@ -70,6 +74,11 @@ func (p Profile) javaArgs() string {
 		ram = 4096
 	}
 	args := fixJVMArgs(p.JVMArgs)
+	if strings.TrimSpace(args) == defaultJVMArgs {
+		// Standard: abgestimmter G1 (wie Mojangs Launcher, kuerzere GC-Pausen = weniger Ruckler) und fester
+		// Heap (-Xms = -Xmx: der Speicher muss waehrend des Spielens nicht wachsen)
+		return fmt.Sprintf("-Xmx%dM -Xms%dM %s", ram, ram, perfJVMArgs)
+	}
 	return fmt.Sprintf("-Xmx%dM %s", ram, args)
 }
 

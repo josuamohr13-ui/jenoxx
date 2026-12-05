@@ -16,10 +16,11 @@ import (
 // Liest Name/ID/Version aus der fabric.mod.json einer Mod-Jar (mit Cache).
 
 type modMeta struct {
-	ID      string
-	Name    string
-	Version string
-	Mixins  []string // Mixin-Konfigurationen (fuer den Lade-Status)
+	ID        string
+	Name      string
+	Version   string
+	Mixins    []string // Mixin-Konfigurationen (fuer den Lade-Status)
+	PreLaunch bool     // hat einen preLaunch-Einstiegspunkt (Reihenfolge fuer Essential)
 }
 
 var metaCache = struct {
@@ -50,13 +51,17 @@ func readModMeta(path string) modMeta {
 				data, _ := io.ReadAll(io.LimitReader(rc, 1<<20))
 				rc.Close()
 				var j struct {
-					ID      string `json:"id"`
-					Name    string `json:"name"`
-					Version string `json:"version"`
-					Mixins  []json.RawMessage `json:"mixins"`
+					ID      string                     `json:"id"`
+					Name    string                     `json:"name"`
+					Version string                     `json:"version"`
+					Mixins  []json.RawMessage          `json:"mixins"`
+					Entry   map[string]json.RawMessage `json:"entrypoints"`
 				}
 				if json.Unmarshal(data, &j) == nil {
 					meta = modMeta{ID: j.ID, Name: j.Name, Version: j.Version}
+					if pl, ok := j.Entry["preLaunch"]; ok && len(pl) > 2 {
+						meta.PreLaunch = true
+					}
 					for _, raw := range j.Mixins {
 						var name string
 						var obj struct {

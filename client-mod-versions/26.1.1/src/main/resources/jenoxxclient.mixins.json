@@ -57,6 +57,7 @@
 		"ShieldEventsMixin",
 		"ShieldRendererMixin",
 		"SkyFogColorMixin",
+		"CloudColorMixin",
 		"SkyStateMixin",
 		"ContainerLabelMixin",
 		"ScreenshotKeyMixin",

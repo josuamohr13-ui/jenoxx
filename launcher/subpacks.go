@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -72,6 +73,49 @@ func subPackJVM(p Profile) []string {
 		return nil
 	}
 	return []string{"-Dfabric.addMods=" + strings.Join(paths, string(os.PathListSeparator))}
+}
+
+// essentialOrderJVM: Essential muss seine Mixins (und sein MixinExtras) als ERSTES anmelden. Laeuft vorher der
+// preLaunch eines anderen Mods (ReplayMod, Sodium, OneConfig, Axiom ...), ist MixinExtras schon gestartet und
+// Essential scheitert mit "Failed to select mixin config: mixins.essential.json" - es laedt, tut im Spiel aber
+// nichts. Darum kommen alle anderen Mods mit preLaunch ans Ende (fabric.debug.loadLate).
+func essentialOrderJVM(p Profile) []string {
+	if p.isVanilla() || p.isSub() {
+		return nil
+	}
+	var jars []string
+	if dir, err := modsDirOf(p); err == nil {
+		for _, m := range listMods(dir) {
+			if m.Enabled {
+				jars = append(jars, filepath.Join(dir, m.File))
+			}
+		}
+	}
+	jars = append(jars, subPackMods(p)...)
+	return loadLateArgs(jars)
+}
+
+func loadLateArgs(jars []string) []string {
+	hasEssential := false
+	var late []string
+	seen := map[string]bool{}
+	for _, j := range jars {
+		m := readModMeta(j)
+		id := strings.ToLower(m.ID)
+		if strings.HasPrefix(id, "essential") {
+			hasEssential = true
+			continue
+		}
+		if m.PreLaunch && id != "" && !seen[id] && !strings.ContainsAny(id, ", ") {
+			seen[id] = true
+			late = append(late, id)
+		}
+	}
+	if !hasEssential || len(late) == 0 {
+		return nil
+	}
+	sort.Strings(late)
+	return []string{"-Dfabric.debug.loadLate=" + strings.Join(late, ",")}
 }
 
 // validSubs prueft die gewuenschten Unterpacks fuer ein Profil (gleiche Minecraft-Version, keine doppelten).

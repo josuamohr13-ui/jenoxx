@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -61,8 +62,8 @@ func TestImportLocal(t *testing.T) {
 	if p := byName["My PvP"]; p.MC != "1.21.4" || p.Loader != "fabric" || !p.Supported {
 		t.Errorf("Prism falsch: %+v", p)
 	}
-	if f := byName["forgey"]; f.Supported || f.Note == "" {
-		t.Errorf("Forge sollte nicht gehen: %+v", f)
+	if f := byName["forgey"]; !f.Supported || !strings.Contains(f.Note, "Fabric") {
+		t.Errorf("Forge sollte ueber Fabric-Versionen gehen: %+v", f)
 	}
 
 	mc, _ := minecraftDir()
@@ -85,7 +86,8 @@ func TestImportLocal(t *testing.T) {
 	if _, ok := profiles.get(p.ID); !ok {
 		t.Error("Profil nicht angelegt")
 	}
-	if _, _, err := importLocal(mc, byName["forgey"], importParts{Mods: true}, ""); err == nil {
-		t.Error("Forge-Import angenommen")
+	// ohne Mods (kein Netz im Test): Forge-Instanz wird als Fabric-Profil uebernommen
+	if fp, _, err := importLocal(mc, byName["forgey"], importParts{Config: true}, ""); err != nil || fp.MC != "1.20.1" {
+		t.Errorf("Forge-Import: %v %+v", err, fp)
 	}
 }
