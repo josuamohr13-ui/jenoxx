@@ -54,6 +54,13 @@ public class JenoXxClient implements ClientModInitializer {
 		// Hitboxen, Block-Overlay und Licht-Overlay: ab 1.21.9 ueber LevelRendererMixin (Fabric API ohne WorldRenderEvents)
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(JxHuds::tick);
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+			if (world.isClientSide()) {
+				JxHuds.onAttack(Minecraft.getInstance());
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(SkinTotem::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CustomInventory::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(TexturePack::tick);

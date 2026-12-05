@@ -820,6 +820,62 @@ public final class Settings {
 	public static final Setting UP_LABEL = UPTIME.toggle("label", "Show \"Online\"", true);
 	public static final HudSettings UP_HUD = HudSettings.attach(UPTIME, HudSettings.TOP_LEFT, 4, 86, true);
 
+	// ===================== Player Preview =====================
+	public static final ClientModule PLAYER_PREVIEW = new ClientModule(
+			"player_preview", "Player Preview",
+			"Your own player as a live 3D model on the HUD: skin, cosmetics, armour, held item and every move you make.",
+			false, ClientModule.none());
+	public static final Setting PP_SIZE = PLAYER_PREVIEW.slider("size", "Size", 20, 70, 2, 36, Setting.PX);
+	public static final Setting PP_TURN = PLAYER_PREVIEW.slider("turn", "Turn", -30, 30, 5, 15, v -> v + "°");
+	public static final Setting PP_LOOK = PLAYER_PREVIEW.toggle("look", "Head follows where you look (up / down)", true);
+	public static final Setting PP_HIDE_SCREENS = PLAYER_PREVIEW.toggle("hide_f5", "Hide in third person", true);
+	public static final HudSettings PP_HUD = HudSettings.attach(PLAYER_PREVIEW, HudSettings.BOTTOM_RIGHT, 8, 34, false, false);
+
+	// ===================== Item Tracker =====================
+	public static final ClientModule ITEM_TRACKER = new ClientModule(
+			"item_tracker", "Item Tracker",
+			"Shows which items just came into your inventory (green) and which are gone (red).",
+			false, ClientModule.none());
+	public static final Setting IT_SHOW = ITEM_TRACKER.choice("show", "Show", 0, "New and gone", "Only new", "Only gone");
+	public static final Setting IT_TIME = ITEM_TRACKER.slider("time", "Show each change for", 2, 15, 1, 5, v -> v + " s");
+	public static final Setting IT_MAX = ITEM_TRACKER.slider("max", "Max lines", 3, 12, 1, 6, v -> String.valueOf(v));
+	public static final Setting IT_NAMES = ITEM_TRACKER.toggle("names", "Show item names", true);
+	public static final HudSettings IT_HUD = HudSettings.attach(ITEM_TRACKER, HudSettings.TOP_RIGHT, 4, 40, true);
+
+	// ===================== Reach Display =====================
+	public static final ClientModule REACH = new ClientModule(
+			"reach", "Reach Display",
+			"Shows how far away the last player or mob you hit was (in blocks). Only shows - it never changes your reach.",
+			false, ClientModule.none());
+	public static final Setting RD_DECIMALS = REACH.slider("decimals", "Decimals", 1, 3, 1, 2, v -> String.valueOf(v));
+	public static final Setting RD_LABEL = REACH.toggle("label", "Show \"Reach:\" label", true);
+	public static final Setting RD_RESET = REACH.slider("reset", "Hide after", 1, 10, 1, 3, v -> v + " s");
+	public static final Setting RD_COLOR = REACH.toggle("colour", "Colour by distance", false);
+	public static final HudSettings RD_HUD = HudSettings.attach(REACH, HudSettings.TOP_LEFT, 4, 100, true);
+
+	// ===================== Shader HUD =====================
+	public static final ClientModule SHADER_HUD = new ClientModule(
+			"shader_hud", "Shader Display", "Shows which shader pack is active right now (Iris / Oculus).",
+			false, ClientModule.none());
+	public static final Setting SH_LABEL = SHADER_HUD.toggle("label", "Show \"Shader:\" label", true);
+	public static final Setting SH_HIDE_OFF = SHADER_HUD.toggle("hide_off", "Hide when no shader is on", false);
+	public static final HudSettings SH_HUD = HudSettings.attach(SHADER_HUD, HudSettings.TOP_LEFT, 4, 114, true);
+
+	// ===================== Resource Pack HUD =====================
+	public static final ClientModule PACK_HUD = new ClientModule(
+			"pack_hud", "Resource Packs", "Lists every resource pack you have turned on, the top one first.",
+			false, ClientModule.none());
+	public static final Setting PK_BUILTIN = PACK_HUD.toggle("builtin", "Also show built-in packs", false);
+	public static final Setting PK_TITLE = PACK_HUD.toggle("title", "Show title", true);
+	public static final Setting PK_MAX = PACK_HUD.slider("max", "Max packs", 1, 20, 1, 8, v -> String.valueOf(v));
+	public static final HudSettings PK_HUD = HudSettings.attach(PACK_HUD, HudSettings.TOP_LEFT, 4, 128, true);
+
+	// ===================== No Clouds =====================
+	public static final ClientModule NO_CLOUDS = new ClientModule(
+			"no_clouds", "No Clouds", "Removes the clouds from the sky (more FPS, clearer view). Turn it off and they come back.",
+			false, ClientModule.none());
+	public static final Setting NC_PREV = NO_CLOUDS.data("prev", "");
+
 	// ===================== Lyrics =====================
 	public static final ClientModule LYRICS = new ClientModule(
 			"lyrics", "Lyrics", "The lyrics of the song you are listening to (when timed lyrics exist).",

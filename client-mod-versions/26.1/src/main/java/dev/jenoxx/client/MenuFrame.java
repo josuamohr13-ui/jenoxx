@@ -72,14 +72,20 @@ public final class MenuFrame {
 
 	/** Hintergrund (weichgezeichnet im Spiel) + Panel + Schimmer + Seitenleiste. */
 	public void drawPanel(GuiGraphicsExtractor g) {
-		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.fill(g, px, py, pw, ph, 14, 0xF40B0D12); // flach und fast deckend: ruhiger als Verlauf + Schimmer
+		// beta.69 Glow-up: tiefes Glas, weicher Akzent-Schimmer, feine Lichtkante oben
+		Ui.shadow(g, px, py, pw, ph, 16);
+		Ui.fill(g, px, py, pw, ph, 16, 0xF2090B10);
+		g.enableScissor(px, py, px + pw, py + ph);
+		Ui.glow(g, px + SIDE_W + 70, py - 10, 150, Ui.blue(0x1C));
+		Ui.glow(g, px + pw - 40, py + ph + 20, 130, Ui.blue(0x10));
+		g.disableScissor();
 		// Seitenleiste (links abgerundet, rechts gerade)
 		g.enableScissor(px, py, px + SIDE_W, py + ph);
-		Ui.fill(g, px, py, SIDE_W + 20, ph, 14, 0x30000000);
+		Ui.fill(g, px, py, SIDE_W + 20, ph, 16, 0x38000000);
 		g.disableScissor();
-		g.fill(px + SIDE_W, py + 10, px + SIDE_W + 1, py + ph - 10, Ui.LINE);
-		Ui.ring(g, px, py, pw, ph, 14, 0x16FFFFFF);
+		g.fill(px + SIDE_W, py + 12, px + SIDE_W + 1, py + ph - 12, 0x10FFFFFF);
+		g.fill(px + 18, py, px + pw - 18, py + 1, 0x14FFFFFF);
+		Ui.ring(g, px, py, pw, ph, 16, 0x1AFFFFFF);
 	}
 
 	/** Seitenleiste in die Panel-Hoehe einpassen: erst Profil weglassen, dann enger, dann ohne Gruppen-Titel. */
@@ -119,10 +125,10 @@ public final class MenuFrame {
 	 */
 	public void drawSidebar(GuiGraphicsExtractor g, Font font, int page, int category, int mx, int my) {
 		// Marke: Logo + JENOXX (dick) / CLIENT (duenn)
-		Ui.glow(g, px + 25, py + 25, 22, Ui.blue(0x40));
-		ModIcons.draw(g, "logo", px + 14, py + 14, 22, 0xFFFFFFFF);
-		Ui.text(g, font, "JENOXX", Ui.BOLD, px + 42, py + 14, 0xFFFFFFFF);
-		Ui.textScaled(g, font, "CLIENT", Ui.LIGHT, px + 42, py + 25, 0xFFB8C4DA, 0.8f);
+		Ui.glow(g, px + 24, py + 24, 26, Ui.blue(0x48));
+		ModIcons.draw(g, "logo", px + 14, py + 14, 20, 0xFFFFFFFF);
+		Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 40, py + 14, Ui.BLUE_TEXT, 1.4f);
+		Ui.spaced(g, font, "CLIENT", Ui.LIGHT, px + 40, py + 24, 0xFF8E99AE, 1.1f, 0.72f);
 
 		int x = px + 8;
 		int w = SIDE_W - 16;
@@ -149,7 +155,9 @@ public final class MenuFrame {
 				selAnimY = target;
 			}
 			int sy = Math.round(selAnimY);
-			Ui.fill(g, x, sy, w, navH, 7, 0x16FFFFFF);
+			Ui.glow(g, x + w / 2, sy + navH / 2, w / 2 + 6, Ui.blue(0x26));
+			Ui.fill(g, x, sy, w, navH, 7, Ui.BLUE);
+			g.fill(x + 7, sy, x + w - 7, sy + 1, 0x30FFFFFF);
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			int y = navY(i);
@@ -158,12 +166,12 @@ public final class MenuFrame {
 			if (!sel && hov) {
 				Ui.fill(g, x, y, w, navH, 7, 0x0AFFFFFF);
 			}
-			Ui.icon(g, NAV_ICONS[i], x + 9, y + (navH - 10) / 2, 10, sel ? Ui.BLUE_TEXT : (hov ? 0xFFFFFFFF : Ui.DIM));
-			Ui.text(g, font, NAV_NAMES[i], x + 25, y + (navH - 8) / 2, sel || hov ? 0xFFFFFFFF : Ui.DIM);
+			Ui.icon(g, NAV_ICONS[i], x + 9, y + (navH - 10) / 2, 10, sel || hov ? 0xFFFFFFFF : Ui.DIM);
+			Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 25, y + (navH - 8) / 2, sel || hov ? 0xFFFFFFFF : Ui.DIM);
 			if (NAV_IDS[i] == NAV_FRIENDS && FriendClient.unread() > 0) {
 				String n = String.valueOf(Math.min(99, FriendClient.unread()));
 				int bw = Math.max(12, Ui.width(font, n) + 6);
-				Ui.fill(g, x + w - bw - 6, y + (navH - 12) / 2, bw, 12, 6, Ui.BLUE);
+				Ui.fill(g, x + w - bw - 6, y + (navH - 12) / 2, bw, 12, 6, sel ? 0xFFFFFFFF : Ui.BLUE);
 				Ui.center(g, font, n, x + w - 6 - bw / 2, y + (navH - 8) / 2, 0xFFFFFFFF);
 			}
 		}

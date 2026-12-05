@@ -170,6 +170,7 @@ public final class HudOverlay {
 		if (Settings.STREAMER.enabled) {
 			Streamer.render(g, mc);
 		}
+		JxHuds.render(g, mc);
 		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
 		FriendToasts.render(g);
 	}

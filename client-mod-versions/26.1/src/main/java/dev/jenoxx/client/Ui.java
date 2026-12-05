@@ -236,6 +236,27 @@ public final class Ui {
 		g.pose().popMatrix();
 	}
 
+	/** Text mit Buchstabenabstand (Logo-Schrift). */
+	public static void spaced(GuiGraphicsExtractor g, Font f, String s, Identifier font, int x, int y, int color, float gap) {
+		spaced(g, f, s, font, x, y, color, gap, 1f);
+	}
+
+	public static void spaced(GuiGraphicsExtractor g, Font f, String s, Identifier font, int x, int y, int color, float gap, float scale) {
+		float cx = x;
+		for (int i = 0; i < s.length(); i++) {
+			String ch = s.substring(i, i + 1);
+			textScaled(g, f, ch, font, cx, y, color, scale);
+			cx += (width(f, ch, font) + gap) * scale;
+		}
+	}
+
+	/** Flaeche, bei der nur die unteren Ecken rund sind (z. B. Namensleiste einer Karte). */
+	public static void fillBottom(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int argb) {
+		g.enableScissor(x, y, x + w, y + h);
+		fill(g, x, y - r - 2, w, h + r + 2, r, argb);
+		g.disableScissor();
+	}
+
 	/** Weicher Lichtfleck (fuer den blauen Schimmer). */
 	public static void glow(GuiGraphicsExtractor g, int cx, int cy, int radius, int argb) {
 		g.blit(RenderPipelines.GUI_TEXTURED, tex("glow"), cx - radius, cy - radius, 0f, 0f, radius * 2, radius * 2, 128, 128, 128, 128, argb);

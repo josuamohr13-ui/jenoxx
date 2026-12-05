@@ -53,6 +53,13 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(JxHuds::tick);
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+			if (world.isClientSide()) {
+				JxHuds.onAttack(Minecraft.getInstance());
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(SkinTotem::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CustomInventory::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(TexturePack::tick);

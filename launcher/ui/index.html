@@ -653,6 +653,99 @@ label.lbl { display: block; font-size: 11.5px; font-weight: 700; letter-spacing:
 .overlay { backdrop-filter: none; background: rgba(4,5,8,.72); }
 .crash { background: rgba(210,73,79,.08); }
 .msgbar { background: rgba(255,255,255,.04); border-color: var(--line); }
+
+/* ---------- beta.69: Glow-up - klarer, moderner Look mit Akzent-Pillen und Glas-Karten ---------- */
+:root { --tile: rgba(255,255,255,.04); --tile-h: rgba(255,255,255,.07); --line: rgba(255,255,255,.065); --line2: rgba(255,255,255,.11);
+  --glow: color-mix(in srgb, var(--accent) 38%, transparent); --r: 16px; }
+.bg[data-mode="default"]::before { background:
+  radial-gradient(900px 520px at 12% -8%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
+  radial-gradient(700px 520px at 108% 112%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
+  #07080c; }
+.glass { background: linear-gradient(180deg, rgba(22,25,33,.86), rgba(13,15,20,.9)); border: 1px solid rgba(255,255,255,.06); border-radius: 20px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05); }
+.side.glass { background: linear-gradient(180deg, rgba(18,21,28,.9), rgba(11,13,18,.92)); }
+/* Marke */
+.brand .b1 { color: var(--accent-text); letter-spacing: 3.4px; text-shadow: 0 0 18px var(--glow); }
+.brand .b2 { color: #8e99ae; }
+/* Seitenleiste: aktive Seite als leuchtende Akzent-Pille */
+.nav { gap: 4px; }
+.nav .sec { font-size: 9.5px; letter-spacing: 1.8px; color: #5f6878; padding: 16px 12px 6px; }
+.nav button { height: 40px; border-radius: 12px; font-weight: 500; transition: background .18s, color .18s, box-shadow .25s, transform .12s; }
+.nav button:hover { background: rgba(255,255,255,.055); }
+.nav button:active { transform: scale(.98); }
+.nav button.on { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: #fff; font-weight: 700;
+  box-shadow: 0 8px 24px var(--glow), inset 0 1px 0 rgba(255,255,255,.22); }
+.nav button.on .ic { color: #fff; }
+.nav button.on .badge { background: #fff; color: var(--accent); }
+.acc { border-radius: 14px; background: rgba(255,255,255,.035); }
+/* Kopfzeile */
+.topbar h1 { font-size: 23px; letter-spacing: -.2px; }
+/* Pillen statt grauer Reiter */
+.seg { background: transparent; border: 0; padding: 0; gap: 6px; flex-wrap: wrap; }
+.seg button { height: 32px; padding: 0 15px; border-radius: 999px; background: rgba(255,255,255,.045); border: 1px solid var(--line); font-weight: 500;
+  transition: background .18s, color .18s, border-color .18s, box-shadow .25s; }
+.seg button:hover { background: rgba(255,255,255,.085); border-color: var(--line2); }
+.seg button.on { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); border-color: transparent; color: #fff; font-weight: 700;
+  box-shadow: 0 6px 18px var(--glow), inset 0 1px 0 rgba(255,255,255,.2); }
+.seg button.on .ic { color: #fff; }
+.seg.sm button { height: 28px; padding: 0 12px; font-size: 12px; }
+/* Knoepfe */
+.btn { border-radius: 11px; background: rgba(255,255,255,.06); border: 1px solid var(--line); }
+.btn:hover { background: rgba(255,255,255,.1); border-color: var(--line2); }
+.btn.primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); border-color: transparent; box-shadow: 0 8px 24px var(--glow), inset 0 1px 0 rgba(255,255,255,.22); }
+.btn.primary:hover { filter: brightness(1.08); background: linear-gradient(180deg, var(--accent-hi), var(--accent)); }
+.btn.ghost { background: transparent; border-color: transparent; }
+.btn.ghost:hover { background: rgba(255,255,255,.07); }
+.playgroup { filter: drop-shadow(0 10px 28px var(--glow)); }
+.field { border-radius: 12px; background: rgba(255,255,255,.04); }
+/* Karten aus Glas mit Hover-Leuchten */
+.card, .pcard, .newscard, .stat, .hsrv { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.022)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04); }
+.card { border-radius: 18px; padding: 18px; }
+.card h3 { font-size: 14.5px; }
+.pcard { border-radius: 18px; transition: transform .22s cubic-bezier(.2,.8,.2,1), border-color .2s, box-shadow .25s, background .2s; }
+.pcard:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: 0 16px 36px rgba(0,0,0,.35), 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent), inset 0 1px 0 rgba(255,255,255,.06); }
+.pcard.sel { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 10px 30px var(--glow); }
+.pcard.new { background: transparent; border: 1px dashed var(--line2); box-shadow: none; }
+.pcard.new:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.newscard:hover { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.item { border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); transition: background .15s, border-color .15s, opacity .15s; }
+.item:hover { border-color: var(--line2); background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.035)); }
+.item .ii { border-radius: 11px; }
+.phead { border-radius: 20px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, transparent), rgba(255,255,255,.02) 60%); border-color: var(--line); }
+.hbtn { border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.025)); border-color: var(--line); }
+.chip { border-radius: 999px; }
+.dd, .menu { background: linear-gradient(180deg, #171a22, #111319); border: 1px solid rgba(255,255,255,.08); border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05); }
+.modal { border-radius: 20px; }
+.sw span { background: rgba(255,255,255,.14); }
+.sw input:checked + span { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); box-shadow: 0 0 12px var(--glow); }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 60%, #fff 0%); }
+.subhead h3 { font-size: 15.5px; }
+/* Freunde oben rechts: breiter, alles lesbar (kein "..." mehr) */
+#friendsDrop { min-width: 340px; max-width: min(460px, 92vw); width: max-content; }
+#friendsDrop .row2 { align-items: flex-start; }
+#friendsDrop .row2 .t b, #friendsDrop .row2 .t span { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+#friendsDrop .row2 .t span.on { color: #7fe0a8; }
+#friendsDrop .row2 .dot2 { margin-top: 12px; }
+#friendsDrop .fgrp { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; color: var(--mute); padding: 10px 10px 4px; }
+/* JenoXx-Mods: eigener Bereich ueber den normalen Mods */
+.jxmods { margin-bottom: 14px; padding: 14px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, transparent), rgba(255,255,255,.02) 70%); }
+.jxmods .jh { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.jxmods .jh h3 { margin: 0; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+.jxmods .jh h3 .ic { width: 16px; height: 16px; color: var(--accent-text); }
+.jxmods .jh .small { color: var(--dim); }
+.jxmods .jgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.jxmods .jm { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 13px; background: rgba(0,0,0,.22); border: 1px solid var(--line); min-width: 0; }
+.jxmods .jm .ii { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); flex: none; overflow: hidden; }
+.jxmods .jm .ii .ic { width: 17px; height: 17px; }
+.jxmods .jm .ii img { width: 100%; height: 100%; object-fit: cover; }
+.jxmods .jm .t { flex: 1; min-width: 0; }
+.jxmods .jm .t b { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.jxmods .jm .t span { display: block; font-size: 11.5px; color: var(--mute); overflow-wrap: anywhere; }
+.jxmods .jm.off { opacity: .55; }
 </style>
 </head>
 <body>
@@ -1490,8 +1583,13 @@ function fillFriends() {
     h("button", { class: "btn sm primary", onclick: e => { e.stopPropagation(); frSend("FACCEPT", r); } }, "Annehmen"), h("button", { class: "btn sm ghost ibtn", title: "Ablehnen", onclick: e => { e.stopPropagation(); frSend("FDENY", r); } }, icon("x", 13))));
   if (st.requests.length) d.append(h("div", { class: "sepr" }));
   const list = [...st.friends].sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
-  for (const f of list) d.append(h("div", { class: "row2", style: "--i:" + i++ }, friendHead(f.name),
-    h("div", { class: "t" }, h("b", {}, f.name), h("span", {}, f.online ? (f.where ? "spielt " + f.where : f.host ? "hostet eine Welt" : "online") : "offline")), h("span", { class: "dot2" + (f.online ? " on" : "") })));
+  const nOn = list.filter(f => f.online).length;
+  list.forEach((f, k) => {
+    if (k === 0 && nOn) d.append(h("div", { class: "fgrp" }, "ONLINE — " + nOn));
+    if (k === nOn) d.append(h("div", { class: "fgrp" }, "OFFLINE — " + (list.length - nOn)));
+    d.append(h("div", { class: "row2", style: "--i:" + i++ }, friendHead(f.name),
+      h("div", { class: "t" }, h("b", {}, f.name), h("span", { class: f.online ? "on" : "" }, f.online ? (f.where ? "Spielt auf " + f.where : f.host ? "Hostet eine Welt" : "Online") : "Offline")), h("span", { class: "dot2" + (f.online ? " on" : "") })));
+  });
   if (!list.length && !st.requests.length) d.append(h("div", { class: "empty" }, "Noch keine Freunde - schick unten eine Anfrage."));
   for (const s of st.sent || []) d.append(h("div", { class: "row2", style: "--i:" + i++ + ";opacity:.7" }, friendHead(s), h("div", { class: "t" }, h("b", {}, s), h("span", {}, "Anfrage gesendet"))));
   const inp = h("input", { class: "field", placeholder: "Minecraft-Name", maxlength: 16 });
@@ -1876,29 +1974,45 @@ const modInfo = m => { const v = MV[MH[m.file]]; return { v, pr: v ? MP[v.projec
 function renderModList() {
   const p = cur(), box = $("modList"); box.textContent = "";
   const q = $("modFilter").value.trim().toLowerCase();
-  const nUpd = modsCache.filter(m => upd[m.file]).length, nOff = modsCache.filter(m => !m.enabled).length;
+  const own = modsCache.filter(m => !m.core), core = modsCache.filter(m => m.core);
+  const nUpd = own.filter(m => upd[m.file]).length, nOff = own.filter(m => !m.enabled).length;
   // Filter-Leiste
   const seg = $("modShow"); seg.textContent = "";
-  const nBad = modsCache.filter(m => m.enabled && (m.loaded === "error" || m.loaded === "missing")).length;
-  for (const [k, l] of [["all", "Alle " + modsCache.length], ["upd", "Updates " + nUpd], ["off", "Aus " + nOff]].concat(nBad ? [["bad", "Probleme " + nBad]] : [])) seg.append(h("button", { class: modFilterMode === k ? "on" : "", onclick: () => { modFilterMode = k; renderModList(); } }, l));
-  const mods = modsCache.filter(m => {
+  const nBad = own.filter(m => m.enabled && (m.loaded === "error" || m.loaded === "missing")).length;
+  for (const [k, l] of [["all", "Alle " + own.length], ["upd", "Updates " + nUpd], ["off", "Aus " + nOff]].concat(nBad ? [["bad", "Probleme " + nBad]] : [])) seg.append(h("button", { class: modFilterMode === k ? "on" : "", onclick: () => { modFilterMode = k; renderModList(); } }, l));
+  const mods = own.filter(m => {
     const { pr } = modInfo(m);
     const text = ((pr && pr.title) || m.title || m.name) + " " + m.file + " " + ((pr && pr.description) || "");
     return (!q || text.toLowerCase().includes(q)) && (modFilterMode === "all" || (modFilterMode === "upd" ? upd[m.file] : modFilterMode === "bad" ? m.enabled && (m.loaded === "error" || m.loaded === "missing") : !m.enabled));
   });
-  for (const sp of (isSub(p) ? [] : (p.subs || []).map(id => S.profiles.find(x => x.id === id)).filter(Boolean))) {
-    if (modFilterMode !== "all") break;
-    box.append(h("div", { class: "item subpack" },
-      h("div", { class: "ii" }, icon("layers")),
-      h("div", { class: "in" }, h("div", { class: "t" }, h("span", { class: "n" }, sp.name), h("span", { class: "chip blue" }, "Unterpack")), h("div", { class: "s" }, sp.modCount + " Mods · wird beim Start zusätzlich geladen")),
-      h("button", { class: "btn sm", onclick: () => openSub(sp.id) }, "Öffnen"),
-      h("button", { class: "btn ibtn sm ghost", title: "Aus dem Profil entfernen", onclick: async () => { if (await setSub(p, sp.id, false)) { toast("„" + sp.name + "“ entfernt"); renderModList(); } } }, icon("x", 15))));
-  }
-  if (!modsCache.length) { box.append(h("div", { class: "empty" }, icon("cube"), isSub(p) ? "Noch keine Mods in diesem Unterpack. Unter „Entdecken“ hinzufügen." : "Noch keine Mods. Unter „Entdecken“ findest du tausende Mods.")); return; }
+  const subs = isSub(p) ? [] : (p.subs || []).map(id => S.profiles.find(x => x.id === id)).filter(Boolean);
+  if (modFilterMode === "all" && !q && (core.length || subs.length)) box.append(jxModsBox(p, core, subs));
+  if (!own.length) { box.append(h("div", { class: "empty" }, icon("cube"), isSub(p) ? "Noch keine Mods in diesem Unterpack. Unter „Entdecken“ hinzufügen." : core.length ? "Noch keine eigenen Mods. Unter „Entdecken“ findest du tausende Mods." : "Noch keine Mods. Unter „Entdecken“ findest du tausende Mods.")); return; }
   if (!mods.length) { box.append(h("div", { class: "empty" }, icon("search"), modFilterMode === "upd" ? "Keine Updates - alles aktuell." : "Keine passenden Mods.")); return; }
   // Updates zuerst
   mods.sort((a, b) => (upd[b.file] ? 1 : 0) - (upd[a.file] ? 1 : 0));
   for (const m of mods) box.append(modRow(p, m));
+}
+// JenoXx-Mods: was automatisch zum Profil gehoert (JenoXx-Mod, Fabric API, eingehaengte Unterpacks) - getrennt von den eigenen Mods
+function jxModsBox(p, core, subs) {
+  const g = h("div", { class: "jgrid" });
+  for (const m of core.sort((a, b) => (b.file.startsWith("jenoxx") ? 1 : 0) - (a.file.startsWith("jenoxx") ? 1 : 0))) {
+    const jx = m.file.startsWith("jenoxx");
+    g.append(h("div", { class: "jm" + (m.enabled ? "" : " off"), title: m.file },
+      h("div", { class: "ii" }, jx ? h("img", { src: "logo.png", alt: "" }) : icon("layers")),
+      h("div", { class: "t" }, h("b", {}, m.title || (jx ? "JenoXx Client" : m.name)),
+        h("span", {}, (jx ? "Über 80 Client-Mods im Spiel (Menü: Rechts-Shift)" : "Basis für Fabric-Mods") + (m.version ? " · " + m.version : ""))),
+      loadChip(m)));
+  }
+  for (const sp of subs) {
+    g.append(h("div", { class: "jm" },
+      h("div", { class: "ii" }, icon("layers")),
+      h("div", { class: "t" }, h("b", {}, sp.name), h("span", {}, "Unterpack · " + sp.modCount + " Mods, beim Start zusätzlich geladen")),
+      h("button", { class: "btn sm", onclick: () => openSub(sp.id) }, "Öffnen"),
+      h("button", { class: "btn ibtn sm ghost", title: "Aus dem Profil entfernen", onclick: async () => { if (await setSub(p, sp.id, false)) { toast("„" + sp.name + "“ entfernt"); renderModList(); } } }, icon("x", 14))));
+  }
+  return h("div", { class: "jxmods" },
+    h("div", { class: "jh" }, h("h3", {}, icon("bolt"), "JenoXx-Mods"), h("span", { class: "small" }, "Kommen automatisch mit dem Profil - du musst nichts tun.")), g);
 }
 // Lade-Status aus dem letzten Spielstart: erst "laeuft", wenn Fabric die Mod wirklich geladen hat
 function loadChip(m) {
