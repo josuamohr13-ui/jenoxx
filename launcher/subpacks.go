@@ -69,6 +69,17 @@ func modKey(path string) string {
 // subPackJVM: Startargument fuer Fabric mit den zusaetzlichen Mods (leer, wenn keine).
 func subPackJVM(p Profile) []string {
 	paths := subPackMods(p)
+	if essentialEnabled(p) {
+		kept := paths[:0:0]
+		for _, j := range paths {
+			if isEssentialBreaker(j) {
+				logln(filepath.Base(j) + " (Unterpack) wird nicht geladen - es verhindert, dass Essential im Spiel funktioniert.")
+				continue
+			}
+			kept = append(kept, j)
+		}
+		paths = kept
+	}
 	if len(paths) == 0 {
 		return nil
 	}
@@ -83,16 +94,7 @@ func essentialOrderJVM(p Profile) []string {
 	if p.isVanilla() || p.isSub() {
 		return nil
 	}
-	var jars []string
-	if dir, err := modsDirOf(p); err == nil {
-		for _, m := range listMods(dir) {
-			if m.Enabled {
-				jars = append(jars, filepath.Join(dir, m.File))
-			}
-		}
-	}
-	jars = append(jars, subPackMods(p)...)
-	return loadLateArgs(jars)
+	return loadLateArgs(append(profileModJars(p), subPackMods(p)...))
 }
 
 func loadLateArgs(jars []string) []string {
@@ -192,6 +194,61 @@ func dropSub(id string) {
 					q.Subs = keep
 				})
 				break
+			}
+		}
+	}
+}
+
+// essentialBreakers: Mods, die sich per Mixin in Essentials Start-Klasse (gg.essential.loader.stage0) haengen.
+// Das ist die erste Mixin-Anwendung im Spiel - MixinExtras startet dadurch, BEVOR Essential sein eigenes
+// MixinExtras anmelden kann. Essential laedt dann zwar, seine Mixins fehlen aber ("Failed to select mixin config:
+// mixins.essential.json", spaeter ClassCastException ... MinecraftExt). Ist Essential an, bleiben diese Mods aus.
+var essentialBreakers = map[string]bool{"notsoessential": true}
+
+// essentialEnabled: steckt Essential (aktiv) im Profil oder einem eingehaengten Unterpack?
+func essentialEnabled(p Profile) bool {
+	if p.isVanilla() || p.isSub() {
+		return false
+	}
+	for _, j := range append(profileModJars(p), subPackMods(p)...) {
+		if strings.HasPrefix(strings.ToLower(readModMeta(j).ID), "essential") {
+			return true
+		}
+	}
+	return false
+}
+
+func profileModJars(p Profile) []string {
+	var jars []string
+	if dir, err := modsDirOf(p); err == nil {
+		for _, m := range listMods(dir) {
+			if m.Enabled {
+				jars = append(jars, filepath.Join(dir, m.File))
+			}
+		}
+	}
+	return jars
+}
+
+func isEssentialBreaker(jar string) bool {
+	return essentialBreakers[strings.ToLower(readModMeta(jar).ID)]
+}
+
+// fixEssentialBreakers schaltet Essential-Blocker im eigenen Mods-Ordner aus (wie der Aus-Schalter in der
+// Mod-Liste - der Spieler kann sie wieder einschalten, dann aber ohne Essential). Unterpack-Mods werden nur
+// beim Start weggelassen (subPackJVM), ihre Dateien bleiben unberuehrt.
+func fixEssentialBreakers(p Profile) {
+	if !essentialEnabled(p) {
+		return
+	}
+	dir, err := modsDirOf(p)
+	if err != nil {
+		return
+	}
+	for _, m := range listMods(dir) {
+		if m.Enabled && isEssentialBreaker(filepath.Join(dir, m.File)) {
+			if toggleMod(dir, m.File) == nil {
+				logln(m.Name + " wurde ausgeschaltet - es verhindert, dass Essential im Spiel funktioniert.")
 			}
 		}
 	}

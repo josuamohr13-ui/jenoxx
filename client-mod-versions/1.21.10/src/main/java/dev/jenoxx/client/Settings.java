@@ -362,6 +362,8 @@ public final class Settings {
 	public static final Setting SKY_PRESET = CUSTOM_SKY.choice("preset", "Sky", 1, CustomSky.NAMES);
 	public static final Setting SKY_STRENGTH = CUSTOM_SKY.slider("strength", "Strength", 10, 100, 5, 100, Setting.PCT);
 	public static final Setting SKY_CLOUDS = CUSTOM_SKY.toggle("clouds", "Tint clouds", true);
+	public static final Setting SKY_BOX = CUSTOM_SKY.toggle("skybox", "Realistic night sky", true);
+	public static final Setting SKY_BOX_BRIGHTNESS = CUSTOM_SKY.slider("skyboxBright", "Night sky brightness", 20, 200, 10, 100, Setting.PCT).visibleIf(() -> SKY_BOX.bool());
 	public static final Setting SKY_DAY = CUSTOM_SKY.color("day", "Day sky", 0x5AA0FF).visibleIf(() -> SKY_PRESET.get() == 0);
 	public static final Setting SKY_NIGHT = CUSTOM_SKY.color("night", "Night sky", 0x070B1C).visibleIf(() -> SKY_PRESET.get() == 0);
 	public static final Setting SKY_SUNSET = CUSTOM_SKY.color("sunset", "Sunrise / sunset", 0xFF8A4C).visibleIf(() -> SKY_PRESET.get() == 0);
@@ -381,6 +383,17 @@ public final class Settings {
 	public static final Setting CI_SLOT = CUSTOM_INV.color("slot", "Slots", 0x141922).visibleIf(() -> CI_THEME.get() == 0);
 	public static final Setting CI_ACCENT = CUSTOM_INV.color("accent", "Accent (selected slot, hovered button)", 0x3D8BFF).visibleIf(() -> CI_THEME.get() == 0);
 	public static final Setting CI_APPLY = CUSTOM_INV.button("Apply", "Apply now", CustomInventory::applyNow);
+
+	// ===================== Clips =====================
+	public static final ClientModule CLIPS = new ClientModule(
+			"clips", "Clips", "Keeps the last moments of your game ready all the time. Press the clip key and the last 5 seconds to 5 minutes are saved with game sound - watch, rename and delete them in the JenoXx Launcher under Clips.",
+			true, ClientModule.none());
+	public static final Setting CLIP_KEY = CLIPS.keyBind("key_save", "Save clip", Clips::save)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_F8));
+	public static final Setting CLIP_LENGTH = CLIPS.slider("length", "Clip length", 5, 300, 5, 30, Clips::fmtLength);
+	public static final Setting CLIP_QUALITY = CLIPS.choice("quality", "Resolution", 1, "480p (light)", "720p", "1080p (sharp)");
+	public static final Setting CLIP_FPS = CLIPS.choice("fps", "Frame rate", 1, "20 FPS", "30 FPS", "60 FPS");
+	public static final Setting CLIP_SOUND = CLIPS.toggle("sound", "Game sound in clips", true);
 
 	// ===================== HD Screenshots =====================
 	public static final ClientModule HD_SHOTS = new ClientModule(

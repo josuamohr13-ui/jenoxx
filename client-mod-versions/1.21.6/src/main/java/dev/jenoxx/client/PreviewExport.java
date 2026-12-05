@@ -18,8 +18,12 @@ import net.minecraft.client.model.geom.ModelPart;
  * nach %LOCALAPPDATA%\JenoXxClient\cosmetics\&lt;uuid&gt;.bin geschrieben. Der Launcher zeigt sie auf der Startseite
  * zusammen mit deinem Skin.
  * <p>
- * Format (little endian): "JXC1", int16 Version (1), int16 Bilder, int16 ms je Bild, dann je Bild: int32 Anzahl
- * Vierecke, je Viereck 4 Ecken x/y/z als int16 (Pixel * 64, Modell-Raum: y nach unten, vorne = -z) und RGBA.
+ * Format (little endian): "JXC1", int16 Version (2), int16 Bilder, int16 ms je Bild, dann je Bild: int32 Anzahl
+ * Vierecke, je Viereck 4 Ecken x/y/z als int16 (Pixel * 64, Modell-Raum: y nach unten, vorne = -z), RGBA und ein
+ * Byte Flags (Bit 0 = haengt am Kopf und dreht mit ihm). Version 1 hatte kein Flag-Byte.
+ * <p>
+ * Was am Kopf haengt, wird nicht geraten: jedes Bild wird ein zweites Mal mit gedrehtem Kopf aufgenommen - alles,
+ * was sich dabei bewegt, gehoert zum Kopf. Fluegelspitzen ueber den Schultern bleiben so beim Koerper.
  */
 public final class PreviewExport {
 	private static final int FRAMES = 24;
@@ -64,14 +68,34 @@ public final class PreviewExport {
 		ModelPart rightLeg = part(-1.9f, 12, 0), leftLeg = part(1.9f, 12, 0);
 		int id = mc.player.getId();
 		List<float[]> frames = new ArrayList<>();
+		List<boolean[]> heads = new ArrayList<>();
 		exporting = true;
 		try {
 			for (int f = 0; f < FRAMES; f++) {
-				Capture cap = new Capture();
 				// render() rechnet t = age + entityId * 7.3 - so beginnt die Animation bei 0
+				float t = f * FRAME_TICKS - id * 7.3f;
+				Capture cap = new Capture();
+				head.yRot = head.xRot = 0;
 				Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), null, head, body,
-						rightArm, leftArm, rightLeg, leftLeg, f * FRAME_TICKS - id * 7.3f, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
-				frames.add(cap.toArray());
+						rightArm, leftArm, rightLeg, leftLeg, t, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
+				// gleiche Zeit, Kopf gedreht (Physik rechnet bei gleicher Zeit nicht weiter)
+				Capture turned = new Capture();
+				head.yRot = 0.7f;
+				head.xRot = 0.4f;
+				Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), turned), null, head, body,
+						rightArm, leftArm, rightLeg, leftLeg, t, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
+				head.yRot = head.xRot = 0;
+				float[] a = cap.toArray(), b = turned.toArray();
+				boolean[] onHead = new boolean[a.length / 13];
+				if (a.length == b.length) {
+					for (int q = 0; q < onHead.length; q++) {
+						for (int k = 0; k < 12 && !onHead[q]; k++) {
+							onHead[q] = Math.abs(a[q * 13 + k] - b[q * 13 + k]) > 1e-4f;
+						}
+					}
+				}
+				frames.add(a);
+				heads.add(onHead);
 			}
 		} catch (Throwable t) {
 			JenoXxClient.LOGGER.warn("Cosmetics-Vorschau fuer den Launcher fehlgeschlagen", t);
@@ -80,20 +104,22 @@ public final class PreviewExport {
 			exporting = false;
 		}
 		Path dir = Path.of(base, "JenoXxClient", "cosmetics");
-		Thread t = new Thread(() -> write(dir, uuid, frames), "JenoXx-Preview");
+		Thread t = new Thread(() -> write(dir, uuid, frames, heads), "JenoXx-Preview");
 		t.setDaemon(true);
 		t.start();
 	}
 
-	private static void write(Path dir, String uuid, List<float[]> frames) {
+	private static void write(Path dir, String uuid, List<float[]> frames, List<boolean[]> heads) {
 		int size = 10;
 		for (float[] f : frames) {
-			size += 4 + (f.length / 13) * 28;
+			size += 4 + (f.length / 13) * 29;
 		}
 		ByteBuffer b = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
 		b.put((byte) 'J').put((byte) 'X').put((byte) 'C').put((byte) '1');
-		b.putShort((short) 1).putShort((short) frames.size()).putShort((short) (FRAME_TICKS * 50));
-		for (float[] f : frames) {
+		b.putShort((short) 2).putShort((short) frames.size()).putShort((short) (FRAME_TICKS * 50));
+		for (int fi = 0; fi < frames.size(); fi++) {
+			float[] f = frames.get(fi);
+			boolean[] onHead = heads.get(fi);
 			int quads = f.length / 13;
 			b.putInt(quads);
 			for (int q = 0; q < quads; q++) {
@@ -103,6 +129,7 @@ public final class PreviewExport {
 				}
 				int c = Float.floatToRawIntBits(f[q * 13 + 12]);
 				b.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+				b.put((byte) (q < onHead.length && onHead[q] ? 1 : 0));
 			}
 		}
 		try {

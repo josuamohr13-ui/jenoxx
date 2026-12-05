@@ -152,3 +152,50 @@ func TestExportAndCloudFiles(t *testing.T) {
 		}
 	}
 }
+
+// NotSoEssential haengt sich in Essentials Start-Klasse - mit Essential bleibt es aus (Unterpack: nicht geladen,
+// eigener Ordner: ausgeschaltet), ohne Essential wird nichts angefasst.
+func TestEssentialBreakers(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
+	if err := profiles.load(); err != nil {
+		t.Fatal(err)
+	}
+	main := Profile{ID: "main", Name: "Main", MC: "1.21.11", Ready: true, Subs: []string{"poly"}}
+	poly := Profile{ID: "poly", Name: "Poly", MC: "1.21.11", Kind: kindSub}
+	for _, p := range []Profile{main, poly} {
+		_ = profiles.add(p)
+		dir, _ := modsDirOf(p)
+		_ = os.MkdirAll(dir, 0o755)
+	}
+	md, _ := modsDirOf(main)
+	pd, _ := modsDirOf(poly)
+	fakeMod(t, pd, "NotSoEssential.jar", "notsoessential", "1")
+	fakeMod(t, pd, "blur.jar", "blur", "1")
+
+	// ohne Essential: alles bleibt
+	if jvm := subPackJVM(main); len(jvm) != 1 || !strings.Contains(jvm[0], "NotSoEssential.jar") {
+		t.Fatalf("ohne Essential veraendert: %v", jvm)
+	}
+
+	fakeMod(t, md, "essential.jar", "essential-container", "1")
+	jvm := subPackJVM(main)
+	if len(jvm) != 1 || strings.Contains(jvm[0], "NotSoEssential") || !strings.Contains(jvm[0], "blur.jar") {
+		t.Errorf("mit Essential: %v", jvm)
+	}
+	if _, err := os.Stat(filepath.Join(pd, "NotSoEssential.jar")); err != nil {
+		t.Error("Unterpack-Datei angefasst")
+	}
+	// eigener Mods-Ordner: wird ausgeschaltet, aber nur mit Essential
+	fakeMod(t, md, "nse2.jar", "notsoessential", "1")
+	fixEssentialBreakers(main)
+	if _, err := os.Stat(filepath.Join(md, "nse2.jar.disabled")); err != nil {
+		t.Error("NotSoEssential im Profil nicht ausgeschaltet")
+	}
+	_ = os.Remove(filepath.Join(md, "essential.jar"))
+	_ = os.Rename(filepath.Join(md, "nse2.jar.disabled"), filepath.Join(md, "nse2.jar"))
+	fixEssentialBreakers(main)
+	if _, err := os.Stat(filepath.Join(md, "nse2.jar")); err != nil {
+		t.Error("ohne Essential ausgeschaltet")
+	}
+}

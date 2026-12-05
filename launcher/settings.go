@@ -31,6 +31,17 @@ type launcherSettings struct {
 	DownloadWorkers   int    `json:"downloadWorkers"`   // gleichzeitige Downloads
 	HidePreview       bool   `json:"hidePreview"`       // Startseite: 3D-Skin mit Cosmetics ausblenden
 	CloudOff          bool   `json:"cloudOff"`          // Cloud-Sync der Profile ausgeschaltet
+	// Hintergrund (siehe background.go)
+	BgMode         string `json:"bgMode"`         // "" = Standard, color, gradient, image
+	BgColor        string `json:"bgColor"`        // Farbe bzw. Verlauf-Start
+	BgColor2       string `json:"bgColor2"`       // Verlauf-Ende
+	BgAngle        int    `json:"bgAngle"`        // Verlauf-Richtung (Grad)
+	BgPattern      string `json:"bgPattern"`      // "" = 3D-Gitter (Standard), none, dots, ...
+	BgPatternAlpha int    `json:"bgPatternAlpha"` // Muster-Staerke 0..100 (0 = Standard)
+	BgImage        string `json:"bgImage"`        // eigenes Bild (Datei in backgrounds)
+	BgDim          int    `json:"bgDim"`          // Bild abdunkeln 0..90 %
+	BgBlur         int    `json:"bgBlur"`         // Bild weichzeichnen 0..30 px
+	BgNoGlow       bool   `json:"bgNoGlow"`       // Leuchtflecken in Akzentfarbe aus
 }
 
 // workers: gleichzeitige Downloads (Assets bekommen die volle Zahl, der Rest die Haelfte).
@@ -122,6 +133,7 @@ func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
 	if !reHexColor.MatchString(b.Accent) {
 		b.Accent = "#3d8bff"
 	}
+	cleanBackground(&b)
 	if b.DefaultRAM < 1024 || b.DefaultRAM > 65536 {
 		b.DefaultRAM = 4096
 	}

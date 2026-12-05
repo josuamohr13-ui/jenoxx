@@ -83,6 +83,15 @@ public final class CustomSky {
 				hsb[2] = hsb[2] * (0.5f + 0.3f * day); // Nacht deutlich dunkler, Tag etwas tiefer
 			}
 			out = java.awt.Color.HSBtoRGB(hsb[0], hsb[1], hsb[2]) & 0xFFFFFF;
+			// Nachts nicht schwarz, sondern tiefes Petrol-Blau (wie bei Shadern) - Sterne und Wolken heben sich so ab
+			float night = 1 - Math.min(1, day * 3);
+			if (night > 0 && Settings.SKY_BOX.bool()) {
+				int floor = fog ? 0x122029 : 0x0B1A24;
+				int r = Math.max((out >> 16) & 255, Math.round(((floor >> 16) & 255) * night));
+				int g = Math.max((out >> 8) & 255, Math.round(((floor >> 8) & 255) * night));
+				int b = Math.max(out & 255, Math.round((floor & 255) * night));
+				out = (r << 16) | (g << 8) | b;
+			}
 		} else {
 			float t = Math.min(1, lum(rgb) / (fog ? FOG_REF : SKY_REF));
 			t = t * t * (3 - 2 * t);
@@ -132,6 +141,15 @@ public final class CustomSky {
 		int b = (rgb & 255) * (tint & 255) / 255;
 		int out = mix(rgb, (r << 16) | (g << 8) | b, strength());
 		return (argb & 0xFF000000) | out;
+	}
+
+	/** Farbe, in die der Nachthimmel (SkyBox) leicht getaucht wird: Realistisch neutral, sonst Farbton der Vorlage. */
+	public static int nightTint() {
+		Preset p = preset();
+		if (p == null) {
+			return 0xFFFFFF;
+		}
+		return mix(0xFFFFFF, mix(p.day(), p.sunset(), 0.25f), 0.3f * strength());
 	}
 
 	/** Sterne-Helligkeit (0..1). */

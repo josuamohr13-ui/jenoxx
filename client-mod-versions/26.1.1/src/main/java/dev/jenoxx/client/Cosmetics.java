@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Cosmetics {
 	public enum Slot {
-		WINGS("Wings"), CAPE("Capes"), HAT("Hats"), HEADBAND("Head"), SHOES("Shoes"), ARMBAND("Armbands"), AURA("Auras"), PET("Pets"), MINIME("Mini Me");
+		WINGS("Wings"), CAPE("Capes"), BACK("Back"), HAT("Hats"), HEADBAND("Head"), SHOES("Shoes"), ARMBAND("Armbands"), AURA("Auras"), PET("Pets"), MINIME("Mini Me");
 
 		public final String title;
 
@@ -119,6 +119,18 @@ public final class Cosmetics {
 			new Item("jellyfish", Slot.PET, "Jellyfish", "Glows and floats"),
 			new Item("ufo", Slot.PET, "Mini UFO", "Spinning lights"),
 			new Item("panda", Slot.PET, "Panda", "Little panda munching bamboo"),
+			// ---- Update 66: detaillierte Modelle ----
+			new Item("explorer_pack", Slot.BACK, "Explorer Backpack", "Leather, buckles and a sleeping bag"),
+			new Item("katana", Slot.BACK, "Katana", "Lacquered sheath, wrapped grip"),
+			new Item("rune_blade", Slot.BACK, "Rune Greatsword", "Netherite with glowing runes"),
+			new Item("jetpack", Slot.BACK, "Jetpack", "Twin tanks, real flames"),
+			new Item("guitar", Slot.BACK, "Acoustic Guitar", "Strings, frets and a strap"),
+			new Item("headphones", Slot.HAT, "Headphones", "Glow ring pulses to the beat"),
+			new Item("straw_hat", Slot.HAT, "Straw Hat", "Woven brim with a red band"),
+			new Item("beanie", Slot.HAT, "Knit Beanie", "Ribbed with a bouncy pom-pom"),
+			new Item("viking", Slot.HAT, "Viking Helmet", "Iron, rivets and curved horns"),
+			new Item("parrot", Slot.PET, "Shoulder Parrot", "Sits on your shoulder and looks around"),
+			new Item("axolotl", Slot.PET, "Shoulder Axolotl", "Wiggly gills, wagging tail"),
 			// ---- Mini Me: kleiner Spieler mit dem Skin eines beliebigen Namens ----
 			new Item("minime_shoulder", Slot.MINIME, "Mini Me Shoulder", "Sits on your shoulder"),
 			new Item("minime_hand", Slot.MINIME, "Mini Me Hand", "Hangs on your hand"),
@@ -464,6 +476,12 @@ public final class Cosmetics {
 			return this;
 		}
 
+		/** Quader mit gewaehlten Seiten (Bit je BoxMesh-Seite), z. B. fuer Pixel-Art. */
+		Mesh box(float x0, float y0, float z0, float x1, float y1, float z1, int argb, boolean glow, int sides) {
+			cubes.add(new Cube(x0, y0, z0, x1, y1, z1, argb, glow ? FULL_BRIGHT : light, sides));
+			return this;
+		}
+
 		/** Wuerfel mit Mittelpunkt und halber Kantenlaenge. */
 		Mesh dot(float x, float y, float z, float r, int argb, boolean glow) {
 			cubes.add(new Cube(x - r, y - r, z - r, x + r, y + r, z + r, argb, glow ? FULL_BRIGHT : light));
@@ -478,9 +496,16 @@ public final class Cosmetics {
 			sink.submit(pose, (p, vc) -> {
 				for (Cube c : list) {
 					float[][] corners = BoxMesh.corners(c.x0(), c.y0(), c.z0(), c.x1(), c.y1(), c.z1());
+					// Verlauf: oben etwas heller, unten dunkler (wirkt wie gemalt statt einfarbig); Leuchtteile bleiben gleich
+					boolean grad = c.light() != FULL_BRIGHT && c.y1() - c.y0() >= 0.9f;
 					for (int side = 0; side < 6; side++) {
 						if ((c.sides() & (1 << side)) != 0) {
-							BoxMesh.flatFace(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), OverlayTexture.NO_OVERLAY);
+							if (grad) {
+								BoxMesh.flatFaceShaded(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), OverlayTexture.NO_OVERLAY,
+										c.y0(), c.y1(), 1.1f, 0.8f);
+							} else {
+								BoxMesh.flatFace(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), OverlayTexture.NO_OVERLAY);
+							}
 						}
 					}
 				}
@@ -508,10 +533,14 @@ public final class Cosmetics {
 		Hooks.cosmetics = true;
 		float t = age + entityId * 7.3f; // jeder Spieler etwas versetzt
 		boolean elytra = Settings.CO_ELYTRA.bool() && wearsElytra(entityId);
-		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra;
+		boolean hasBack = lo.containsKey(Slot.BACK) && !elytra;
+		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra && !hasBack;
 		for (Map.Entry<Slot, String> e : lo.entrySet()) {
-			if (elytra && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE)) {
+			if (elytra && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK)) {
 				continue;
+			}
+			if (hasBack && e.getKey() == Slot.CAPE) {
+				continue; // der Umhang wuerde durch Rucksack/Schwert gehen
 			}
 			if (e.getKey() == Slot.SHOES) {
 				// Schuhe: an jedem Bein einer (linker Schuh gespiegelt)
@@ -549,6 +578,7 @@ public final class Cosmetics {
 			switch (e.getKey()) {
 				case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
 				case CAPE -> cape(id, pose, sink, t, walk, cape == null ? CapeMotion.NONE : cape, light);
+				case BACK -> CosmeticsPlus.back(id, pose, sink, t, walk, light);
 				case HAT -> {
 					// ueber der Hut-Ebene des Skins (die steht 0,5 px ueber dem Kopf)
 					pose.translate(0, -0.5f * PX, 0);
@@ -1225,6 +1255,9 @@ public final class Cosmetics {
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (CosmeticsPlus.hat(id, pose, sink, t, light)) {
+			return;
+		}
 		Mesh m = new Mesh(light);
 		switch (id) {
 			case "crown" -> {
@@ -1995,6 +2028,9 @@ public final class Cosmetics {
 	// ---- Haustiere (schweben neben dir) ----
 
 	private static void pet(String id, PoseStack pose, Sink sink, float t, float walk, int light) {
+		if (CosmeticsPlus.shoulderPet(id, pose, sink, t, walk, light)) {
+			return;
+		}
 		float bob = wave(t, 0.12f) * 1.2f;
 		// beim Laufen etwas zurueckbleiben und nach vorn neigen
 		pose.translate(-11 * PX, (-5 + bob) * PX, (2 + walk * 4) * PX);

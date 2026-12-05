@@ -487,7 +487,12 @@ public final class Emotes {
 				p.root()[1] = 0.04f * sw;
 			}),
 			// ---- neu (beta.65) ----
-			new Emote("l_dance", "L Dance", 0, BlockbenchAnim.L_DANCE::apply));
+			new Emote("l_dance", "L Dance", 0, BlockbenchAnim.L_DANCE::apply),
+			new Emote("hype", "Hype", 0, BlockbenchAnim.HYPE::apply),
+			new Emote("groove", "Groove", 0, BlockbenchAnim.GROOVE::apply),
+			new Emote("shuffle", "Shuffle", 0, BlockbenchAnim.SHUFFLE::apply),
+			new Emote("moonwalk", "Moonwalk", 0, BlockbenchAnim.MOONWALK::apply),
+			new Emote("celebrate", "Celebrate", 52, BlockbenchAnim.CELEBRATE::apply));
 
 	/** Emotes, die immer in die 3. Person wechseln (man soll sie sehen). */
 	private static boolean forceThird(Emote e) {

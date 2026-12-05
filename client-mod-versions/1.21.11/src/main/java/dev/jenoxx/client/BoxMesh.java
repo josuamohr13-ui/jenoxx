@@ -50,6 +50,29 @@ public final class BoxMesh {
 		}
 	}
 
+	/**
+	 * Wie flatFace, aber die Helligkeit verlaeuft mit der Hoehe: Ecken bei yTop bekommen kTop, bei yBottom kBottom
+	 * (Modell-Raum: y nach unten).
+	 */
+	public static void flatFaceShaded(VertexConsumer vc, PoseStack.Pose pose, float[][] c, int side, float u, float v,
+									  int color, int light, int overlay, float yTop, float yBottom, float kTop, float kBottom) {
+		int[] f = FACE[side];
+		float[] n = NORMALS[side];
+		float span = yBottom - yTop;
+		for (int i = 0; i < 4; i++) {
+			float[] p = c[f[i]];
+			float k = kTop + (kBottom - kTop) * (span <= 0 ? 0 : (p[1] - yTop) / span);
+			int r = Math.min(255, Math.round(((color >> 16) & 255) * k)), g = Math.min(255, Math.round(((color >> 8) & 255) * k));
+			int b = Math.min(255, Math.round((color & 255) * k));
+			vc.addVertex(pose, p[0] / 16f, p[1] / 16f, p[2] / 16f)
+					.setColor((color & 0xFF000000) | (r << 16) | (g << 8) | b)
+					.setUv(u, v)
+					.setOverlay(overlay)
+					.setLight(light)
+					.setNormal(pose, n[0], n[1], n[2]);
+		}
+	}
+
 	/** Seite mit einer einzigen Farbe aus der Textur (fuer Voxel): alle Ecken bekommen dieselbe UV. */
 	public static void flatFace(VertexConsumer vc, PoseStack.Pose pose, float[][] c, int side, float u, float v,
 								int color, int light, int overlay) {

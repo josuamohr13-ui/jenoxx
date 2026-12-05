@@ -200,6 +200,7 @@ func launchGame(p Profile, account string) error {
 	if err := os.MkdirAll(gameDir, 0o755); err != nil {
 		return err
 	}
+	fixEssentialBreakers(p) // z. B. NotSoEssential: blockiert Essential
 	if err := validateJVMArgs(p.JVMArgs); err != nil {
 		return err
 	}
