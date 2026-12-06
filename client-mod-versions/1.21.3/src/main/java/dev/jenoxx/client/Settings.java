@@ -957,6 +957,7 @@ public final class Settings {
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
+	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
 	public static final Setting CL_ACCENT_LAUNCHER = CLIENT.toggle("accent_launcher", "Same accent colour as the launcher", true);
 	public static final Setting CL_ACCENT = CLIENT.color("accent", "Accent colour", Accent.DEFAULT)
 			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
@@ -964,8 +965,10 @@ public final class Settings {
 			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
-	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true);
-	public static final Setting CL_TAB_ICON = CLIENT.toggle("tab_icon", "JenoXx icon and name style in the tab list", true);
+	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true)
+			.visibleIf(() -> CL_SHOW_ICON.bool());
+	public static final Setting CL_TAB_ICON = CLIENT.toggle("tab_icon", "JenoXx icon and name style in the tab list", true)
+			.visibleIf(() -> CL_SHOW_ICON.bool());
 	public static final Setting CL_MCSTORY_CHAT = CLIENT.toggle("mcstory_chat", "MCStory buttons under new screenshots (F2)", true);
 	public static final Setting CL_H_COSMETICS = CLIENT.header("Cosmetics & Emotes");
 	public static final Setting CL_EMOTE_KEY = CLIENT.keyBind("emote_key", "Key for the emote wheel (hold)", EmoteWheelScreen::open)
@@ -1004,6 +1007,8 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_INVISIBLE = CLIENT.toggle("appear_offline", "Appear offline", false)
 			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_TOASTS = CLIENT.toggle("popups", "Pop-ups top right (friends online, invites, servers)", true)
+			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_CHAT = CLIENT.choice("notify_where", "Friend notifications", 0, "Pop-up top right", "In the chat", "Both")
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for messages and invites", true)
@@ -1011,7 +1016,8 @@ public final class Settings {
 	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
 	public static final Setting PLUS_OPEN = CLIENT.button("JenoXx+ menu", "Open", () -> PlusScreen.open(null));
 	public static final Setting PLUS_MUSIC = CLIENT.toggle("plus_music", "Others see what I am listening to (JenoXx+)", false);
-	public static final Setting CL_BRAND = CLIENT.toggle("brand_corner", "JenoXx logo bottom right in menus", true);
+	public static final Setting CL_BRAND = CLIENT.toggle("brand_corner", "JenoXx logo bottom right in menus", true)
+			.visibleIf(() -> CL_SHOW_ICON.bool());
 	public static final Setting CL_H_HOST = CLIENT.header("World hosting");
 	public static final Setting HO_UPNP = CLIENT.toggle("upnp", "Open the port on the router automatically (UPnP)", true);
 	public static final Setting HO_RELAY = CLIENT.toggle("relay", "JenoXx friends can join without an open port (relay)", true);
@@ -1216,6 +1222,11 @@ public final class Settings {
 	public static final Setting FB_APPLY = FPS_BOOST.button("Clouds off, no entity shadows, fast biome blend", "Apply", ExtraMods::applyPreset);
 	public static final Setting FB_UNDO = FPS_BOOST.button("Back to your old video settings", "Undo", ExtraMods::undoPreset);
 	public static final Setting FB_BACKUP = FPS_BOOST.data("backup", "");
+
+	public static final ClientModule HOST_WORLD = new ClientModule(
+			"host_world", "Host World",
+			"Opens your singleplayer world for friends over the internet - no port forwarding. Same as Host World in the pause menu.",
+			false, ClientModule.none()).withAction(ExtraMods::openHost);
 
 	public static final ClientModule LOW_HP = new ClientModule(
 			"low_health", "Low Health Warning",

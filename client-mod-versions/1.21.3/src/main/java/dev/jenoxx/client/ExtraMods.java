@@ -19,9 +19,25 @@ public final class ExtraMods {
 	private ExtraMods() {}
 
 	/** Mods, die im Menue ein "NEW"-Abzeichen bekommen. */
-	public static final Set<String> NEW = Set.of("fps_boost", "low_health", "memory", "durability_alert", "combo");
+	public static final Set<String> NEW = Set.of("fps_boost", "low_health", "memory", "durability_alert", "combo", "host_world");
+
+	/** Ohne JenoXx-Launcher gestartet (JenoXx Mod in einem anderen Client, z. B. NoRisk)? */
+	public static boolean standalone() {
+		return System.getProperty("jenoxx.home", "").isEmpty();
+	}
+
+	/** Host World aus dem Mod-Menue: in der eigenen Welt das Hosting-Fenster, sonst ein Hinweis. */
+	public static void openHost() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.hasSingleplayerServer()) {
+			mc.setScreen(new HostWorldScreen(mc.screen));
+		} else {
+			FriendToasts.show("Host World", "Open one of your singleplayer worlds first.", "H", FriendToasts.BLUE);
+		}
+	}
 
 	public static void tick(Minecraft mc) {
+		Settings.HOST_WORLD.enabled = HostWorld.active();
 		tickBoost(mc);
 		tickHealth(mc);
 		tickDurability(mc);

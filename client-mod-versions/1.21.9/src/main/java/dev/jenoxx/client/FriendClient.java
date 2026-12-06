@@ -763,7 +763,7 @@ public final class FriendClient {
 	static void notify(String title, String text, String who, int color, Component chat, boolean sound) {
 		Minecraft mc = Minecraft.getInstance();
 		int where = Settings.FR_CHAT.get(); // 0 = oben rechts, 1 = Chat, 2 = beides
-		if (where != 1) {
+		if (where != 1 && Settings.FR_TOASTS.bool()) {
 			FriendToasts.show(title, text, who, color);
 		}
 		mc.execute(() -> {

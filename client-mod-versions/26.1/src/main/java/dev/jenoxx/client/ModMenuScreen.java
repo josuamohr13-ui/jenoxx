@@ -676,7 +676,10 @@ public class ModMenuScreen extends Screen {
 				minecraft.setScreen(new ModSettingsScreen(this, m));
 				return true;
 			}
-			if (button == 0) {
+			if (button == 0 && m.action != null) {
+				MenuFrame.click();
+				m.action.run();
+			} else if (button == 0) {
 				m.toggle();
 				Settings.save();
 				MenuFrame.click();

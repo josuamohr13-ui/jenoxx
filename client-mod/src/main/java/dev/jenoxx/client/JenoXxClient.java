@@ -38,6 +38,9 @@ public class JenoXxClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Settings.load();
+		if (ExtraMods.standalone()) {
+			Settings.CLOUD_SYNC.hiddenInMenu(); // ohne Launcher kein Cloud Sync
+		}
 		ChatHistory.startup();
 		repairPackMeta();
 		Accent.tick();

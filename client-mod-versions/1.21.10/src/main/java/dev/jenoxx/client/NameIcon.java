@@ -34,7 +34,7 @@ public final class NameIcon {
 		if (who != null) {
 			styled = NameStyle.applyTo(name, who, st);
 		}
-		if (!Settings.NAMETAGS.enabled || Settings.NAME_ICON.get() == 0) {
+		if (!Settings.NAMETAGS.enabled || Settings.NAME_ICON.get() == 0 || !Settings.CL_SHOW_ICON.bool()) {
 			return styled;
 		}
 		boolean show = who != null && who.equals(me);
@@ -75,7 +75,7 @@ public final class NameIcon {
 			// Zuschauer bekommen von Vanilla Kursiv - JenoXx-Namen bleiben gerade
 			styled = styled.copy().withStyle(s -> s.withItalic(false));
 		}
-		boolean show = isMe || (Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(player));
+		boolean show = Settings.CL_SHOW_ICON.bool() && (isMe || (Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(player)));
 		if (!show) {
 			return styled;
 		}

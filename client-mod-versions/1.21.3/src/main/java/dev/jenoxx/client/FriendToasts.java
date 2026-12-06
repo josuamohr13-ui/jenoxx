@@ -14,7 +14,8 @@ public final class FriendToasts {
 
 	private static final List<Toast> TOASTS = new ArrayList<>();
 	private static final long SHOW = 5000, SLIDE = 260;
-	private static final int W = 170, H = 33, GAP = 4;
+	private static final int BASE_W = 170, H = 33, GAP = 4;
+	private static final float TS = 0.85f;
 
 	private FriendToasts() {}
 
@@ -52,6 +53,9 @@ public final class FriendToasts {
 			long age = now - t.start();
 			float in = ease(age / (float) SLIDE);
 			float out = age > SHOW ? ease((age - SHOW) / (float) SLIDE) : 0;
+			// so breit wie noetig (z. B. "Join schulsmp.de" ganz), Text etwas kleiner
+			int need = Math.max(Ui.width(font, t.title(), Ui.BOLD), (int) Math.ceil(Ui.width(font, t.text()) * TS)) + 44;
+			int W = Math.max(BASE_W, Math.min(Math.max(BASE_W, sw / 2 - 10), need));
 			int x = sw - 6 - W + Math.round((1 - in) * (W + 10)) + Math.round(out * (W + 10));
 			Ui.shadow(g, x, y, W, H, 8);
 			Ui.box(g, x, y, W, H, 8, 0xF2101521, 0x30FFFFFF);
@@ -60,7 +64,7 @@ public final class FriendToasts {
 			Ui.fill(g, x + 9, y + 7, 18, 18, 9, (t.color() & 0x00FFFFFF) | 0x40000000);
 			Ui.center(g, font, t.letter(), x + 18, y + 12, 0xFFFFFFFF);
 			Ui.text(g, font, Ui.fit(font, t.title(), W - 40), Ui.BOLD, x + 33, y + 6, 0xFFFFFFFF);
-			Ui.text(g, font, Ui.fit(font, t.text(), W - 40), x + 33, y + 17, 0xFFB4BDCC);
+			Ui.textScaled(g, font, Ui.fit(font, t.text(), (int) ((W - 40) / TS)), Ui.REG, x + 33, y + 18, 0xFFB4BDCC, TS);
 			// Restzeit als duenner Balken
 			float left = 1 - Math.min(1, age / (float) SHOW);
 			Ui.fill(g, x + 33, y + H - 3, Math.max(1, Math.round((W - 42) * left)), 1, 0, (t.color() & 0x00FFFFFF) | 0x90000000);

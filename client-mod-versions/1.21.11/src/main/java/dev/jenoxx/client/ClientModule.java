@@ -39,6 +39,8 @@ public final class ClientModule {
 	public boolean menuHidden;
 	/** Reine Einstellungs-Seite (z. B. Client-Settings): kein An/Aus, kein Hotkey. */
 	public boolean pageOnly;
+	/** Karte mit Aktion statt An/Aus (z. B. Host World): Klick fuehrt die Aktion aus. */
+	public Runnable action;
 
 	/** Laufzeit-Zustand der Tasten-Abfrage (wird nicht gespeichert). */
 	public boolean held;
@@ -137,6 +139,12 @@ public final class ClientModule {
 		this.menuHidden = true;
 		this.pageOnly = true;
 		this.enabled = true;
+		return this;
+	}
+
+	/** Klick auf die Karte fuehrt die Aktion aus (statt An/Aus). */
+	public ClientModule withAction(Runnable r) {
+		this.action = r;
 		return this;
 	}
 
