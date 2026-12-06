@@ -19,8 +19,10 @@ public final class ChatClicks {
 		if (ChatMenu.isOpen()) {
 			return ChatMenu.click(mx, my, button);
 		}
+		// in den allgemeinen Einstellungen ausschaltbar: dann gehen Klicks ganz normal an Minecraft (Links bleiben)
+		boolean menu = Settings.FR_PICK.bool();
 		if (button == 1) {
-			return ChatMenu.tryOpen(mx, my) || ChatPick.click(mx, my);
+			return menu && (ChatMenu.tryOpen(mx, my) || ChatPick.click(mx, my));
 		}
 		if (button == 0) {
 			var finder = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc.font, (int) mx, (int) my);
@@ -34,7 +36,7 @@ public final class ChatClicks {
 				}
 			}
 			// Linksklick ohne Link: wie Rechtsklick das kleine Menue (Spieler hinzufuegen, schreiben ...)
-			if (style == null || style.getClickEvent() == null) {
+			if (menu && (style == null || style.getClickEvent() == null)) {
 				// sonst: Spieler in der Welt unter der Maus
 				return ChatMenu.tryOpen(mx, my) || ChatPick.click(mx, my);
 			}

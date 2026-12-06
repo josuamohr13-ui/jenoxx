@@ -963,6 +963,7 @@ public final class Settings {
 			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting CL_ACCENT_COPY = CLIENT.button("Launcher colour", "Same colour as client", Accent::copyLauncher)
 			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
+	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
 	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true)
@@ -1001,7 +1002,6 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_MSG_ALL = CLIENT.toggle("allow_messages_all", "Anyone can write to me (not only friends)", false)
 			.visibleIf(() -> FR_ON.bool());
-	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Open chat + click a player: add friend, message", true);
 	public static final Setting FR_REQUESTS = CLIENT.toggle("allow_requests", "Anyone can send me friend requests", true)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_GROUPS = CLIENT.toggle("allow_groups", "Friends can invite me to groups", true)
