@@ -977,6 +977,7 @@ public final class Settings {
 	public static final Setting CO_MINE = CLIENT.toggle("cosmetics_mine", "Show my own cosmetics", true);
 	public static final Setting CO_PARTICLES = CLIENT.toggle("cosmetics_particles", "Cosmetic particles (petals, sparks, smoke)", true);
 	public static final Setting CO_ARM_FP = CLIENT.toggle("armband_first_person", "Show my armband in first person", true);
+	public static final Setting CO_KEEP_CAPES = CLIENT.toggle("keep_other_capes", "Keep capes from other clients (NoRisk, OptiFine, Minecraft)", true);
 	public static final Setting CO_ELYTRA = CLIENT.toggle("hide_with_elytra", "Hide wings and cape while wearing an Elytra", true);
 	public static final Setting CO_EMOTES_OTHERS = CLIENT.toggle("emotes_others", "Show emotes of other players", true);
 	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);

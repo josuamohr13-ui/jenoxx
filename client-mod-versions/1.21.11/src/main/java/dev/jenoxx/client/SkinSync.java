@@ -104,6 +104,19 @@ public final class SkinSync {
 		Minecraft.getInstance().getTextureManager().release(tex);
 	}
 
+	/** Hat der Spieler einen Umhang aus seinem Skin (Minecraft-Umhang oder von einem anderen Client wie NoRisk)? */
+	public static boolean hasCape(int entityId) {
+		var level = Minecraft.getInstance().level;
+		if (level == null || !(level.getEntity(entityId) instanceof net.minecraft.client.player.AbstractClientPlayer p)) {
+			return false;
+		}
+		try {
+			return p.getSkin().cape() != null;
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
 	/** Vom Mixin (AbstractClientPlayer.getSkin): ersetzter Skin oder null. */
 	public static PlayerSkin apply(String name, PlayerSkin orig) {
 		if (orig == null || SKINS.isEmpty()) {

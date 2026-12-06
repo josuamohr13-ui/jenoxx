@@ -424,7 +424,13 @@ public final class Cosmetics {
 
 	/** Traegt der Spieler einen JenoXx-Umhang? Dann entfaellt der normale Minecraft-Umhang (CapeLayer-Mixin). */
 	public static boolean hidesVanillaCape(int entityId) {
-		return loadoutFor(entityId).containsKey(Slot.CAPE);
+		// Capes anderer Clients (NoRisk usw.) laufen ueber denselben Layer - mit "Keep capes" nie abschalten
+		return !Settings.CO_KEEP_CAPES.bool() && loadoutFor(entityId).containsKey(Slot.CAPE);
+	}
+
+	/** Hat der Spieler schon einen Umhang von woanders (Minecraft, NoRisk, OptiFine) und der soll bleiben? */
+	static boolean keepsOtherCape(int entityId) {
+		return Settings.CO_KEEP_CAPES.bool() && SkinSync.hasCape(entityId);
 	}
 
 	// ---------- Zeichnen ----------
@@ -534,8 +540,12 @@ public final class Cosmetics {
 		float t = age + entityId * 7.3f; // jeder Spieler etwas versetzt
 		boolean elytra = Settings.CO_ELYTRA.bool() && wearsElytra(entityId);
 		boolean hasBack = lo.containsKey(Slot.BACK) && !elytra;
-		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra && !hasBack;
+		boolean otherCape = lo.containsKey(Slot.CAPE) && keepsOtherCape(entityId);
+		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra && !hasBack && !otherCape;
 		for (Map.Entry<Slot, String> e : lo.entrySet()) {
+			if (otherCape && e.getKey() == Slot.CAPE) {
+				continue; // fremder Umhang bleibt sichtbar, der JenoXx-Umhang wuerde sich damit ueberschneiden
+			}
 			if (elytra && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK)) {
 				continue;
 			}
