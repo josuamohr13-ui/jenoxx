@@ -63,6 +63,7 @@ jobs:
         env:
           MAIN_MC: ${{ needs.setup.outputs.main_mc }}
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # Speicher voll: der Release-Job baut fehlende Jars selbst
         with:
           name: mod-${{ matrix.mc }}
           path: out/jenoxx-client-${{ matrix.mc }}.jar
@@ -75,10 +76,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           pattern: mod-*
           path: jars
           merge-multiple: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      # Fehlt eine Jar (z. B. weil der GitHub-Artefakt-Speicher voll war), hier nachbauen
+      - run: |
+          mkdir -p jars
+          for mc in $(echo "$MCS" | tr -d "[]\"" | tr "," " "); do
+            if [ ! -f "jars/jenoxx-client-$mc.jar" ]; then
+              echo "Baue fehlende Mod $mc"
+              bash ci/build-mod.sh "$mc" "${{ needs.setup.outputs.version }}" "${{ needs.setup.outputs.site }}"
+              cp "out/jenoxx-client-$mc.jar" jars/
+            fi
+          done
+        env:
+          MCS: ${{ needs.setup.outputs.mcs }}
+          MAIN_MC: ${{ needs.setup.outputs.main_mc }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: launcher/go.mod
@@ -102,6 +122,7 @@ jobs:
           DISCORD_PLUS_ROLE_ID: ${{ secrets.DISCORD_PLUS_ROLE_ID }}
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: JenoXxClient-${{ needs.setup.outputs.version }}
           path: dist/JenoXxClient.exe
