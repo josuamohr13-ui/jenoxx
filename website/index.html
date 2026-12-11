@@ -100,6 +100,10 @@ h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.15; margin: 8px 0 12px;
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 
 /* Friends visual */
+.shotcard { display: flex; flex-direction: column; gap: 12px; }
+.shotcard h3 { margin: 4px 0 0; font-size: 17px; }
+.shotcard p { margin: 0; color: var(--dim); font-size: 14.5px; }
+.bundled { margin-top: 22px; }
 .duo { position: relative; padding-bottom: 18%; }
 .duo .frame:last-child { position: absolute; width: 62%; right: -4%; bottom: 0; }
 .duo .frame:first-child { width: 86%; }
@@ -189,7 +193,7 @@ footer a { color: var(--dim); }
   <div class="wrap">
     <a class="brand" href="#top"><img src="img/logo.png" alt=""><div><div class="b1">JENOXX</div><div class="b2">CLIENT</div></div><span class="pill" id="chanPill">BETA</span></a>
     <div class="links">
-      <a href="#mods">Mods</a><a href="shop.html" style="color:#ffd27a">Shop</a><a href="#freunde">Freunde &amp; Hosting</a><a href="#launcher">Launcher</a><a href="#updates">Updates</a><a href="#installieren">Installieren</a><a href="#faq">FAQ</a>
+      <a href="#mods">Mods</a><a href="#neu">Neu</a><a href="shop.html" style="color:#ffd27a">Shop</a><a href="#freunde">Freunde &amp; Hosting</a><a href="#launcher">Launcher</a><a href="#updates">Updates</a><a href="#installieren">Installieren</a><a href="#faq">FAQ</a>
     </div>
     <a class="btn primary dl" href="#installieren"><svg class="i"><use href="#i-dl"/></svg>Download</a>
   </div>
@@ -198,7 +202,7 @@ footer a { color: var(--dim); }
 <header class="hero" id="top">
   <div class="wrap top">
     <div>
-      <div class="eyebrow"><span class="pill">NEU</span> Freunde &amp; Welt-Hosting ohne Port-Freigabe</div>
+      <div class="eyebrow"><span class="pill">NEU</span> Locator Bar, Mini Map, Freecam &amp; Profile</div>
       <h1>Eine neue Generation <span class="hl">Client.</span></h1>
       <p class="lead">Der JenoXx Client bringt __MOD_COUNT__ Mods, ein eigenes Menü, Freunde mit Chat und Welt-Hosting mit einem Klick – alles in einem Launcher, der sich selbst aktuell hält.</p>
       <div class="cta">
@@ -234,23 +238,42 @@ footer a { color: var(--dim); }
       <h2>__MOD_COUNT__ Mods. Ein Menü. Alles einstellbar.</h2>
       <p style="color:var(--dim);margin:0 0 20px">Mit <kbd>Rechte Shift-Taste</kbd> öffnet sich das JenoXx-Menü. Jede Mod lässt sich ein- und ausschalten, fein einstellen und im HUD-Editor frei platzieren.</p>
       <ul class="list">
-        <li><div class="ic"><svg class="i"><use href="#i-gauge"/></svg></div><div><b>Mehr FPS, weniger Ballast</b><span>Leichtgewichtig gebaut, läuft mit Sodium und Iris zusammen.</span></div></li>
+        <li><div class="ic"><svg class="i"><use href="#i-gauge"/></svg></div><div><b>Mehr FPS, schon eingebaut</b><span>Sodium, Lithium, FerriteCore, Entity Culling und ImmediatelyFast kommen direkt mit – du musst nichts einrichten.</span></div></li>
         <li><div class="ic"><svg class="i"><use href="#i-layers"/></svg></div><div><b>HUD-Editor</b><span>Alle Anzeigen per Drag &amp; Drop verschieben, skalieren und gestalten.</span></div></li>
-        <li><div class="ic"><svg class="i"><use href="#i-shield"/></svg></div><div><b>Server-freundlich</b><span>Komfort und Optik – keine Hacks wie Fly, Speed-Hacks oder Aimbots.</span></div></li>
+        <li><div class="ic"><svg class="i"><use href="#i-shield"/></svg></div><div><b>Server-freundlich</b><span>Komfort und Optik – keine Hacks wie Fly, Speed oder Aimbots. Mini Map und Freecam fragen vorher nach, weil manche Server sie verbieten.</span></div></li>
       </ul>
     </div>
-    <div class="frame"><img src="img/mods.png" alt="Mod-Liste im JenoXx-Menü" width="854" height="480" loading="lazy"></div>
+    <div class="frame"><img src="img/mods.png" alt="Mod-Menü mit den neuen Mods" width="1280" height="720" loading="lazy"></div>
   </div>
   <div class="cats">
     <div class="card"><div class="ic"><svg class="i"><use href="#i-gauge"/></svg></div><h3>HUD &amp; Infos</h3>
-      <div class="chips"><span class="chip">Koordinaten</span><span class="chip">FPS</span><span class="chip">CPS</span><span class="chip">Ping</span><span class="chip">Keystrokes</span><span class="chip">Rüstung</span><span class="chip">Tränke</span><span class="chip">Uhr</span><span class="chip">Timer</span><span class="chip">Stoppuhr</span><span class="chip">Server-IP</span><span class="chip">Item-Zähler</span><span class="chip">Tage</span><span class="chip">Speed</span><span class="chip">Musik &amp; Lyrics</span><span class="chip">Scoreboard</span><span class="chip">Better F3</span></div></div>
+      <div class="chips"><span class="chip">Koordinaten</span><span class="chip">FPS</span><span class="chip">CPS</span><span class="chip">Ping</span><span class="chip">Keystrokes</span><span class="chip">Rüstung</span><span class="chip">Tränke</span><span class="chip">Uhr</span><span class="chip">Timer</span><span class="chip">Stoppuhr</span><span class="chip">Server-IP</span><span class="chip">Item-Zähler</span><span class="chip">Tage</span><span class="chip">Speed</span><span class="chip">Musik &amp; Lyrics</span><span class="chip">Scoreboard</span><span class="chip">Better F3</span><span class="chip">Locator Bar</span><span class="chip">Mini Map</span><span class="chip">Action Bar</span><span class="chip">Voice Chat Overlay</span></div></div>
     <div class="card"><div class="ic"><svg class="i"><use href="#i-cam"/></svg></div><h3>Kamera &amp; Sicht</h3>
-      <div class="chips"><span class="chip">Zoom</span><span class="chip">Freelook</span><span class="chip">Fullbright</span><span class="chip">FOV Changer</span><span class="chip">No Fog</span><span class="chip">No Hurtcam</span><span class="chip">Motion Blur</span><span class="chip">Low Fire</span><span class="chip">Low Shield</span><span class="chip">Borderless Fullscreen</span></div></div>
+      <div class="chips"><span class="chip">Zoom</span><span class="chip">Freelook</span><span class="chip">Fullbright</span><span class="chip">FOV Changer</span><span class="chip">No Fog</span><span class="chip">No Hurtcam</span><span class="chip">Motion Blur</span><span class="chip">Low Fire</span><span class="chip">Low Shield</span><span class="chip">Borderless Fullscreen</span><span class="chip">Freecam</span></div></div>
     <div class="card"><div class="ic"><svg class="i"><use href="#i-brush"/></svg></div><h3>Optik</h3>
-      <div class="chips"><span class="chip">Crosshair</span><span class="chip">Block Overlay</span><span class="chip">Glint Colorizer</span><span class="chip">Item Physics</span><span class="chip">Item Model</span><span class="chip">Partikel</span><span class="chip">Wavy Capes</span><span class="chip">3D Skin Layers</span><span class="chip">Hitbox</span><span class="chip">Nametags</span><span class="chip">Hide Armor</span><span class="chip">Zeit &amp; Wetter</span></div></div>
+      <div class="chips"><span class="chip">Crosshair</span><span class="chip">Block Overlay</span><span class="chip">Glint Colorizer</span><span class="chip">Item Physics</span><span class="chip">Item Model</span><span class="chip">Partikel</span><span class="chip">Wavy Capes</span><span class="chip">3D Skin Layers</span><span class="chip">Hitbox</span><span class="chip">Nametags</span><span class="chip">Hide Armor</span><span class="chip">Zeit &amp; Wetter</span><span class="chip">Shiny Pots</span></div></div>
     <div class="card"><div class="ic"><svg class="i"><use href="#i-sword"/></svg></div><h3>Gameplay &amp; Komfort</h3>
       <div class="chips"><span class="chip">Toggle Sneak/Sprint</span><span class="chip">Waypoints</span><span class="chip">To-Do</span><span class="chip">Shulker-Vorschau</span><span class="chip">TNT Timer</span><span class="chip">Light Overlay</span><span class="chip">Sättigung</span><span class="chip">Chat</span><span class="chip">Tab Editor</span><span class="chip">Nick Name</span><span class="chip">Drop Stack</span></div></div>
   </div>
+</section>
+
+<section id="neu" class="reveal">
+  <div class="sh">
+    <div class="kicker">Neu</div>
+    <h2>Locator Bar, Mini Map, Profile und mehr.</h2>
+    <p>Das große Update: neue Mods im Spiel, Profile zum schnellen Wechseln und fest eingebaute JenoXx Client Mods.</p>
+  </div>
+  <div class="grid3">
+    <div class="shotcard"><div class="frame"><img src="img/hud.png" alt="Locator Bar und Mini Map im Spiel" width="1280" height="720" loading="lazy"></div>
+      <h3>Locator Bar &amp; Mini Map</h3><p>Spieler und Waypoints als Leiste oben, dazu eine runde oder eckige Karte mit Höhlen-Modus und Kompass.</p></div>
+    <div class="shotcard"><div class="frame"><img src="img/profiles.png" alt="Profile zum Wechseln" width="1280" height="720" loading="lazy"></div>
+      <h3>Profile</h3><p>Eigene Mods und HUDs fürs Bauen, für PvP und mehr – mit einem Klick oder einer Taste wechseln.</p></div>
+    <div class="shotcard"><div class="frame"><img src="img/pots.png" alt="Shiny Pots im Inventar" width="1280" height="720" loading="lazy"></div>
+      <h3>Shiny Pots, Action Bar &amp; Freecam</h3><p>Tränke leuchten in ihrer Farbe, die Action-Bar-Nachricht ist verschiebbar, und Freecam fliegt frei durch die Welt.</p></div>
+  </div>
+  <div class="card bundled"><div class="ic"><svg class="i"><use href="#i-box"/></svg></div><h3>JenoXx Client Mods – schon dabei</h3>
+    <div class="chips"><span class="chip">Sodium</span><span class="chip">Lithium</span><span class="chip">FerriteCore</span><span class="chip">Entity Culling</span><span class="chip">ImmediatelyFast</span><span class="chip">More Culling</span><span class="chip">ModernFix</span><span class="chip">Uku's Armor HUD</span><span class="chip">Shulker Box Tooltip</span><span class="chip">Tier Tagger</span><span class="chip">Simple Voice Chat</span></div>
+    <p style="color:var(--dim);margin:12px 0 0">Der Launcher installiert sie passend zu deiner Minecraft-Version und hält sie automatisch aktuell. Hast du eine Mod schon selbst im Profil, nimmt er deine.</p></div>
 </section>
 
 <section id="freunde" class="reveal">

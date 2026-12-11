@@ -199,7 +199,7 @@ public class ModMenuScreen extends Screen {
 	 * gleitender Akzent-Linie; dann grosse Karten (Symbol mit Leuchten, unten eine Leiste: Akzent = an, grau = aus).
 	 */
 	private static final int CARD_GAP = 8;
-	private static final String[] SORT_NAMES = {"Default", "A-Z", "Active"};
+	private static final String[] SORT_NAMES = {"Sort", "A-Z", "Active"};
 	static int sort = 0;
 	static boolean focusSearch = false;
 	private int gx, gw;
@@ -265,7 +265,12 @@ public class ModMenuScreen extends Screen {
 	private int sortW() { return Ui.width(font, SORT_NAMES[sort]) + 30; }
 	private int sortX() { return closeX() - 6 - sortW(); }
 	private int searchW() { return f.cw < 460 ? 96 : 180; }
-	private int searchX() { return sortX() - 6 - searchW(); }
+	/** Profil-Knopf links neben der Sortierung (nur wenn Platz ist). */
+	private String profName() { return Ui.fit(font, Profiles.current(), 70); }
+	private int profW() { return Ui.width(font, profName()) + 30; }
+	private int profX() { return sortX() - 6 - profW(); }
+	private boolean showProf() { return profX() - 6 - searchW() >= f.cx + titleW() + 10; }
+	private int searchX() { return (showProf() ? profX() : sortX()) - 6 - searchW(); }
 	private int titleW() { return (int) (Ui.width(font, "Mods", Ui.BOLD) * 1.7f); }
 	/** Sortierung nur, wenn sie nicht in den Titel ragt (kleine Fenster). */
 	private boolean showSort() { return searchX() >= f.cx + titleW() + 10; }
@@ -474,6 +479,15 @@ public class ModMenuScreen extends Screen {
 		Ui.icon(g, "sliders", ox + 7, y + 6, 8, sort != 0 ? Ui.BLUE_TEXT : 0xFF7A808B);
 		Ui.text(g, font, SORT_NAMES[sort], ox + 19, y + 6, oh ? 0xFFFFFFFF : Ui.TEXT);
 		Ui.icon(g, "chevron_down", ox + ow - 11, y + 7, 6, 0xFF7A808B);
+		if (showProf()) {
+			int qx = profX();
+			int qw = profW();
+			boolean qh = in(mouseX, mouseY, qx, y, qw, 20);
+			Ui.box(g, qx, y, qw, 20, 6, qh ? Ui.blue(0x30) : Ui.blue(0x16), qh ? Ui.blue(0x70) : Ui.blue(0x40));
+			Ui.icon(g, "layout", qx + 7, y + 6, 8, Ui.BLUE_TEXT);
+			Ui.text(g, font, profName(), qx + 19, y + 6, qh ? 0xFFFFFFFF : Ui.TEXT);
+			Ui.icon(g, "chevron_down", qx + qw - 11, y + 7, 6, 0xFF7A808B);
+		}
 	}
 
 	/** Fusszeile: Mod unter der Maus (Name + Beschreibung), sonst Anzahl und kurze Hilfe. */
@@ -619,6 +633,11 @@ public class ModMenuScreen extends Screen {
 		}
 		searchFocused = button == 0 && in(mx, my, fieldX(), y0, searchW(), 20);
 		if (searchFocused) {
+			return true;
+		}
+		if (button == 0 && showSort() && showProf() && in(mx, my, profX(), y0, profW(), 20)) {
+			MenuFrame.click();
+			minecraft.setScreen(new ProfilesScreen(this));
 			return true;
 		}
 		if (button == 0 && showSort() && in(mx, my, sortX(), y0, sortW(), 20)) {

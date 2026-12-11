@@ -155,6 +155,7 @@ public final class HudOverlay {
 		if (Settings.COMBO.enabled) {
 			ExtraMods.renderCombo(g, mc);
 		}
+		NewMods.render(g, mc);
 		if (Settings.UPTIME.enabled) {
 			InfoHuds.renderUptime(g, mc);
 		}

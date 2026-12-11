@@ -61,7 +61,9 @@
 		"ScreenshotKeyMixin",
 		"ShieldTintMixin",
 		"ShulkerBoxBlockMixin",
-		"WindowMixin"
+		"WindowMixin",
+		"ActionBarMixin",
+		"VoiceChatHideMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

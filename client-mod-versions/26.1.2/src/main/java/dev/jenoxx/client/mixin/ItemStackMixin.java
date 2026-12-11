@@ -20,4 +20,12 @@ public abstract class ItemStackMixin {
 			cir.setReturnValue(img);
 		}
 	}
+
+	/** Shiny Pots: Traenke glaenzen wie verzauberte Items. */
+	@Inject(method = "hasFoil()Z", at = @At("HEAD"), cancellable = true, require = 0)
+	private void jenoxx$shinyPots(CallbackInfoReturnable<Boolean> cir) {
+		if (dev.jenoxx.client.ShinyPots.foil((ItemStack) (Object) this)) {
+			cir.setReturnValue(true);
+		}
+	}
 }

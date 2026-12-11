@@ -965,6 +965,8 @@ public final class Settings {
 			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
+	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
+	public static final Setting CL_PROFILE = CLIENT.data("profile", "Default");
 	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
 	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
@@ -1259,6 +1261,85 @@ public final class Settings {
 	public static final Setting CO_ZERO = COMBO.toggle("zero", "Show when 0", false);
 	public static final HudSettings CO_HUD = HudSettings.attach(COMBO, HudSettings.TOP_LEFT, 4, 184, true);
 
+	// ===================== beta.79: Locator Bar, Mini Map, Freecam, Voice Chat, Action Bar, Shiny Pots =====================
+	private static final String CHEAT_NOTE = "Some servers count this as a cheat and can ban you for it. Use it at your own risk - JenoXx is not responsible for bans.";
+
+	public static final ClientModule LOCATOR = new ClientModule(
+			"locator_bar", "Locator Bar",
+			"A bar that shows in which direction other players and your waypoints are - heads when they are close, arrows when they are above or below you.",
+			false, ClientModule.none());
+	public static final Setting LB_PLAYERS = LOCATOR.toggle("players", "Players", true);
+	public static final Setting LB_WAYPOINTS = LOCATOR.toggle("waypoints", "Waypoints", true);
+	public static final Setting LB_HEADS = LOCATOR.toggle("heads", "Heads instead of dots", true);
+	public static final Setting LB_NAMES = LOCATOR.choice("names", "Names", 0, "When in the middle", "Always", "Never");
+	public static final Setting LB_DISTANCE = LOCATOR.toggle("distance", "Distance under the name", true);
+	public static final Setting LB_ARROWS = LOCATOR.toggle("arrows", "Arrows when above or below you", true);
+	public static final Setting LB_RANGE = LOCATOR.slider("range", "Range", 16, 1000, 16, 512, v -> v + " blocks");
+	public static final Setting LB_FOV = LOCATOR.slider("fov", "Field of view", 60, 180, 10, 120, v -> v + "\u00B0");
+	public static final Setting LB_WIDTH = LOCATOR.slider("width", "Width", 120, 360, 10, 182, Setting.PX);
+	public static final HudSettings LB_HUD = HudSettings.attach(LOCATOR, HudSettings.TOP_CENTER, 0, 40, false, false);
+
+	public static final ClientModule MINIMAP = new ClientModule(
+			"minimap", "Mini Map",
+			"A small live map of the area around you with players, waypoints and coordinates. " + CHEAT_NOTE,
+			false, ClientModule.none()).withWarning(CHEAT_NOTE);
+	public static final Setting MM_SHAPE = MINIMAP.choice("shape", "Shape", 1, "Square", "Circle");
+	public static final Setting MM_SIZE = MINIMAP.slider("size", "Size", 60, 200, 5, 100, Setting.PX);
+	public static final Setting MM_ZOOM = MINIMAP.slider("zoom", "Zoom", 50, 400, 25, 100, Setting.PCT);
+	public static final Setting MM_ROTATE = MINIMAP.toggle("rotate", "Turn with you", true);
+	public static final Setting MM_CAVES = MINIMAP.toggle("caves", "Cave map when underground", true);
+	public static final Setting MM_H_SHOW = MINIMAP.header("Show on the map");
+	public static final Setting MM_PLAYERS = MINIMAP.toggle("players", "Players", true);
+	public static final Setting MM_MOBS = MINIMAP.toggle("mobs", "Mobs (red = hostile, green = animals)", false);
+	public static final Setting MM_WAYPOINTS = MINIMAP.toggle("waypoints", "Waypoints", true);
+	public static final Setting MM_NORTH = MINIMAP.toggle("north", "N / E / S / W", true);
+	public static final Setting MM_COORDS = MINIMAP.toggle("coords", "Coordinates under the map", true);
+	public static final Setting MM_BIOME = MINIMAP.toggle("biome", "Biome under the map", false);
+	public static final HudSettings MM_HUD = HudSettings.attach(MINIMAP, HudSettings.TOP_RIGHT, 6, 6, false, false);
+
+	public static final ClientModule FREECAM = new ClientModule(
+			"freecam", "Freecam",
+			"Fly the camera freely through the world while your player stays where it is. " + CHEAT_NOTE,
+			false, ClientModule.keyboard(GLFW.GLFW_KEY_F6)).withWarning(CHEAT_NOTE);
+	public static final Setting FC_SPEED = FREECAM.slider("speed", "Speed", 10, 500, 10, 100, Setting.PCT);
+	public static final Setting FC_SMOOTH = FREECAM.toggle("smooth", "Smooth movement", true);
+	public static final Setting FC_INTERACT = FREECAM.toggle("interact", "Allow hitting and using items", false);
+	public static final Setting FC_HINT = FREECAM.toggle("hint", "Show \"Freecam\" at the top", true);
+
+	public static final ClientModule VOICE = new ClientModule(
+			"voice_overlay", "Voice Chat Overlay",
+			"A cleaner group HUD for Simple Voice Chat: small heads, names and a glow on everyone who is talking. Needs the Simple Voice Chat mod.",
+			false, ClientModule.none());
+	public static final Setting VC_LAYOUT = VOICE.choice("layout", "Layout", 0, "List", "Heads in a row");
+	public static final Setting VC_SELF = VOICE.toggle("self", "Show myself", true);
+	public static final Setting VC_ONLY_TALKING = VOICE.toggle("only_talking", "Only who is talking", false);
+	public static final Setting VC_GROUP = VOICE.toggle("group", "Group name on top", true);
+	public static final Setting VC_NEARBY = VOICE.toggle("nearby", "Also players talking nearby (not in my group)", true);
+	public static final Setting VC_STATUS = VOICE.toggle("status", "My microphone status", true);
+	public static final Setting VC_TALK_COLOR = VOICE.color("talk_color", "Talking colour", 0x5DE37A);
+	public static final Setting VC_HIDE_SVC = VOICE.toggle("hide_svc", "Hide the old group icons of Simple Voice Chat", true);
+	public static final HudSettings VC_HUD = HudSettings.attach(VOICE, HudSettings.TOP_LEFT, 6, 40, false, true);
+
+	public static final ClientModule ACTION_BAR = new ClientModule(
+			"action_bar", "Action Bar",
+			"Move, resize and restyle the message above your hotbar (for example server info or \"Now playing\").",
+			false, ClientModule.none());
+	public static final Setting AB_HIDE = ACTION_BAR.toggle("hide", "Hide it completely", false);
+	public static final Setting AB_TIME = ACTION_BAR.slider("time", "Show time", 50, 300, 25, 100, Setting.PCT);
+	public static final Setting AB_FADE = ACTION_BAR.toggle("fade", "Fade in and out", true);
+	public static final Setting AB_SLIDE = ACTION_BAR.toggle("slide", "Slide in", true);
+	public static final HudSettings AB_HUD = HudSettings.attach(ACTION_BAR, HudSettings.BOTTOM_CENTER, 0, 62, true, false);
+
+	public static final ClientModule SHINY_POTS = new ClientModule(
+			"shiny_pots", "Shiny Pots",
+			"Potions shine like enchanted items and get a background in their colour - in your inventory, chests and the hotbar.",
+			false, ClientModule.none());
+	public static final Setting SHP_GLINT = SHINY_POTS.toggle("glint", "Enchantment shine", true);
+	public static final Setting SHP_SLOT = SHINY_POTS.toggle("slot", "Slot background in the potion colour", true);
+	public static final Setting SHP_HOTBAR = SHINY_POTS.toggle("hotbar", "Also in the hotbar", true);
+	public static final Setting SHP_ALPHA = SHINY_POTS.slider("strength", "Background strength", 10, 100, 5, 50, Setting.PCT);
+	public static final Setting SHP_ARROWS = SHINY_POTS.toggle("arrows", "Also tipped arrows", true);
+
 	// ===================== Waypoints (eigener Tab im Menue) =====================
 	public static final ClientModule WAYPOINTS = new ClientModule(
 			"waypoints", "Waypoints", "Shows your waypoints in the world.", true, ClientModule.none())
@@ -1325,7 +1406,19 @@ public final class Settings {
 			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
 			return;
 		}
+		apply(props, m -> true);
+		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
+		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
+			HudRenderer.resetPosition(DIR_HUD);
+		}
+	}
+
+	/** Werte aus props uebernehmen (nur Module, fuer die include true ist - z. B. fuer Profile). */
+	public static void apply(Properties props, java.util.function.Predicate<ClientModule> include) {
 		for (ClientModule m : ClientModule.ALL) {
+			if (!include.test(m)) {
+				continue;
+			}
 			m.enabled = Boolean.parseBoolean(props.getProperty(m.id, String.valueOf(m.enabled)));
 			String keyName = props.getProperty(m.id + ".key");
 			if (keyName != null) {
@@ -1359,15 +1452,24 @@ public final class Settings {
 				}
 			}
 		}
-		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
-		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
-			HudRenderer.resetPosition(DIR_HUD);
-		}
 	}
 
 	public static void save() {
+		Properties props = collect(m -> true);
+		try (OutputStream out = Files.newOutputStream(file())) {
+			props.store(out, "JenoXx Client");
+		} catch (IOException e) {
+			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht gespeichert werden", e);
+		}
+	}
+
+	/** Alle Werte als Properties (nur Module, fuer die include true ist). */
+	public static Properties collect(java.util.function.Predicate<ClientModule> include) {
 		Properties props = new Properties();
 		for (ClientModule m : ClientModule.ALL) {
+			if (!include.test(m)) {
+				continue;
+			}
 			props.setProperty(m.id, String.valueOf(m.enabled));
 			props.setProperty(m.id + ".key", m.key.getName());
 			for (Setting s : m.persistent()) {
@@ -1379,10 +1481,6 @@ public final class Settings {
 				props.setProperty(m.id + "." + s.id, v);
 			}
 		}
-		try (OutputStream out = Files.newOutputStream(file())) {
-			props.store(out, "JenoXx Client");
-		} catch (IOException e) {
-			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht gespeichert werden", e);
-		}
+		return props;
 	}
 }

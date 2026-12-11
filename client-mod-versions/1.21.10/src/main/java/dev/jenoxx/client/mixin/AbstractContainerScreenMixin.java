@@ -13,6 +13,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Inventory: Suche abdunkeln, Schloss-Symbole und gesperrte Slots nicht anklickbar. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class AbstractContainerScreenMixin {
+	/** Shiny Pots: Hintergrund in Trankfarbe hinter dem Item. */
+	@Inject(method = "renderSlot(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V",
+			at = @At("HEAD"), require = 0)
+	private void jenoxx$shinyPots(GuiGraphics g, Slot slot, CallbackInfo ci) {
+		dev.jenoxx.client.ShinyPots.slot(g, slot);
+	}
+
 	@Inject(method = "renderSlot(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V",
 			at = @At("TAIL"), require = 0)
 	private void jenoxx$slotOverlay(GuiGraphics g, Slot slot, CallbackInfo ci) {

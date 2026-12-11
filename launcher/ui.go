@@ -692,6 +692,9 @@ func (s *server) profilePlay(w http.ResponseWriter, r *http.Request) {
 			logln("JenoXx-Mod auf " + v + " aktualisiert")
 		}
 	}
+	if !isRunning(p.ID) {
+		syncBundledProfile(p, false)
+	}
 	if err := launchGame(p, b.Account); err != nil {
 		logln("FEHLER: " + err.Error())
 		fail(w, 500, err)
@@ -845,7 +848,11 @@ func (s *server) modsList(w http.ResponseWriter, r *http.Request) {
 	if p, err := profileByID(id); err == nil {
 		applyLoadStatus(dir, mods, loadLogFor(p))
 	}
-	writeJSON(w, 200, map[string]any{"mods": mods})
+	var bundled []bundledEntry
+	if p, err := profileByID(id); err == nil && bundledFor(p) {
+		bundled = readBundledState(dir).Mods
+	}
+	writeJSON(w, 200, map[string]any{"mods": mods, "bundled": bundled})
 }
 
 func (s *server) modsToggle(w http.ResponseWriter, r *http.Request) {

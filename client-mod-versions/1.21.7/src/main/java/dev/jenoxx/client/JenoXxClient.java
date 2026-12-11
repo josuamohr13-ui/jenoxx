@@ -58,6 +58,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(JxHuds::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(ExtraMods::tick);
+		NewMods.init();
 		ClientLifecycleEvents.CLIENT_STOPPING.register(ExtraMods::restore);
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
 			if (world.isClientSide()) {

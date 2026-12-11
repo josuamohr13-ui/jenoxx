@@ -297,6 +297,7 @@ type modInfo struct {
 	Enabled  bool   `json:"enabled"`
 	Size     int64  `json:"size"`
 	Core     bool   `json:"core"`
+	Bundled  bool   `json:"bundled,omitempty"`  // JenoXx Client Mod (gesperrt)
 	ID       string `json:"id,omitempty"`       // Mod-ID aus fabric.mod.json
 	Title    string `json:"title,omitempty"`    // Anzeigename aus fabric.mod.json
 	Version  string `json:"version,omitempty"`  // Mod-Version aus fabric.mod.json
@@ -344,7 +345,8 @@ func listMods(dir string) []modInfo {
 		disp := strings.TrimSuffix(strings.TrimSuffix(n, ".disabled"), ".jar")
 		out = append(out, modInfo{
 			File: n, Name: disp, Enabled: enabled, Size: info.Size(),
-			Core: strings.HasPrefix(n, "fabric-api-") || strings.HasPrefix(n, "jenoxx-client"),
+			Core:    strings.HasPrefix(n, "fabric-api-") || strings.HasPrefix(n, "jenoxx-client") || isBundledFile(n),
+			Bundled: isBundledFile(n),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
@@ -355,6 +357,9 @@ func toggleMod(dir, file string) error {
 	f, err := safeModFile(file, true)
 	if err != nil {
 		return err
+	}
+	if isBundledFile(f) {
+		return errBundledLocked
 	}
 	src := filepath.Join(dir, f)
 	var dst string
@@ -370,6 +375,9 @@ func deleteMod(dir, file string) error {
 	f, err := safeModFile(file, true)
 	if err != nil {
 		return err
+	}
+	if isBundledFile(f) {
+		return errBundledLocked
 	}
 	return os.Remove(filepath.Join(dir, f))
 }

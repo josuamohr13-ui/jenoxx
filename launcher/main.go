@@ -171,6 +171,12 @@ func runInstall(profileID string, force bool) error {
 		}
 		ui.progress(-2, "")
 		ui.step(5, "done", "Mod installiert")
+		if bundledFor(p) {
+			ui.step(5, "run", "JenoXx Client Mods laden...")
+			syncBundledProfile(p, true)
+			ui.progress(-2, "")
+			ui.step(5, "done", "Mod und JenoXx Client Mods installiert")
+		}
 	} else {
 		ui.step(5, "done", "JenoXx-Mod gibt es fuer diese Version noch nicht - eigene Mods im Mod-Browser waehlen")
 	}

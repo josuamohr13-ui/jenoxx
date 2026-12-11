@@ -17,6 +17,11 @@ public abstract class EntityMixin {
 	@Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$freelookTurn(double yRot, double xRot, CallbackInfo ci) {
 		Hooks.freelook = true;
+		if (dev.jenoxx.client.Freecam.on && (Object) this == Minecraft.getInstance().player) {
+			dev.jenoxx.client.Freecam.turn(yRot, xRot); // Freecam: Maus dreht nur die freie Kamera
+			ci.cancel();
+			return;
+		}
 		if (Features.freelookOn && (Object) this == Minecraft.getInstance().player) {
 			Features.freelookTurn(yRot, xRot);
 			ci.cancel();

@@ -2127,7 +2127,7 @@ async function updateOwnMods() {
 
 /* ---------- Mods: installiert ---------- */
 // Jede Mod wird per SHA-1 auf Modrinth gesucht: Bild, Name, Beschreibung, Versionen und Updates kommen von dort.
-let modTab = "installed", upd = {}, updChecked = false, installedIDs = new Set(), modsCache = [];
+let modTab = "installed", upd = {}, updChecked = false, installedIDs = new Set(), modsCache = [], bundledCache = [];
 let MH = {}, MV = {}, MP = {}, modFilterMode = "all", modsFor = "", enriching = false;
 // MH: Datei -> SHA-1, MV: SHA-1 -> Modrinth-Version (oder null), MP: Projekt-ID -> Projekt
 async function loadMods() {
@@ -2135,7 +2135,7 @@ async function loadMods() {
   const acts = $("modActs"); acts.textContent = "";
   acts.append(h("button", { class: "btn sm", onclick: () => { const f = $("anyFile"); f.accept = ".jar"; f.multiple = true; f.onchange = () => uploadFiles([...f.files], "mods"); f.click(); } }, icon("upload", 13), "Datei hinzufügen"),
     h("button", { class: "btn sm", onclick: () => api("openfolder", { id: p.id }).catch(() => {}) }, icon("folder", 13), "Ordner"));
-  try { const { mods } = await api("mods?id=" + enc(p.id)); modsCache = mods; installedIDs = new Set(mods.map(m => (m.id || "").toLowerCase()).filter(Boolean)); renderModList(); }
+  try { const { mods, bundled } = await api("mods?id=" + enc(p.id)); modsCache = mods; bundledCache = bundled || []; installedIDs = new Set(mods.map(m => (m.id || "").toLowerCase()).filter(Boolean)); renderModList(); }
   catch (e) { $("modList").textContent = e.message; return; }
   enrichMods(p);
 }
@@ -2190,7 +2190,8 @@ function renderModList() {
     return (!q || text.toLowerCase().includes(q)) && (modFilterMode === "all" || (modFilterMode === "upd" ? upd[m.file] : modFilterMode === "bad" ? m.enabled && (m.loaded === "error" || m.loaded === "missing") : !m.enabled));
   });
   const subs = isSub(p) ? [] : (p.subs || []).map(id => S.profiles.find(x => x.id === id)).filter(Boolean);
-  if (modFilterMode === "all" && !q && (core.length || subs.length)) box.append(jxModsBox(p, core, subs));
+  if (modFilterMode === "all" && !q && (core.length || subs.length || bundledCache.length)) box.append(jxModsBox(p, core.filter(m => !m.bundled), subs));
+  if (modFilterMode === "all" && !q && bundledCache.length) box.append(jxClientModsBox(p));
   if (!own.length) { box.append(h("div", { class: "empty" }, icon("cube"), isSub(p) ? "Noch keine Mods in diesem Unterpack. Unter „Entdecken“ hinzufügen." : core.length ? "Noch keine eigenen Mods. Unter „Entdecken“ findest du tausende Mods." : "Noch keine Mods. Unter „Entdecken“ findest du tausende Mods.")); return; }
   if (!mods.length) { box.append(h("div", { class: "empty" }, icon("search"), modFilterMode === "upd" ? "Keine Updates - alles aktuell." : "Keine passenden Mods.")); return; }
   // Updates zuerst
@@ -2217,6 +2218,26 @@ function jxModsBox(p, core, subs) {
   }
   return h("div", { class: "jxmods" },
     h("div", { class: "jh" }, h("h3", {}, icon("bolt"), "JenoXx-Mods"), h("span", { class: "small" }, "Kommen automatisch mit dem Profil - du musst nichts tun.")), g);
+}
+// JenoXx Client Mods: fest mitgelieferte Mods (Performance, Armor HUD, ...) - gesperrt, nur per Update geaendert
+function jxClientModsBox(p) {
+  const g = h("div", { class: "jgrid" });
+  const main = bundledCache.filter(b => !b.dep), deps = bundledCache.filter(b => b.dep && b.status === "ok");
+  for (const b of main) {
+    const m = modsCache.find(x => x.file === b.file);
+    const chip = b.status === "ok" ? (m && loadChip(m)) || h("span", { class: "chip green" }, "Aktiv")
+      : b.status === "own" ? h("span", { class: "chip", title: b.note || "" }, "Aus · eigene Version")
+      : b.status === "unavailable" ? h("span", { class: "chip", title: b.note || "" }, "Nicht für " + p.mc)
+      : h("span", { class: "chip red", title: b.note || "" }, "Problem");
+    g.append(h("div", { class: "jm" + (b.status === "ok" ? "" : " off"), title: (b.file || b.slug) + (b.note ? " - " + b.note : "") },
+      h("div", { class: "ii" }, icon("bolt")),
+      h("div", { class: "t" }, h("b", {}, b.title || b.slug), h("span", {}, (b.desc || "") + (b.version ? " · " + b.version : ""))),
+      chip));
+  }
+  const n = main.filter(b => b.status === "ok").length;
+  return h("div", { class: "jxmods" },
+    h("div", { class: "jh" }, h("h3", {}, icon("bolt"), "JenoXx Client Mods"), h("span", { class: "chip blue" }, n + " aktiv"),
+      h("span", { class: "small" }, "Gehören fest zum Client und werden automatisch aktuell gehalten - nicht änderbar." + (deps.length ? " Dazu " + deps.length + " Hilfs-Mods (" + deps.map(d => d.title || d.slug).join(", ") + ")." : ""))), g);
 }
 // Lade-Status aus dem letzten Spielstart: erst "laeuft", wenn Fabric die Mod wirklich geladen hat
 function loadChip(m) {
@@ -2351,7 +2372,7 @@ function modCard(x, p) {
       h("div", { class: "mb" }, h("button", { class: "btn sm ghost", title: "Auf Modrinth ansehen", onclick: () => openExternal("https://modrinth.com/mod/" + x.slug) }, icon("ext", 13)),
         installBtn("Installieren", done, async () => { const n = await installProject(x.project_id, p); toast(x.title + " installiert (" + n + " Datei" + (n === 1 ? "" : "en") + ")", "ok"); loadModsQuiet(); refresh(); }))));
 }
-async function loadModsQuiet() { const p = cur(); if (!p) return; try { const { mods } = await api("mods?id=" + enc(p.id)); modsCache = mods; installedIDs = new Set(mods.map(m => (m.id || "").toLowerCase()).filter(Boolean)); } catch (e) {} }
+async function loadModsQuiet() { const p = cur(); if (!p) return; try { const { mods, bundled } = await api("mods?id=" + enc(p.id)); modsCache = mods; bundledCache = bundled || []; installedIDs = new Set(mods.map(m => (m.id || "").toLowerCase()).filter(Boolean)); } catch (e) {} }
 async function resolveMod(projectId, mc, seen, depth) {
   if (seen.has(projectId)) return []; seen.add(projectId);
   const vs = await mr("/project/" + projectId + "/version?loaders=" + enc('["fabric"]') + "&game_versions=" + enc(JSON.stringify([mc])));

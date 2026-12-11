@@ -12,6 +12,22 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 	private static final String SETUP = "alignWithEntity(F)V";
+
+	@org.spongepowered.asm.mixin.Shadow protected abstract void setPosition(double x, double y, double z);
+	@org.spongepowered.asm.mixin.Shadow protected abstract void setRotation(float yaw, float pitch);
+	@org.spongepowered.asm.mixin.Shadow private boolean detached;
+
+	/** Freecam: Kamera an die freie Position setzen (der Spieler bleibt stehen und wird gezeigt). */
+	@org.spongepowered.asm.mixin.injection.Inject(method = SETUP, at = @At("TAIL"), require = 0)
+	private void jenoxx$freecam(float partialTick, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		if (dev.jenoxx.client.Freecam.on) {
+			setRotation(dev.jenoxx.client.Freecam.yaw, dev.jenoxx.client.Freecam.pitch);
+			setPosition(dev.jenoxx.client.Freecam.lerpX(partialTick), dev.jenoxx.client.Freecam.lerpY(partialTick),
+					dev.jenoxx.client.Freecam.lerpZ(partialTick));
+			detached = true;
+		}
+	}
+
 	private static final String SET_ROTATION = "Lnet/minecraft/client/Camera;setRotation(FF)V";
 
 	private static boolean jenoxx$active() {

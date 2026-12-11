@@ -19,7 +19,7 @@ public final class ExtraMods {
 	private ExtraMods() {}
 
 	/** Mods, die im Menue ein "NEW"-Abzeichen bekommen. */
-	public static final Set<String> NEW = Set.of("fps_boost", "low_health", "memory", "durability_alert", "combo", "host_world");
+	public static final Set<String> NEW = Set.of("locator_bar", "minimap", "freecam", "voice_overlay", "action_bar", "shiny_pots");
 
 	/** Ohne JenoXx-Launcher gestartet (JenoXx Mod in einem anderen Client, z. B. NoRisk)? */
 	public static boolean standalone() {

@@ -142,6 +142,16 @@ public final class ClientModule {
 		return this;
 	}
 
+	/** Hinweis vor dem ersten Einschalten (z. B. Mini Map, Freecam: auf manchen Servern verboten). */
+	public String warning;
+	public Setting warned;
+
+	public ClientModule withWarning(String text) {
+		this.warning = text;
+		this.warned = data("warned", "");
+		return this;
+	}
+
 	/** Klick auf die Karte fuehrt die Aktion aus (statt An/Aus). */
 	public ClientModule withAction(Runnable r) {
 		this.action = r;
@@ -182,6 +192,10 @@ public final class ClientModule {
 	}
 
 	public void toggle() {
+		if (!enabled && warning != null && !"1".equals(warned.getText())) {
+			CheatWarning.ask(this); // erst nach "Turn on" wirklich an
+			return;
+		}
 		enabled = !enabled;
 	}
 
