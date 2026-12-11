@@ -85,12 +85,16 @@ public final class JxHuds {
 	private static long armedAt;
 	private static final LinkedHashMap<Item, Change> CHANGES = new LinkedHashMap<>();
 
+	/** Zuletzt gesehenes Exemplar je Item (mit Komponenten, z. B. Trank-Art) fuer Name und Symbol. */
+	private static final Map<Item, ItemStack> SAMPLE = new HashMap<>();
+
 	private static Map<Item, Integer> snapshot(Inventory inv) {
 		Map<Item, Integer> m = new HashMap<>();
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			ItemStack s = inv.getItem(i);
 			if (!s.isEmpty()) {
 				m.merge(s.getItem(), s.getCount(), Integer::sum);
+				SAMPLE.put(s.getItem(), s.copyWithCount(1));
 			}
 		}
 		return m;
@@ -128,7 +132,7 @@ public final class JxHuds {
 			Change old = CHANGES.remove(it);
 			int sum = d + (old != null && t - old.at < Settings.IT_TIME.get() * 1000L ? old.delta : 0);
 			if (sum != 0) {
-				CHANGES.put(it, new Change(new ItemStack(it), sum, t)); // neu einsortiert = ganz unten
+				CHANGES.put(it, new Change(SAMPLE.containsKey(it) ? SAMPLE.get(it) : new ItemStack(it), sum, t)); // neu einsortiert = ganz unten
 			}
 		}
 		last = now;

@@ -66,6 +66,13 @@ public final class HudRenderer {
 			case HudSettings.BOTTOM_RIGHT -> { x = gw - sw - ox; y = gh - sh - oy; }
 			default -> { x = ox; y = oy; }
 		}
+		// Mini Map oben rechts: andere HUDs dort rutschen darunter statt sie zu verdecken (nicht im HUD-Editor)
+		HudSettings mm = Settings.MM_HUD;
+		if (h != mm && Settings.MINIMAP.enabled && wasDrawn(mm) && mm.anchor.get() == HudSettings.TOP_RIGHT
+				&& h.anchor.get() == HudSettings.TOP_RIGHT && !(net.minecraft.client.Minecraft.getInstance().screen instanceof HudEditorScreen)
+				&& x < mm.bx + mm.bw && x + sw > mm.bx && y < mm.by + mm.bh + 2) {
+			y = mm.by + mm.bh + 4 + oy;
+		}
 		h.bx = x;
 		h.by = y;
 		h.bw = sw;

@@ -1288,9 +1288,11 @@ public final class Settings {
 	public static final Setting MM_ZOOM = MINIMAP.slider("zoom", "Zoom", 50, 400, 25, 100, Setting.PCT);
 	public static final Setting MM_ROTATE = MINIMAP.toggle("rotate", "Turn with you", true);
 	public static final Setting MM_CAVES = MINIMAP.toggle("caves", "Cave map when underground", true);
+	public static final Setting MM_DETAIL = MINIMAP.toggle("detail", "Block textures (more detail)", true);
 	public static final Setting MM_H_SHOW = MINIMAP.header("Show on the map");
-	public static final Setting MM_PLAYERS = MINIMAP.toggle("players", "Players", true);
-	public static final Setting MM_MOBS = MINIMAP.toggle("mobs", "Mobs (red = hostile, green = animals)", false);
+	public static final Setting MM_PLAYERS = MINIMAP.choice("player_marks", "Players", 2, "Off", "Dots", "Heads");
+	public static final Setting MM_HOSTILE = MINIMAP.toggle("hostile", "Hostile mobs (red)", true);
+	public static final Setting MM_FRIENDLY = MINIMAP.toggle("friendly", "Friendly mobs and animals (green)", false);
 	public static final Setting MM_WAYPOINTS = MINIMAP.toggle("waypoints", "Waypoints", true);
 	public static final Setting MM_NORTH = MINIMAP.toggle("north", "N / E / S / W", true);
 	public static final Setting MM_COORDS = MINIMAP.toggle("coords", "Coordinates under the map", true);
@@ -1299,12 +1301,14 @@ public final class Settings {
 
 	public static final ClientModule FREECAM = new ClientModule(
 			"freecam", "Freecam",
-			"Fly the camera freely through the world while your player stays where it is. " + CHEAT_NOTE,
-			false, ClientModule.keyboard(GLFW.GLFW_KEY_F6)).withWarning(CHEAT_NOTE);
+			"Fly the camera freely through the world while your player stays where it is. Turn the mod on, then press F6 to fly. " + CHEAT_NOTE,
+			false, InputConstants.UNKNOWN).withWarning(CHEAT_NOTE);
+	public static final Setting FC_KEY = FREECAM.keyBind("fly_key", "Key to start / stop flying", Freecam::toggleFly)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_F6));
 	public static final Setting FC_SPEED = FREECAM.slider("speed", "Speed", 10, 500, 10, 100, Setting.PCT);
 	public static final Setting FC_SMOOTH = FREECAM.toggle("smooth", "Smooth movement", true);
 	public static final Setting FC_INTERACT = FREECAM.toggle("interact", "Allow hitting and using items", false);
-	public static final Setting FC_HINT = FREECAM.toggle("hint", "Show \"Freecam\" at the top", true);
+	public static final Setting FC_HINT = FREECAM.toggle("hint", "Show a short hint when flying starts", true);
 
 	public static final ClientModule VOICE = new ClientModule(
 			"voice_overlay", "Voice Chat Overlay",

@@ -21,7 +21,10 @@ public final class NewMods {
 	}
 
 	public static void init() {
-		Settings.FREECAM.enabled = false; // Freecam startet nie von selbst
+		Freecam.flying = false; // Freecam fliegt nie von selbst los (Taste F6)
+		if (Settings.FREECAM.isBound() && Settings.FREECAM.key.getValue() == org.lwjgl.glfw.GLFW.GLFW_KEY_F6) {
+			Settings.FREECAM.key = com.mojang.blaze3d.platform.InputConstants.UNKNOWN; // alte Belegung aus beta.81: F6 schaltet jetzt nur das Fliegen
+		}
 		// JenoXx Client Mods: wenn der Launcher die bessere Mod mitbringt, unsere Karte ausblenden (sonst doppelt)
 		hideFor("ukus-armor-hud", Settings.ARMOR_HUD);
 		hideFor("shulkerboxtooltip", Settings.SHULKER);

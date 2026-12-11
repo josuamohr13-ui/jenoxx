@@ -15,6 +15,9 @@ public final class Freecam {
 	private Freecam() {}
 
 	public static boolean on;
+	/** Mit der Taste (F6) umgeschaltet; fliegt nur, wenn die Mod an ist. */
+	public static boolean flying;
+	private static boolean savedSmartCull = true;
 	private static long shownAt;
 	private static double x, y, z, prevX, prevY, prevZ;
 	private static double vx, vy, vz;
@@ -22,13 +25,13 @@ public final class Freecam {
 	private static Input savedInput;
 
 	public static void tick(Minecraft mc) {
-		boolean want = Settings.FREECAM.enabled && mc.player != null && mc.level != null && mc.player.isAlive();
+		boolean want = Settings.FREECAM.enabled && flying && mc.player != null && mc.level != null && mc.player.isAlive();
 		if (!want) {
 			if (on) {
 				stop(mc);
 			}
-			if (mc.player == null || mc.level == null || mc.player != null && !mc.player.isAlive()) {
-				Settings.FREECAM.enabled = false;
+			if (!Settings.FREECAM.enabled || mc.player == null || mc.level == null || !mc.player.isAlive()) {
+				flying = false;
 			}
 			return;
 		}
@@ -88,16 +91,25 @@ public final class Freecam {
 		pitch = mc.player.getXRot();
 		savedInput = mc.player.input;
 		mc.player.input = BLANK;
+		// sonst sieht man unter der Erde keine Hoehlen/Tunnel (Sichtbarkeits-Pruefung geht vom Spieler aus)
+		savedSmartCull = mc.smartCull;
+		mc.smartCull = false;
 		on = true;
 		shownAt = System.currentTimeMillis();
 	}
 
 	private static void stop(Minecraft mc) {
 		on = false;
+		mc.smartCull = savedSmartCull;
 		if (mc.player != null && mc.player.input == BLANK && savedInput != null) {
 			mc.player.input = savedInput;
 		}
 		savedInput = null;
+	}
+
+	/** Taste F6: Fliegen an/aus (nur wenn die Mod an ist). */
+	public static void toggleFly() {
+		flying = !flying;
 	}
 
 	public static void turn(double dYaw, double dPitch) {
@@ -127,7 +139,8 @@ public final class Freecam {
 			return;
 		}
 		String t = "Freecam";
-		String k = Settings.FREECAM.isBound() ? "  -  " + Settings.FREECAM.keyName() + " to leave" : "";
+		var key = Settings.FC_KEY.getKey();
+		String k = key != null && key.getValue() != -1 ? "  -  " + key.getDisplayName().getString().toUpperCase(java.util.Locale.ROOT) + " to leave" : "";
 		int w = mc.font.width(t + k) + 12;
 		int x0 = (g.guiWidth() - w) / 2;
 		int y0 = g.guiHeight() - 74;

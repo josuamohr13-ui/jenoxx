@@ -1,7 +1,10 @@
 package dev.jenoxx.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,24 +22,43 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 
+import java.awt.image.BufferedImage;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Mini Map: kleine Live-Karte der Umgebung (wie eine Minecraft-Karte, mit Hoehen-Schattierung und Wassertiefe).
  * Dreht sich mit (oder Norden oben), rund oder eckig, mit Spielern, Mobs, Waypoints, N/O/S/W, Koordinaten und Biom.
  * Unter der Erde (und im Nether) zeigt sie die Hoehle auf deiner Hoehe statt der Oberflaeche.
- * Die Karte wird in ein eigenes Bild (128 x 128) gemalt und als Textur gezeichnet.
+ * Die Karte wird in ein eigenes Bild (256 x 256) gemalt und als Textur gezeichnet. Jeder Block bekommt das Muster
+ * seiner Oberseiten-Textur (aus dem aktiven Ressourcenpaket), eingefaerbt mit der Kartenfarbe.
  */
 public final class MiniMap {
 	private MiniMap() {}
 
-	private static final int TS = 128;
+	private static final int TS = 256;
+	/** Groessen-Faktor gegenueber der alten 128er Karte (Pfeil, Punkte, Rand). */
+	private static final float K = TS / 128f;
 	private static final Identifier ID = Identifier.fromNamespaceAndPath("jenoxxclient", "minimap");
 	private static DynamicTexture tex;
 	private static final int[] buf = new int[TS * TS];
 
 	/** Farbe je Spalte: hohe 32 Bit = Tick der Berechnung, niedrige = ARGB. */
 	private static final Long2LongOpenHashMap COLUMNS = new Long2LongOpenHashMap();
+	/** Muster (Index in PATTERN_LIST) je Spalte, -1 = keins. */
+	private static final Long2IntOpenHashMap COLPAT = new Long2IntOpenHashMap();
+	private static final Map<Block, Integer> PATTERN_OF = new HashMap<>();
+	private static final List<float[]> PATTERN_LIST = new ArrayList<>();
+	private static int lastPattern = -1;
+
+	/** Spieler-Koepfe fuer render(): x, y im Bild (0..TS) und UUID. */
+	private record Head(float x, float y, UUID id) {}
+	private static final List<Head> HEADS = new ArrayList<>();
 	private static long tick;
 	private static boolean cave;
 	private static int caveY;
@@ -47,6 +69,9 @@ public final class MiniMap {
 		tick++;
 		if (mc.level != lastLevel || COLUMNS.size() > 250_000) {
 			COLUMNS.clear();
+			COLPAT.clear();
+			PATTERN_OF.clear(); // neue Welt: Muster neu (Ressourcenpaket kann gewechselt haben)
+			PATTERN_LIST.clear();
 			lastLevel = mc.level;
 		}
 		if (mc.player == null || mc.level == null) {
@@ -59,6 +84,7 @@ public final class MiniMap {
 		int y = p.getY();
 		if (cave != wasCave || cave && Math.abs(y - caveY) > 2) {
 			COLUMNS.clear(); // andere Ebene: alles neu
+			COLPAT.clear();
 			caveY = y;
 		}
 	}
@@ -91,6 +117,7 @@ public final class MiniMap {
 	}
 
 	private static int columnColor(ClientLevel level, int x, int z) {
+		lastPattern = -1;
 		if (!level.hasChunk(x >> 4, z >> 4)) {
 			return 0;
 		}
@@ -113,6 +140,7 @@ public final class MiniMap {
 		if (mc == MapColor.NONE) {
 			return 0;
 		}
+		lastPattern = patternIndex(s);
 		if (mc == MapColor.WATER) {
 			// Wassertiefe: flaches Wasser hell, tiefes dunkel
 			int d = 0;
@@ -137,9 +165,129 @@ public final class MiniMap {
 		if (v == Long.MIN_VALUE || tick - (v >>> 32) > 60 && ((x ^ z ^ tick) & 7) == 0) {
 			int c = columnColor(level, x, z);
 			COLUMNS.put(key, tick << 32 | (c & 0xFFFFFFFFL));
+			COLPAT.put(key, lastPattern);
 			return c;
 		}
 		return (int) v;
+	}
+
+	// ---------------- Block-Muster ----------------
+
+	private static int patternIndex(BlockState s) {
+		if (!Settings.MM_DETAIL.bool()) {
+			return -1;
+		}
+		Block b = s.getBlock();
+		Integer i = PATTERN_OF.get(b);
+		if (i == null) {
+			float[] p = loadPattern(b);
+			if (p == null) {
+				i = -1;
+			} else {
+				i = PATTERN_LIST.size();
+				PATTERN_LIST.add(p);
+			}
+			PATTERN_OF.put(b, i);
+		}
+		return i;
+	}
+
+	/** Textur der Block-Oberseite suchen (z. B. grass_block_top, oak_log_top, stone) und als 16x16-Helligkeitsmuster. */
+	private static float[] loadPattern(Block b) {
+		Identifier id = BuiltInRegistries.BLOCK.getKey(b);
+		String path = id.getPath();
+		List<String> names = new ArrayList<>();
+		switch (path) {
+			case "water" -> names.add("water_still");
+			case "lava" -> names.add("lava_still");
+			case "dirt_path" -> names.add("dirt_path_top");
+			default -> {
+				names.add(path + "_top");
+				names.add(path);
+				String base = path.replaceAll("_(slab|stairs|wall|fence_gate|fence|pressure_plate|button)$", "");
+				if (path.endsWith("_carpet")) {
+					names.add(path.replace("_carpet", "_wool"));
+				}
+				if (!base.equals(path)) {
+					names.add(base);
+					names.add(base + "s");
+					names.add(base + "_planks");
+				}
+			}
+		}
+		var rm = Minecraft.getInstance().getResourceManager();
+		for (String n : names) {
+			Identifier loc = Identifier.fromNamespaceAndPath(id.getNamespace(), "textures/block/" + n + ".png");
+			var res = rm.getResource(loc);
+			if (res.isEmpty()) {
+				continue;
+			}
+			try (InputStream in = res.get().open()) {
+				BufferedImage img = javax.imageio.ImageIO.read(in);
+				if (img != null) {
+					return toPattern(img);
+				}
+			} catch (Exception ignored) {
+				// kaputtes Bild: ohne Muster
+			}
+		}
+		return null;
+	}
+
+	private static float[] toPattern(BufferedImage img) {
+		int w = img.getWidth();
+		int cell = Math.max(1, w / 16);
+		float[] lum = new float[256];
+		boolean[] clear = new boolean[256];
+		double sum = 0;
+		int n = 0;
+		for (int gy = 0; gy < 16; gy++) {
+			for (int gx = 0; gx < 16; gx++) {
+				double l = 0;
+				int a = 0, cnt = 0;
+				for (int yy = 0; yy < cell; yy++) {
+					for (int xx = 0; xx < cell; xx++) {
+						int px = Math.min(w - 1, gx * w / 16 + xx), py = Math.min(Math.min(w, img.getHeight()) - 1, gy * w / 16 + yy);
+						int argb = img.getRGB(px, py);
+						l += 0.299 * (argb >> 16 & 0xFF) + 0.587 * (argb >> 8 & 0xFF) + 0.114 * (argb & 0xFF);
+						a += argb >>> 24;
+						cnt++;
+					}
+				}
+				int i = gy * 16 + gx;
+				lum[i] = (float) (l / cnt);
+				clear[i] = a / cnt < 100;
+				if (!clear[i]) {
+					sum += lum[i];
+					n++;
+				}
+			}
+		}
+		if (n == 0 || sum <= 0) {
+			return null;
+		}
+		float mean = (float) (sum / n);
+		float[] out = new float[256];
+		for (int i = 0; i < 256; i++) {
+			float f = clear[i] ? 0.72f : Mth.clamp(lum[i] / mean, 0.55f, 1.45f);
+			out[i] = 1f + (f - 1f) * 0.85f;
+		}
+		return out;
+	}
+
+	/** Ressourcenpaket gewechselt: Muster neu laden. */
+	public static void clearPatterns() {
+		PATTERN_OF.clear();
+		PATTERN_LIST.clear();
+		COLUMNS.clear();
+		COLPAT.clear();
+	}
+
+	private static int mul(int argb, float f) {
+		int r = Math.min(255, (int) ((argb >> 16 & 0xFF) * f));
+		int g = Math.min(255, (int) ((argb >> 8 & 0xFF) * f));
+		int b = Math.min(255, (int) ((argb & 0xFF) * f));
+		return argb & 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	// ---------------- Bild bauen ----------------
@@ -219,6 +367,8 @@ public final class MiniMap {
 		float[] ax = axes(mc);
 		float c = TS / 2f;
 		float rad2 = c * c;
+		boolean detail = Settings.MM_DETAIL.bool();
+		HEADS.clear();
 		for (int py = 0; py < TS; py++) {
 			for (int px = 0; px < TS; px++) {
 				float sx = px + 0.5f - c, sy = py + 0.5f - c;
@@ -228,7 +378,15 @@ public final class MiniMap {
 				}
 				double wx = me.x + (sx * ax[0] - sy * ax[2]) * bpp;
 				double wz = me.z + (sx * ax[1] - sy * ax[3]) * bpp;
-				int col = color(level, Mth.floor(wx), Mth.floor(wz));
+				int bx = Mth.floor(wx), bz = Mth.floor(wz);
+				int col = color(level, bx, bz);
+				if (col != 0 && detail) {
+					int pi = COLPAT.getOrDefault(BlockPos.asLong(bx, 0, bz), -1);
+					if (pi >= 0 && pi < PATTERN_LIST.size()) {
+						int u = Mth.clamp((int) ((wx - bx) * 16), 0, 15), v = Mth.clamp((int) ((wz - bz) * 16), 0, 15);
+						col = mul(col, PATTERN_LIST.get(pi)[v * 16 + u]);
+					}
+				}
 				buf[py * TS + px] = col == 0 ? 0xC8101216 : col;
 			}
 		}
@@ -240,34 +398,41 @@ public final class MiniMap {
 				}
 				float[] p = toMap(ax, w.x + 0.5 - me.x, w.z + 0.5 - me.z, bpp);
 				float dx = p[0] - c, dy = p[1] - c;
-				float lim = c - 5;
+				float lim = c - 5 * K;
 				float k = circle ? (float) Math.sqrt(dx * dx + dy * dy) / lim : Math.max(Math.abs(dx), Math.abs(dy)) / lim;
 				if (k > 1) {
 					dx /= k;
 					dy /= k;
 				}
-				diamond(Math.round(c + dx), Math.round(c + dy), 3, 0xFF000000 | Waypoints.COLORS[Math.floorMod(w.color, Waypoints.COLORS.length)]);
+				diamond(Math.round(c + dx), Math.round(c + dy), Math.round(3 * K), 0xFF000000 | Waypoints.COLORS[Math.floorMod(w.color, Waypoints.COLORS.length)]);
 			}
 		}
 		// Spieler und Mobs
-		boolean players = Settings.MM_PLAYERS.bool();
-		boolean mobs = Settings.MM_MOBS.bool();
-		if (players || mobs) {
+		int playerMode = Settings.MM_PLAYERS.get(); // 0 aus, 1 Punkte, 2 Koepfe
+		boolean hostile = Settings.MM_HOSTILE.bool();
+		boolean friendly = Settings.MM_FRIENDLY.bool();
+		if (playerMode > 0 || hostile || friendly) {
 			for (Entity e : level.entitiesForRendering()) {
 				if (e == mc.player || !(e instanceof LivingEntity) || e.isInvisibleTo(mc.player)) {
 					continue;
 				}
 				boolean isPlayer = e instanceof Player;
-				if (isPlayer ? !players : !mobs) {
+				boolean enemy = e instanceof Enemy;
+				if (isPlayer ? playerMode == 0 : enemy ? !hostile : !friendly) {
 					continue;
 				}
 				float[] p = toMap(ax, e.getX() - me.x, e.getZ() - me.z, bpp);
 				float dx = p[0] - c, dy = p[1] - c;
-				if (circle ? dx * dx + dy * dy > (c - 3) * (c - 3) : Math.abs(dx) > c - 3 || Math.abs(dy) > c - 3) {
+				float edge = c - 3 * K;
+				if (circle ? dx * dx + dy * dy > edge * edge : Math.abs(dx) > edge || Math.abs(dy) > edge) {
 					continue;
 				}
-				int col = isPlayer ? 0xFFFFFFFF : e instanceof Enemy ? 0xFFFF5A5F : 0xFF5DE37A;
-				dot(Math.round(p[0]), Math.round(p[1]), isPlayer ? 2 : 1, col);
+				if (isPlayer && playerMode == 2) {
+					HEADS.add(new Head(p[0], p[1], e.getUUID()));
+					continue;
+				}
+				int col = isPlayer ? 0xFFFFFFFF : enemy ? 0xFFFF5A5F : 0xFF5DE37A;
+				dot(Math.round(p[0]), Math.round(p[1]), Math.round((isPlayer ? 2 : 1.5f) * K), col);
 			}
 		}
 		// eigener Pfeil
@@ -277,7 +442,7 @@ public final class MiniMap {
 		float len = (float) Math.sqrt(tip[0] * tip[0] + tip[1] * tip[1]);
 		float ux = tip[0] / len, uy = tip[1] / len;
 		float sx = -uy, sy = ux;
-		float s = 5.5f;
+		float s = 5.5f * K;
 		triangle(c + ux * s * 1.25f, c + uy * s * 1.25f, c - ux * s + sx * s * 0.9f, c - uy * s + sy * s * 0.9f,
 				c - ux * s - sx * s * 0.9f, c - uy * s - sy * s * 0.9f, 0xFF101010);
 		triangle(c + ux * s, c + uy * s, c - ux * s * 0.75f + sx * s * 0.65f, c - uy * s * 0.75f + sy * s * 0.65f,
@@ -288,15 +453,17 @@ public final class MiniMap {
 				for (int px = 0; px < TS; px++) {
 					float dx = px + 0.5f - c, dy = py + 0.5f - c;
 					float d = (float) Math.sqrt(dx * dx + dy * dy);
-					if (d <= c && d > c - 2f) {
+					if (d <= c && d > c - 2f * K) {
 						buf[py * TS + px] = 0xE8FFFFFF;
 					}
 				}
 			}
 		} else {
+			int bw = Math.round(2 * K);
 			for (int i = 0; i < TS; i++) {
-				buf[i] = buf[(TS - 1) * TS + i] = buf[i * TS] = buf[i * TS + TS - 1] = 0xE8FFFFFF;
-				buf[TS + i] = buf[(TS - 2) * TS + i] = buf[i * TS + 1] = buf[i * TS + TS - 2] = 0xE8FFFFFF;
+				for (int k = 0; k < bw; k++) {
+					buf[k * TS + i] = buf[(TS - 1 - k) * TS + i] = buf[i * TS + k] = buf[i * TS + TS - 1 - k] = 0xE8FFFFFF;
+				}
 			}
 		}
 		if (tex == null) {
@@ -339,6 +506,14 @@ public final class MiniMap {
 		}
 		if (tex != null) {
 			Gfx.blit(g, ID, 0, 0, size, size);
+		}
+		int hs = Math.max(6, size / 14);
+		for (Head hd : HEADS) {
+			int hx = Math.round(hd.x() * size / TS - hs / 2f), hy = Math.round(hd.y() * size / TS - hs / 2f);
+			g.fill(hx - 1, hy - 1, hx + hs + 1, hy + hs + 1, 0xE0101010);
+			if (!Gfx.face(g, hd.id(), hx, hy, hs)) {
+				g.fill(hx, hy, hx + hs, hy + hs, 0xFFFFFFFF);
+			}
 		}
 		if (Settings.MM_NORTH.bool()) {
 			float[] ax = axes(mc);
