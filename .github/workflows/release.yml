@@ -66,7 +66,7 @@ jobs:
         with:
           name: mod-${{ matrix.mc }}
           path: out/jenoxx-client-${{ matrix.mc }}.jar
-          retention-days: 7
+          retention-days: 1
 
   release:
     name: Launcher bauen und veroeffentlichen
@@ -105,4 +105,4 @@ jobs:
         with:
           name: JenoXxClient-${{ needs.setup.outputs.version }}
           path: dist/JenoXxClient.exe
-          retention-days: 30
+          retention-days: 3
