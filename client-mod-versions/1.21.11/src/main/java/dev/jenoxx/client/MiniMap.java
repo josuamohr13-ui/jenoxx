@@ -411,9 +411,29 @@ public final class MiniMap {
 		int playerMode = Settings.MM_PLAYERS.get(); // 0 aus, 1 Punkte, 2 Koepfe
 		boolean hostile = Settings.MM_HOSTILE.bool();
 		boolean friendly = Settings.MM_FRIENDLY.bool();
-		if (playerMode > 0 || hostile || friendly) {
+		boolean shots = Settings.MM_PROJECTILES.bool();
+		boolean drops = Settings.MM_ITEMS.bool();
+		if (playerMode > 0 || hostile || friendly || shots || drops) {
 			for (Entity e : level.entitiesForRendering()) {
-				if (e == mc.player || !(e instanceof LivingEntity) || e.isInvisibleTo(mc.player)) {
+				if (e == mc.player || e.isInvisibleTo(mc.player)) {
+					continue;
+				}
+				// Enderperlen, Wind Charges, Pfeile usw. (gelb) und herumliegende Items (helles Gold)
+				boolean shot = e instanceof net.minecraft.world.entity.projectile.Projectile;
+				boolean drop = e instanceof net.minecraft.world.entity.item.ItemEntity;
+				if (shot || drop) {
+					if (shot ? !shots : !drops) {
+						continue;
+					}
+					float[] q = toMap(ax, e.getX() - me.x, e.getZ() - me.z, bpp);
+					float qx = q[0] - c, qy = q[1] - c, ed = c - 3 * K;
+					if (circle ? qx * qx + qy * qy > ed * ed : Math.abs(qx) > ed || Math.abs(qy) > ed) {
+						continue;
+					}
+					dot(Math.round(q[0]), Math.round(q[1]), Math.round((shot ? 1.5f : 1f) * K), shot ? 0xFFFFE135 : 0xFFF2C46B);
+					continue;
+				}
+				if (!(e instanceof LivingEntity)) {
 					continue;
 				}
 				boolean isPlayer = e instanceof Player;
@@ -499,7 +519,7 @@ public final class MiniMap {
 		HudSettings hud = Settings.MM_HUD;
 		HudRenderer.begin(g, hud, size, h);
 		HudRenderer.background(g, hud, size, h);
-		float bpp = 100f / Settings.MM_ZOOM.get() * size / TS;
+		float bpp = 200f / Settings.MM_ZOOM.get() * size / TS; // 100 % = 2 Bloecke pro Bildpunkt (weiter raus)
 		if (HudRenderer.frame - lastBuildFrame >= 2 || HudRenderer.frame < lastBuildFrame) {
 			build(mc, circle, bpp);
 			lastBuildFrame = HudRenderer.frame;

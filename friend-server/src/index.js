@@ -101,6 +101,13 @@ export default {
 			if (!CODE_RE.test(code)) return text("Ungueltiger Code", 400);
 			return env.RELAY.get(env.RELAY.idFromName(code)).fetch(request);
 		}
+		// Downloads von der Webseite: zaehlen, dann zur Datei weiterleiten (Launcher oder JenoXx Mod fuer eine Version)
+		const dl = path.match(/^\/dl\/(launcher|mod)(?:\/([0-9][0-9.]{0,15}))?$/);
+		if (dl) return downloadRoute(env, url, dl[1], dl[2]);
+		if (path === "/stats") {
+			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/stats");
+			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "max-age=60" } });
+		}
 		if (path === "/" || path === "/status") {
 			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/status");
 			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
@@ -112,6 +119,29 @@ export default {
 		return text("Nicht gefunden", 404);
 	},
 };
+
+/** update.json (aus den Webseiten-Dateien) lesen, Download zaehlen, auf die Datei umleiten. */
+async function downloadRoute(env, url, kind, mc) {
+	let manifest = null;
+	for (const ch of ["beta", "stable"]) {
+		try {
+			const r = env.ASSETS ? await env.ASSETS.fetch(new Request(new URL("/" + ch + "/update.json", url))) : null;
+			if (r && r.ok) {
+				manifest = await r.json();
+				break;
+			}
+		} catch (e) {}
+	}
+	if (!manifest) return text("Download gerade nicht verfuegbar", 503);
+	let target = null;
+	if (kind === "launcher") target = manifest.launcher && manifest.launcher.url;
+	else if (mc && manifest.mods && manifest.mods[mc]) target = manifest.mods[mc].url;
+	if (!target) return text("Diese Version gibt es nicht", 404);
+	try {
+		await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/count?k=" + kind, { method: "POST" });
+	} catch (e) {}
+	return Response.redirect(target, 302);
+}
 
 function text(s, status) {
 	return new Response(s, { status, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -158,6 +188,7 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS members (gid TEXT NOT NULL, uid TEXT NOT NULL, joined INTEGER, PRIMARY KEY (gid, uid));
 			CREATE TABLE IF NOT EXISTS ginvites (gid TEXT NOT NULL, uid TEXT NOT NULL, src TEXT, PRIMARY KEY (gid, uid));
+			CREATE TABLE IF NOT EXISTS counters (k TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0);
 			CREATE TABLE IF NOT EXISTS messages (seq INTEGER PRIMARY KEY AUTOINCREMENT, conv TEXT NOT NULL, sender TEXT NOT NULL, time INTEGER, text TEXT);
 			CREATE INDEX IF NOT EXISTS messages_conv ON messages (conv, seq);
 			CREATE TABLE IF NOT EXISTS relays (code TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
@@ -340,6 +371,22 @@ export class FriendHub {
 		if (url.pathname === "/status") {
 			const n = new Set(this.ctx.getWebSockets().map((w) => this.info(w)).filter((i) => i.authed).map((i) => i.uid)).size;
 			return Response.json({ name: "JenoXx Friend Server", ok: true, online: n, version: 2 });
+		}
+		if (url.pathname === "/count" && request.method === "POST") {
+			const k = url.searchParams.get("k");
+			if (k === "launcher" || k === "mod") {
+				this.sql.exec("INSERT INTO counters (k, n) VALUES (?, 1) ON CONFLICT(k) DO UPDATE SET n = n + 1", k);
+			}
+			return new Response("ok");
+		}
+		if (url.pathname === "/stats") {
+			const get = (k) => {
+				const r = this.sql.exec("SELECT n FROM counters WHERE k = ?", k).toArray();
+				return r.length ? r[0].n : 0;
+			};
+			const launcher = get("launcher"), mod = get("mod");
+			const players = this.sql.exec("SELECT COUNT(*) AS n FROM users").toArray()[0].n;
+			return Response.json({ downloads: launcher + mod, launcher, mod, players });
 		}
 		if (url.pathname === "/shopinfo") {
 			// Fuer den Website-Shop: hat der Spieler JenoXx+, was besitzt er schon (kein Login - nur oeffentliche Infos)

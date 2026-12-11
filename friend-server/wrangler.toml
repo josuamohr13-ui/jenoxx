@@ -9,6 +9,7 @@ compatibility_date = "2025-09-01"
 # (/friends, /relay/..., /status) beantwortet der Worker selbst.
 [assets]
 directory = "./public"
+binding = "ASSETS"
 
 [[durable_objects.bindings]]
 name = "HUB"

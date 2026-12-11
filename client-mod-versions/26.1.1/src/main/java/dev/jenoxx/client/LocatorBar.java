@@ -94,6 +94,10 @@ public final class LocatorBar {
 					new Target(12, 180, 20, 0x55AAFF, null, "Base", "B"),
 					new Target(3, 12, -8, 0xFFB347, mc.player.getUUID(), mc.player.getName().getString(), null));
 		}
+		if (Settings.LB_STYLE.get() == 0) {
+			renderHotbar(g, mc, list);
+			return;
+		}
 		Font font = mc.font;
 		int w = Settings.LB_WIDTH.get();
 		HudSettings hud = Settings.LB_HUD;
@@ -166,6 +170,71 @@ public final class LocatorBar {
 			}
 		}
 		HudRenderer.end(g);
+	}
+
+	/**
+	 * Stil "Hotbar": liegt wie die Locator Bar von Minecraft genau auf der Erfahrungsleiste (dunkelgruene Leiste,
+	 * bunte Quadrate mit dunklem Rand). Die Levelzahl darueber bleibt sichtbar.
+	 */
+	private static void renderHotbar(GuiGraphicsExtractor g, Minecraft mc, List<Target> list) {
+		int gw = g.guiWidth();
+		int w = 182;
+		int x0 = (gw - w) / 2;
+		int y = g.guiHeight() - 29;
+		g.fill(x0 - 1, y - 1, x0 + w + 1, y + 6, 0xFF050805);
+		g.fill(x0, y, x0 + w, y + 5, 0xFF1F2E22);
+		g.fill(x0, y, x0 + w, y + 1, 0xFF2D4232);
+		g.fill(x0, y + 4, x0 + w, y + 5, 0xFF16211A);
+		float fov = Settings.LB_FOV.get();
+		int range = Settings.LB_RANGE.get();
+		int half = w / 2;
+		Target center = null;
+		for (Target t : list) {
+			boolean outside = Math.abs(t.angle()) > fov / 2f;
+			float a = Mth.clamp(t.angle(), -fov / 2f, fov / 2f);
+			int cx = x0 + Math.round(half + a / (fov / 2f) * (half - 5));
+			float near = (float) Mth.clamp(1.0 - t.dist() / Math.max(1, range), 0, 1);
+			float alpha = outside ? 0.45f : 0.6f + 0.4f * near;
+			int size = t.dist() < 160 ? 7 : 5;
+			int sx = cx - size / 2;
+			int sy = y + 2 - size / 2;
+			int col = 0xFF000000 | t.color();
+			g.fill(sx - 1, sy - 1, sx + size + 1, sy + size + 1, Draw.withAlpha(0xFF0A0A0A, alpha));
+			boolean head = t.abbr() == null && Settings.LB_HEADS.bool() && t.face() != null && t.dist() < 48;
+			if (!head || !Gfx.face(g, t.face(), sx, sy, size)) {
+				g.fill(sx, sy, sx + size, sy + size, Draw.withAlpha(col, alpha));
+				// heller Rand oben links wie ein kleiner Block
+				g.fill(sx, sy, sx + size, sy + 1, Draw.withAlpha(0xFFFFFFFF, alpha * 0.35f));
+				g.fill(sx, sy, sx + 1, sy + size, Draw.withAlpha(0xFFFFFFFF, alpha * 0.2f));
+				g.fill(sx, sy + size - 1, sx + size, sy + size, Draw.withAlpha(0xFF000000, alpha * 0.3f));
+			}
+			if (Settings.LB_ARROWS.bool() && Math.abs(t.dy()) > 4) {
+				int ay = t.dy() > 0 ? sy - 5 : sy + size + 2;
+				arrow(g, cx, ay, t.dy() > 0, Draw.withAlpha(0xFFFFFFFF, alpha));
+			}
+			if (!outside && (center == null || Math.abs(t.angle()) < Math.abs(center.angle()))) {
+				center = t;
+			}
+		}
+		int mode = Settings.LB_NAMES.get();
+		if (mode != 2 && center != null && (mode == 1 || Math.abs(center.angle()) < 10)) {
+			String name = center.label() + (Settings.LB_DISTANCE.bool() ? "  " + Math.round(center.dist()) + "m" : "");
+			Font font = mc.font;
+			float s = 0.75f;
+			int tw = Math.round(font.width(name) * s);
+			float a = Mth.clamp(center.angle(), -fov / 2f, fov / 2f);
+			int cx = x0 + Math.round(half + a / (fov / 2f) * (half - 5));
+			int tx = Mth.clamp(cx - tw / 2, x0, x0 + w - tw);
+			int ty = y - 18; // ueber Herzen/Hunger nicht, sondern knapp ueber der Levelzahl
+			if (mc.player != null && !mc.player.isCreative() && !mc.player.isSpectator()) {
+				ty = y - 30;
+			}
+			Gfx.push(g);
+			Gfx.translate(g, tx, ty);
+			Gfx.scale(g, s);
+			Gfx.text(g, font, name, 0, 0, 0xFFFFFFFF, true);
+			Gfx.pop(g);
+		}
 	}
 
 	private static void dot(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {

@@ -61,7 +61,7 @@ public final class MenuFrame {
 		f.ph = Math.min(Mth.clamp((int) (height * 0.9), 240, 620), height - 10);
 		f.px = (width - f.pw) / 2;
 		f.py = (height - f.ph) / 2;
-		f.sideW = f.pw >= 600 ? 148 : 38;
+		f.sideW = f.pw >= 600 ? 62 : 48; // nur grosse Symbol-Knoepfe, Name darunter bei Auswahl
 		f.cx = f.px + f.sideW + 18;
 		f.cy = f.py + 16;
 		f.cw = f.pw - f.sideW - 34;
@@ -73,92 +73,64 @@ public final class MenuFrame {
 	/** Fenster: dunkles Glas, Seitenleiste noch dunkler, feiner heller Rand. */
 	public void drawPanel(GuiGraphicsExtractor g) {
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.fill(g, px, py, pw, ph, 14, 0xEC0B0C10);
+		// schwarzes Milchglas: die (verschwommene) Welt scheint halb durch
+		Ui.fill(g, px, py, pw, ph, 14, 0xA0060709);
 		g.enableScissor(px, py, px + sideW, py + ph);
-		Ui.fill(g, px, py, sideW + 16, ph, 14, 0x90040506);
+		Ui.fill(g, px, py, sideW + 16, ph, 14, 0x50000000);
 		g.disableScissor();
 		g.fill(px + sideW, py + 12, px + sideW + 1, py + ph - 12, 0x14FFFFFF);
 		Ui.ring(g, px, py, pw, ph, 14, 0x24FFFFFF);
 	}
 
-	/** Breite der Seitenleiste (schmal = nur Symbole). */
-	public int sideW = 148;
+	/** Breite der Seitenleiste. */
+	public int sideW = 62;
 	private final int[] navY = new int[NAV_IDS.length];
-	private boolean showGroups = true;
-	private int itemH = 20;
-	private int searchY;
+	/** Groesse eines Knopfs in der Seitenleiste. */
+	private int btn = 34;
+	private static final int LABEL_H = 10;
 
 	private boolean labels() {
-		return sideW > 60;
+		return false;
 	}
 
 	private int profileY() {
 		return py + ph - 36;
 	}
 
-	/** Seitenleiste in die Hoehe einpassen: erst ohne Gruppen-Titel, dann enger, dann ohne Profil. */
+	private int btnX() {
+		return px + (sideW - btn) / 2;
+	}
+
+	/** Knoepfe in die Hoehe einpassen (erst kleiner, dann ohne Profil). */
 	private void fitSidebar() {
-		for (int mode = 0; mode < 3; mode++) {
-			showGroups = mode == 0 && labels();
-			showProfile = mode < 2;
-			itemH = mode < 2 ? 20 : 17;
-			int step = itemH + (mode == 0 ? 3 : 1);
-			searchY = py + (labels() ? 40 : 34);
-			int y = searchY + itemH + (mode == 0 ? 10 : 6);
+		for (int mode = 0; mode < 2; mode++) {
+			showProfile = mode == 0;
+			int top = py + 36;
+			int bottom = showProfile ? profileY() - 8 : py + ph - 6;
+			int step = Math.min(34 + LABEL_H + 4, (bottom - top - 10) / NAV_IDS.length);
+			btn = Mth.clamp(step - LABEL_H - 2, 16, Math.min(34, sideW - 14));
+			int y = top;
 			for (int i = 0; i < NAV_IDS.length; i++) {
-				if (showGroups && (i == GROUP_START[0] || i == GROUP_START[1])) {
-					y += i == 0 ? 14 : 22;
-				} else if (i == GROUP_START[1]) {
-					y += 8;
+				if (i == GROUP_START[1]) {
+					y += 10;
 				}
 				navY[i] = y;
-				y += step;
+				y += btn + LABEL_H + 2;
 			}
-			if (y + 4 <= (showProfile ? profileY() - 8 : py + ph - 6) || mode == 2) {
+			if (y <= bottom + 4 || mode == 1) {
 				return;
 			}
 		}
 	}
 
 	/**
-	 * Zeichnet die Seitenleiste: Marke, Suche, Seiten in Gruppen (aktive Seite in Akzent-Glas mit gleitender Markierung)
-	 * und unten das eigene Profil mit Zahnrad.
-	 * @param page     aktive Seite (NAV_*)
-	 * @param category wird nicht mehr in der Seitenleiste gezeigt (Kategorien sind Reiter ueber den Mods)
+	 * Seitenleiste: Logo oben, dann grosse Symbol-Knoepfe (Client-Seiten, Trennlinie, Soziales). Der Name steht unter
+	 * dem Knopf, wenn er ausgewaehlt ist oder die Maus darauf ist. Unten der eigene Kopf (Klick = Einstellungen).
 	 */
 	public void drawSidebar(GuiGraphicsExtractor g, Font font, int page, int category, int mx, int my) {
-		int x = px + 8;
-		int w = sideW - 16;
-		// Marke: Logo + grosser Schriftzug in der Akzentfarbe
-		if (labels()) {
-			ModIcons.draw(g, "logo", px + 13, py + 14, 14, 0xFFFFFFFF);
-			Ui.spaced(g, font, "JENOXX", Ui.BOLD, px + 32, py + 15, Ui.BLUE_TEXT, 1.6f, 1.25f);
-		} else {
-			ModIcons.draw(g, "logo", px + (sideW - 14) / 2, py + 12, 14, 0xFFFFFFFF);
-		}
-		// Suche
-		boolean sh = Ui.in(mx, my, x, searchY, w, itemH);
-		Ui.box(g, x, searchY, w, itemH, 6, sh ? 0x14FFFFFF : 0x0AFFFFFF, sh ? 0x2AFFFFFF : 0x16FFFFFF);
-		if (labels()) {
-			Ui.icon(g, "search", x + 7, searchY + (itemH - 9) / 2, 9, sh ? 0xFFFFFFFF : 0xFF8A919D);
-			Ui.text(g, font, "Search", Ui.REG, x + 22, searchY + (itemH - 8) / 2, sh ? 0xFFFFFFFF : 0xFF8A919D);
-			String k = "Ctrl F";
-			int kw = (int) (Ui.width(font, k) * 0.66f) + 8;
-			Ui.box(g, x + w - kw - 5, searchY + (itemH - 11) / 2, kw, 11, 4, 0x10FFFFFF, 0x1CFFFFFF);
-			Ui.textScaled(g, font, k, Ui.REG, x + w - kw - 1, searchY + (itemH - 11) / 2 + 2.6f, 0xFF7A808B, 0.66f);
-		} else {
-			Ui.icon(g, "search", x + (w - 9) / 2, searchY + (itemH - 9) / 2, 9, sh ? 0xFFFFFFFF : 0xFF8A919D);
-		}
-		if (showGroups) {
-			for (int gi = 0; gi < GROUPS.length; gi++) {
-				int gy = navY[GROUP_START[gi]] - 12;
-				Ui.spaced(g, font, GROUPS[gi], Ui.BOLD, x + 6, gy, 0xFF5D636E, 1.3f, 0.62f);
-				Ui.icon(g, "chevron_down", x + w - 12, gy - 1, 7, 0xFF4E545E);
-			}
-		} else {
-			g.fill(x + 4, navY[GROUP_START[1]] - 5, x + w - 4, navY[GROUP_START[1]] - 4, 0x14FFFFFF);
-		}
-		// gleitende Markierung der aktiven Seite
+		ModIcons.draw(g, "logo", px + (sideW - 14) / 2, py + 13, 14, 0xFFFFFFFF);
+		int bx = btnX();
+		g.fill(px + 12, navY[GROUP_START[1]] - 7, px + sideW - 12, navY[GROUP_START[1]] - 6, 0x18FFFFFF);
 		int target = -1;
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			if (NAV_IDS[i] == page) {
@@ -178,30 +150,30 @@ public final class MenuFrame {
 				selAnimY = ty;
 			}
 			int sy = Math.round(selAnimY);
-			Ui.box(g, x, sy, w, itemH, 6, Ui.blue(0x26), Ui.blue(0x50));
-			Ui.fill(g, x - 8, sy + 4, 3, itemH - 8, 1, Ui.BLUE);
+			Ui.box(g, bx, sy, btn, btn, 9, Ui.blue(0x40), Ui.blue(0x90));
+			Ui.fill(g, px + 2, sy + 7, 3, btn - 14, 1, Ui.BLUE);
 		}
+		int is = Math.max(10, btn / 2);
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			int y = navY[i];
 			boolean sel = NAV_IDS[i] == page;
-			boolean hov = Ui.in(mx, my, x, y, w, itemH);
-			if (!sel && hov) {
-				Ui.fill(g, x, y, w, itemH, 6, 0x0FFFFFFF);
+			boolean hov = Ui.in(mx, my, bx, y, btn, btn + LABEL_H);
+			if (!sel) {
+				Ui.box(g, bx, y, btn, btn, 9, hov ? 0x24FFFFFF : 0x0CFFFFFF, hov ? 0x30FFFFFF : 0x14FFFFFF);
 			}
-			int col = sel ? 0xFFFFFFFF : hov ? 0xFFE2E5EA : 0xFF8A919D;
-			int iy = y + (itemH - 10) / 2;
-			if (labels()) {
-				Ui.icon(g, NAV_ICONS[i], x + 7, iy, 10, sel ? Ui.BLUE_TEXT : col);
-				Ui.text(g, font, NAV_NAMES[i], sel ? Ui.BOLD : Ui.REG, x + 23, y + (itemH - 8) / 2, col);
-			} else {
-				Ui.icon(g, NAV_ICONS[i], x + (w - 10) / 2, iy, 10, sel ? Ui.BLUE_TEXT : col);
+			int col = sel ? 0xFFFFFFFF : hov ? 0xFFE2E5EA : 0xFF9AA1AC;
+			Ui.icon(g, NAV_ICONS[i], bx + (btn - is) / 2, y + (btn - is) / 2, is, col);
+			if (sel || hov) {
+				String n = NAV_NAMES[i];
+				float ts = 0.62f;
+				float tw = Ui.width(font, n, Ui.BOLD) * ts;
+				Ui.textScaled(g, font, n, Ui.BOLD, px + (sideW - tw) / 2f, y + btn + 2.5f, sel ? Ui.BLUE_TEXT : 0xFFE2E5EA, ts);
 			}
 			if (NAV_IDS[i] == NAV_FRIENDS && FriendClient.unread() > 0) {
 				String n = String.valueOf(Math.min(99, FriendClient.unread()));
 				int bw = Math.max(10, (int) (Ui.width(font, n) * 0.7f) + 6);
-				int bx = labels() ? x + w - bw - 5 : x + w - bw + 2;
-				Ui.fill(g, bx, y + (labels() ? (itemH - 10) / 2 : -2), bw, 10, 5, Ui.BLUE);
-				Ui.textScaled(g, font, n, Ui.BOLD, bx + 3, y + (labels() ? (itemH - 10) / 2 + 2 : 0), 0xFFFFFFFF, 0.7f);
+				Ui.fill(g, bx + btn - bw + 3, y - 3, bw, 10, 5, Ui.BLUE);
+				Ui.textScaled(g, font, n, Ui.BOLD, bx + btn - bw + 6, y - 1, 0xFFFFFFFF, 0.7f);
 			}
 		}
 
@@ -256,14 +228,11 @@ public final class MenuFrame {
 
 	/** Was wurde in der Seitenleiste angeklickt? 0 = nichts, sonst NAV_*. */
 	public int sidebarHit(double mx, double my) {
-		if (Ui.in(mx, my, px + 8, searchY, sideW - 16, itemH)) {
-			return NAV_SEARCH;
-		}
-		if (showProfile && labels() && Ui.in(mx, my, px + sideW - 26, profileY() + 6, 18, 18)) {
+		if (showProfile && Ui.in(mx, my, px + (sideW - 20) / 2, profileY() + 6, 20, 20)) {
 			return NAV_SETTINGS;
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
-			if (Ui.in(mx, my, px + 8, navY[i], sideW - 16, itemH)) {
+			if (Ui.in(mx, my, btnX(), navY[i], btn, btn + LABEL_H)) {
 				return NAV_IDS[i];
 			}
 		}

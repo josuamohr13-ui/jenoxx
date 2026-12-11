@@ -148,7 +148,7 @@ public final class VoiceHud {
 		boolean preview = HudEditorScreen.active && (!SVC || members.isEmpty());
 		UUID me = mc.player.getUUID();
 		if (preview) {
-			title = "Friends";
+			title = "Group";
 			list.add(new Member(me, mc.player.getName().getString(), true));
 			list.add(new Member(new UUID(0, 1), "Alex", true));
 			list.add(new Member(new UUID(0, 2), "Steve", true));

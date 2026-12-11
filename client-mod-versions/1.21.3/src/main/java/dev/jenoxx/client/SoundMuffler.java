@@ -50,9 +50,12 @@ public final class SoundMuffler {
 		public int size = 7;
 		public int target = 1;
 		public int volume = 0;
+		/** Eigener Name (leer = "Zone N") und ob der Bereich gerade wirkt. */
+		public String name = "";
+		public boolean on = true;
 
 		String encode() {
-			return x + "," + y + "," + z + "," + dim + "," + size + "," + target + "," + volume;
+			return x + "," + y + "," + z + "," + dim + "," + size + "," + target + "," + volume + "," + (on ? 1 : 0) + "," + name.replaceAll("[,;]", " ");
 		}
 
 		static Zone decode(String s) {
@@ -69,6 +72,12 @@ public final class SoundMuffler {
 				zn.size = Integer.parseInt(p[4]);
 				zn.target = Math.max(0, Math.min(TARGETS.length - 1, Integer.parseInt(p[5])));
 				zn.volume = Integer.parseInt(p[6]);
+				if (p.length > 7) {
+					zn.on = !"0".equals(p[7]);
+				}
+				if (p.length > 8) {
+					zn.name = p[8].trim();
+				}
 				return zn;
 			} catch (NumberFormatException e) {
 				return null;
@@ -138,7 +147,7 @@ public final class SoundMuffler {
 		String dim = currentDim();
 		float f = 1f;
 		for (Zone zn : list) {
-			if (!dim.equals(zn.dim) || !zn.contains(x, y, z) || !matches(TARGETS[zn.target], id)) {
+			if (!zn.on || !dim.equals(zn.dim) || !zn.contains(x, y, z) || !matches(TARGETS[zn.target], id)) {
 				continue;
 			}
 			f = Math.min(f, zn.volume / 100f);
@@ -182,7 +191,7 @@ public final class SoundMuffler {
 	static void drawFill(PoseStack pose, MultiBufferSource src) {
 		String dim = currentDim();
 		for (Zone zn : zones()) {
-			if (dim.equals(zn.dim)) {
+			if (zn.on && dim.equals(zn.dim)) {
 				double h = zn.size / 2.0;
 				LightOverlay.fill(pose, src, zn.x + 0.5 - h, zn.y + 0.5 - h, zn.z + 0.5 - h,
 						zn.x + 0.5 + h, zn.y + 0.5 + h, zn.z + 0.5 + h, 0.55f, 0.45f, 1f, 0.06f);
@@ -194,7 +203,7 @@ public final class SoundMuffler {
 		String dim = currentDim();
 		float[] c = {0.7f, 0.6f, 1f};
 		for (Zone zn : zones()) {
-			if (dim.equals(zn.dim)) {
+			if (zn.on && dim.equals(zn.dim)) {
 				double h = zn.size / 2.0;
 				WorldBoxes.edges(pose, lines, zn.x + 0.5 - h, zn.y + 0.5 - h, zn.z + 0.5 - h,
 						zn.x + 0.5 + h, zn.y + 0.5 + h, zn.z + 0.5 + h, c, 0.9f);

@@ -59,6 +59,14 @@ h1 { font-size: clamp(38px, 5.4vw, 62px); line-height: 1.06; margin: 14px 0 18px
 h1 .hl { background: linear-gradient(92deg, #fff, var(--accent-text) 55%, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lead { color: var(--dim); font-size: 17px; max-width: 520px; margin: 0 0 30px; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.modbox { display: grid; grid-template-columns: minmax(260px, 1fr) 1.3fr; gap: 26px; padding: 26px; align-items: start; }
+.modpick { display: flex; flex-direction: column; gap: 12px; }
+.modpick label { color: var(--mute); font-size: 13px; }
+.modpick select { height: 46px; border-radius: 11px; background: rgba(255,255,255,.05); color: var(--text); border: 1px solid var(--line2); padding: 0 14px; font: 500 15px Poppins, sans-serif; }
+.modpick select option { background: #10131a; }
+.modinfo { color: var(--mute); font-size: 13px; }
+.modsteps { margin: 0; padding-left: 20px; color: var(--dim); line-height: 1.9; }
+@media (max-width: 760px) { .modbox { grid-template-columns: 1fr; } }
 .dlmeta { color: var(--mute); font-size: 13px; margin-top: 14px; display: flex; gap: 14px; flex-wrap: wrap; }
 .dlmeta span { display: inline-flex; align-items: center; gap: 6px; }
 .dlmeta svg.i { width: 14px; height: 14px; }
@@ -193,7 +201,7 @@ footer a { color: var(--dim); }
   <div class="wrap">
     <a class="brand" href="#top"><img src="img/logo.png" alt=""><div><div class="b1">JENOXX</div><div class="b2">CLIENT</div></div><span class="pill" id="chanPill">BETA</span></a>
     <div class="links">
-      <a href="#mods">Mods</a><a href="#neu">Neu</a><a href="shop.html" style="color:#ffd27a">Shop</a><a href="#freunde">Freunde &amp; Hosting</a><a href="#launcher">Launcher</a><a href="#updates">Updates</a><a href="#installieren">Installieren</a><a href="#faq">FAQ</a>
+      <a href="#mods">Mods</a><a href="#neu">Neu</a><a href="shop.html" style="color:#ffd27a">Shop</a><a href="#freunde">Freunde &amp; Hosting</a><a href="#launcher">Launcher</a><a href="#updates">Updates</a><a href="#installieren">Installieren</a><a href="#jenoxxmod">JenoXx Mod</a><a href="#faq">FAQ</a>
     </div>
     <a class="btn primary dl" href="#installieren"><svg class="i"><use href="#i-dl"/></svg>Download</a>
   </div>
@@ -225,7 +233,7 @@ footer a { color: var(--dim); }
     <div class="stat"><div class="n">__MOD_COUNT__</div><div class="l">Mods &amp; HUDs eingebaut</div></div>
     <div class="stat"><div class="n" id="verCount">12</div><div class="l">Minecraft-Versionen (1.21.x)</div></div>
     <div class="stat"><div class="n">0</div><div class="l">Ports öffnen für Freunde</div></div>
-    <div class="stat"><div class="n">1 Klick</div><div class="l">bis zum nächsten Update</div></div>
+    <div class="stat"><div class="n" id="dlCount">–</div><div class="l">Downloads</div></div>
   </div>
 </header>
 
@@ -355,6 +363,29 @@ footer a { color: var(--dim); }
   </div>
 </section>
 
+<section id="jenoxxmod" class="reveal">
+  <div class="sh">
+    <div class="kicker">JenoXx Mod</div>
+    <h2>Lieber dein eigener Launcher?</h2>
+    <p class="sub">Die JenoXx Mod läuft auch ohne unseren Launcher – in NoRisk, Modrinth App, Prism, CurseForge oder dem normalen Minecraft Launcher mit Fabric. Menü, HUDs, Freunde, Welt-Hosting und Kosmetik sind dabei.</p>
+  </div>
+  <div class="card modbox">
+    <div class="modpick">
+      <label for="modVer">Minecraft-Version</label>
+      <select id="modVer"><option>wird geladen…</option></select>
+      <a class="btn primary big" id="modDl" href="#jenoxxmod"><svg class="i"><use href="#i-dl"/></svg>JenoXx Mod herunterladen</a>
+      <span class="modinfo" id="modInfo"></span>
+    </div>
+    <ol class="modsteps">
+      <li><b>Fabric</b> für deine Version installieren (bei NoRisk, Modrinth &amp; Co. ist es meistens schon dabei).</li>
+      <li>Die heruntergeladene <b>.jar</b> in den <b>mods</b>-Ordner deines Profils legen.</li>
+      <li><b>Fabric API</b> muss ebenfalls im mods-Ordner liegen.</li>
+      <li>Spiel starten und mit <b>Rechts-Shift</b> das JenoXx-Menü öffnen.</li>
+    </ol>
+  </div>
+  <div class="note"><svg class="i"><use href="#i-warn"/></svg><div>Ohne den Launcher gibt es keine automatischen Updates und keinen Cloud-Sync – die Mod sagt dir im Spiel Bescheid, wenn eine neue Version da ist. Die vorinstallierten JenoXx Client Mods (Sodium, Uku's Armor HUD …) bringt nur der Launcher mit.</div></div>
+</section>
+
 <section id="anforderungen" class="reveal">
   <div class="sh"><div class="kicker">Anforderungen</div><h2>Was du brauchst</h2></div>
   <div class="req">
@@ -418,7 +449,8 @@ load().then(m => {
     return;
   }
   const L = m.launcher, beta = m.channel !== "stable";
-  document.querySelectorAll("a.dl").forEach(a => { a.href = L.url; a.setAttribute("download", "JenoXxClient.exe"); });
+  // ueber /dl/ zaehlt der Server den Download und leitet zur Datei weiter
+  document.querySelectorAll("a.dl").forEach(a => { a.href = "dl/launcher"; a.setAttribute("download", "JenoXxClient.exe"); });
   document.getElementById("verText").textContent = "Version " + L.version + (L.size ? " · " + mb(L.size) : "");
   document.getElementById("dlInfo").textContent = "JenoXxClient.exe · Version " + L.version + (L.size ? " · " + mb(L.size) : "") + (m.built ? " · Stand " + de(m.built) : "");
   document.getElementById("chanPill").textContent = beta ? "BETA" : "STABLE";
@@ -428,6 +460,18 @@ load().then(m => {
     vers.forEach(v => box.append(el("span", "", v)));
     document.getElementById("verCount").textContent = vers.length;
     document.getElementById("mcRange").textContent = vers.length > 1 ? vers[0] + " – " + vers[vers.length - 1] : vers[0];
+    const sel = document.getElementById("modVer"), btn = document.getElementById("modDl"), info = document.getElementById("modInfo");
+    sel.textContent = "";
+    vers.slice().reverse().forEach(v => sel.append(el("option", "", v)));
+    sel.value = vers.includes("1.21.11") ? "1.21.11" : vers[vers.length - 1];
+    const pick = () => {
+      const v = sel.value, mo = m.mods[v] || {};
+      btn.href = "dl/mod/" + v;
+      btn.setAttribute("download", "JenoXx-Mod-" + v + ".jar");
+      info.textContent = "Version " + (mo.version || L.version) + " für Minecraft " + v + (mo.size ? " · " + mb(mo.size) : "");
+    };
+    sel.addEventListener("change", pick);
+    pick();
   }
   const items = [];
   if (L.notes) items.push({ title: "Launcher " + L.version, tag: "Update", date: m.built, text: L.notes });
@@ -443,6 +487,9 @@ load().then(m => {
     });
   }
 });
+fetch("stats", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(st => {
+  if (st && typeof st.downloads === "number") document.getElementById("dlCount").textContent = st.downloads.toLocaleString("de-DE");
+}).catch(() => {});
 document.getElementById("year").textContent = new Date().getFullYear();
 const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .08 }) : null;
 document.querySelectorAll(".reveal").forEach(e => io ? io.observe(e) : e.classList.add("in"));

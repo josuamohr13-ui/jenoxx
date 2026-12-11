@@ -1268,6 +1268,7 @@ public final class Settings {
 			"locator_bar", "Locator Bar",
 			"A bar that shows in which direction other players and your waypoints are - heads when they are close, arrows when they are above or below you.",
 			false, ClientModule.none());
+	public static final Setting LB_STYLE = LOCATOR.choice("style", "Style", 0, "On the XP bar (like Minecraft)", "Compass bar at the top");
 	public static final Setting LB_PLAYERS = LOCATOR.toggle("players", "Players", true);
 	public static final Setting LB_WAYPOINTS = LOCATOR.toggle("waypoints", "Waypoints", true);
 	public static final Setting LB_HEADS = LOCATOR.toggle("heads", "Heads instead of dots", true);
@@ -1285,7 +1286,7 @@ public final class Settings {
 			false, ClientModule.none()).withWarning(CHEAT_NOTE);
 	public static final Setting MM_SHAPE = MINIMAP.choice("shape", "Shape", 1, "Square", "Circle");
 	public static final Setting MM_SIZE = MINIMAP.slider("size", "Size", 60, 200, 5, 100, Setting.PX);
-	public static final Setting MM_ZOOM = MINIMAP.slider("zoom", "Zoom", 50, 400, 25, 100, Setting.PCT);
+	public static final Setting MM_ZOOM = MINIMAP.slider("zoom", "Zoom", 25, 400, 25, 100, Setting.PCT);
 	public static final Setting MM_ROTATE = MINIMAP.toggle("rotate", "Turn with you", true);
 	public static final Setting MM_CAVES = MINIMAP.toggle("caves", "Cave map when underground", true);
 	public static final Setting MM_DETAIL = MINIMAP.toggle("detail", "Block textures (more detail)", true);
@@ -1293,6 +1294,8 @@ public final class Settings {
 	public static final Setting MM_PLAYERS = MINIMAP.choice("player_marks", "Players", 2, "Off", "Dots", "Heads");
 	public static final Setting MM_HOSTILE = MINIMAP.toggle("hostile", "Hostile mobs (red)", true);
 	public static final Setting MM_FRIENDLY = MINIMAP.toggle("friendly", "Friendly mobs and animals (green)", false);
+	public static final Setting MM_PROJECTILES = MINIMAP.toggle("projectiles", "Ender pearls, wind charges and arrows (yellow)", true);
+	public static final Setting MM_ITEMS = MINIMAP.toggle("items", "Items lying on the ground (gold)", true);
 	public static final Setting MM_WAYPOINTS = MINIMAP.toggle("waypoints", "Waypoints", true);
 	public static final Setting MM_NORTH = MINIMAP.toggle("north", "N / E / S / W", true);
 	public static final Setting MM_COORDS = MINIMAP.toggle("coords", "Coordinates under the map", true);
