@@ -95,7 +95,7 @@ public final class LocatorBar {
 					new Target(3, 12, -8, 0xFFB347, mc.player.getUUID(), mc.player.getName().getString(), null));
 		}
 		if (Settings.LB_STYLE.get() == 0) {
-			renderHotbar(g, mc, list);
+			renderHotbar(g, mc, list, Settings.LB_POS.get() == 1);
 			return;
 		}
 		Font font = mc.font;
@@ -176,11 +176,14 @@ public final class LocatorBar {
 	 * Stil "Hotbar": liegt wie die Locator Bar von Minecraft genau auf der Erfahrungsleiste (dunkelgruene Leiste,
 	 * bunte Quadrate mit dunklem Rand). Die Levelzahl darueber bleibt sichtbar.
 	 */
-	private static void renderHotbar(GuiGraphics g, Minecraft mc, List<Target> list) {
-		int gw = g.guiWidth();
-		int w = 182;
-		int x0 = (gw - w) / 2;
-		int y = g.guiHeight() - 29;
+	private static void renderHotbar(GuiGraphics g, Minecraft mc, List<Target> list, boolean custom) {
+		int w = custom ? Settings.LB_WIDTH.get() : 182;
+		int x0 = custom ? 0 : (g.guiWidth() - w) / 2;
+		int y = custom ? 3 : g.guiHeight() - 29;
+		if (custom) {
+			// eigene Position: im HUD-Editor verschiebbar
+			HudRenderer.begin(g, Settings.LB_HUD, w, 11);
+		}
 		g.fill(x0 - 1, y - 1, x0 + w + 1, y + 6, 0xFF050805);
 		g.fill(x0, y, x0 + w, y + 5, 0xFF1F2E22);
 		g.fill(x0, y, x0 + w, y + 1, 0xFF2D4232);
@@ -216,24 +219,8 @@ public final class LocatorBar {
 				center = t;
 			}
 		}
-		int mode = Settings.LB_NAMES.get();
-		if (mode != 2 && center != null && (mode == 1 || Math.abs(center.angle()) < 10)) {
-			String name = center.label() + (Settings.LB_DISTANCE.bool() ? "  " + Math.round(center.dist()) + "m" : "");
-			Font font = mc.font;
-			float s = 0.75f;
-			int tw = Math.round(font.width(name) * s);
-			float a = Mth.clamp(center.angle(), -fov / 2f, fov / 2f);
-			int cx = x0 + Math.round(half + a / (fov / 2f) * (half - 5));
-			int tx = Mth.clamp(cx - tw / 2, x0, x0 + w - tw);
-			int ty = y - 18; // ueber Herzen/Hunger nicht, sondern knapp ueber der Levelzahl
-			if (mc.player != null && !mc.player.isCreative() && !mc.player.isSpectator()) {
-				ty = y - 30;
-			}
-			Gfx.push(g);
-			Gfx.translate(g, tx, ty);
-			Gfx.scale(g, s);
-			Gfx.text(g, font, name, 0, 0, 0xFFFFFFFF, true);
-			Gfx.pop(g);
+		if (custom) {
+			HudRenderer.end(g);
 		}
 	}
 

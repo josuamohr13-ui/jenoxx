@@ -46,6 +46,7 @@
 		"OverlayTextureAccessor",
 		"ParticleEngineMixin",
 		"PauseScreenAccessor",
+		"ScreenTitleAccessor",
 		"PlayerListMixin",
 		"PlayerModelMixin",
 		"PlayerTabOverlayAccessor",

@@ -55,6 +55,8 @@ public final class MiniMap {
 	private static final Map<Block, Integer> PATTERN_OF = new HashMap<>();
 	private static final List<float[]> PATTERN_LIST = new ArrayList<>();
 	private static int lastPattern = -1;
+	/** Licht ueber dem obersten Block: Himmel << 4 | Fackeln usw. */
+	private static int lastLight = 0xF0;
 
 	/** Spieler-Koepfe fuer render(): x, y im Bild (0..TS) und UUID. */
 	private record Head(float x, float y, UUID id) {}
@@ -72,6 +74,7 @@ public final class MiniMap {
 			COLPAT.clear();
 			PATTERN_OF.clear(); // neue Welt: Muster neu (Ressourcenpaket kann gewechselt haben)
 			PATTERN_LIST.clear();
+			MobFaces.clear();
 			lastLevel = mc.level;
 		}
 		if (mc.player == null || mc.level == null) {
@@ -118,6 +121,7 @@ public final class MiniMap {
 
 	private static int columnColor(ClientLevel level, int x, int z) {
 		lastPattern = -1;
+		lastLight = 0xF0;
 		if (!level.hasChunk(x >> 4, z >> 4)) {
 			return 0;
 		}
@@ -141,6 +145,8 @@ public final class MiniMap {
 			return 0;
 		}
 		lastPattern = patternIndex(s);
+		BlockPos up = m.above();
+		lastLight = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, up) << 4 | level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, up);
 		if (mc == MapColor.WATER) {
 			// Wassertiefe: flaches Wasser hell, tiefes dunkel
 			int d = 0;
@@ -165,7 +171,7 @@ public final class MiniMap {
 		if (v == Long.MIN_VALUE || tick - (v >>> 32) > 60 && ((x ^ z ^ tick) & 7) == 0) {
 			int c = columnColor(level, x, z);
 			COLUMNS.put(key, tick << 32 | (c & 0xFFFFFFFFL));
-			COLPAT.put(key, lastPattern);
+			COLPAT.put(key, (lastPattern + 1) & 0xFFFF | lastLight << 16);
 			return c;
 		}
 		return (int) v;
@@ -290,6 +296,22 @@ public final class MiniMap {
 		return argb & 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
+	/**
+	 * Helligkeit je Licht-Wert (Himmel << 4 | Block): bei Nacht und im Schatten dunkler, Fackeln hellen auf.
+	 * Insgesamt etwas gedaempft, damit die Karte nicht grell wirkt (wie bekannte Minimap-Mods).
+	 */
+	private static float[] lightTable(ClientLevel level) {
+		float day = 1f - Mth.clamp(level.getSkyDarken() / 11f, 0f, 1f);
+		boolean sky = level.dimensionType().hasSkyLight();
+		float[] t = new float[256];
+		for (int i = 0; i < 256; i++) {
+			float s = (i >> 4) / 15f, b = (i & 15) / 15f;
+			float l = sky && !cave ? Math.max(s * (0.22f + 0.78f * day), b * 0.85f) : Math.max(0.6f, b);
+			t[i] = 0.84f * (0.32f + 0.68f * l);
+		}
+		return t;
+	}
+
 	// ---------------- Bild bauen ----------------
 
 	private static void put(int x, int y, int argb) {
@@ -368,6 +390,7 @@ public final class MiniMap {
 		float c = TS / 2f;
 		float rad2 = c * c;
 		boolean detail = Settings.MM_DETAIL.bool();
+		float[] lightK = lightTable(level);
 		HEADS.clear();
 		for (int py = 0; py < TS; py++) {
 			for (int px = 0; px < TS; px++) {
@@ -380,12 +403,15 @@ public final class MiniMap {
 				double wz = me.z + (sx * ax[1] - sy * ax[3]) * bpp;
 				int bx = Mth.floor(wx), bz = Mth.floor(wz);
 				int col = color(level, bx, bz);
-				if (col != 0 && detail) {
-					int pi = COLPAT.getOrDefault(BlockPos.asLong(bx, 0, bz), -1);
-					if (pi >= 0 && pi < PATTERN_LIST.size()) {
+				if (col != 0) {
+					int info = COLPAT.getOrDefault(BlockPos.asLong(bx, 0, bz), 0xF00000);
+					int pi = (info & 0xFFFF) - 1;
+					float k = lightK[(info >> 16) & 0xFF];
+					if (detail && pi >= 0 && pi < PATTERN_LIST.size()) {
 						int u = Mth.clamp((int) ((wx - bx) * 16), 0, 15), v = Mth.clamp((int) ((wz - bz) * 16), 0, 15);
-						col = mul(col, PATTERN_LIST.get(pi)[v * 16 + u]);
+						k *= PATTERN_LIST.get(pi)[v * 16 + u];
 					}
+					col = mul(col, k);
 				}
 				buf[py * TS + px] = col == 0 ? 0xC8101216 : col;
 			}
@@ -449,6 +475,9 @@ public final class MiniMap {
 				}
 				if (isPlayer && playerMode == 2) {
 					HEADS.add(new Head(p[0], p[1], e.getUUID()));
+					continue;
+				}
+				if (!isPlayer && Settings.MM_MOB_FACES.bool() && MobFaces.draw(e, Math.round(p[0]), Math.round(p[1]), Math.round(7 * K), enemy, MiniMap::put)) {
 					continue;
 				}
 				int col = isPlayer ? 0xFFFFFFFF : enemy ? 0xFFFF5A5F : 0xFF5DE37A;

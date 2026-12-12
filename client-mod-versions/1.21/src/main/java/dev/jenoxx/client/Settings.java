@@ -956,6 +956,10 @@ public final class Settings {
 	public static final Setting CL_MENU_KEY = CLIENT.keyBind("menu_key", "Key to open the menu", null)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
+	public static final Setting CL_MOD_LAYOUT = CLIENT.choice("mod_layout", "Mods in the menu", 0, "Tiles (3 per row)", "List (2 per row)");
+	public static final Setting CL_PAUSE = CLIENT.toggle("pause_menu", "JenoXx Esc menu (instead of the normal one)", true);
+	public static final Setting CL_PAUSE_BG = CLIENT.choice("pause_bg", "Esc menu background", 1, JxPauseMenu.BACKGROUNDS);
+	public static final Setting CL_PAUSE_INFO = CLIENT.toggle("pause_info", "Info cards in the Esc menu (world, time, FPS)", true);
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
 	public static final Setting CL_ACCENT_LAUNCHER = CLIENT.toggle("accent_launcher", "Same accent colour as the launcher", true);
@@ -1269,6 +1273,7 @@ public final class Settings {
 			"A bar that shows in which direction other players and your waypoints are - heads when they are close, arrows when they are above or below you.",
 			false, ClientModule.none());
 	public static final Setting LB_STYLE = LOCATOR.choice("style", "Style", 0, "On the XP bar (like Minecraft)", "Compass bar at the top");
+	public static final Setting LB_POS = LOCATOR.choice("position", "Position (XP bar look)", 0, "Normal: on the XP bar", "Custom: move it in the HUD editor");
 	public static final Setting LB_PLAYERS = LOCATOR.toggle("players", "Players", true);
 	public static final Setting LB_WAYPOINTS = LOCATOR.toggle("waypoints", "Waypoints", true);
 	public static final Setting LB_HEADS = LOCATOR.toggle("heads", "Heads instead of dots", true);
@@ -1293,6 +1298,7 @@ public final class Settings {
 	public static final Setting MM_H_SHOW = MINIMAP.header("Show on the map");
 	public static final Setting MM_PLAYERS = MINIMAP.choice("player_marks", "Players", 2, "Off", "Dots", "Heads");
 	public static final Setting MM_HOSTILE = MINIMAP.toggle("hostile", "Hostile mobs (red)", true);
+	public static final Setting MM_MOB_FACES = MINIMAP.toggle("mob_faces", "Mobs as small faces (instead of dots)", true);
 	public static final Setting MM_FRIENDLY = MINIMAP.toggle("friendly", "Friendly mobs and animals (green)", false);
 	public static final Setting MM_PROJECTILES = MINIMAP.toggle("projectiles", "Ender pearls, wind charges and arrows (yellow)", true);
 	public static final Setting MM_ITEMS = MINIMAP.toggle("items", "Items lying on the ground (gold)", true);
@@ -1335,6 +1341,9 @@ public final class Settings {
 	public static final Setting AB_TIME = ACTION_BAR.slider("time", "Show time", 50, 300, 25, 100, Setting.PCT);
 	public static final Setting AB_FADE = ACTION_BAR.toggle("fade", "Fade in and out", true);
 	public static final Setting AB_SLIDE = ACTION_BAR.toggle("slide", "Slide in", true);
+	public static final Setting AB_COLORS = ACTION_BAR.toggle("colors", "Keep the colors from the server", true);
+	public static final Setting AB_NO_MUSIC = ACTION_BAR.toggle("no_music", "Hide \"Now playing\" from music discs", false);
+	public static final Setting AB_HISTORY = ACTION_BAR.slider("history", "Earlier messages above it", 0, 3, 1, 0, v -> v == 0 ? "Off" : v + (v == 1 ? " line" : " lines"));
 	public static final HudSettings AB_HUD = HudSettings.attach(ACTION_BAR, HudSettings.BOTTOM_CENTER, 0, 62, true, false);
 
 	public static final ClientModule SHINY_POTS = new ClientModule(

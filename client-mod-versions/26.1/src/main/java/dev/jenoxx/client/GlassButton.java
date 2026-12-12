@@ -10,6 +10,8 @@ public final class GlassButton extends Button {
 	/** 0 normal, 1 Akzent, 2 gruen, 3 rot. */
 	private final int kind;
 	private String label;
+	/** kind 9: zeichnet nur Deko (z. B. Hintergrund des JenoXx-Pausemenues), nicht anklickbar. */
+	public java.util.function.Consumer<GuiGraphicsExtractor> painter;
 
 	public GlassButton(int x, int y, int w, int h, String label, int kind, OnPress onPress) {
 		super(x, y, w, h, Component.literal(label), onPress, DEFAULT_NARRATION);
@@ -24,6 +26,12 @@ public final class GlassButton extends Button {
 
 	@Override
 	protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		if (kind == 9) {
+			if (painter != null) {
+				painter.accept(g);
+			}
+			return;
+		}
 		if (kind == 6) { // runder Symbol-Knopf (label = "symbol|Name"), Name als Tooltip darunter
 			boolean hov = isHoveredOrFocused() && active;
 			var font = Minecraft.getInstance().font;

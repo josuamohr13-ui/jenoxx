@@ -220,7 +220,10 @@ public class ModMenuScreen extends Screen {
 	private int gridH() { return f.py + f.ph - 14 - FOOT_H - gridY(); }
 
 	private int columns() {
-		return gw < 320 ? 1 : 2; // zwei Mods nebeneinander
+		if (tiles()) {
+			return gw < 300 ? 2 : 3; // Kacheln: drei nebeneinander
+		}
+		return gw < 320 ? 1 : 2; // Liste: zwei nebeneinander
 	}
 
 	private int tileW() {
@@ -228,6 +231,9 @@ public class ModMenuScreen extends Screen {
 	}
 
 	private int cardH() {
+		if (tiles()) {
+			return Mth.clamp(Math.min(Math.round(tileW() * 0.42f), Math.round(gridH() * 0.5f)), 64, 104);
+		}
 		return 46;
 	}
 
@@ -322,10 +328,13 @@ public class ModMenuScreen extends Screen {
 	}
 
 	// Karten: Stern oben links, Zahnrad oben rechts (bei Hover)
-	private int starX(int x) { return x + tileW() - 76; }
-	private int gearX(int x) { return x + tileW() - 58; }
+	private static boolean tiles() { return Settings.CL_MOD_LAYOUT.get() == 0; }
+	private int tStarX(int x) { return x + 4; }
+	private int tGearX(int x) { return x + tileW() - 20; }
+	private int starX(int x) { return tiles() ? tStarX(x) : x + tileW() - 76; }
+	private int gearX(int x) { return tiles() ? tGearX(x) : x + tileW() - 58; }
 	/** Oberkante von Stern/Zahnrad in einer Karte. */
-	private int iconY(int y) { return y + (cardH() - 16) / 2; }
+	private int iconY(int y) { return tiles() ? y + 2 : y + (cardH() - 16) / 2; }
 
 	// ---- Zeichnen ----
 
@@ -517,6 +526,10 @@ public class ModMenuScreen extends Screen {
 
 	/** Karte: Symbol mit Leuchten, unten die Namensleiste (Akzent = an), Status-Punkt, Stern, Zahnrad und "NEW". */
 	private void renderCard(GuiGraphics g, ClientModule m, int x, int y, int w, int h, int mouseX, int mouseY, float[] a, float vis) {
+		if (tiles()) {
+			renderTile(g, m, x, y, w, h, mouseX, mouseY, a, vis);
+			return;
+		}
 		float on = a[0];
 		float hov = a[1];
 		// Milchglas-Karte: halb durchsichtig, an = leichter Akzent-Schimmer
@@ -568,6 +581,58 @@ public class ModMenuScreen extends Screen {
 			int kw = (int) (Ui.width(font, k) * 0.62f) + 7;
 			Ui.box(g, x + w - kw - 42, y + (h - 10) / 2, kw, 10, 3, mulA(0x10FFFFFF, vis), mulA(0x1CFFFFFF, vis));
 			Ui.textScaled(g, font, k, Ui.REG, x + w - kw - 38.5f, y + (h - 10) / 2 + 2.4f, mulA(0xFF8A919D, vis), 0.62f);
+		}
+	}
+
+	private void renderTile(GuiGraphics g, ClientModule m, int x, int y, int w, int h, int mouseX, int mouseY, float[] a, float vis) {
+		float on = a[0];
+		float hov = a[1];
+		y -= Math.round(hov * 2);
+		int ring = lerpColor(lerpColor(0xFF202228, 0xFF363941, hov), Ui.blue(0x90), on * 0.55f);
+		Ui.box(g, x, y, w, h, 10, mulA(lerpColor(0x8A0A0B0F, 0xA0101218, hov), vis), mulA(ring, vis));
+		// Symbol
+		int is = Mth.clamp(h - 50, 24, 36);
+		int iy = y + (h - 26 - is) / 2 + 2;
+		if (on > 0.02f) {
+			Ui.glow(g, x + w / 2, iy + is / 2, is + 6, mulA(Ui.blue(0x3A), on * vis));
+		}
+		ModIcons.draw(g, m.id, x + (w - is) / 2, iy, is, mulA(lerpColor(0xFF7F8692, 0xFFFFFFFF, Math.max(on, hov * 0.8f)), vis));
+		// Namensleiste
+		int bx = x + 4;
+		int by = y + h - 24;
+		int bw = w - 8;
+		boolean barHov = in(mouseX, mouseY, x, y, w, h);
+		Ui.fill(g, bx, by, bw, 20, 6, mulA(lerpColor(barHov ? 0xFF2A2D34 : 0xFF1D1F25, barHov ? Ui.BLUE_HI : Ui.BLUE, on), vis));
+		if (on > 0.02f) {
+			Ui.fill(g, bx + 1, by + 1, bw - 2, 9, 5, mulA(0x1EFFFFFF, on * vis));
+		}
+		String n = Ui.fit(font, m.name, bw - 12);
+		int nw = Ui.width(font, n, Ui.BOLD);
+		Ui.text(g, font, n, Ui.BOLD, bx + (bw - nw) / 2, by + 6, mulA(lerpColor(0xFF9AA1AC, 0xFFFFFFFF, Math.max(on, hov * 0.6f)), vis));
+		// oben rechts: Zahnrad bei Hover, sonst Status-Punkt
+		if (hov > 0.05f) {
+			boolean gh = in(mouseX, mouseY, tGearX(x), y + 4, 16, 16);
+			Ui.fill(g, tGearX(x), y + 4, 16, 16, 8, mulA(gh ? 0x26FFFFFF : 0x0FFFFFFF, hov * vis));
+			Ui.icon(g, "gear", tGearX(x) + 4, y + 8, 8, mulA(gh ? 0xFFFFFFFF : 0xFFA9B0BB, hov * vis));
+		} else {
+			Ui.fill(g, x + w - 12, y + 7, 5, 5, 2, mulA(lerpColor(0xFF34373F, Ui.BLUE_HI, on), vis));
+		}
+		// oben links: Stern (Favorit bleibt sichtbar), sonst "NEW" fuer neue Mods
+		boolean fav = isFav(m);
+		if (fav || hov > 0.05f) {
+			boolean sh = in(mouseX, mouseY, tStarX(x), y + 4, 16, 16);
+			int sc = fav ? (sh ? 0xFFFFD27A : 0xFFFFC24D) : (sh ? 0xFFFFFFFF : 0xFF8A909B);
+			Ui.icon(g, "star", tStarX(x) + 4, y + 8, 8, mulA(sc, fav ? vis : hov * vis));
+		} else if (ExtraMods.NEW.contains(m.id)) {
+			Ui.fill(g, x + 5, y + 5, 22, 10, 5, mulA(Ui.BLUE, vis));
+			Ui.textScaled(g, font, "NEW", Ui.BOLD, x + 8.5f, y + 7.4f, mulA(0xFFFFFFFF, vis), 0.62f);
+		}
+		// Taste unten in der Karte, wenn belegt
+		if (m.isBound() && hov < 0.05f) {
+			String k = Ui.fit(font, m.keyName(), 40);
+			int kw = (int) (Ui.width(font, k) * 0.62f) + 7;
+			Ui.box(g, x + w - kw - 22, y + 4, kw, 10, 3, mulA(0x10FFFFFF, vis), mulA(0x1CFFFFFF, vis));
+			Ui.textScaled(g, font, k, Ui.REG, x + w - kw - 18.5f, y + 6.4f, mulA(0xFF8A919D, vis), 0.62f);
 		}
 	}
 

@@ -118,6 +118,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
+			JxPauseMenu.onInit(client, screen, w, h);
 		});
 
 		// Chat: Aliase, Verlauf
