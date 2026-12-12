@@ -7,26 +7,39 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
- * Das "Glass"-Design des JenoXx Clients: weiche Rundungen (9-Slice-Texturen), halbtransparente Flaechen,
- * saubere Schrift (Poppins) statt Minecraft-Pixelschrift. Faellt die Schrift aus, greift automatisch die Standardschrift.
+ * "Onyx"-Design des JenoXx Clients: neutrales schwarzes Milchglas mit heller Glanzkante oben, schwebende Flaechen
+ * mit weichem Schatten, weisse Auswahl-Pillen, gruene Schalter fuer "an" und Blau als Akzent. Die Rundungen kommen aus
+ * 9-Slice-Texturen (fill_* / ring_*), die Schrift ist Poppins (faellt sie aus, greift die Standardschrift).
  */
 public final class Ui {
-	// ---- Palette ----
-	public static final int PANEL = 0xB0101420;
-	public static final int PANEL_RING = 0x3CFFFFFF;
-	public static final int CARD = 0x0EFFFFFF;
-	public static final int CARD_HOVER = 0x1AFFFFFF;
-	public static final int CARD_RING = 0x0CFFFFFF;
-	public static final int FIELD = 0x30000000;
+	// ---- Palette (Onyx: neutrales Schwarz statt Blaugrau) ----
+	public static final int PANEL = 0xA00C0D11;
+	public static final int PANEL_RING = 0x30FFFFFF;
+	public static final int CARD = 0x10FFFFFF;
+	public static final int CARD_HOVER = 0x1DFFFFFF;
+	public static final int CARD_RING = 0x1AFFFFFF;
+	public static final int FIELD = 0x48000000;
 	public static int ACCENT = 0xFF5CB8FF;
 	public static int ACCENT_DEEP = 0xFF2F7FE0;
-	public static final int TEXT = 0xFFF4F7FC;
-	public static final int DIM = 0xFFA3ACBF;
-	public static final int MUTE = 0xFF6E778B;
-	public static final int GREEN = 0xFF1FA35A;
-	public static final int GREEN_HI = 0xFF2BB96B;
-	public static final int RED = 0xFFD2494F;
+	public static final int TEXT = 0xFFF5F5F7;
+	public static final int DIM = 0xFFA1A1AA;
+	public static final int MUTE = 0xFF6B6B76;
+	public static final int GREEN = 0xFF22B567;
+	public static final int GREEN_HI = 0xFF34CC7A;
+	public static final int RED = 0xFFE5484D;
+
+	/** Onyx: fast weisse Flaeche (gewaehlte Pille) und fast schwarze Schrift darauf. */
+	public static final int WHITE = 0xFFF2F2F4;
+	public static final int INK = 0xFF0B0B0D;
+	/** Glas fuer Popups (Ausklapplisten, Farbwaehler, Tooltips): fast deckend. */
+	public static final int POPUP = 0xF40A0A0C;
+	/** Milchglas: Fenster (heller, durchsichtiger) und dichtere Variante fuer Dock/Leisten. */
+	public static final int GLASS = 0xA00C0D11;
+	public static final int GLASS_DENSE = 0xB40C0D11;
 
 	// ---- Schrift ----
 	public static final ResourceLocation REG = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "ui");
@@ -44,12 +57,12 @@ public final class Ui {
 		}
 	}
 
-	// ---- neue Palette (schwarz, Blau als Zweitfarbe) ----
-	public static final int BG = 0xE0080A10;
-	public static final int SIDEBAR = 0x50000000;
-	public static final int LINE = 0x14FFFFFF;
-	public static final int TILE = 0x0FFFFFFF;
-	public static final int TILE_HOVER = 0x1CFFFFFF;
+	// ---- Flaechen ----
+	public static final int BG = 0xEA060607;
+	public static final int SIDEBAR = 0x5A000000;
+	public static final int LINE = 0x12FFFFFF;
+	public static final int TILE = 0x0CFFFFFF;
+	public static final int TILE_HOVER = 0x18FFFFFF;
 	public static int BLUE = 0xFF3D8BFF;
 	public static int BLUE_HI = 0xFF5C9DFF;
 	public static int BLUE_SOFT = 0x333D8BFF;
@@ -65,6 +78,11 @@ public final class Ui {
 	/** Dunklere Akzentfarbe mit eigenem Alpha. */
 	public static int deep(int alpha) {
 		return (alpha << 24) | (ACCENT_DEEP & 0xFFFFFF);
+	}
+
+	/** Weiss mit eigenem Alpha (fuer Glas-Toene). */
+	public static int white(int alpha) {
+		return (alpha << 24) | 0xFFFFFF;
 	}
 
 	private static ResourceLocation tex(String name) {
@@ -181,15 +199,63 @@ public final class Ui {
 		}
 	}
 
-	/** Weicher Schatten unter einer Flaeche. */
+	/** Weicher, schwebender Schatten unter einer Flaeche (drei Lagen, nach unten verschoben). */
 	public static void shadow(GuiGraphics g, int x, int y, int w, int h, int r) {
-		fill(g, x - 3, y - 1, w + 6, h + 6, r + 4, 0x16000000);
-		fill(g, x - 1, y, w + 2, h + 3, r + 2, 0x1C000000);
+		fill(g, x - 6, y - 2, w + 12, h + 12, r + 8, 0x0E000000);
+		fill(g, x - 3, y, w + 6, h + 7, r + 5, 0x16000000);
+		fill(g, x - 1, y + 1, w + 2, h + 3, r + 2, 0x20000000);
+	}
+
+	/**
+	 * Glanz von oben: die obere Haelfte der Flaeche wird in drei Stufen leicht aufgehellt, dazu eine hellere Kante oben.
+	 * So wirkt das schwarze Glas wie eine echte Scheibe. alpha = Staerke (z. B. 0x12).
+	 */
+	public static void sheen(GuiGraphics g, int x, int y, int w, int h, int r, int alpha) {
+		if (w <= 0 || h <= 0 || alpha <= 0) {
+			return;
+		}
+		// acht feine Stufen (50 % .. 8 % der Hoehe) -> weicher Verlauf ohne sichtbare Streifen
+		int step = Math.max(1, Math.round(alpha / 8f));
+		for (int i = 0; i < 8; i++) {
+			int p = h * (50 - i * 6) / 100;
+			if (p < 2) {
+				continue;
+			}
+			g.enableScissor(x, y, x + w, y + p);
+			fill(g, x, y, w, h, r, white(step));
+			g.disableScissor();
+		}
+		// helle Oberkante (Licht faellt von oben auf die Scheibe)
+		g.enableScissor(x, y, x + w, y + Math.max(2, Math.min(r, h / 2)));
+		ring(g, x, y, w, h, r, white(Math.min(0xFF, alpha * 2 + 0x10)));
+		g.disableScissor();
+	}
+
+	/** Schwarzes Milchglas mit Schatten, Glanz und feinem Rand (Grundform aller Fenster). */
+	public static void glass(GuiGraphics g, int x, int y, int w, int h, int r, int fill) {
+		shadow(g, x, y, w, h, r);
+		fill(g, x, y, w, h, r, fill);
+		frost(g, x, y, w, h, r, 1f);
+	}
+
+	/** Milchglas-Schicht: weisser Hauch, Glanz von oben, helle Kante oben und feiner Rand (k = Deckkraft 0..1). */
+	public static void frost(GuiGraphics g, int x, int y, int w, int h, int r, float k) {
+		fill(g, x, y, w, h, r, white(Math.round(0x09 * k)));
+		sheen(g, x, y, w, h, r, Math.round(0x18 * k));
+		ring(g, x, y, w, h, r, fade(PANEL_RING, k));
 	}
 
 	public static void panel(GuiGraphics g, int x, int y, int w, int h, int r) {
+		glass(g, x, y, w, h, r, PANEL);
+	}
+
+	/** Popup-Flaeche (Ausklappliste, Farbwaehler): fast deckendes Schwarz mit hellerem Rand. */
+	public static void popup(GuiGraphics g, int x, int y, int w, int h, int r) {
 		shadow(g, x, y, w, h, r);
-		box(g, x, y, w, h, r, PANEL, PANEL_RING);
+		shadow(g, x, y + 2, w, h, r);
+		fill(g, x, y, w, h, r, POPUP);
+		sheen(g, x, y, w, h, r, 0x10);
+		ring(g, x, y, w, h, r, 0x2AFFFFFF);
 	}
 
 	// ---- Bausteine ----
@@ -200,12 +266,90 @@ public final class Ui {
 		center(g, f, fit(f, label, w - 8), x + w / 2, y + (h - 8) / 2, textColor);
 	}
 
-	/** Runder Schalter. */
+	/**
+	 * Onyx-Knopf: 0 Glas, 1 Akzent (blau mit Glanz), 2 gruen, 3 Gefahr (rot getoent, bei Hover voll rot), 4 weiss.
+	 * hover 0..1 (weich animiert). Gibt die Schriftfarbe zurueck.
+	 */
+	public static int button(GuiGraphics g, int x, int y, int w, int h, int kind, float hover, boolean enabled) {
+		int r = Math.min(8, h / 2);
+		float k = enabled ? clamp01(hover) : 0f;
+		int text;
+		switch (kind) {
+			case 1 -> {
+				if (k > 0.02f) {
+					glow(g, x + w / 2, y + h / 2, w / 2 + 8, blue(Math.round(0x38 * k)));
+				}
+				fill(g, x, y, w, h, r, lerp(BLUE, BLUE_HI, k));
+				sheen(g, x, y, w, h, r, 0x1C);
+				text = 0xFFFFFFFF;
+			}
+			case 2 -> {
+				fill(g, x, y, w, h, r, lerp(GREEN, GREEN_HI, k));
+				sheen(g, x, y, w, h, r, 0x1C);
+				text = 0xFFFFFFFF;
+			}
+			case 3 -> {
+				fill(g, x, y, w, h, r, lerp(0x30E5484D, 0xFFE5484D, k));
+				ring(g, x, y, w, h, r, lerp(0x70E5484D, 0xFFFF7A7E, k));
+				text = lerp(0xFFFFA4A7, 0xFFFFFFFF, k);
+			}
+			case 4 -> {
+				fill(g, x, y, w, h, r, lerp(WHITE, 0xFFFFFFFF, k));
+				text = INK;
+			}
+			default -> {
+				fill(g, x, y, w, h, r, lerp(0x14FFFFFF, 0x26FFFFFF, k));
+				sheen(g, x, y, w, h, r, 0x0A);
+				ring(g, x, y, w, h, r, lerp(0x1EFFFFFF, 0x46FFFFFF, k));
+				text = lerp(0xFFE4E4E7, 0xFFFFFFFF, k);
+			}
+		}
+		if (!enabled) {
+			fill(g, x, y, w, h, r, 0x70000000);
+			text = MUTE;
+		}
+		return text;
+	}
+
+	/** Animierter Zustand der Schalter (nach Position), damit sie weich umschalten: {Wert, Zeit in ns}. */
+	private static final Map<Long, double[]> TOGGLES = new HashMap<>();
+	/** Animierte Position der weissen Pille in Segment-Schaltern. */
+	private static final Map<Long, double[]> SEGS = new HashMap<>();
+
+	private static long key(int x, int y, int w, int h) {
+		return ((long) x << 40) ^ ((long) (y & 0xFFFFF) << 16) ^ ((long) w << 8) ^ h;
+	}
+
+	/** Runder Schalter: an = gruen, weisser Knopf gleitet weich hin und her. */
 	public static void toggle(GuiGraphics g, int x, int y, int w, int h, boolean on, boolean hover) {
+		float t = animStep(TOGGLES, key(x, y, w, h), on ? 1f : 0f, 16f);
 		int r = h / 2;
-		fill(g, x, y, w, h, r, on ? (hover ? BLUE_HI : BLUE) : (hover ? 0x40FFFFFF : 0x2AFFFFFF));
+		int off = hover ? 0x34FFFFFF : 0x22FFFFFF;
+		int onCol = hover ? GREEN_HI : GREEN;
+		fill(g, x, y, w, h, r, lerp(off, onCol, t));
+		if (t < 0.98f) {
+			ring(g, x, y, w, h, r, white(Math.round(0x1C * (1f - t))));
+		}
 		int d = h - 4;
-		fill(g, on ? x + w - d - 2 : x + 2, y + 2, d, d, d / 2, on ? 0xFFFFFFFF : 0xFFD5DBE6);
+		int kx = Math.round(x + 2 + (w - d - 4) * t);
+		fill(g, kx, y + 3, d, d, d / 2, 0x40000000);
+		fill(g, kx, y + 2, d, d, d / 2, on || t > 0.5f ? 0xFFFFFFFF : 0xFFD4D4D8);
+	}
+
+	/** Zeitbasierte, weiche Annaeherung an target (unabhaengig von der Bildrate). */
+	private static float animStep(Map<Long, double[]> map, long key, float target, float speed) {
+		long now = System.nanoTime();
+		if (map.size() > 512) {
+			map.clear();
+		}
+		double[] st = map.computeIfAbsent(key, k -> new double[]{target, now});
+		double dt = Math.min(0.1, Math.max(0, (now - st[1]) / 1e9));
+		st[1] = now;
+		st[0] += (target - st[0]) * Math.min(1.0, dt * speed);
+		if (Math.abs(st[0] - target) < 0.004) {
+			st[0] = target;
+		}
+		return (float) st[0];
 	}
 
 	/** Weisses UI-Symbol (textures/gui/ui/NAME.png, 64x64). */
@@ -215,15 +359,16 @@ public final class Ui {
 
 	/** Farbquadrat (bei Rainbow zweifarbig animiert). */
 	public static void swatch(GuiGraphics g, int x, int y, int w, int h, Setting color) {
-		fill(g, x, y, w, h, 4, 0xFFFFFFFF);
-		fill(g, x + 1, y + 1, w - 2, h - 2, 3, 0xFF202633);
+		fill(g, x, y, w, h, 5, 0x30FFFFFF);
+		fill(g, x + 1, y + 1, w - 2, h - 2, 4, 0xFF0B0B0D);
 		if (color.rainbow()) {
 			int half = (w - 4) / 2;
-			fill(g, x + 2, y + 2, w - 4, h - 4, 2, color.argb());
+			fill(g, x + 2, y + 2, w - 4, h - 4, 3, color.argb());
 			g.fill(x + 2 + half, y + 2, x + w - 2, y + h - 2, 0xFF000000 | Draw.rainbowRgb(0.5f));
 		} else {
-			fill(g, x + 2, y + 2, w - 4, h - 4, 2, color.argb());
+			fill(g, x + 2, y + 2, w - 4, h - 4, 3, color.argb());
 		}
+		sheen(g, x + 2, y + 2, w - 4, h - 4, 3, 0x18);
 	}
 
 	/** Text in einer bestimmten Groesse (1 = normal). */
@@ -261,9 +406,10 @@ public final class Ui {
 		g.blit(RenderPipelines.GUI_TEXTURED, tex("glow"), cx - radius, cy - radius, 0f, 0f, radius * 2, radius * 2, 128, 128, 128, 128, argb);
 	}
 
-	/** Runder Symbol-Knopf (Kreis mit Symbol), z. B. Zahnrad oder Papierkorb. */
+	/** Symbol-Knopf (abgerundetes Quadrat mit Symbol), z. B. Zahnrad oder Papierkorb. */
 	public static void iconButton(GuiGraphics g, String icon, int x, int y, int size, boolean hover, int hoverFill, int tint) {
-		fill(g, x, y, size, size, size / 2, hover ? hoverFill : 0x14FFFFFF);
+		int r = Math.max(3, size * 3 / 10);
+		box(g, x, y, size, size, r, hover ? hoverFill : 0x10FFFFFF, hover ? 0x30FFFFFF : 0x14FFFFFF);
 		int is = Math.max(6, size - 8);
 		icon(g, icon, x + (size - is) / 2, y + (size - is) / 2, is, hover ? 0xFFFFFFFF : tint);
 	}
@@ -277,20 +423,24 @@ public final class Ui {
 		return w;
 	}
 
-	/** Segment-Schalter: alle Optionen sichtbar, die gewaehlte ist blau hinterlegt. Gibt die Options-Breiten zurueck. */
+	/** Segment-Schalter: schwarze Rinne, die gewaehlte Option ist eine weisse Pille, die weich hinueber gleitet. */
 	public static void segmented(GuiGraphics g, Font f, int x, int y, int w, int h, String[] opts, int sel, int mx, int my) {
-		fill(g, x, y, w, h, h / 2, 0x0EFFFFFF);
+		box(g, x, y, w, h, h / 2, 0x48000000, 0x16FFFFFF);
 		int[] xs = segmentEdges(f, x, w, opts);
+		if (sel >= 0 && sel < opts.length) {
+			long k = key(x, y, w, h);
+			float px = animStep(SEGS, k, xs[sel], 18f);
+			float pw = animStep(SEGS, k ^ 0x5A5A5A5AL, xs[sel + 1] - xs[sel], 18f);
+			fill(g, Math.round(px), y + 2, Math.round(pw), h - 4, (h - 4) / 2, WHITE);
+		}
 		for (int i = 0; i < opts.length; i++) {
 			int sx = xs[i];
 			int sw = xs[i + 1] - xs[i];
 			boolean hov = mx >= sx && mx < sx + sw && my >= y && my < y + h;
-			if (i == sel) {
-				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, 0x2CFFFFFF);
-			} else if (hov) {
-				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, 0x1CFFFFFF);
+			if (i != sel && hov) {
+				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, 0x16FFFFFF);
 			}
-			center(g, f, fit(f, opts[i], sw - 6), sx + sw / 2, y + (h - 8) / 2, i == sel ? 0xFFFFFFFF : (hov ? TEXT : DIM));
+			center(g, f, fit(f, opts[i], sw - 6), sx + sw / 2, y + (h - 8) / 2, i == sel ? INK : (hov ? TEXT : DIM));
 		}
 	}
 
@@ -327,13 +477,13 @@ public final class Ui {
 		return -1;
 	}
 
-	/** Schmale Scrollleiste; gibt {daumenY, daumenH} zurueck. */
+	/** Schmale Scrollleiste (feine Rinne, Daumen wird bei Hover hell); gibt {daumenY, daumenH} zurueck. */
 	public static int[] scrollbar(GuiGraphics g, int x, int y, int h, int content, int view, int scroll, boolean active) {
 		int max = Math.max(1, content - view);
 		int thumbH = Math.max(18, (int) ((long) h * view / Math.max(1, content)));
 		int thumbY = y + (int) ((h - thumbH) * (scroll / (double) max));
-		fill(g, x, y, 4, h, 2, 0x12FFFFFF);
-		fill(g, x, thumbY, 4, thumbH, 2, active ? 0xFFFFFFFF : 0x70FFFFFF);
+		fill(g, x + 1, y, 2, h, 1, 0x0EFFFFFF);
+		fill(g, x, thumbY, 4, thumbH, 2, active ? 0xD8FFFFFF : 0x4CFFFFFF);
 		return new int[]{thumbY, thumbH};
 	}
 
@@ -347,5 +497,27 @@ public final class Ui {
 
 	public static boolean in(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
+	}
+
+	// ---- Farben ----
+
+	public static float clamp01(float v) {
+		return v < 0f ? 0f : (v > 1f ? 1f : v);
+	}
+
+	/** Mischt zwei ARGB-Farben (t = 0..1). */
+	public static int lerp(int c1, int c2, float t) {
+		t = clamp01(t);
+		int a = Math.round(((c1 >>> 24) & 0xFF) + (((c2 >>> 24) & 0xFF) - ((c1 >>> 24) & 0xFF)) * t);
+		int r = Math.round(((c1 >> 16) & 0xFF) + (((c2 >> 16) & 0xFF) - ((c1 >> 16) & 0xFF)) * t);
+		int gg = Math.round(((c1 >> 8) & 0xFF) + (((c2 >> 8) & 0xFF) - ((c1 >> 8) & 0xFF)) * t);
+		int b = Math.round((c1 & 0xFF) + ((c2 & 0xFF) - (c1 & 0xFF)) * t);
+		return (a << 24) | (r << 16) | (gg << 8) | b;
+	}
+
+	/** Farbe mit zusaetzlichem Deckungsfaktor k (0..1). */
+	public static int fade(int argb, float k) {
+		int a = Math.round(((argb >>> 24) & 0xFF) * clamp01(k));
+		return (a << 24) | (argb & 0xFFFFFF);
 	}
 }

@@ -120,6 +120,7 @@ public class FriendsScreen extends Screen {
 		g.pose().pushMatrix();
 		g.pose().scale(uiScale, uiScale);
 		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale));
+		f.drawOverlay(g, font);
 		g.pose().popMatrix();
 	}
 

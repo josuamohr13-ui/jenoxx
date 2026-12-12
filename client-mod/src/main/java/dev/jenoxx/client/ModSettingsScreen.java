@@ -234,7 +234,7 @@ public class ModSettingsScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			renderBlurredBackground();
-			g.fill(0, 0, width, height, 0x38000000);
+			g.fill(0, 0, width, height, 0x26000000);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
 		}
@@ -253,11 +253,14 @@ public class ModSettingsScreen extends Screen {
 				popup ? -1 : mouseX, popup ? -1 : mouseY);
 		int hx = f.cx;
 		boolean backHover = !popup && Ui.in(mouseX, mouseY, hx, f.cy + 2, 20, 20);
-		if (backHover) {
-			Ui.fill(g, hx, f.cy + 2, 20, 20, 10, 0x18FFFFFF);
-		}
+		Ui.box(g, hx, f.cy + 2, 20, 20, 7, backHover ? 0x26FFFFFF : 0x10FFFFFF, backHover ? 0x3CFFFFFF : 0x1AFFFFFF);
 		Ui.icon(g, "chevron_left", hx + 5, f.cy + 7, 10, backHover ? 0xFFFFFFFF : Ui.DIM);
-		Ui.box(g, hx + 28, f.cy, 24, 24, 7, module.enabled ? Ui.blue(0xC0) : 0x10FFFFFF, module.enabled ? 0x50FFFFFF : 0x1CFFFFFF);
+		// Symbol-Kachel des Mods (an = Akzent mit Schein)
+		if (module.enabled) {
+			Ui.glow(g, hx + 40, f.cy + 12, 26, Ui.blue(0x40));
+		}
+		Ui.box(g, hx + 28, f.cy, 24, 24, 8, module.enabled ? Ui.blue(0xD0) : 0x14FFFFFF, module.enabled ? Ui.BLUE_HI : 0x22FFFFFF);
+		Ui.sheen(g, hx + 28, f.cy, 24, 24, 8, 0x16);
 		ModIcons.draw(g, module.id, hx + 31, f.cy + 3, 18, 0xFFFFFFFF);
 		String sub;
 		int subColor = Ui.MUTE;
@@ -276,7 +279,7 @@ public class ModSettingsScreen extends Screen {
 		if (module != Settings.WAYPOINTS && !module.pageOnly) {
 			boolean th = !popup && headerToggleHover(mouseX, mouseY);
 			Ui.right(g, font, module.enabled ? "Enabled" : "Disabled", listX + listW - 32, f.cy + 7,
-					module.enabled ? Ui.BLUE_TEXT : Ui.MUTE);
+					module.enabled ? Ui.GREEN_HI : Ui.MUTE);
 			Ui.toggle(g, listX + listW - 26, f.cy + 4, 26, 14, module.enabled, th);
 		}
 	}
@@ -287,6 +290,7 @@ public class ModSettingsScreen extends Screen {
 		g.pose().pushPose();
 		g.pose().scale(uiScale, uiScale, 1f);
 		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale), partialTick);
+		f.drawOverlay(g, font);
 		g.pose().popPose();
 	}
 
@@ -318,7 +322,10 @@ public class ModSettingsScreen extends Screen {
 			if (gStart != null) {
 				int gy = rowScreenY(gStart);
 				int gh = rowScreenY(gEnd) + gEnd.height() - gy;
-				Ui.box(g, listX, gy + 1, listW, gh - 2, 10, 0x0AFFFFFF, 0x18FFFFFF);
+				Ui.fill(g, listX, gy + 1, listW, gh - 2, 12, 0x30000000);
+				Ui.fill(g, listX, gy + 1, listW, gh - 2, 12, 0x0AFFFFFF);
+				Ui.sheen(g, listX, gy + 1, listW, gh - 2, 12, 0x08);
+				Ui.ring(g, listX, gy + 1, listW, gh - 2, 12, 0x18FFFFFF);
 				gStart = null;
 			}
 		}
@@ -329,7 +336,8 @@ public class ModSettingsScreen extends Screen {
 			}
 			if (r.header) {
 				String hl = r.label.toUpperCase(java.util.Locale.ROOT);
-				Ui.spaced(g, font, hl, Ui.BOLD, listX + 4, y + 11, Ui.BLUE_TEXT, 0.8f, 0.7f);
+				Ui.fill(g, listX + 4, y + 11, 3, 6, 1, Ui.BLUE);
+				Ui.spaced(g, font, hl, Ui.BOLD, listX + 11, y + 11, 0xFFC8C8CE, 0.8f, 0.7f);
 				continue;
 			}
 			if (r.special == SPECIAL_STATUS) {
@@ -386,8 +394,9 @@ public class ModSettingsScreen extends Screen {
 		switch (s.type) {
 			case BOOL -> Ui.toggle(g, c[0], c[1], c[2], c[3], s.bool(), hover);
 			case BUTTON -> {
-				Ui.fill(g, c[0], c[1], c[2], c[3], 8, hover ? Ui.BLUE_HI : Ui.BLUE);
-				Ui.center(g, font, Ui.fit(font, s.getText(), c[2] - 8), c[0] + c[2] / 2, c[1] + 4, 0xFFFFFFFF);
+				int tc = Ui.button(g, c[0], c[1], c[2], c[3], 1, hover ? 1f : 0f, true);
+				String bt = Ui.fit(font, s.getText(), c[2] - 8);
+				Ui.text(g, font, bt, Ui.BOLD, c[0] + (c[2] - Ui.width(font, bt, Ui.BOLD)) / 2, c[1] + 4, tc);
 			}
 			case CHOICE -> {
 				if (segmentedChoice(s)) {
@@ -395,8 +404,8 @@ public class ModSettingsScreen extends Screen {
 							inList(mouseX, mouseY) ? mouseX : -1, mouseY);
 				} else {
 					boolean open = dropFor == s;
-					Ui.box(g, c[0], c[1], c[2], c[3], 8, open ? Ui.blue(0x40) : (hover ? 0x30FFFFFF : 0x1CFFFFFF),
-							open ? Ui.blue(0xA0) : 0x14FFFFFF);
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, open ? 0x80000000 : (hover ? 0x5C000000 : 0x48000000),
+							open ? Ui.blue(0xD0) : (hover ? 0x36FFFFFF : 0x1EFFFFFF));
 					Ui.text(g, font, Ui.fit(font, s.display(), c[2] - 26), c[0] + 9, c[1] + 4, Ui.TEXT);
 					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
 				}
@@ -411,14 +420,17 @@ public class ModSettingsScreen extends Screen {
 			case TEXT -> {
 				if (s.itemPicker != 0) {
 					// Item-Auswahl: wie ein Auswahlfeld, Klick oeffnet die Item-Liste
-					Ui.box(g, c[0], c[1], c[2], c[3], 8, hover ? 0x30FFFFFF : 0x1CFFFFFF, 0x14FFFFFF);
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, hover ? 0x5C000000 : 0x48000000, hover ? 0x36FFFFFF : 0x1EFFFFFF);
 					String v = ItemPickerScreen.summary(s);
 					Ui.text(g, font, Ui.fit(font, v, c[2] - 26), c[0] + 9, c[1] + 4, s.getText().isBlank() ? Ui.MUTE : Ui.TEXT);
 					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
 					break;
 				}
 				boolean editing = editingText == s;
-				Ui.box(g, c[0], c[1], c[2], c[3], 8, 0x40000000, editing ? 0xA0FFFFFF : 0x26FFFFFF);
+				if (editing) {
+					Ui.glow(g, c[0] + c[2] / 2, c[1] + c[3] / 2, c[2] / 2 + 4, Ui.blue(0x20));
+				}
+				Ui.box(g, c[0], c[1], c[2], c[3], 8, editing ? 0x80000000 : 0x48000000, editing ? Ui.blue(0xD0) : (hover ? 0x36FFFFFF : 0x1EFFFFFF));
 				String shown = editing ? s.getText() + ((System.currentTimeMillis() / 400) % 2 == 0 ? "|" : "") : s.display();
 				while (Ui.width(font, shown) > c[2] - 12 && shown.length() > 1) {
 					shown = shown.substring(1); // lange Texte: Ende zeigen
@@ -436,18 +448,20 @@ public class ModSettingsScreen extends Screen {
 				// Wert in einem kleinen Feld links, Regler rechts (duenne Spur, runder Knopf)
 				String value = s.display();
 				int vw = Math.max(36, Ui.width(font, value) + 10);
-				Ui.box(g, c[0] - vw - 10, c[1], vw, c[3], 5, 0x26000000, 0x1CFFFFFF);
+				Ui.box(g, c[0] - vw - 10, c[1], vw, c[3], 7, 0x48000000, 0x1EFFFFFF);
 				Ui.center(g, font, value, c[0] - 10 - vw / 2, c[1] + 3, Ui.TEXT);
-				int trackY = c[1] + c[3] / 2 - 1;
-				Ui.fill(g, c[0], trackY, c[2], 3, 1, 0x30FFFFFF);
+				int trackY = c[1] + c[3] / 2 - 2;
+				Ui.fill(g, c[0], trackY, c[2], 4, 2, 0x26FFFFFF);
 				int filled = (int) Math.round(c[2] * s.fraction());
-				Ui.fill(g, c[0], trackY, Math.max(3, filled), 3, 1, Ui.BLUE);
+				Ui.fill(g, c[0], trackY, Math.max(4, filled), 4, 2, Ui.BLUE);
+				Ui.sheen(g, c[0], trackY, Math.max(4, filled), 4, 2, 0x20);
 				boolean active = hover || dragging == s;
 				int kx = Mth.clamp(c[0] + filled - 5, c[0] - 1, c[0] + c[2] - 9);
 				if (active) {
-					Ui.glow(g, kx + 5, trackY + 1, 10, Ui.blue(0x60));
+					Ui.glow(g, kx + 5, trackY + 2, 12, Ui.blue(0x70));
 				}
-				Ui.fill(g, kx, trackY - 4, 10, 10, 5, active ? 0xFFFFFFFF : 0xFFE6EBF3);
+				Ui.fill(g, kx, trackY - 2, 10, 10, 5, 0x50000000);
+				Ui.fill(g, kx, trackY - 3, 10, 10, 5, active ? 0xFFFFFFFF : 0xFFE4E4E7);
 			}
 			default -> { }
 		}
@@ -481,20 +495,19 @@ public class ModSettingsScreen extends Screen {
 		int h = dropFor.choices.length * DROP_ROW + 6;
 		g.pose().pushPose();
 		g.pose().translate(0, 0, 300);
-		Ui.shadow(g, dropX, dropY, dropW, h, 8);
-		Ui.box(g, dropX, dropY, dropW, h, 8, 0xF50B0E16, 0x30FFFFFF);
+		Ui.popup(g, dropX, dropY, dropW, h, 9);
 		for (int i = 0; i < dropFor.choices.length; i++) {
 			int iy = dropY + 3 + i * DROP_ROW;
 			boolean sel = dropFor.get() == i;
 			boolean hov = Ui.in(mouseX, mouseY, dropX + 3, iy, dropW - 6, DROP_ROW);
 			if (sel) {
-				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 6, Ui.BLUE);
+				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 7, Ui.WHITE);
 			} else if (hov) {
-				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 6, 0x22FFFFFF);
+				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 7, 0x1CFFFFFF);
 			}
-			Ui.text(g, font, Ui.fit(font, dropFor.choices[i], dropW - 30), dropX + 10, iy + 4, sel || hov ? 0xFFFFFFFF : Ui.TEXT);
+			Ui.text(g, font, Ui.fit(font, dropFor.choices[i], dropW - 30), dropX + 10, iy + 4, sel ? Ui.INK : hov ? 0xFFFFFFFF : Ui.TEXT);
 			if (sel) {
-				Ui.icon(g, "check", dropX + dropW - 17, iy + 4, 8, 0xFFFFFFFF);
+				Ui.icon(g, "check", dropX + dropW - 17, iy + 4, 8, Ui.INK);
 			}
 		}
 		g.pose().popPose();
@@ -515,8 +528,10 @@ public class ModSettingsScreen extends Screen {
 	}
 
 	private void pillField(GuiGraphics g, int[] c, String text, boolean hover, boolean active, boolean bright) {
-		Ui.box(g, c[0], c[1], c[2], c[3], 8, active ? Ui.blue(0x70) : (hover ? 0x30FFFFFF : 0x1CFFFFFF),
-				active ? 0xB0FFFFFF : 0);
+		// Tasten-Feld wie eine Tasten-Kappe: dunkle Kante unten, bei Aufnahme blau
+		Ui.fill(g, c[0], c[1] + 1, c[2], c[3], 8, 0x50000000);
+		Ui.box(g, c[0], c[1], c[2], c[3], 8, active ? Ui.blue(0x80) : (hover ? 0x26FFFFFF : 0x14FFFFFF),
+				active ? Ui.blue(0xFF) : (hover ? 0x3CFFFFFF : 0x24FFFFFF));
 		Ui.center(g, font, Ui.fit(font, text, c[2] - 10), c[0] + c[2] / 2, c[1] + 4, active ? 0xFFFFFFFF : (bright ? Ui.TEXT : Ui.MUTE));
 	}
 
@@ -568,8 +583,7 @@ public class ModSettingsScreen extends Screen {
 	private void renderColorPicker(GuiGraphics g, int mouseX, int mouseY) {
 		g.pose().pushPose();
 		g.pose().translate(0, 0, 300);
-		Ui.shadow(g, cpX, cpY, CP_W, CP_H, 10);
-		Ui.box(g, cpX, cpY, CP_W, CP_H, 10, 0xF50B0E16, 0x30FFFFFF);
+		Ui.popup(g, cpX, cpY, CP_W, CP_H, 11);
 
 		// Farbton: Regenbogen-Leiste
 		int bx = hueBarX();

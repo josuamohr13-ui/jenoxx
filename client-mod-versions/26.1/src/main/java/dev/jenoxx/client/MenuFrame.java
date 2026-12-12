@@ -8,8 +8,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 
 /**
- * Gemeinsamer Rahmen des JenoXx-Menues (JenoXx 2.0): grosses Glas-Fenster mit Seitenleiste
- * (Marke, Suche, Seiten in zwei Gruppen, Profil mit Zahnrad unten). Wird vom Mod-Menue und den Einstellungen genutzt.
+ * Gemeinsamer Rahmen des JenoXx-Menues im Onyx-Design: links ein eigenes, schwebendes Glas-Dock (Logo, Seiten in zwei
+ * Gruppen, eigener Kopf unten), daneben mit kleinem Abstand das grosse schwarze Glas-Fenster mit dem Inhalt.
+ * Beim Hovern ueber ein Dock-Symbol erscheint rechts daneben der Name als kleine Pille.
+ * Wird vom Mod-Menue, den Einstellungen, Freunden und MCStory genutzt.
  */
 public final class MenuFrame {
 	public static final int NAV_MODS = 1;
@@ -24,8 +26,7 @@ public final class MenuFrame {
 	public static final int NAV_CATEGORY = 100;
 
 	private boolean showProfile = true;
-	/** Seitenleiste in zwei Gruppen (wie bei grossen Clients): erst der Client, dann alles Soziale. */
-	private static final String[] GROUPS = {"CLIENT", "SOCIAL"};
+	/** Dock in zwei Gruppen: erst der Client, dann alles Soziale. */
 	private static final int[] GROUP_START = {0, 5};
 	private static final String[] NAV_NAMES = {"Mods", "HUD Editor", "Waypoints", "To-Do", "Settings", "Friends", "Cosmetics", "MCStory"};
 	private static final String[] NAV_ICONS = {"grid", "layout", "pin", "check", "gear", "friends", "shirt", "camera"};
@@ -33,12 +34,18 @@ public final class MenuFrame {
 	/** Weich gleitende Markierung der aktiven Seite. */
 	private static float selAnimY = -1;
 	private static long selAnimAt;
+	/** Weiches Einblenden der Namens-Pille neben dem Dock. */
+	private static float tipAnim;
+	private static int tipIndex = -1;
 	private static final String MC_VERSION = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
 			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("");
 
 	public int px, py, pw, ph;
-	/** Inhaltsflaeche rechts neben der Seitenleiste. */
+	/** Inhaltsflaeche rechts neben dem Dock. */
 	public int cx, cy, cw, ch;
+
+	/** Abstand zwischen Dock und Fenster. */
+	private static final int DOCK_GAP = 8;
 
 	/**
 	 * Skalierung fuer das Menue: wirkt immer wie GUI-Groesse 2, damit es bei grosser GUI-Groesse nicht den
@@ -56,154 +63,210 @@ public final class MenuFrame {
 
 	public static MenuFrame layout(int width, int height) {
 		MenuFrame f = new MenuFrame();
-		// JenoXx 2.0: grosses, leicht durchsichtiges Fenster - links die Seitenleiste (Suche, Gruppen, Profil), rechts der Inhalt
 		f.pw = Math.min(Mth.clamp((int) (width * 0.92), 440, 1060), width - 10);
 		f.ph = Math.min(Mth.clamp((int) (height * 0.9), 240, 620), height - 10);
 		f.px = (width - f.pw) / 2;
 		f.py = (height - f.ph) / 2;
-		f.sideW = f.pw >= 600 ? 62 : 48; // nur grosse Symbol-Knoepfe, Name darunter bei Auswahl
-		f.cx = f.px + f.sideW + 18;
+		f.sideW = f.pw >= 600 ? 46 : 40; // schmales, schwebendes Dock
+		f.cx = f.px + f.sideW + DOCK_GAP + 16;
 		f.cy = f.py + 16;
-		f.cw = f.pw - f.sideW - 34;
+		f.cw = f.pw - f.sideW - DOCK_GAP - 32;
 		f.ch = f.ph - 30;
 		f.fitSidebar();
 		return f;
 	}
 
-	/** Fenster: dunkles Glas, Seitenleiste noch dunkler, feiner heller Rand. */
+	/** Linke Kante des grossen Fensters. */
+	private int winX() {
+		return px + sideW + DOCK_GAP;
+	}
+
+	/** Dock und Fenster: zwei getrennte Scheiben aus schwarzem Milchglas. */
 	public void drawPanel(GuiGraphicsExtractor g) {
-		Ui.shadow(g, px, py, pw, ph, 14);
-		// schwarzes Milchglas: die (verschwommene) Welt scheint halb durch
-		Ui.fill(g, px, py, pw, ph, 14, 0xA0060709);
-		g.enableScissor(px, py, px + sideW, py + ph);
-		Ui.fill(g, px, py, sideW + 16, ph, 14, 0x50000000);
+		// Fenster
+		int wx = winX();
+		Ui.glass(g, wx, py, px + pw - wx, ph, 16, Ui.GLASS);
+		// feiner Akzent-Schimmer oben links im Fenster
+		g.enableScissor(wx + 1, py + 1, px + pw - 1, py + ph - 1);
+		Ui.glow(g, wx + 40, py - 20, 150, Ui.blue(0x16));
 		g.disableScissor();
-		g.fill(px + sideW, py + 12, px + sideW + 1, py + ph - 12, 0x14FFFFFF);
-		Ui.ring(g, px, py, pw, ph, 14, 0x24FFFFFF);
+		// Dock
+		Ui.glass(g, px, dockTop, sideW, dockBottom - dockTop, sideW / 2, Ui.GLASS_DENSE);
 	}
 
-	/** Breite der Seitenleiste. */
-	public int sideW = 62;
+	/** Breite des Docks. */
+	public int sideW = 46;
 	private final int[] navY = new int[NAV_IDS.length];
-	/** Groesse eines Knopfs in der Seitenleiste. */
-	private int btn = 34;
-	private static final int LABEL_H = 10;
-
-	private boolean labels() {
-		return false;
-	}
-
-	private int profileY() {
-		return py + ph - 36;
-	}
+	/** Groesse eines Knopfs im Dock. */
+	private int btn = 32;
+	private int dockTop, dockBottom;
+	private int logoY, profileY;
 
 	private int btnX() {
 		return px + (sideW - btn) / 2;
 	}
 
-	/** Knoepfe in die Hoehe einpassen (erst kleiner, dann ohne Profil). */
+	private int profileY() {
+		return profileY;
+	}
+
+	/** Knoepfe in die Hoehe einpassen (erst kleiner, dann ohne Profil) und das Dock senkrecht mittig setzen. */
 	private void fitSidebar() {
 		for (int mode = 0; mode < 2; mode++) {
 			showProfile = mode == 0;
-			int top = py + 36;
-			int bottom = showProfile ? profileY() - 8 : py + ph - 6;
-			int step = Math.min(34 + LABEL_H + 4, (bottom - top - 10) / NAV_IDS.length);
-			btn = Mth.clamp(step - LABEL_H - 2, 16, Math.min(34, sideW - 14));
-			int y = top;
-			for (int i = 0; i < NAV_IDS.length; i++) {
-				if (i == GROUP_START[1]) {
-					y += 10;
+			int avail = ph - 8;
+			int fixed = 40 /* Logo */ + 10 /* Trenner */ + (showProfile ? 34 : 8);
+			int step = Math.min(sideW - 12 + 6, (avail - fixed) / NAV_IDS.length);
+			btn = Mth.clamp(step - 6, 16, sideW - 12);
+			int gap = Math.max(3, Math.min(6, step - btn));
+			int h = fixed + NAV_IDS.length * (btn + gap);
+			if (h <= avail || mode == 1) {
+				h = Math.min(h, ph);
+				dockTop = py + (ph - h) / 2;
+				dockBottom = dockTop + h;
+				logoY = dockTop + 12;
+				int y = dockTop + 40;
+				for (int i = 0; i < NAV_IDS.length; i++) {
+					if (i == GROUP_START[1]) {
+						y += 10;
+					}
+					navY[i] = y;
+					y += btn + gap;
 				}
-				navY[i] = y;
-				y += btn + LABEL_H + 2;
-			}
-			if (y <= bottom + 4 || mode == 1) {
+				profileY = dockBottom - 30;
 				return;
 			}
 		}
 	}
 
+	/** Name der Seite unter der Maus (wird von drawOverlay neben dem Dock gezeichnet). */
+	private int tipFor = -1;
+
 	/**
-	 * Seitenleiste: Logo oben, dann grosse Symbol-Knoepfe (Client-Seiten, Trennlinie, Soziales). Der Name steht unter
-	 * dem Knopf, wenn er ausgewaehlt ist oder die Maus darauf ist. Unten der eigene Kopf (Klick = Einstellungen).
+	 * Dock: Logo oben, dann Symbol-Knoepfe (Client-Seiten, Trenner, Soziales), die aktive Seite ist eine blaue Kachel,
+	 * die weich zur neuen Seite gleitet. Unten der eigene Kopf (Klick = Einstellungen).
 	 */
 	public void drawSidebar(GuiGraphicsExtractor g, Font font, int page, int category, int mx, int my) {
-		ModIcons.draw(g, "logo", px + (sideW - 14) / 2, py + 13, 14, 0xFFFFFFFF);
+		// Logo in einer kleinen runden Scheibe
+		int ls = sideW - 18;
+		int lx = px + (sideW - ls) / 2;
+		Ui.glow(g, px + sideW / 2, logoY + ls / 2, ls, Ui.blue(0x30));
+		Ui.box(g, lx, logoY, ls, ls, ls / 2, 0x16FFFFFF, 0x26FFFFFF);
+		ModIcons.draw(g, "logo", lx + (ls - 14) / 2, logoY + (ls - 14) / 2, 14, 0xFFFFFFFF);
 		int bx = btnX();
-		g.fill(px + 12, navY[GROUP_START[1]] - 7, px + sideW - 12, navY[GROUP_START[1]] - 6, 0x18FFFFFF);
+		int sepY = navY[GROUP_START[1]] - 7;
+		g.fill(px + 12, sepY, px + sideW - 12, sepY + 1, 0x1AFFFFFF);
 		int target = -1;
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			if (NAV_IDS[i] == page) {
 				target = i;
 			}
 		}
+		long now = System.currentTimeMillis();
+		float dt = Math.min(0.1f, (now - selAnimAt) / 1000f);
+		selAnimAt = now;
 		if (target >= 0) {
-			long now = System.currentTimeMillis();
 			float ty = navY[target];
 			if (selAnimY < 0 || Math.abs(selAnimY - ty) > 400) {
 				selAnimY = ty;
 			}
-			float dt = Math.min(0.1f, (now - selAnimAt) / 1000f);
-			selAnimAt = now;
 			selAnimY += (ty - selAnimY) * Math.min(1f, dt * 18f);
 			if (Math.abs(selAnimY - ty) < 0.5f) {
 				selAnimY = ty;
 			}
 			int sy = Math.round(selAnimY);
-			Ui.box(g, bx, sy, btn, btn, 9, Ui.blue(0x40), Ui.blue(0x90));
-			Ui.fill(g, px + 2, sy + 7, 3, btn - 14, 1, Ui.BLUE);
+			int r = btn * 3 / 10;
+			Ui.glow(g, bx + btn / 2, sy + btn / 2, btn, Ui.blue(0x46));
+			Ui.fill(g, bx, sy, btn, btn, r, Ui.BLUE);
+			Ui.sheen(g, bx, sy, btn, btn, r, 0x22);
+			// kleine Markierung am Dock-Rand
+			Ui.fill(g, px - 1, sy + btn / 2 - 5, 3, 10, 1, Ui.BLUE_HI);
 		}
-		int is = Math.max(10, btn / 2);
+		int is = Math.max(9, btn / 2);
+		tipFor = -1;
 		for (int i = 0; i < NAV_IDS.length; i++) {
 			int y = navY[i];
 			boolean sel = NAV_IDS[i] == page;
-			boolean hov = Ui.in(mx, my, bx, y, btn, btn + LABEL_H);
-			if (!sel) {
-				Ui.box(g, bx, y, btn, btn, 9, hov ? 0x24FFFFFF : 0x0CFFFFFF, hov ? 0x30FFFFFF : 0x14FFFFFF);
+			boolean hov = Ui.in(mx, my, bx, y, btn, btn);
+			if (hov) {
+				tipFor = i;
 			}
-			int col = sel ? 0xFFFFFFFF : hov ? 0xFFE2E5EA : 0xFF9AA1AC;
+			if (!sel && hov) {
+				Ui.box(g, bx, y, btn, btn, btn * 3 / 10, 0x1CFFFFFF, 0x24FFFFFF);
+			}
+			int col = sel ? 0xFFFFFFFF : hov ? 0xFFFFFFFF : 0xFF8E8E96;
 			Ui.icon(g, NAV_ICONS[i], bx + (btn - is) / 2, y + (btn - is) / 2, is, col);
-			if (sel || hov) {
-				String n = NAV_NAMES[i];
-				float ts = 0.62f;
-				float tw = Ui.width(font, n, Ui.BOLD) * ts;
-				Ui.textScaled(g, font, n, Ui.BOLD, px + (sideW - tw) / 2f, y + btn + 2.5f, sel ? Ui.BLUE_TEXT : 0xFFE2E5EA, ts);
-			}
 			if (NAV_IDS[i] == NAV_FRIENDS && FriendClient.unread() > 0) {
 				String n = String.valueOf(Math.min(99, FriendClient.unread()));
 				int bw = Math.max(10, (int) (Ui.width(font, n) * 0.7f) + 6);
-				Ui.fill(g, bx + btn - bw + 3, y - 3, bw, 10, 5, Ui.BLUE);
+				Ui.fill(g, bx + btn - bw + 3, y - 3, bw, 10, 5, 0xFFFF5A5F);
 				Ui.textScaled(g, font, n, Ui.BOLD, bx + btn - bw + 6, y - 1, 0xFFFFFFFF, 0.7f);
 			}
 		}
 
-		// eigenes Profil unten: Kopf, Name, Version / Rang und Zahnrad
+		// eigenes Profil unten: Kopf in einer runden Kachel
 		if (showProfile) {
 			Minecraft mc = Minecraft.getInstance();
 			String name = mc.getUser().getName();
 			int by = profileY();
-			g.fill(px + 10, by - 6, px + sideW - 10, by - 5, 0x14FFFFFF);
-			if (labels()) {
-				drawFace(g, font, mc, name, px + 12, by + 7, 18);
-				Ui.text(g, font, Ui.fit(font, name, sideW - 62), Ui.BOLD, px + 36, by + 7, 0xFFFFFFFF);
-				String sub = Plus.owner() ? "Owner" : Plus.active() ? "JenoXx+" : "Fabric " + MC_VERSION;
-				Ui.textScaled(g, font, sub, Ui.REG, px + 36, by + 18, Plus.active() || Plus.owner() ? Ui.BLUE_TEXT : 0xFF7A808B, 0.7f);
-				boolean gh = Ui.in(mx, my, px + sideW - 26, by + 6, 18, 18);
-				Ui.fill(g, px + sideW - 26, by + 6, 18, 18, 9, gh ? 0x1CFFFFFF : 0);
-				Ui.icon(g, "gear", px + sideW - 21, by + 11, 8, gh ? 0xFFFFFFFF : 0xFF7A808B);
-			} else {
-				drawFace(g, font, mc, name, px + (sideW - 16) / 2, by + 8, 16);
+			int fs = Math.min(18, sideW - 22);
+			boolean profHov = Ui.in(mx, my, px + (sideW - 20) / 2, by + 2, 20, 20);
+			if (profHov) {
+				tipFor = 100;
+			}
+			drawFace(g, font, mc, name, px + (sideW - fs) / 2, by + 4, fs);
+			if (Plus.active() || Plus.owner()) {
+				Ui.fill(g, px + (sideW + fs) / 2 - 4, by + 4 + fs - 4, 6, 6, 3, Ui.BLUE_HI);
 			}
 		}
 
 		if (!Hooks.configOk) {
-			Ui.textScaled(g, font, "Mixin config missing!", Ui.BOLD, px + 8, py + ph - (showProfile ? 46 : 12), 0xFFFF6B6B, 0.62f);
+			Ui.textScaled(g, font, "Mixin config missing!", Ui.BOLD, winX() + 16, py + ph - 12, 0xFFFF6B6B, 0.62f);
 		}
+		// Namens-Pille weich ein-/ausblenden
+		if (tipFor >= 0) {
+			if (tipFor != tipIndex) {
+				tipIndex = tipFor;
+				tipAnim = 0f;
+			}
+		}
+		tipAnim += ((tipFor >= 0 ? 1f : 0f) - tipAnim) * Math.min(1f, dt * 20f);
+		pendingTip = this;
+	}
+
+	/** Rahmen, dessen Namens-Pille im naechsten drawOverlay gezeichnet wird. */
+	private static MenuFrame pendingTip;
+
+	/**
+	 * Zuletzt zeichnen (ueber dem Inhalt): Name des Dock-Symbols unter der Maus als kleine Glas-Pille rechts neben dem
+	 * Dock. Bildschirme, die das nicht aufrufen, zeigen einfach keinen Namen.
+	 */
+	public void drawOverlay(GuiGraphicsExtractor g, Font font) {
+		if (pendingTip != this || tipIndex < 0 || tipAnim < 0.05f) {
+			return;
+		}
+		String name;
+		int y;
+		if (tipIndex == 100) {
+			name = Minecraft.getInstance().getUser().getName() + "  ·  " + (Plus.owner() ? "Owner" : Plus.active() ? "JenoXx+" : "Fabric " + MC_VERSION);
+			y = profileY() + 4;
+		} else if (tipIndex < NAV_IDS.length) {
+			name = NAV_NAMES[tipIndex];
+			y = navY[tipIndex] + (btn - 16) / 2;
+		} else {
+			return;
+		}
+		float k = tipAnim;
+		int tw = Ui.width(font, name, Ui.BOLD) + 16;
+		int tx = px + sideW + 6 + Math.round((1f - k) * -6);
+		Ui.shadow(g, tx, y, tw, 16, 8);
+		Ui.box(g, tx, y, tw, 16, 8, Ui.fade(Ui.POPUP, k), Ui.fade(0x34FFFFFF, k));
+		Ui.text(g, font, name, Ui.BOLD, tx + 8, y + 4, Ui.fade(0xFFFFFFFF, k));
 	}
 
 	/** Kopf des eigenen Skins (im Spiel), sonst ein runder Buchstabe. */
 	static void drawFace(GuiGraphicsExtractor g, Font font, Minecraft mc, String name, int x, int y, int size) {
-		Ui.fill(g, x - 1, y - 1, size + 2, size + 2, 5, 0x30FFFFFF);
+		Ui.fill(g, x - 2, y - 2, size + 4, size + 4, 6, 0x26FFFFFF);
 		var conn = mc.getConnection();
 		var info = conn != null && mc.player != null ? conn.getPlayerInfo(mc.player.getUUID()) : null;
 		if (info != null) {
@@ -228,11 +291,11 @@ public final class MenuFrame {
 
 	/** Was wurde in der Seitenleiste angeklickt? 0 = nichts, sonst NAV_*. */
 	public int sidebarHit(double mx, double my) {
-		if (showProfile && Ui.in(mx, my, px + (sideW - 20) / 2, profileY() + 6, 20, 20)) {
+		if (showProfile && Ui.in(mx, my, px + (sideW - 20) / 2, profileY() + 2, 20, 20)) {
 			return NAV_SETTINGS;
 		}
 		for (int i = 0; i < NAV_IDS.length; i++) {
-			if (Ui.in(mx, my, btnX(), navY[i], btn, btn + LABEL_H)) {
+			if (Ui.in(mx, my, btnX() - 2, navY[i] - 2, btn + 4, btn + 4)) {
 				return NAV_IDS[i];
 			}
 		}

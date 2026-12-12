@@ -112,14 +112,25 @@ public class HostWorldScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.renderBackground(g, mouseX, mouseY, partialTick);
-		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		// Onyx: schwarzes Glas, Symbol-Kachel, Titel und (wenn online) ein gruener Status-Punkt
+		Ui.glass(g, px, py, pw, ph, 16, Ui.GLASS_DENSE);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + 50, py, 130, Ui.blue(0x28));
+		Ui.glow(g, px + 40, py, 130, Ui.blue(0x22));
 		g.disableScissor();
-		Ui.icon(g, "globe", px + 16, py + 13, 13, Ui.BLUE_TEXT);
-		Ui.textScaled(g, font, HostWorld.active() ? "Your world is online" : "Host World", Ui.BOLD, px + 36, py + 13, 0xFFFFFFFF, 1.2f);
-		g.fill(px + 16, py + 30, px + pw - 16, py + 31, Ui.LINE);
+		boolean on = HostWorld.active();
+		Ui.box(g, px + 14, py + 9, 18, 18, 6, on ? 0x3022B567 : Ui.blue(0x30), on ? 0x8022B567 : Ui.blue(0x80));
+		Ui.icon(g, "globe", px + 18, py + 13, 10, on ? 0xFF6EE7A0 : Ui.BLUE_TEXT);
+		String title = on ? "Your world is online" : "Host World";
+		Ui.textScaled(g, font, title, Ui.BOLD, px + 39, py + 13, 0xFFFFFFFF, 1.2f);
+		if (on) {
+			int tx = px + 39 + (int) (Ui.width(font, title, Ui.BOLD) * 1.2f) + 8;
+			long t = System.currentTimeMillis() % 1600;
+			float pulse = t < 800 ? t / 800f : (1600 - t) / 800f;
+			Ui.glow(g, tx + 3, py + 18, 7, Ui.fade(0xFF22B567, 0.3f + 0.4f * pulse));
+			Ui.fill(g, tx, py + 15, 6, 6, 3, 0xFF34CC7A);
+			Ui.textScaled(g, font, "LIVE", Ui.BOLD, tx + 10, py + 15.5f, 0xFF6EE7A0, 0.66f);
+		}
+		g.fill(px + 16, py + 33, px + pw - 16, py + 34, Ui.LINE);
 	}
 
 	@Override
@@ -163,9 +174,10 @@ public class HostWorldScreen extends Screen {
 	private void slider(GuiGraphics g, int x, int y, int mx, int my) {
 		int w = ctrlW() - 60;
 		double f = (slots - 2) / 13.0;
-		Ui.fill(g, x, y + 7, w, 4, 2, 0x30FFFFFF);
+		Ui.fill(g, x, y + 7, w, 4, 2, 0x26FFFFFF);
 		Ui.fill(g, x, y + 7, Math.max(4, (int) (w * f)), 4, 2, Ui.BLUE);
-		Ui.fill(g, x + (int) (w * f) - 5, y + 3, 10, 12, 5, 0xFFE8ECF4);
+		Ui.fill(g, x + (int) (w * f) - 5, y + 5, 10, 10, 5, 0x50000000);
+		Ui.fill(g, x + (int) (w * f) - 5, y + 4, 10, 10, 5, 0xFFF2F2F4);
 		Ui.text(g, font, slots + " players", x + w + 8, y + 5, Ui.DIM);
 	}
 
@@ -217,13 +229,14 @@ public class HostWorldScreen extends Screen {
 				continue;
 			}
 			int ry = y + shown * 20;
-			Ui.fill(g, labelX(), ry, pw - 36, 18, 7, Ui.TILE);
-			Ui.text(g, font, f.name, labelX() + 8, ry + 5, Ui.TEXT);
+			Ui.box(g, labelX(), ry, pw - 36, 18, 8, Ui.TILE, 0x14FFFFFF);
+			Ui.fill(g, labelX() + 7, ry + 7, 4, 4, 2, 0xFF34CC7A);
+			Ui.text(g, font, f.name, labelX() + 16, ry + 5, Ui.TEXT);
 			boolean done = HostWorld.invited(f.name);
 			int bx = px + pw - 18 - 64;
 			boolean h = !done && Ui.in(mx, my, bx, ry + 1, 60, 16);
-			Ui.fill(g, bx, ry + 1, 60, 16, 8, done ? 0x20FFFFFF : (h ? Ui.BLUE_HI : Ui.BLUE));
-			Ui.center(g, font, done ? "Invited" : "Invite", bx + 30, ry + 5, 0xFFFFFFFF);
+			int tc = done ? Ui.button(g, bx, ry + 1, 60, 16, 0, 0f, true) : Ui.button(g, bx, ry + 1, 60, 16, 1, h ? 1f : 0f, true);
+			Ui.center(g, font, done ? "Invited" : "Invite", bx + 30, ry + 5, done ? Ui.DIM : tc);
 			shown++;
 		}
 		if (shown == 0) {
@@ -233,8 +246,8 @@ public class HostWorldScreen extends Screen {
 
 	private void copyButton(GuiGraphics g, int x, int y, int mx, int my, String label) {
 		boolean h = Ui.in(mx, my, x, y, 70, 18);
-		Ui.box(g, x, y, 70, 18, 9, h ? 0x34FFFFFF : 0x1CFFFFFF, 0x18FFFFFF);
-		Ui.center(g, font, label, x + 35, y + 5, 0xFFFFFFFF);
+		int tc = Ui.button(g, x, y, 70, 18, 0, h ? 1f : 0f, true);
+		Ui.center(g, font, label, x + 35, y + 5, tc);
 	}
 
 	@Override

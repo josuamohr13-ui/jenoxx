@@ -22,9 +22,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * JenoXx-Pausemenue: das normale Esc-Menue im JenoXx-Stil. Oben links Stern + "JenoXx Client", in der Mitte
- * Glas-Knoepfe (alle Aktionen bleiben die von Minecraft, damit Speichern/Verlassen ueberall richtig laufen),
- * dazu ein waehlbarer animierter Hintergrund und zwei kleine Infokarten (Welt/Server und Uhr/Sitzung).
+ * JenoXx-Pausemenue im Onyx-Stil: links eine hohe Leiste aus schwarzem Glas mit Logo und Menue-Zeilen (Symbol + Text,
+ * alle Aktionen bleiben die von Minecraft, damit Speichern/Verlassen ueberall richtig laufen), rechts unten zwei
+ * gestapelte Infokarten (Uhr/Sitzung und Welt/Server), dahinter ein waehlbarer animierter Hintergrund.
  */
 public final class JxPauseMenu {
 	private JxPauseMenu() {}
@@ -94,9 +94,11 @@ public final class JxPauseMenu {
 
 		// eigene Knoepfe: JenoXx-Menue und Freunde
 		List<String[]> labels = new ArrayList<>();
+		List<String> icons = new ArrayList<>();
 		List<Button.OnPress> actions = new ArrayList<>();
 		for (Button b : rest) {
 			labels.add(new String[]{b.getMessage().getString()});
+			icons.add(iconFor(key(b), b.getMessage().getString()));
 			Button src = b;
 			Button.OnPress op = ((ButtonAccessor) src).jenoxx$getOnPress();
 			actions.add(x -> op.onPress(src));
@@ -105,35 +107,66 @@ public final class JxPauseMenu {
 			}
 		}
 		labels.add(new String[]{"JenoXx Mods"});
+		icons.add("grid");
 		actions.add(x -> ModMenuScreen.open(null, ModMenuScreen.TAB_MODS, ModIcons.CAT_ALL));
 		labels.add(new String[]{"Friends"});
+		icons.add("friends");
 		actions.add(x -> mc.setScreen(new FriendsScreen(screen)));
 
-		int cw = Math.min(width - 40, 244);
-		int bh = 22, gap = 6;
-		int rows = (labels.size() + 1) / 2;
-		int total = bh + 10 + rows * (bh + gap) + 6 + bh;
-		int x0 = (width - cw) / 2;
-		int y0 = Math.max(46, (height - total) / 2 + 6);
+		// Leiste links: eine Spalte, wenn alles passt, sonst zwei (kleine Fenster)
+		int n = labels.size();
+		int top = 58;
+		int room = height - top - 30;
+		// groessere Zeilen: erst 24 hoch probieren, dann kleiner; reicht es einspaltig nicht, zwei Spalten
+		int bh = 24, gap = 5;
+		while (bh > 18 && bh + 12 + n * (bh + gap) + 8 + bh > room) {
+			bh -= 2;
+			gap = bh >= 22 ? 5 : 4;
+		}
+		boolean two = bh + 12 + n * (bh + gap) + 8 + bh > room;
+		if (two) {
+			bh = 22;
+			gap = 4;
+			int r2 = (n + 1) / 2;
+			while (bh > 18 && bh + 12 + r2 * (bh + gap) + 8 + bh > room) {
+				bh -= 2;
+			}
+		}
+		int rows = two ? (n + 1) / 2 : n;
+		// Breite nach dem laengsten Text, damit nichts abgeschnitten wird (Symbol + Abstaende + Platz fuer den Pfeil)
+		int is = Math.min(12, bh - 10);
+		// Zurueck/Verlassen gehen immer ueber die ganze Breite, die anderen Zeilen evtl. nur ueber eine halbe
+		int pad = is + 17 + 18;
+		int needFull = Math.max(Ui.width(mc.font, back.getMessage().getString(), Ui.BOLD), Ui.width(mc.font, quit.getMessage().getString(), Ui.BOLD)) + pad;
+		int needRow = 0;
+		for (String[] l : labels) {
+			needRow = Math.max(needRow, Ui.width(mc.font, l[0], Ui.REG) + pad);
+		}
+		int railW = two ? Math.min(width - 24, Math.max(196, Math.max(needRow * 2 + gap, needFull) + 32))
+				: Mth.clamp(Math.max((int) (width * 0.2f), Math.max(needRow, needFull) + 32), 164, Math.max(164, width / 2));
+		int cw = railW - 32;
+		int x0 = 8 + 16;
+		int total = bh + 12 + rows * (bh + gap) + 8 + bh;
+		int y0 = Math.max(top + 12, top + (height - top - 24 - total) / 2 + 8);
 
 		// Deko zuerst (liegt unter den Knoepfen)
 		GlassButton decor = new GlassButton(0, 0, width, height, "", 9, b -> {});
 		decor.active = false;
-		int panelY = y0 - 14;
-		int panelH = total + 28;
-		decor.painter = g -> paint(g, mc, width, height, x0 - 14, panelY, cw + 28, panelH);
+		int ry0 = y0;
+		int ryEnd = y0 + bh + 12 + rows * (bh + gap) + 8 + bh;
+		decor.painter = g -> paint(g, mc, width, height, 8, 8, railW, height - 16, ry0, ryEnd);
 		list.add(decor);
 
 		Button.OnPress backOp = ((ButtonAccessor) back).jenoxx$getOnPress();
 		Button backSrc = back;
-		list.add(new GlassButton(x0, y0, cw, bh, back.getMessage().getString(), 1, b -> backOp.onPress(backSrc)));
+		list.add(new GlassButton(x0, y0, cw, bh, "chevron_left|" + back.getMessage().getString(), 11, b -> backOp.onPress(backSrc)));
 		int half = (cw - gap) / 2;
-		for (int i = 0; i < labels.size(); i++) {
-			int bx = x0 + (i % 2) * (half + gap);
-			int by = y0 + bh + 10 + (i / 2) * (bh + gap);
-			boolean last = i == labels.size() - 1 && labels.size() % 2 == 1;
+		for (int i = 0; i < n; i++) {
+			int bx = two ? x0 + (i % 2) * (half + gap) : x0;
+			int by = y0 + bh + 12 + (two ? i / 2 : i) * (bh + gap);
+			boolean last = two && i == n - 1 && n % 2 == 1;
 			Button.OnPress op = actions.get(i);
-			GlassButton gb = new GlassButton(bx, by, last ? cw : half, bh, labels.get(i)[0], 4, b -> {
+			GlassButton gb = new GlassButton(bx, by, two && !last ? half : cw, bh, icons.get(i) + "|" + labels.get(i)[0], 10, b -> {
 				if (op != null) {
 					op.onPress(b);
 				}
@@ -143,44 +176,77 @@ public final class JxPauseMenu {
 		}
 		Button.OnPress quitOp = ((ButtonAccessor) quit).jenoxx$getOnPress();
 		Button quitSrc = quit;
-		int qy = y0 + bh + 10 + rows * (bh + gap) + 6;
-		GlassButton q = new GlassButton(x0, qy, cw, bh, quit.getMessage().getString(), 3, b -> {
+		int qy = y0 + bh + 12 + rows * (bh + gap) + 8;
+		GlassButton q = new GlassButton(x0, qy, cw, bh, "close|" + quit.getMessage().getString(), 12, b -> {
 			quitOp.onPress(quitSrc);
 			if (quitSrc.getMessage() != null && b instanceof GlassButton gb) {
-				gb.setLabel(quitSrc.getMessage().getString()); // "Wirklich verlassen?" der Bestaetigung uebernehmen
+				gb.setLabel("close|" + quitSrc.getMessage().getString()); // "Wirklich verlassen?" der Bestaetigung uebernehmen
 			}
 		});
 		q.active = quit.active;
 		list.add(q);
 	}
 
+	/** Symbol einer Menue-Zeile nach dem Uebersetzungs-Schluessel (oder Text) des Minecraft-Knopfs. */
+	private static String iconFor(String key, String text) {
+		return switch (key) {
+			case "gui.advancements" -> "star";
+			case "gui.stats" -> "list";
+			case "menu.options" -> "gear";
+			case "menu.shareToLan" -> "globe";
+			case "menu.playerReporting" -> "dots";
+			case "menu.server_links" -> "share";
+			default -> text.contains("World") || text.contains("Welt") ? "globe" : "dot";
+		};
+	}
+
 	// ---------------- Zeichnen ----------------
 
-	private static void paint(GuiGraphicsExtractor g, Minecraft mc, int w, int h, int px, int py, int pw, int ph) {
+	private static void paint(GuiGraphicsExtractor g, Minecraft mc, int w, int h, int px, int py, int pw, int ph, int buttonsY, int buttonsEnd) {
 		long now = System.currentTimeMillis();
 		float t = (now % 600000L) / 1000f;
 		float in = Mth.clamp((now - openedAt) / 260f, 0f, 1f);
 		in = 1f - (1f - in) * (1f - in);
 		background(g, w, h, t, Settings.CL_PAUSE_BG.get(), in);
 		Font font = mc.font;
-		// Kopf oben links: Stern + JenoXx Client
-		ModIcons.draw(g, "logo", 14, 13, 16, Draw.withAlpha(0xFFFFFFFF, in));
-		Ui.textScaled(g, font, "JenoXx", Ui.BOLD, 36, 14, Draw.withAlpha(0xFFFFFFFF, in), 1.35f);
-		Ui.textScaled(g, font, "Client", Ui.REG, 36 + Ui.width(font, "JenoXx", Ui.BOLD) * 1.35f + 5, 14, Draw.withAlpha(Ui.BLUE_TEXT, in), 1.35f);
-		Ui.textScaled(g, font, VERSION + "  ·  Minecraft " + MC, Ui.REG, 37, 30, Draw.withAlpha(0xFF8C939E, in), 0.7f);
-		// Glas-Panel hinter den Knoepfen
-		int lift = Math.round((1f - in) * 10);
-		Ui.shadow(g, px, py + lift, pw, ph, 16);
-		Ui.box(g, px, py + lift, pw, ph, 16, Draw.withAlpha(0x8C07090D, in), Draw.withAlpha(0x2EFFFFFF, in));
-		Ui.textScaled(g, font, "GAME MENU", Ui.BOLD, px + 14, py + lift - 12, Draw.withAlpha(0xFF9AA1AC, in), 0.7f);
-		if (Settings.CL_PAUSE_INFO.bool() && h > 200) {
+		// Glas-Leiste links (gleitet beim Oeffnen leicht herein)
+		int slide = Math.round((1f - in) * -10);
+		int rx = px + slide;
+		Ui.shadow(g, rx, py, pw, ph, 18);
+		Ui.fill(g, rx, py, pw, ph, 18, Ui.fade(Ui.GLASS, in));
+		g.enableScissor(rx + 1, py + 1, rx + pw - 1, py + ph - 1);
+		Ui.glow(g, rx + 30, py + 10, 120, Ui.blue(Math.round(0x22 * in)));
+		g.disableScissor();
+		Ui.frost(g, rx, py, pw, ph, 18, in);
+		// Kopf: Logo in runder Scheibe + JenoXx Client
+		int lx = rx + 16, ly = py + 14;
+		Ui.box(g, lx, ly, 24, 24, 12, Ui.fade(0x18FFFFFF, in), Ui.fade(0x2CFFFFFF, in));
+		ModIcons.draw(g, "logo", lx + 5, ly + 5, 14, Ui.fade(0xFFFFFFFF, in));
+		Ui.textScaled(g, font, "JenoXx", Ui.BOLD, lx + 31, ly + 2, Ui.fade(0xFFFFFFFF, in), 1.15f);
+		Ui.textScaled(g, font, "Client", Ui.REG, lx + 31 + Ui.width(font, "JenoXx", Ui.BOLD) * 1.15f + 4, ly + 2, Ui.fade(Ui.BLUE_TEXT, in), 1.15f);
+		Ui.textScaled(g, font, Ui.fit(font, VERSION + "  ·  " + MC, (int) ((pw - 60) / 0.62f)), Ui.REG, lx + 31, ly + 14.5f, Ui.fade(0xFF7A7A84, in), 0.62f);
+		g.fill(rx + 16, ly + 32, rx + pw - 16, ly + 33, Ui.fade(0x14FFFFFF, in));
+		Ui.textScaled(g, font, "GAME MENU", Ui.BOLD, rx + 17, buttonsY - 11, Ui.fade(0xFF7A7A84, in), 0.62f);
+		// unten in der Leiste: kleiner Hinweis "ESC to resume" (nur wenn Platz ist)
+		int hy = py + ph - 22;
+		if (hy > buttonsEnd + 8) {
+			Ui.fill(g, rx + 16, hy + 1, 24, 11, 4, Ui.fade(0x50000000, in));
+			Ui.box(g, rx + 16, hy, 24, 11, 4, Ui.fade(0x16FFFFFF, in), Ui.fade(0x2AFFFFFF, in));
+			Ui.textScaled(g, font, "ESC", Ui.BOLD, rx + 20.5f, hy + 2.8f, Ui.fade(0xFFA1A1AA, in), 0.6f);
+			Ui.textScaled(g, font, "to resume", Ui.REG, rx + 45, hy + 2.6f, Ui.fade(0xFF6B6B76, in), 0.66f);
+		}
+		// Infokarten nur, wenn sie die Leiste nicht ueberdecken
+		if (Settings.CL_PAUSE_INFO.bool() && h > 200 && px + pw + 12 <= w - 156 - 14) {
 			cards(g, mc, font, w, h, in);
 		}
 	}
 
-	/** Zwei kleine Karten unten: links Welt/Server, rechts Uhr und Sitzung. */
+	/** Zwei gestapelte Karten rechts unten: oben Uhr und Sitzung, darunter Welt/Server. */
 	private static void cards(GuiGraphicsExtractor g, Minecraft mc, Font font, int w, int h, float in) {
-		int cw = 150, ch = 40, y = h - ch - 26;
+		int cw = 156, ch = 40;
+		int rx = w - cw - 14;
+		int y = h - ch - 14;
+		int yc = y - ch - 6;
 		// links: wo spielst du?
 		String where;
 		String sub;
@@ -196,28 +262,33 @@ public final class JxPauseMenu {
 			where = "Minecraft";
 			sub = "";
 		}
-		card(g, 12, y, cw, ch, in);
-		Ui.icon(g, "globe", 22, y + 9, 10, Draw.withAlpha(Ui.BLUE_TEXT, in));
-		Ui.textScaled(g, font, "PLAYING ON", Ui.BOLD, 37, y + 10, Draw.withAlpha(0xFF8C939E, in), 0.62f);
-		Ui.text(g, font, Ui.fit(font, where, cw - 22), Ui.BOLD, 22, y + 21, Draw.withAlpha(0xFFFFFFFF, in));
-		if (!sub.isEmpty()) {
-			Ui.textScaled(g, font, Ui.fit(font, sub, (int) ((cw - 22) / 0.7f)), Ui.REG, 22, y + 31, Draw.withAlpha(0xFF9AA1AC, in), 0.7f);
-		}
-		// rechts: Uhrzeit, Sitzung, FPS
-		int rx = w - cw - 12;
+		// unten: wo spielst du? (Symbol in einer Kachel)
 		card(g, rx, y, cw, ch, in);
+		Ui.box(g, rx + 9, y + 9, 22, 22, 7, Ui.blue(Math.round(0x30 * in)), Ui.blue(Math.round(0x70 * in)));
+		Ui.icon(g, "globe", rx + 15, y + 15, 10, Ui.fade(Ui.BLUE_TEXT, in));
+		Ui.textScaled(g, font, "PLAYING ON", Ui.BOLD, rx + 38, y + 8, Ui.fade(0xFF7A7A84, in), 0.58f);
+		Ui.text(g, font, Ui.fit(font, where, cw - 46), Ui.BOLD, rx + 38, y + 16, Ui.fade(0xFFFFFFFF, in));
+		if (!sub.isEmpty()) {
+			Ui.textScaled(g, font, Ui.fit(font, sub, (int) ((cw - 46) / 0.66f)), Ui.REG, rx + 38, y + 27.5f, Ui.fade(0xFF9A9AA2, in), 0.66f);
+		}
+		// oben: Uhrzeit, Sitzung, FPS
+		card(g, rx, yc, cw, ch, in);
 		LocalTime now = LocalTime.now();
 		String clock = String.format(Locale.ROOT, "%02d:%02d", now.getHour(), now.getMinute());
-		Ui.textScaled(g, font, clock, Ui.BOLD, rx + 10, y + 9, Draw.withAlpha(0xFFFFFFFF, in), 1.6f);
+		Ui.textScaled(g, font, clock, Ui.BOLD, rx + 11, yc + 9, Ui.fade(0xFFFFFFFF, in), 1.6f);
 		long min = Math.max(0, (System.currentTimeMillis() - sessionStart) / 60000);
 		String session = (min >= 60 ? min / 60 + "h " + min % 60 + "m" : min + "m") + " played";
-		Ui.textScaled(g, font, session, Ui.REG, rx + 10, y + 27, Draw.withAlpha(0xFF9AA1AC, in), 0.7f);
+		Ui.textScaled(g, font, session, Ui.REG, rx + 11, yc + 27, Ui.fade(0xFF9A9AA2, in), 0.7f);
 		String fps = mc.getFps() + " FPS";
-		Ui.textScaled(g, font, fps, Ui.BOLD, rx + cw - 10 - Ui.width(font, fps, Ui.BOLD) * 0.7f, y + 27, Draw.withAlpha(0xFF7CE0A0, in), 0.7f);
+		int fw = (int) (Ui.width(font, fps, Ui.BOLD) * 0.66f) + 10;
+		Ui.box(g, rx + cw - 10 - fw, yc + 10, fw, 11, 5, Ui.fade(0x2622B567, in), Ui.fade(0x6022B567, in));
+		Ui.textScaled(g, font, fps, Ui.BOLD, rx + cw - 5 - fw, yc + 12.6f, Ui.fade(0xFF6EE7A0, in), 0.66f);
 	}
 
 	private static void card(GuiGraphicsExtractor g, int x, int y, int w, int h, float in) {
-		Ui.box(g, x, y, w, h, 10, Draw.withAlpha(0x8C07090D, in), Draw.withAlpha(0x26FFFFFF, in));
+		Ui.shadow(g, x, y, w, h, 12);
+		Ui.fill(g, x, y, w, h, 12, Ui.fade(Ui.GLASS, in));
+		Ui.frost(g, x, y, w, h, 12, in);
 	}
 
 	/** Animierte Hintergruende (ueber der normalen Unschaerfe). */

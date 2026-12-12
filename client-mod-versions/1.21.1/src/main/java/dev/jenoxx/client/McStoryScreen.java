@@ -402,6 +402,7 @@ public class McStoryScreen extends Screen {
 		g.pose().scale(uiScale, uiScale, 1f);
 		inScaled = true;
 		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale), partialTick);
+		f.drawOverlay(g, font);
 		inScaled = false;
 		g.pose().popPose();
 	}
