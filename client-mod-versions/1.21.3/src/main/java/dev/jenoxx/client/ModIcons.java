@@ -68,7 +68,7 @@ public final class ModIcons {
 			Ui.textScaled(g, font, letter, Ui.BOLD, x + (size - w) / 2f, y + size * 0.12f, tint, sc);
 			return true;
 		}
-		g.blit(RenderType::guiTextured, loc, x, y, 0f, 0f, size, size, 128, 128, 128, 128, tint);
+		g.blit(RenderType::guiTextured, loc, x, y, 0f, 0f, size, size, 128, 128, 128, 128, Ui.tone(tint));
 		return true;
 	}
 }

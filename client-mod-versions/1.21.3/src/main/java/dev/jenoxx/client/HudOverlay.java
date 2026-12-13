@@ -33,6 +33,16 @@ public final class HudOverlay {
 	}
 
 	public static void render(GuiGraphics g, DeltaTracker tickCounter) {
+		// HUD nie umfaerben (heller Menue-Modus gilt nur fuer Menues)
+		Ui.hud = true;
+		try {
+			render0(g, tickCounter);
+		} finally {
+			Ui.hud = false;
+		}
+	}
+
+	private static void render0(GuiGraphics g, DeltaTracker tickCounter) {
 		countFrame();
 		HudRenderer.frame++;
 		Minecraft mc = Minecraft.getInstance();

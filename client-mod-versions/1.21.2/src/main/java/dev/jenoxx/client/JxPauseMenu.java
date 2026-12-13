@@ -22,9 +22,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * JenoXx-Pausemenue im Onyx-Stil: links eine hohe Leiste aus schwarzem Glas mit Logo und Menue-Zeilen (Symbol + Text,
- * alle Aktionen bleiben die von Minecraft, damit Speichern/Verlassen ueberall richtig laufen), rechts unten zwei
- * gestapelte Infokarten (Uhr/Sitzung und Welt/Server), dahinter ein waehlbarer animierter Hintergrund.
+ * JenoXx-Pausemenue im Mono-Stil: eine deckende Karte in der Mitte mit Kopf (Logo, Uhrzeit), der hellen Zeile
+ * "Zurueck zum Spiel", den uebrigen Zeilen in zwei Spalten, Verlassen und einer Statuszeile. Alle Aktionen bleiben die
+ * von Minecraft, damit Speichern/Verlassen ueberall richtig laufen. Dahinter ein waehlbarer animierter Hintergrund.
  */
 public final class JxPauseMenu {
 	private JxPauseMenu() {}
@@ -113,48 +113,42 @@ public final class JxPauseMenu {
 		icons.add("friends");
 		actions.add(x -> mc.setScreen(new FriendsScreen(screen)));
 
-		// Leiste links: eine Spalte, wenn alles passt, sonst zwei (kleine Fenster)
+		// Karte in der Mitte: oben Kopf, dann "Zurueck", darunter die Zeilen in zwei Spalten, unten Verlassen + Status
 		int n = labels.size();
-		int top = 58;
-		int room = height - top - 30;
-		// groessere Zeilen: erst 24 hoch probieren, dann kleiner; reicht es einspaltig nicht, zwei Spalten
-		int bh = 24, gap = 5;
-		while (bh > 18 && bh + 12 + n * (bh + gap) + 8 + bh > room) {
-			bh -= 2;
-			gap = bh >= 22 ? 5 : 4;
-		}
-		boolean two = bh + 12 + n * (bh + gap) + 8 + bh > room;
-		if (two) {
-			bh = 22;
-			gap = 4;
-			int r2 = (n + 1) / 2;
-			while (bh > 18 && bh + 12 + r2 * (bh + gap) + 8 + bh > room) {
-				bh -= 2;
-			}
-		}
-		int rows = two ? (n + 1) / 2 : n;
-		// Breite nach dem laengsten Text, damit nichts abgeschnitten wird (Symbol + Abstaende + Platz fuer den Pfeil)
-		int is = Math.min(12, bh - 10);
-		// Zurueck/Verlassen gehen immer ueber die ganze Breite, die anderen Zeilen evtl. nur ueber eine halbe
-		int pad = is + 17 + 18;
-		int needFull = Math.max(Ui.width(mc.font, back.getMessage().getString(), Ui.BOLD), Ui.width(mc.font, quit.getMessage().getString(), Ui.BOLD)) + pad;
+		boolean info = Settings.CL_PAUSE_INFO.bool();
+		int pad = 14;
+		int headH = 24;
+		int bh = 22, gap = 4;
+		int is0 = Math.min(12, bh - 10);
+		int padTxt = is0 + 17 + 18;
+		int needFull = Math.max(Ui.width(mc.font, back.getMessage().getString(), Ui.BOLD), Ui.width(mc.font, quit.getMessage().getString(), Ui.BOLD)) + padTxt;
 		int needRow = 0;
 		for (String[] l : labels) {
-			needRow = Math.max(needRow, Ui.width(mc.font, l[0], Ui.REG) + pad);
+			needRow = Math.max(needRow, Ui.width(mc.font, l[0], Ui.REG) + padTxt);
 		}
-		int railW = two ? Math.min(width - 24, Math.max(196, Math.max(needRow * 2 + gap, needFull) + 32))
-				: Mth.clamp(Math.max((int) (width * 0.2f), Math.max(needRow, needFull) + 32), 164, Math.max(164, width / 2));
-		int cw = railW - 32;
-		int x0 = 8 + 16;
-		int total = bh + 12 + rows * (bh + gap) + 8 + bh;
-		int y0 = Math.max(top + 12, top + (height - top - 24 - total) / 2 + 8);
+		int maxW = width - 24 - pad * 2;
+		boolean two = needRow * 2 + gap <= maxW;
+		int cw = Math.min(maxW, Math.max(two ? needRow * 2 + gap : needRow, Math.max(needFull, 236)));
+		int rows = two ? (n + 1) / 2 : n;
+		int statusH = info ? 22 : 0;
+		while (bh > 16 && headH + 10 + bh + 8 + rows * (bh + gap) - gap + 8 + bh + statusH + pad * 2 > height - 16) {
+			bh -= 2;
+			gap = bh >= 20 ? 4 : 3;
+		}
+		int total = headH + 10 + bh + 8 + rows * (bh + gap) - gap + 8 + bh + statusH;
+		int pw = cw + pad * 2;
+		int ph = total + pad * 2;
+		int px = (width - pw) / 2;
+		int py = Math.max(8, (height - ph) / 2);
+		int x0 = px + pad;
+		int y0 = py + pad + headH + 10;
 
 		// Deko zuerst (liegt unter den Knoepfen)
 		GlassButton decor = new GlassButton(0, 0, width, height, "", 9, b -> {});
 		decor.active = false;
-		int ry0 = y0;
-		int ryEnd = y0 + bh + 12 + rows * (bh + gap) + 8 + bh;
-		decor.painter = g -> paint(g, mc, width, height, 8, 8, railW, height - 16, ry0, ryEnd);
+		int qy = y0 + bh + 8 + rows * (bh + gap) - gap + 8;
+		int sy = qy + bh;
+		decor.painter = g -> paint(g, mc, width, height, px, py, pw, ph, sy, info);
 		list.add(decor);
 
 		Button.OnPress backOp = ((ButtonAccessor) back).jenoxx$getOnPress();
@@ -163,7 +157,7 @@ public final class JxPauseMenu {
 		int half = (cw - gap) / 2;
 		for (int i = 0; i < n; i++) {
 			int bx = two ? x0 + (i % 2) * (half + gap) : x0;
-			int by = y0 + bh + 12 + (two ? i / 2 : i) * (bh + gap);
+			int by = y0 + bh + 8 + (two ? i / 2 : i) * (bh + gap);
 			boolean last = two && i == n - 1 && n % 2 == 1;
 			Button.OnPress op = actions.get(i);
 			GlassButton gb = new GlassButton(bx, by, two && !last ? half : cw, bh, icons.get(i) + "|" + labels.get(i)[0], 10, b -> {
@@ -176,7 +170,6 @@ public final class JxPauseMenu {
 		}
 		Button.OnPress quitOp = ((ButtonAccessor) quit).jenoxx$getOnPress();
 		Button quitSrc = quit;
-		int qy = y0 + bh + 12 + rows * (bh + gap) + 8;
 		GlassButton q = new GlassButton(x0, qy, cw, bh, "close|" + quit.getMessage().getString(), 12, b -> {
 			quitOp.onPress(quitSrc);
 			if (quitSrc.getMessage() != null && b instanceof GlassButton gb) {
@@ -202,97 +195,64 @@ public final class JxPauseMenu {
 
 	// ---------------- Zeichnen ----------------
 
-	private static void paint(GuiGraphics g, Minecraft mc, int w, int h, int px, int py, int pw, int ph, int buttonsY, int buttonsEnd) {
+	private static void paint(GuiGraphics g, Minecraft mc, int w, int h, int px, int py, int pw, int ph, int statusY, boolean info) {
 		long now = System.currentTimeMillis();
 		float t = (now % 600000L) / 1000f;
-		float in = Mth.clamp((now - openedAt) / 260f, 0f, 1f);
+		float in = Mth.clamp((now - openedAt) / 220f, 0f, 1f);
 		in = 1f - (1f - in) * (1f - in);
 		background(g, w, h, t, Settings.CL_PAUSE_BG.get(), in);
 		Font font = mc.font;
-		// Glas-Leiste links (gleitet beim Oeffnen leicht herein)
-		int slide = Math.round((1f - in) * -10);
-		int rx = px + slide;
-		Ui.shadow(g, rx, py, pw, ph, 18);
-		Ui.fill(g, rx, py, pw, ph, 18, Ui.fade(Ui.GLASS, in));
-		g.enableScissor(rx + 1, py + 1, rx + pw - 1, py + ph - 1);
-		Ui.glow(g, rx + 30, py + 10, 120, Ui.blue(Math.round(0x22 * in)));
-		g.disableScissor();
-		Ui.frost(g, rx, py, pw, ph, 18, in);
-		// Kopf: Logo in runder Scheibe + JenoXx Client
-		int lx = rx + 16, ly = py + 14;
-		Ui.box(g, lx, ly, 24, 24, 12, Ui.fade(0x18FFFFFF, in), Ui.fade(0x2CFFFFFF, in));
-		ModIcons.draw(g, "logo", lx + 5, ly + 5, 14, Ui.fade(0xFFFFFFFF, in));
-		Ui.textScaled(g, font, "JenoXx", Ui.BOLD, lx + 31, ly + 2, Ui.fade(0xFFFFFFFF, in), 1.15f);
-		Ui.textScaled(g, font, "Client", Ui.REG, lx + 31 + Ui.width(font, "JenoXx", Ui.BOLD) * 1.15f + 4, ly + 2, Ui.fade(Ui.BLUE_TEXT, in), 1.15f);
-		Ui.textScaled(g, font, Ui.fit(font, VERSION + "  ·  " + MC, (int) ((pw - 60) / 0.62f)), Ui.REG, lx + 31, ly + 14.5f, Ui.fade(0xFF7A7A84, in), 0.62f);
-		g.fill(rx + 16, ly + 32, rx + pw - 16, ly + 33, Ui.fade(0x14FFFFFF, in));
-		Ui.textScaled(g, font, "GAME MENU", Ui.BOLD, rx + 17, buttonsY - 11, Ui.fade(0xFF7A7A84, in), 0.62f);
-		// unten in der Leiste: kleiner Hinweis "ESC to resume" (nur wenn Platz ist)
-		int hy = py + ph - 22;
-		if (hy > buttonsEnd + 8) {
-			Ui.fill(g, rx + 16, hy + 1, 24, 11, 4, Ui.fade(0x50000000, in));
-			Ui.box(g, rx + 16, hy, 24, 11, 4, Ui.fade(0x16FFFFFF, in), Ui.fade(0x2AFFFFFF, in));
-			Ui.textScaled(g, font, "ESC", Ui.BOLD, rx + 20.5f, hy + 2.8f, Ui.fade(0xFFA1A1AA, in), 0.6f);
-			Ui.textScaled(g, font, "to resume", Ui.REG, rx + 45, hy + 2.6f, Ui.fade(0xFF6B6B76, in), 0.66f);
+		// deckende Karte mit feinem Rand (rutscht beim Oeffnen leicht hoch)
+		int y = py + Math.round((1f - in) * 8);
+		Ui.shadow(g, px, y, pw, ph, 6);
+		Ui.fill(g, px, y, pw, ph, 6, Ui.fade(Ui.PANEL, in));
+		Ui.ring(g, px, y, pw, ph, 6, Ui.fade(Ui.PANEL_RING, in));
+		// Kopf: helles Logo-Feld, Name, rechts Uhrzeit
+		int lx = px + 14, ly = y + 14;
+		Ui.fill(g, lx, ly, 20, 20, 4, Ui.fade(Ui.WHITE, in));
+		ModIcons.draw(g, "logo", lx + 4, ly + 4, 12, Ui.fade(Ui.INK, in));
+		Ui.text(g, font, "JenoXx", Ui.BOLD, lx + 27, ly + 2, Ui.fade(Ui.TEXT, in));
+		Ui.spaced(g, font, "GAME PAUSED", Ui.BOLD, lx + 27, ly + 13, Ui.fade(Ui.MUTE, in), 1f, 0.58f);
+		LocalTime lt = LocalTime.now();
+		String clock = String.format(Locale.ROOT, "%02d:%02d", lt.getHour(), lt.getMinute());
+		int cwid = (int) (Ui.width(font, clock, Ui.BOLD) * 1.4f);
+		Ui.textScaled(g, font, clock, Ui.BOLD, px + pw - 14 - cwid, ly + 4, Ui.fade(Ui.TEXT, in), 1.4f);
+		Ui.hline(g, px + 14, px + pw - 14, ly + 28, Ui.fade(Ui.LINE, in));
+		if (!info) {
+			return;
 		}
-		// Infokarten nur, wenn sie die Leiste nicht ueberdecken
-		if (Settings.CL_PAUSE_INFO.bool() && h > 200 && px + pw + 12 <= w - 156 - 14) {
-			cards(g, mc, font, w, h, in);
-		}
-	}
-
-	/** Zwei gestapelte Karten rechts unten: oben Uhr und Sitzung, darunter Welt/Server. */
-	private static void cards(GuiGraphics g, Minecraft mc, Font font, int w, int h, float in) {
-		int cw = 156, ch = 40;
-		int rx = w - cw - 14;
-		int y = h - ch - 14;
-		int yc = y - ch - 6;
-		// links: wo spielst du?
+		// Statuszeile: Welt/Server, Spielzeit, FPS, Version
+		int sy = statusY + Math.round((1f - in) * 8);
+		Ui.hline(g, px + 14, px + pw - 14, sy + 8, Ui.fade(Ui.LINE, in));
 		String where;
-		String sub;
 		if (mc.hasSingleplayerServer() && mc.getSingleplayerServer() != null) {
-			where = mc.getSingleplayerServer().getWorldData().getLevelName();
-			sub = HostWorld.active() ? "Singleplayer · hosted for friends" : "Singleplayer";
+			where = mc.getSingleplayerServer().getWorldData().getLevelName() + (HostWorld.active() ? " · hosted" : "");
 		} else if (mc.getCurrentServer() != null) {
-			where = mc.getCurrentServer().ip;
-			int players = mc.getConnection() != null ? mc.getConnection().getOnlinePlayers().size() : 0;
 			var me = mc.getConnection() != null && mc.player != null ? mc.getConnection().getPlayerInfo(mc.player.getUUID()) : null;
-			sub = players + (players == 1 ? " player" : " players") + (me != null ? " · " + me.getLatency() + " ms" : "");
+			where = mc.getCurrentServer().ip + (me != null ? " · " + me.getLatency() + " ms" : "");
 		} else {
 			where = "Minecraft";
-			sub = "";
 		}
-		// unten: wo spielst du? (Symbol in einer Kachel)
-		card(g, rx, y, cw, ch, in);
-		Ui.box(g, rx + 9, y + 9, 22, 22, 7, Ui.blue(Math.round(0x30 * in)), Ui.blue(Math.round(0x70 * in)));
-		Ui.icon(g, "globe", rx + 15, y + 15, 10, Ui.fade(Ui.BLUE_TEXT, in));
-		Ui.textScaled(g, font, "PLAYING ON", Ui.BOLD, rx + 38, y + 8, Ui.fade(0xFF7A7A84, in), 0.58f);
-		Ui.text(g, font, Ui.fit(font, where, cw - 46), Ui.BOLD, rx + 38, y + 16, Ui.fade(0xFFFFFFFF, in));
-		if (!sub.isEmpty()) {
-			Ui.textScaled(g, font, Ui.fit(font, sub, (int) ((cw - 46) / 0.66f)), Ui.REG, rx + 38, y + 27.5f, Ui.fade(0xFF9A9AA2, in), 0.66f);
-		}
-		// oben: Uhrzeit, Sitzung, FPS
-		card(g, rx, yc, cw, ch, in);
-		LocalTime now = LocalTime.now();
-		String clock = String.format(Locale.ROOT, "%02d:%02d", now.getHour(), now.getMinute());
-		Ui.textScaled(g, font, clock, Ui.BOLD, rx + 11, yc + 9, Ui.fade(0xFFFFFFFF, in), 1.6f);
-		long min = Math.max(0, (System.currentTimeMillis() - sessionStart) / 60000);
-		String session = (min >= 60 ? min / 60 + "h " + min % 60 + "m" : min + "m") + " played";
-		Ui.textScaled(g, font, session, Ui.REG, rx + 11, yc + 27, Ui.fade(0xFF9A9AA2, in), 0.7f);
-		String fps = mc.getFps() + " FPS";
-		int fw = (int) (Ui.width(font, fps, Ui.BOLD) * 0.66f) + 10;
-		Ui.box(g, rx + cw - 10 - fw, yc + 10, fw, 11, 5, Ui.fade(0x2622B567, in), Ui.fade(0x6022B567, in));
-		Ui.textScaled(g, font, fps, Ui.BOLD, rx + cw - 5 - fw, yc + 12.6f, Ui.fade(0xFF6EE7A0, in), 0.66f);
-	}
-
-	private static void card(GuiGraphics g, int x, int y, int w, int h, float in) {
-		Ui.shadow(g, x, y, w, h, 12);
-		Ui.fill(g, x, y, w, h, 12, Ui.fade(Ui.GLASS, in));
-		Ui.frost(g, x, y, w, h, 12, in);
+		long min = Math.max(0, (now - sessionStart) / 60000);
+		String played = min >= 60 ? min / 60 + "h " + min % 60 + "m" : min + "m";
+		String right = played + "  ·  " + mc.getFps() + " FPS";
+		float sc = 0.7f;
+		int rw = (int) (Ui.width(font, right) * sc);
+		int ty = sy + 15;
+		Ui.fill(g, px + 14, ty + 1, 4, 4, 1, Ui.fade(Ui.GREEN, in));
+		Ui.textScaled(g, font, Ui.fit(font, where, (int) ((pw - 28 - rw - 18) / sc)), Ui.BOLD, px + 22, ty, Ui.fade(Ui.TEXT, in), sc);
+		Ui.textScaled(g, font, right, Ui.REG, px + pw - 14 - rw, ty, Ui.fade(Ui.DIM, in), sc);
+		// Version unter der Karte
+		String ver = "JenoXx " + VERSION + "  ·  Minecraft " + MC;
+		Ui.textScaled(g, font, ver, Ui.REG, (w - Ui.width(font, ver) * 0.62f) / 2f, y + ph + 6, Ui.fade(Ui.pick(0x90FFFFFF, 0xFF6A6A70), in), 0.62f);
 	}
 
 	/** Animierte Hintergruende (ueber der normalen Unschaerfe). */
 	private static void background(GuiGraphics g, int w, int h, float t, int kind, float in) {
+		if (kind == 0 && Ui.light()) {
+			Ui.veil(g, w, h, Math.round(0x50 * in));
+			return;
+		}
 		if (kind == 0) {
 			g.fillGradient(0, 0, w, h, (Math.round(0x30 * in) << 24) | 0x05070C, (Math.round(0x70 * in) << 24) | 0x05070C);
 			return;

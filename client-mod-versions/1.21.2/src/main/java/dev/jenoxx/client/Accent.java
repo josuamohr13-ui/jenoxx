@@ -23,6 +23,16 @@ public final class Accent {
 
 	/** Jeden Tick (auch im Titelbildschirm): Farbe ermitteln und bei Aenderung uebernehmen. */
 	public static void tick() {
+		// Mono-Design: ohne "Accent colour in menus" ist der Akzent ein neutrales Grau (kein Blau)
+		if (!Settings.CL_ACCENT_MENUS.bool()) {
+			if (applied != -2) {
+				apply(0x3F3F46);
+				applied = -2;
+				Ui.BLUE_TEXT = 0xFFD4D4D8;
+				Ui.ACCENT = 0xFFE8E8EA;
+			}
+			return;
+		}
 		int rgb = Settings.CL_ACCENT_LAUNCHER.bool() ? launcherAccent() : Settings.CL_ACCENT.argb() & 0xFFFFFF;
 		if (rgb != applied) {
 			apply(rgb);

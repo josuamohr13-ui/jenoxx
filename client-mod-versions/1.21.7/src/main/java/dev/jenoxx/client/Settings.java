@@ -956,17 +956,20 @@ public final class Settings {
 	public static final Setting CL_MENU_KEY = CLIENT.keyBind("menu_key", "Key to open the menu", null)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
+	public static final Setting CL_THEME = CLIENT.choice("menu_theme", "Menu theme", 0, "Dark", "Light");
 	public static final Setting CL_MOD_LAYOUT = CLIENT.choice("mod_layout", "Mods in the menu", 0, "Tiles (3 per row)", "List (2 per row)");
 	public static final Setting CL_PAUSE = CLIENT.toggle("pause_menu", "JenoXx Esc menu (instead of the normal one)", true);
 	public static final Setting CL_PAUSE_BG = CLIENT.choice("pause_bg", "Esc menu background", 1, JxPauseMenu.BACKGROUNDS);
 	public static final Setting CL_PAUSE_INFO = CLIENT.toggle("pause_info", "Info cards in the Esc menu (world, time, FPS)", true);
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
-	public static final Setting CL_ACCENT_LAUNCHER = CLIENT.toggle("accent_launcher", "Same accent colour as the launcher", true);
+	public static final Setting CL_ACCENT_MENUS = CLIENT.toggle("accent_menus", "Accent colour in menus (instead of black and white)", false);
+	public static final Setting CL_ACCENT_LAUNCHER = CLIENT.toggle("accent_launcher", "Same accent colour as the launcher", true)
+			.visibleIf(() -> CL_ACCENT_MENUS.bool());
 	public static final Setting CL_ACCENT = CLIENT.color("accent", "Accent colour", Accent.DEFAULT)
-			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
+			.visibleIf(() -> CL_ACCENT_MENUS.bool() && !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting CL_ACCENT_COPY = CLIENT.button("Launcher colour", "Same colour as client", Accent::copyLauncher)
-			.visibleIf(() -> !CL_ACCENT_LAUNCHER.bool());
+			.visibleIf(() -> CL_ACCENT_MENUS.bool() && !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);

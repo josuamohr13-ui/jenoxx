@@ -108,7 +108,7 @@ public class FriendsScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			extractBlurredBackground(g);
-			g.fill(0, 0, width, height, 0x40000000);
+			Ui.veil(g, width, height, 0x40);
 		} else {
 			super.extractBackground(g, mouseX, mouseY, partialTick);
 		}

@@ -426,11 +426,11 @@ public final class CosmeticsScreen extends Screen {
 	/** Panel (und Seitenleiste) in Menue-Koordinaten. */
 	private void drawFrame(GuiGraphics g, int mouseX, int mouseY) {
 		Ui.shadow(g, px, py, pw, ph, 18);
-		Ui.box(g, px, py, pw, ph, 18, 0xCC0A0C12, 0x24FFFFFF);
+		Ui.box(g, px, py, pw, ph, 6, Ui.PANEL, Ui.PANEL_RING);
 		g.enableScissor(px, py, px + pw, py + ph);
 		Ui.glow(g, px + 8 + previewW() / 2, py + ph / 2, previewW(), Ui.blue(0x14));
 		g.disableScissor();
-		Ui.box(g, px + 8, py + 8, previewW(), ph - 16, 12, 0x0AFFFFFF, 0x16FFFFFF);
+		Ui.box(g, px + 8, py + 8, previewW(), ph - 16, 4, Ui.FIELD, Ui.CARD_RING);
 	}
 
 	private float uiScale = 1f;
@@ -500,7 +500,7 @@ public final class CosmeticsScreen extends Screen {
 			int[] c = chips.get(i);
 			boolean sel = slotAt(i) == slot;
 			boolean hov = Ui.in(mx, my, c[0], c[1], c[2], 16);
-			Ui.box(g, c[0], c[1], c[2], 16, 8, sel ? 0x2CFFFFFF : (hov ? Ui.CARD_HOVER : Ui.CARD), 0);
+			Ui.box(g, c[0], c[1], c[2], 16, 3, sel ? 0x2CFFFFFF : (hov ? Ui.CARD_HOVER : Ui.CARD), 0);
 			Ui.center(g, f, cats[i], c[0] + c[2] / 2, c[1] + 4, 0xFFFFFFFF);
 		}
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
@@ -614,13 +614,13 @@ public final class CosmeticsScreen extends Screen {
 			if (cy + r[3] < listY() || cy > listBottom()) {
 				continue;
 			}
-			Ui.box(g, r[0], cy, r[2], r[3], 11, playing ? Ui.blue(0x40) : (hov ? Ui.CARD_HOVER : Ui.CARD),
+			Ui.box(g, r[0], cy, r[2], r[3], 4, playing ? Ui.blue(0x40) : (hov ? Ui.CARD_HOVER : Ui.CARD),
 					playing ? Ui.blue(0xC0) : (hov ? 0x40FFFFFF : Ui.CARD_RING));
 			// kleine Figur fuehrt das Emote in Schleife vor
 			if (!EmotePreview.draw(g, i, e, s(r[0] + 2), s(cy + 2), s(r[0] + r[2] - 2), s(cy + r[3] - 16), s((r[3] - 18) * 2 / 5), 0.3f)) {
 				Ui.center(g, f, "?", r[0] + r[2] / 2, cy + r[3] / 2 - 10, Ui.MUTE);
 			}
-			Ui.fill(g, r[0] + 1, cy + r[3] - 17, r[2] - 2, 16, 10, 0x40000000);
+			Ui.fill(g, r[0] + 1, cy + r[3] - 17, r[2] - 2, 16, 3, 0x40000000);
 			Ui.center(g, f, Ui.fit(f, e.name(), r[2] - 8), r[0] + r[2] / 2, cy + r[3] - 13, playing ? Ui.BLUE_TEXT : (hov ? Ui.TEXT : Ui.DIM));
 			boolean star = Emotes.onWheel(e);
 			boolean starHov = hov && Ui.in(mx, my, r[0] + r[2] - 20, cy + 2, 18, 18);
@@ -638,7 +638,7 @@ public final class CosmeticsScreen extends Screen {
 	private void renderSkins(GuiGraphics g, int mx, int my) {
 		var f = font;
 		int dy = contentY() + 26;
-		Ui.fill(g, contentX(), dy, contentW(), 34, 8, 0x22FFFFFF);
+		Ui.fill(g, contentX(), dy, contentW(), 34, 4, 0x22FFFFFF);
 		int statusColor = statusError ? 0xFFFF7A7A : 0xFF8CE0A8;
 		if (found != null) {
 			drawSkinFront(g, found, contentX() + 8, dy + 1, 1);

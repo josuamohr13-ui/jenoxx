@@ -46,9 +46,10 @@ public class HudEditorScreen extends Screen {
 	@Override
 	protected void init() {
 		active = true;
-		// beta.74: senkrecht gestapelt - oben das Zeichen, darunter der Mods-Knopf, darunter runde Symbol-Knoepfe
+		// Mono: eine kleine Leiste in der Mitte - Zeichen, Mods-Knopf, Trennstrich, Symbol-Knoepfe
 		int y = dockY();
-		addRenderableWidget(new GlassButton(width / 2 - 60, y + 44, 120, 22, "Mods", 7,
+		int x0 = width / 2 - DOCK_W / 2;
+		addRenderableWidget(new GlassButton(x0 + 32, y + 5, 58, 20, "Mods", 7,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
 		// Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
 		String[] icons = {"shirt|Cosmetics", "emote|Emotes", "star|JenoXx+", "friends|Friends", "camera|MCStory"};
@@ -59,11 +60,12 @@ public class HudEditorScreen extends Screen {
 				b -> minecraft.setScreen(new FriendsScreen(this)),
 				b -> minecraft.setScreen(new McStoryScreen(this))};
 		for (int i = 0; i < icons.length; i++) {
-			addRenderableWidget(new GlassButton(width / 2 - 75 + i * 31, y + 76, 26, 26, icons[i], 6, actions[i]));
+			addRenderableWidget(new GlassButton(x0 + 107 + i * 24, y + 5, 20, 20, icons[i], 6, actions[i]));
 		}
 	}
 
-	private static final int DOCK_H = 102;
+	private static final int DOCK_H = 30;
+	private static final int DOCK_W = 230;
 
 	/** Oberkante des Stapels (Zeichen, Mods, Symbol-Knoepfe), mittig im Bild. */
 	private int dockY() {
@@ -78,20 +80,24 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		// Onyx: dunkler Schleier mit feinem Punkt-Raster (zeigt, dass man hier verschieben kann)
-		g.fillGradient(0, 0, width, height, 0x58000000, 0x74000000);
+		// Mono: leichter Schleier mit feinem Punkt-Raster (zeigt, dass man hier verschieben kann)
+		if (Ui.light()) {
+			Ui.veil(g, width, height, 0x14);
+		} else {
+			g.fillGradient(0, 0, width, height, 0x48000000, 0x60000000);
+		}
+		int dot = Ui.tone(0x18FFFFFF);
 		for (int gy = 12; gy < height; gy += 16) {
 			for (int gx = 12; gx < width; gx += 16) {
-				g.fill(gx, gy, gx + 1, gy + 1, 0x16FFFFFF);
+				g.fill(gx, gy, gx + 1, gy + 1, dot);
 			}
 		}
-		// schwebendes Glas-Dock hinter Logo, Mods-Knopf und Symbolen
-		int cx = width / 2, y = dockY();
-		Ui.glass(g, cx - 86, y - 10, 172, DOCK_H + 20, 18, Ui.GLASS);
-		Ui.glow(g, cx, y + 18, 44, Ui.blue(0x48));
-		Ui.box(g, cx - 18, y, 36, 36, 11, Ui.BLUE, Ui.BLUE_HI);
-		Ui.sheen(g, cx - 18, y, 36, 36, 11, 0x22);
-		ModIcons.draw(g, "logo", cx - 10, y + 8, 20, 0xFFFFFFFF);
+		// kleine Leiste in der Mitte: Zeichen | Mods | Symbole
+		int x0 = width / 2 - DOCK_W / 2, y = dockY();
+		Ui.glass(g, x0, y, DOCK_W, DOCK_H, 6, Ui.PANEL);
+		Ui.box(g, x0 + 6, y + 5, 20, 20, 4, Ui.WHITE, 0);
+		ModIcons.draw(g, "logo", x0 + 10, y + 9, 12, Ui.INK);
+		g.fill(x0 + 98, y + 8, x0 + 99, y + DOCK_H - 8, Ui.tone(0xFF2E2E33));
 	}
 
 	private List<ClientModule> modules() {
@@ -177,8 +183,8 @@ public class HudEditorScreen extends Screen {
 	private static void chip(GuiGraphics g, String icon, int cx, int cy, boolean hover, int hoverColor) {
 		int r = CHIP / 2;
 		Ui.shadow(g, cx - r, cy - r, CHIP, CHIP, r);
-		Ui.box(g, cx - r, cy - r, CHIP, CHIP, 3, hover ? hoverColor : 0xF40A0A0C, hover ? 0x70FFFFFF : 0x44FFFFFF);
-		Ui.icon(g, icon, cx - 2, cy - 2, 5, hover ? 0xFFFFFFFF : 0xFFD5DEEE);
+		Ui.box(g, cx - r, cy - r, CHIP, CHIP, 2, hover ? hoverColor : Ui.POPUP, hover ? 0x70FFFFFF : 0xFF45454C);
+		Ui.icon(g, icon, cx - 2, cy - 2, 5, hover ? 0xFFFFFFFF : 0xFFD5D5D8);
 	}
 
 	@Override
@@ -195,11 +201,11 @@ public class HudEditorScreen extends Screen {
 			HudSettings h = m.hud;
 			boolean act = m == focus;
 			if (act) {
-				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 5, Ui.blue(0x18));
+				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, 0x18FFFFFF);
 			} else {
-				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 5, 0x0CFFFFFF);
+				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, 0x0CFFFFFF);
 			}
-			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 5, act ? Ui.blue(0xF0) : 0x36FFFFFF);
+			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, act ? 0xF0FFFFFF : 0x36FFFFFF);
 		}
 
 		// Hilfslinien
@@ -218,8 +224,8 @@ public class HudEditorScreen extends Screen {
 			int lw = (int) (Ui.width(font, name) * 0.8f) + 12;
 			int lx = Mth.clamp(h.bx + h.bw / 2 - lw / 2, 2, width - lw - 2);
 			int ly = h.by >= 26 ? h.by - 26 : h.by + h.bh + 12;
-			Ui.box(g, lx, ly, lw, 13, 6, Ui.POPUP, 0x34FFFFFF);
-			Ui.textScaled(g, font, name, Ui.REG, lx + 6, ly + 3.5f, 0xFFFFFFFF, 0.8f);
+			Ui.box(g, lx, ly, lw, 13, 3, Ui.WHITE, 0);
+			Ui.textScaled(g, font, name, Ui.BOLD, lx + 6, ly + 3.5f, Ui.INK, 0.8f);
 
 			int hv = chipHover == focus ? chipAt(focus, mouseX, mouseY) : 0;
 			if (resizing == focus) {

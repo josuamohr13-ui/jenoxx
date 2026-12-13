@@ -234,7 +234,7 @@ public class ModSettingsScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			renderBlurredBackground(0f);
-			g.fill(0, 0, width, height, 0x26000000);
+			Ui.veil(g, width, height, 0x26);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
 		}
