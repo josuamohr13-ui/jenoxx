@@ -76,7 +76,7 @@ public final class MenuFrame {
 	/** Hintergrund-Scheibe aus Milchglas. */
 	public void drawPanel(GuiGraphics g) {
 		Look.update();
-		Ui.iosGlass(g, px, py, pw, ph, 22);
+		Ui.iosGlass(g, px, py, pw, ph, 26);
 		// Trennlinie unter der Kopfzeile
 		g.fill(px + 16, py + HEAD_H + 12, px + pw - 16, py + HEAD_H + 13, Ui.LINE);
 	}

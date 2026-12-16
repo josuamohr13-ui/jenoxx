@@ -274,7 +274,7 @@ public class ModMenuScreen extends Screen {
 
 	private void renderTile(GuiGraphics g, ClientModule m, int x, int y, int w, int mouseX, int mouseY) {
 		boolean hover = in(mouseX, mouseY, x, y, w, TILE_H);
-		Ui.iosTile(g, x, y, w, TILE_H, 16, hover, m.enabled);
+		Ui.iosTile(g, x, y, w, TILE_H, 20, hover, m.enabled);
 
 		// Symbol in einer kleinen Glas-Kachel
 		int is = 30;

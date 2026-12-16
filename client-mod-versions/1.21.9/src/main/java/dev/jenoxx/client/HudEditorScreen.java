@@ -48,20 +48,9 @@ public class HudEditorScreen extends Screen {
 		active = true;
 		// Mono: eine kleine Leiste in der Mitte - Zeichen, Mods-Knopf, Trennstrich, Symbol-Knoepfe
 		int y = dockY();
-		int x0 = width / 2 - DOCK_W / 2;
-		addRenderableWidget(new GlassButton(x0 + 32, y + 5, 58, 20, "Mods", 4,
+		// Nur ein breiter Mods-Knopf unter Stern und Titel
+		addRenderableWidget(new GlassButton(width / 2 - 66, y + 12, 132, 22, "MODS", 1,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
-		// Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
-		String[] icons = {"shirt|Cosmetics", "emote|Emotes", "star|JenoXx+", "friends|Friends", "camera|MCStory"};
-		Button.OnPress[] actions = {
-				b -> minecraft.setScreen(new CosmeticsScreen(this)),
-				b -> minecraft.setScreen(new CosmeticsScreen(this, true)),
-				b -> PlusScreen.open(this),
-				b -> minecraft.setScreen(new FriendsScreen(this)),
-				b -> minecraft.setScreen(new McStoryScreen(this))};
-		for (int i = 0; i < icons.length; i++) {
-			addRenderableWidget(new GlassButton(x0 + 107 + i * 24, y + 5, 20, 20, icons[i].substring(0, icons[i].indexOf('|')), 5, actions[i]));
-		}
 	}
 
 	private static final int DOCK_H = 30;
