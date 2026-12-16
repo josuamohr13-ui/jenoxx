@@ -177,7 +177,7 @@ public class ModMenuScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			renderBlurredBackground(0f);
-			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
+			Ui.iosBackdrop(g, width, height);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
 		}
@@ -274,9 +274,7 @@ public class ModMenuScreen extends Screen {
 
 	private void renderTile(GuiGraphics g, ClientModule m, int x, int y, int w, int mouseX, int mouseY) {
 		boolean hover = in(mouseX, mouseY, x, y, w, TILE_H);
-		Ui.fill(g, x, y, w, TILE_H, 14, hover ? Ui.TILE_HOVER : Ui.TILE);
-		Ui.ring(g, x, y, w, TILE_H, 14, m.enabled ? Look.alpha(Ui.BLUE, 0x70) : Ui.LINE);
-		g.fill(x + 10, y + 1, x + w - 10, y + 2, Look.alpha(Ui.HILITE, (Ui.HILITE >>> 24) / 2));
+		Ui.iosTile(g, x, y, w, TILE_H, 16, hover, m.enabled);
 
 		// Symbol in einer kleinen Glas-Kachel
 		int is = 30;
