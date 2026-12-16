@@ -82,6 +82,6 @@ public final class Draw {
 			g.fill(x, y, x + w, y + h, color);
 			return;
 		}
-		Ui.fill(g, x, y, w, h, r, color);
+		Ui.fillRaw(g, x, y, w, h, r, color);
 	}
 }

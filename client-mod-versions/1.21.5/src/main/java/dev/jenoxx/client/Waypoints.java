@@ -493,8 +493,8 @@ public final class Waypoints {
 			int tw = (int) Math.ceil(Ui.width(font, abbr, Ui.BOLD) * ts);
 			int bw = Math.max(13, tw + 9);
 			int bh = 12;
-			Ui.fill(g, -bw / 2 - 1, -bh / 2 - 1, bw + 2, bh + 2, (bh + 2) / 2, Draw.withAlpha(0xFF000000, 0.35f * alpha));
-			Ui.fill(g, -bw / 2, -bh / 2, bw, bh, bh / 2, Draw.withAlpha(0xFF000000 | rgb, alpha));
+			Ui.fillRaw(g, -bw / 2 - 1, -bh / 2 - 1, bw + 2, bh + 2, (bh + 2) / 2, Draw.withAlpha(0xFF000000, 0.35f * alpha));
+			Ui.fillRaw(g, -bw / 2, -bh / 2, bw, bh, bh / 2, Draw.withAlpha(0xFF000000 | rgb, alpha));
 			int lum = ((rgb >> 16) & 255) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114;
 			int textColor = lum > 150_000 ? 0xFF0E141E : 0xFFFFFFFF;
 			Ui.textScaled(g, font, abbr, Ui.BOLD, -tw / 2f, -3.6f, Draw.withAlpha(textColor, alpha), ts);
@@ -519,7 +519,7 @@ public final class Waypoints {
 			int tw = (int) Math.ceil(Ui.width(font, info) * ts);
 			int ih = 10;
 			if (bg) {
-				Ui.fill(g, -tw / 2 - 4, markerBottom, tw + 8, ih, ih / 2, Draw.withAlpha(0xFF000000, 0.45f * alpha));
+				Ui.fillRaw(g, -tw / 2 - 4, markerBottom, tw + 8, ih, ih / 2, Draw.withAlpha(0xFF000000, 0.45f * alpha));
 			}
 			Ui.textScaled(g, font, info, Ui.REG, -tw / 2f, markerBottom + 2.2f, Draw.withAlpha(0xFFF2F5FA, alpha), ts);
 		}

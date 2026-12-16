@@ -87,10 +87,10 @@ public class WaypointsTab {
 		// + New und Einstellungen
 		boolean nh = Ui.in(mouseX, mouseY, newX(), headY(), newW(), 20);
 		Ui.fill(g, newX(), headY(), newW(), 20, 10, nh ? Ui.BLUE_HI : Ui.BLUE);
-		Ui.icon(g, "plus", newX() + 9, headY() + 6, 8, 0xFFFFFFFF);
-		Ui.text(g, font, "New", newX() + 21, headY() + 6, 0xFFFFFFFF);
+		Ui.icon(g, "plus", newX() + 9, headY() + 6, 8, Ui.ON_ACCENT);
+		Ui.text(g, font, "New", newX() + 21, headY() + 6, Ui.ON_ACCENT);
 		boolean gh = Ui.in(mouseX, mouseY, gearX(), headY() + 1, 18, 18);
-		Ui.iconButton(g, "gear", gearX(), headY() + 1, 18, gh, 0x40FFFFFF, Ui.DIM);
+		Ui.iconButton(g, "gear", gearX(), headY() + 1, 18, gh, Ui.TILE_HOVER, Ui.DIM);
 
 		// Dimensionen: alle direkt waehlbar
 		Ui.segmented(g, font, segX(), segY(), segW(), 18, dimLabels(), dim, mouseX, mouseY);
@@ -98,7 +98,7 @@ public class WaypointsTab {
 		scroll = Mth.clamp(scroll, 0, maxScroll(list.size()));
 		if (list.isEmpty()) {
 			int cy = rowsTop() + rowsHeight() / 2 - 14;
-			Ui.icon(g, "pin", screen.listX + screen.listW / 2 - 8, cy - 18, 16, 0x50FFFFFF);
+			Ui.icon(g, "pin", screen.listX + screen.listW / 2 - 8, cy - 18, 16, Ui.MUTE);
 			Ui.center(g, font, "No waypoints in the " + Waypoints.DIM_NAMES[dim], screen.listX + screen.listW / 2, cy + 4, Ui.DIM);
 			Ui.center(g, font, "Create one with \"New\" or a hotkey.", screen.listX + screen.listW / 2, cy + 16, Ui.MUTE);
 		}
@@ -116,7 +116,7 @@ public class WaypointsTab {
 			int rw = screen.listW - 8;
 			boolean hover = inRows && Ui.in(mouseX, mouseY, x, y, rw, ROW_H);
 			Ui.fill(g, x, y, rw, ROW_H, 10, hover ? Ui.TILE_HOVER : Ui.TILE);
-			Ui.ring(g, x, y, rw, ROW_H, 10, 0x10FFFFFF);
+			Ui.ring(g, x, y, rw, ROW_H, 10, Ui.LINE);
 
 			float a = w.visible ? 1f : 0.45f;
 			int rgb = 0xFF000000 | Waypoints.COLORS[w.color];
@@ -139,7 +139,7 @@ public class WaypointsTab {
 				Ui.right(g, font, dist, distRight, y + 13, Draw.withAlpha(Ui.BLUE_TEXT, a));
 			}
 			int nameW = distRight - nx - (dist.isEmpty() ? 0 : Ui.width(font, dist) + 10);
-			Ui.text(g, font, Ui.fit(font, w.name, nameW), nx, y + 8, w.visible ? 0xFFFFFFFF : Ui.DIM);
+			Ui.text(g, font, Ui.fit(font, w.name, nameW), nx, y + 8, w.visible ? Ui.TEXT : Ui.DIM);
 			Ui.textScaled(g, font, "X " + w.x + "   Y " + w.y + "   Z " + w.z, Ui.REG, nx, y + 20, Ui.MUTE, 0.8f);
 
 			for (int k = 0; k < ACTIONS.length; k++) {
@@ -147,7 +147,7 @@ public class WaypointsTab {
 				int by = y + (ROW_H - BTN) / 2;
 				boolean bh = inRows && Ui.in(mouseX, mouseY, bx, by, BTN, BTN);
 				String icon = ACTIONS[k];
-				int hoverFill = 0x40FFFFFF;
+				int hoverFill = Ui.TILE_HOVER;
 				int tint = Ui.DIM;
 				if (k == 0) {
 					icon = w.visible ? "eye" : "eye_off";
@@ -155,9 +155,9 @@ public class WaypointsTab {
 				}
 				boolean armed = k == 3 && armedDelete == w && System.currentTimeMillis() < armedUntil;
 				if (k == 3) {
-					hoverFill = 0xD0D2494F;
+					hoverFill = Look.alpha(Ui.RED, 0xD0);
 					if (armed) {
-						Ui.fill(g, bx, by, BTN, BTN, BTN / 2, 0xFFD2494F);
+						Ui.fill(g, bx, by, BTN, BTN, BTN / 2, Ui.RED);
 					}
 				}
 				Ui.iconButton(g, icon, bx, by, BTN, bh || armed, hoverFill, tint);
@@ -191,7 +191,7 @@ public class WaypointsTab {
 		int ty = my + 12;
 		g.pose().pushMatrix();
 		g.nextStratum();
-		Ui.box(g, tx, ty, tw, 16, 6, 0xF20B0E16, 0x30FFFFFF);
+		Ui.box(g, tx, ty, tw, 16, 6, Ui.PANEL, Ui.PANEL_RING);
 		Ui.text(g, font, tip, tx + 6, ty + 4, Ui.TEXT);
 		g.pose().popMatrix();
 	}

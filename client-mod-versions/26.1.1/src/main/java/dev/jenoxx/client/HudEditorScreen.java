@@ -49,7 +49,7 @@ public class HudEditorScreen extends Screen {
 		// Mono: eine kleine Leiste in der Mitte - Zeichen, Mods-Knopf, Trennstrich, Symbol-Knoepfe
 		int y = dockY();
 		int x0 = width / 2 - DOCK_W / 2;
-		addRenderableWidget(new GlassButton(x0 + 32, y + 5, 58, 20, "Mods", 7,
+		addRenderableWidget(new GlassButton(x0 + 32, y + 5, 58, 20, "Mods", 4,
 				b -> minecraft.setScreen(new ModMenuScreen(this))));
 		// Reihenfolge: Cosmetics, Emotes, JenoXx+, Freunde, MCStory
 		String[] icons = {"shirt|Cosmetics", "emote|Emotes", "star|JenoXx+", "friends|Friends", "camera|MCStory"};
@@ -60,7 +60,7 @@ public class HudEditorScreen extends Screen {
 				b -> minecraft.setScreen(new FriendsScreen(this)),
 				b -> minecraft.setScreen(new McStoryScreen(this))};
 		for (int i = 0; i < icons.length; i++) {
-			addRenderableWidget(new GlassButton(x0 + 107 + i * 24, y + 5, 20, 20, icons[i], 6, actions[i]));
+			addRenderableWidget(new GlassButton(x0 + 107 + i * 24, y + 5, 20, 20, icons[i].substring(0, icons[i].indexOf('|')), 5, actions[i]));
 		}
 	}
 
@@ -80,24 +80,7 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		// Mono: leichter Schleier mit feinem Punkt-Raster (zeigt, dass man hier verschieben kann)
-		if (Ui.light()) {
-			Ui.veil(g, width, height, 0x14);
-		} else {
-			g.fillGradient(0, 0, width, height, 0x48000000, 0x60000000);
-		}
-		int dot = Ui.tone(0x18FFFFFF);
-		for (int gy = 12; gy < height; gy += 16) {
-			for (int gx = 12; gx < width; gx += 16) {
-				g.fill(gx, gy, gx + 1, gy + 1, dot);
-			}
-		}
-		// kleine Leiste in der Mitte: Zeichen | Mods | Symbole
-		int x0 = width / 2 - DOCK_W / 2, y = dockY();
-		Ui.glass(g, x0, y, DOCK_W, DOCK_H, 6, Ui.PANEL);
-		Ui.box(g, x0 + 6, y + 5, 20, 20, 4, Ui.WHITE, 0);
-		ModIcons.draw(g, "logo", x0 + 10, y + 9, 12, Ui.INK);
-		g.fill(x0 + 98, y + 8, x0 + 99, y + DOCK_H - 8, Ui.tone(0xFF2E2E33));
+		g.fillGradient(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF, Look.dark() ? 0x60000000 : 0x40F2F2F4);
 	}
 
 	private List<ClientModule> modules() {
@@ -183,8 +166,8 @@ public class HudEditorScreen extends Screen {
 	private static void chip(GuiGraphicsExtractor g, String icon, int cx, int cy, boolean hover, int hoverColor) {
 		int r = CHIP / 2;
 		Ui.shadow(g, cx - r, cy - r, CHIP, CHIP, r);
-		Ui.box(g, cx - r, cy - r, CHIP, CHIP, 2, hover ? hoverColor : Ui.POPUP, hover ? 0x70FFFFFF : 0xFF45454C);
-		Ui.icon(g, icon, cx - 2, cy - 2, 5, hover ? 0xFFFFFFFF : 0xFFD5D5D8);
+		Ui.box(g, cx - r, cy - r, CHIP, CHIP, r, hover ? hoverColor : Ui.PANEL, Ui.PANEL_RING);
+		Ui.icon(g, icon, cx - 3, cy - 3, 7, hover ? 0xFFFFFFFF : Ui.TEXT);
 	}
 
 	@Override
@@ -200,10 +183,9 @@ public class HudEditorScreen extends Screen {
 			}
 			HudSettings h = m.hud;
 			boolean act = m == focus;
+			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, act ? Ui.TEXT : Look.alpha(Ui.TEXT, 0x50));
 			if (act) {
-				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, 0x18FFFFFF);
-			} else {
-				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, 0x0CFFFFFF);
+				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, Look.alpha(Ui.BLUE, 0x18));
 			}
 			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, act ? 0xF0FFFFFF : 0x36FFFFFF);
 		}
@@ -224,8 +206,8 @@ public class HudEditorScreen extends Screen {
 			int lw = (int) (Ui.width(font, name) * 0.8f) + 12;
 			int lx = Mth.clamp(h.bx + h.bw / 2 - lw / 2, 2, width - lw - 2);
 			int ly = h.by >= 26 ? h.by - 26 : h.by + h.bh + 12;
-			Ui.box(g, lx, ly, lw, 13, 3, Ui.WHITE, 0);
-			Ui.textScaled(g, font, name, Ui.BOLD, lx + 6, ly + 3.5f, Ui.INK, 0.8f);
+			Ui.box(g, lx, ly, lw, 13, 6, Ui.PANEL, Ui.PANEL_RING);
+			Ui.textScaled(g, font, name, Ui.REG, lx + 6, ly + 3.5f, Ui.TEXT, 0.8f);
 
 			int hv = chipHover == focus ? chipAt(focus, mouseX, mouseY) : 0;
 			if (resizing == focus) {
@@ -242,8 +224,13 @@ public class HudEditorScreen extends Screen {
 			WaypointsTab.tooltip(g, font, tip, mouseX, mouseY);
 		}
 
+		// Logo + Name ueber dem Mods-Button
+		ModIcons.draw(g, "logo", width / 2 - 17, height / 2 - 58, 34, 0xFFFFFFFF);
+		int tw = Ui.width(font, "JenoXx", Ui.BOLD) + 5 + Ui.width(font, "HUD Editor", Ui.LIGHT);
+		Ui.text(g, font, "JenoXx", Ui.BOLD, width / 2 - tw / 2, height / 2 - 20, 0xFFFFFFFF);
+		Ui.text(g, font, "HUD Editor", Ui.LIGHT, width / 2 - tw / 2 + Ui.width(font, "JenoXx", Ui.BOLD) + 5, height / 2 - 20, 0xFFE0E0E6);
 		if (!Hooks.configOk) {
-			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, dockY() + DOCK_H + 8, 0xFFFF6B6B);
+			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, height / 2 + 30, Ui.RED);
 		}
 	}
 

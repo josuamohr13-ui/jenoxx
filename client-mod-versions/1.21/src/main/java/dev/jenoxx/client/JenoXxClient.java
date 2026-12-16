@@ -43,7 +43,6 @@ public class JenoXxClient implements ClientModInitializer {
 		}
 		ChatHistory.startup();
 		repairPackMeta();
-		Accent.tick();
 		Hooks.check();
 
 		menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
@@ -52,7 +51,6 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.START_CLIENT_TICK.register(ToggleSprint::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
 		UpdateCheck.start();
-		ClientTickEvents.END_CLIENT_TICK.register(client -> Accent.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
@@ -92,6 +90,7 @@ public class JenoXxClient implements ClientModInitializer {
 				KillSound.chat(message);
 			}
 		});
+		ClientTickEvents.END_CLIENT_TICK.register(client -> Look.update());
 		WorldRenderEvents.AFTER_ENTITIES.register(HitboxRenderer::render);
 		WorldRenderEvents.BLOCK_OUTLINE.register(BlockOverlay::onOutline);
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(LightOverlay::render);
@@ -121,7 +120,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
-			JxPauseMenu.onInit(client, screen, w, h);
+			JenoMenus.onInit(client, screen);
 		});
 
 		// Chat: Aliase, Verlauf

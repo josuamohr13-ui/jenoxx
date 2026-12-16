@@ -201,6 +201,9 @@ func launchGame(p Profile, account string) error {
 		return err
 	}
 	fixEssentialBreakers(p) // z. B. NotSoEssential: blockiert Essential
+	if err := syncThemeToGame(gameDir, settings.get()); err != nil {
+		ui.log("Design konnte nicht ins Spiel uebernommen werden: " + err.Error())
+	}
 	if err := validateJVMArgs(p.JVMArgs); err != nil {
 		return err
 	}

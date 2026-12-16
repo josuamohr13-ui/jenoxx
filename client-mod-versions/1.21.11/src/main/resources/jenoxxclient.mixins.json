@@ -10,6 +10,8 @@
 		"AbstractContainerScreenAccessor",
 		"AbstractContainerScreenMixin",
 		"ButtonAccessor",
+		"AbstractButtonMixin",
+		"AbstractSliderButtonMixin",
 		"CameraMixin",
 		"CapeLayerMixin",
 		"ChatBackgroundAccessMixin",

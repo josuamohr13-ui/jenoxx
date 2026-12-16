@@ -2,7 +2,7 @@
 	"providers": [
 		{
 			"type": "ttf",
-			"file": "jenoxxclient:poppins-medium.ttf",
+			"file": "jenoxxclient:inter-medium.ttf",
 			"shift": [0.0, 0.0],
 			"size": 10.0,
 			"oversample": 6.0,

@@ -23,6 +23,9 @@ import (
 //go:embed ui/index.html
 var indexHTML []byte
 
+//go:embed ui/glyph.svg
+var glyphSVG []byte
+
 //go:embed ui/logo.png
 var logoPNG []byte
 
@@ -306,15 +309,19 @@ func (s *server) handler() http.Handler {
 			_, _ = w.Write(iconPNG)
 		case rel == "logo.png":
 			w.Header().Set("Content-Type", "image/png")
-			w.Header().Set("Cache-Control", "max-age=3600")
+			w.Header().Set("Cache-Control", "max-age=86400")
 			_, _ = w.Write(logoPNG)
-		case strings.HasPrefix(rel, "fonts/") && strings.HasSuffix(rel, ".ttf") && !strings.Contains(rel[6:], "/"):
+		case rel == "glyph.svg":
+			w.Header().Set("Content-Type", "image/svg+xml")
+			w.Header().Set("Cache-Control", "max-age=3600")
+			_, _ = w.Write(glyphSVG)
+		case strings.HasPrefix(rel, "fonts/") && strings.HasSuffix(rel, ".woff2") && !strings.Contains(rel[6:], "/"):
 			data, err := uiFonts.ReadFile("ui/" + rel)
 			if err != nil {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("Content-Type", "font/ttf")
+			w.Header().Set("Content-Type", "font/woff2")
 			w.Header().Set("Cache-Control", "max-age=86400")
 			_, _ = w.Write(data)
 		default:

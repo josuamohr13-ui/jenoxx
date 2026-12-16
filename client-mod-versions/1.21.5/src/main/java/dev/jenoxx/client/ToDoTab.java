@@ -39,13 +39,13 @@ public class ToDoTab {
 		// Eingabe
 		boolean full = items.size() >= ToDo.MAX;
 		int fw = w() - 30;
-		Ui.box(g, x(), fieldY(), fw, 22, 11, 0x40000000, inputFocus && editing < 0 ? Ui.blue(0xA0) : 0x1EFFFFFF);
+		Ui.box(g, x(), fieldY(), fw, 22, 11, Ui.FIELD, inputFocus && editing < 0 ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
 		String shown = full ? "The list is full (10 tasks)" : input.isEmpty() && !(inputFocus && editing < 0) ? "Add a task..." : input
 				+ (inputFocus && editing < 0 && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 		Ui.text(g, font, Ui.fit(font, shown, fw - 20), x() + 10, fieldY() + 7, input.isEmpty() ? Ui.MUTE : Ui.TEXT);
 		boolean ah = !full && Ui.in(mx, my, x() + fw + 6, fieldY(), 22, 22);
-		Ui.fill(g, x() + fw + 6, fieldY(), 22, 22, 11, full ? 0x20FFFFFF : (ah ? Ui.BLUE_HI : Ui.BLUE));
-		Ui.icon(g, "plus", x() + fw + 12, fieldY() + 6, 10, 0xFFFFFFFF);
+		Ui.fill(g, x() + fw + 6, fieldY(), 22, 22, 11, full ? Ui.TILE : (ah ? Ui.BLUE_HI : Ui.BLUE));
+		Ui.icon(g, "plus", x() + fw + 12, fieldY() + 6, 10, Ui.ON_ACCENT);
 
 		for (int i = 0; i < items.size(); i++) {
 			ToDo.Item it = items.get(i);
@@ -54,7 +54,7 @@ public class ToDoTab {
 			Ui.fill(g, x(), y, w(), ROW_H, 9, hov ? Ui.TILE_HOVER : Ui.TILE);
 			int tw = w() - 80;
 			if (editing == i) {
-				Ui.box(g, x() + 6, y + 3, tw, 18, 8, 0x40000000, Ui.blue(0xA0));
+				Ui.box(g, x() + 6, y + 3, tw, 18, 8, Ui.FIELD, Look.alpha(Ui.BLUE, 0xB0));
 				String t = editText + ((System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 				Ui.text(g, font, Ui.fit(font, t, tw - 12), x() + 12, y + 8, Ui.TEXT);
 			} else {
@@ -67,9 +67,9 @@ public class ToDoTab {
 			}
 			int cx = x() + w() - 58;
 			boolean ch = Ui.in(mx, my, cx - 3, y + 3, 18, 18);
-			ToDo.circle(g, cx, y + 6, 12, it.done, ch ? 0xFFFFFFFF : (it.done ? 0xFFFFFFFF : 0xB0FFFFFF));
+			ToDo.circle(g, cx, y + 6, 12, it.done, ch ? Ui.TEXT : (it.done ? Ui.TEXT : Ui.DIM));
 			int dx = x() + w() - 30;
-			Ui.iconButton(g, "trash", dx, y + 3, 18, Ui.in(mx, my, dx, y + 3, 18, 18), 0xD0D2494F, Ui.MUTE);
+			Ui.iconButton(g, "trash", dx, y + 3, 18, Ui.in(mx, my, dx, y + 3, 18, 18), Look.alpha(Ui.RED, 0xD0), Ui.MUTE);
 		}
 		if (items.isEmpty()) {
 			Ui.center(g, font, "No tasks yet. Write one above and press Enter.", x() + w() / 2, rowsY() + 30, Ui.DIM);

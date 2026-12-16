@@ -102,14 +102,15 @@ public class CrosshairEditorScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			renderBlurredBackground();
-			Ui.veil(g, width, height, 0x40);
+			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
 		}
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
-		ModIcons.draw(g, "crosshair", px + 16, py + 12, 14, 0xFFFFFFFF);
-		Ui.textScaled(g, font, target ? "Draw the target shape" : "Draw your crosshair", Ui.BOLD, px + 36, py + 13, 0xFFFFFFFF, 1.15f);
+		Look.update();
+		Ui.glass(g, px, py, pw, ph, 16, Ui.BG);
+		ModIcons.draw(g, "crosshair", px + 16, py + 12, 14, Ui.TEXT);
+		Ui.textScaled(g, font, "Draw your crosshair", Ui.BOLD, px + 36, py + 13, Ui.TEXT, 1.15f);
 		g.fill(px + 16, py + 32, px + pw - 16, py + 33, Ui.LINE);
 	}
 
@@ -127,8 +128,8 @@ public class CrosshairEditorScreen extends Screen {
 				int sy = gy + y * cell;
 				boolean on = cells[y * G + x];
 				boolean hov = Ui.in(mouseX, mouseY, sx, sy, cell, cell);
-				int bg = (x == c || y == c) ? Ui.blue(0x1A) : 0x0CFFFFFF;
-				g.fill(sx + 1, sy + 1, sx + cell, sy + cell, on ? 0xFFFFFFFF : (hov ? 0x40FFFFFF : bg));
+				int bg = (x == c || y == c) ? Look.alpha(Ui.BLUE, 0x22) : Look.alpha(Ui.TEXT, 0x0C);
+				g.fill(sx + 1, sy + 1, sx + cell, sy + cell, on ? Ui.TEXT : (hov ? Look.alpha(Ui.TEXT, 0x40) : bg));
 			}
 		}
 		// Werkzeuge

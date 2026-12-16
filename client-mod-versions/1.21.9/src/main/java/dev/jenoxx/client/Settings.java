@@ -917,7 +917,7 @@ public final class Settings {
 	public static final Setting TB_SPECTATORS = TAB.toggle("spectators", "Grey out spectators", true);
 	public static final Setting TB_H_HIGHLIGHT = TAB.header("Highlight");
 	public static final Setting TB_SELF = TAB.toggle("self", "Highlight yourself", true);
-	public static final Setting TB_SELF_COLOR = TAB.color("self_colour", "Your colour", 0x3D8BFF)
+	public static final Setting TB_SELF_COLOR = TAB.color("self_colour", "Your colour", 0xFFFFFF)
 			.visibleIf(() -> TB_SELF.bool());
 	public static final Setting TB_FRIENDS = TAB.text("friends", "Friends (names with commas)", "").maxLength(400);
 	public static final Setting TB_FRIEND_COLOR = TAB.color("friend_colour", "Friend colour", 0x2FBF71);
@@ -956,20 +956,8 @@ public final class Settings {
 	public static final Setting CL_MENU_KEY = CLIENT.keyBind("menu_key", "Key to open the menu", null)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
 	public static final Setting CL_SIZE = CLIENT.choice("menu_size", "Menu size", 1, "Small", "Normal", "Large");
-	public static final Setting CL_THEME = CLIENT.choice("menu_theme", "Menu theme", 0, "Dark", "Light");
-	public static final Setting CL_MOD_LAYOUT = CLIENT.choice("mod_layout", "Mods in the menu", 0, "Tiles (3 per row)", "List (2 per row)");
-	public static final Setting CL_PAUSE = CLIENT.toggle("pause_menu", "JenoXx Esc menu (instead of the normal one)", true);
-	public static final Setting CL_PAUSE_BG = CLIENT.choice("pause_bg", "Esc menu background", 1, JxPauseMenu.BACKGROUNDS);
-	public static final Setting CL_PAUSE_INFO = CLIENT.toggle("pause_info", "Info cards in the Esc menu (world, time, FPS)", true);
 	public static final Setting CL_SOUNDS = CLIENT.toggle("click_sounds", "Click sounds in menus", true);
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
-	public static final Setting CL_ACCENT_MENUS = CLIENT.toggle("accent_menus", "Accent colour in menus (instead of black and white)", false);
-	public static final Setting CL_ACCENT_LAUNCHER = CLIENT.toggle("accent_launcher", "Same accent colour as the launcher", true)
-			.visibleIf(() -> CL_ACCENT_MENUS.bool());
-	public static final Setting CL_ACCENT = CLIENT.color("accent", "Accent colour", Accent.DEFAULT)
-			.visibleIf(() -> CL_ACCENT_MENUS.bool() && !CL_ACCENT_LAUNCHER.bool());
-	public static final Setting CL_ACCENT_COPY = CLIENT.button("Launcher colour", "Same colour as client", Accent::copyLauncher)
-			.visibleIf(() -> CL_ACCENT_MENUS.bool() && !CL_ACCENT_LAUNCHER.bool());
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
@@ -1410,6 +1398,24 @@ public final class Settings {
 				return "";
 		}
 	}
+
+	// ===================== Design (Seite "Design") =====================
+	public static final ClientModule DESIGN = new ClientModule(
+			"design", "Design", "Light or dark, colours and corners of the JenoXx menus.", true, ClientModule.none())
+			.settingsPage();
+	public static final Setting TH_H_LOOK = DESIGN.header("Appearance");
+	public static final Setting TH_MODE = DESIGN.choice("mode", "Mode", 0, "Dark", "Light")
+			.visibleIf(() -> Settings.TH_PRESET.get() != Look.CUSTOM);
+	public static final Setting TH_PRESET = DESIGN.choice("preset", "Colour", 0, Look.PRESET_NAMES);
+	public static final Setting TH_ACCENT = DESIGN.color("accent", "Button colour", 0xFFFFFF)
+			.visibleIf(() -> Settings.TH_PRESET.get() == Look.CUSTOM);
+	public static final Setting TH_BG = DESIGN.color("background", "Background colour", 0x101014)
+			.visibleIf(() -> Settings.TH_PRESET.get() == Look.CUSTOM);
+	public static final Setting TH_H_SHAPE = DESIGN.header("Shape");
+	public static final Setting TH_CORNERS = DESIGN.choice("corners", "Corners", 0, "Rounded", "Square");
+	public static final Setting TH_H_MENUS = DESIGN.header("Menus");
+	public static final Setting TH_MENUS = DESIGN.toggle("custom_menus", "JenoXx title screen and pause menu", true);
+	public static final Setting TH_BUTTONS = DESIGN.toggle("restyle_buttons", "All Minecraft buttons in the JenoXx style", true);
 
 	private static Path file() {
 		return FabricLoader.getInstance().getConfigDir().resolve("jenoxxclient.properties");

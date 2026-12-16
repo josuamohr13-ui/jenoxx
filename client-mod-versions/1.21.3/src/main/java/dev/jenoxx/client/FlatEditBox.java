@@ -19,8 +19,8 @@ public class FlatEditBox extends EditBox {
 		this.ow = w;
 		this.oh = h;
 		setBordered(false);
-		setTextColor(Theme.TEXT);
-		setTextColorUneditable(Theme.TEXT_MUTE);
+		setTextColor(Ui.TEXT);
+		setTextColorUneditable(Ui.MUTE);
 	}
 
 	@Override
@@ -33,8 +33,9 @@ public class FlatEditBox extends EditBox {
 		boolean focus = isFocused();
 		boolean hover = isMouseOver(mouseX, mouseY);
 		int r = Math.min(oh / 2, 8);
-		Ui.box(g, ox, oy, ow, oh, r, focus ? 0x50000000 : 0x38000000,
-				focus ? Ui.blue(0xC0) : (hover ? 0x40FFFFFF : 0x1CFFFFFF));
+		setTextColor(Ui.TEXT);
+		Ui.box(g, ox, oy, ow, oh, r, focus ? Ui.TILE : Ui.FIELD,
+				focus ? Look.alpha(Ui.BLUE, 0xB0) : (hover ? Look.alpha(Ui.LINE, 0x60) : Ui.LINE));
 		super.renderWidget(g, mouseX, mouseY, partialTick);
 	}
 }

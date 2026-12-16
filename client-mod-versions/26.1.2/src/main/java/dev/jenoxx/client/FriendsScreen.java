@@ -108,7 +108,7 @@ public class FriendsScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			extractBlurredBackground(g);
-			Ui.veil(g, width, height, 0x40);
+			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
 		} else {
 			super.extractBackground(g, mouseX, mouseY, partialTick);
 		}
@@ -151,25 +151,19 @@ public class FriendsScreen extends Screen {
 				: !FriendClient.connected() ? FriendClient.status()
 				: mode == 0 ? online + " of " + s.friends.size() + " online" : s.groups.size() + " groups";
 		f.title(g, font, mode == 0 ? "Friends" : "Groups", subtitle, x(),
-				System.currentTimeMillis() < flashUntil ? Ui.BLUE_TEXT : (FriendClient.connected() ? Ui.MUTE : 0xFFFFB347));
+				System.currentTimeMillis() < flashUntil ? Ui.BLUE_TEXT : (FriendClient.connected() ? Ui.MUTE : 0xFFFF9F0A));
 		Ui.segmented(g, font, modeX(), f.cy + 3, modeW(), 18, MODES, mode, mx, my);
 
 		if (!FriendClient.connected()) {
 			int cy = (listTop() + listBottom()) / 2 - 30;
-			int ex = x() + w() / 2;
-			Ui.box(g, ex - 130, cy - 62, 260, 124, 16, 0x0BFFFFFF, 0x1CFFFFFF);
-			Ui.glow(g, ex, cy - 28, 44, Ui.blue(0x30));
-			Ui.box(g, ex - 18, cy - 46, 36, 36, 11, Ui.blue(0x30), Ui.blue(0x90));
-			Ui.icon(g, "friends", ex - 9, cy - 37, 18, 0xFFFFFFFF);
+			Ui.icon(g, "friends", x() + w() / 2 - 10, cy - 24, 20, Ui.MUTE);
 			Ui.center(g, font, "Not connected to a friend server", x() + w() / 2, cy, Ui.TEXT);
 			Ui.center(g, font, "Server: " + FriendClient.serverLabel(), x() + w() / 2, cy + 14, Ui.MUTE);
 			int bw = 120;
 			int bx = x() + w() / 2 - bw / 2;
 			boolean h = Ui.in(mx, my, bx, cy + 32, bw, 20);
-			Ui.glow(g, bx + bw / 2, cy + 42, bw / 2 + 6, Ui.blue(h ? 0x50 : 0x30));
-			Ui.box(g, bx, cy + 32, bw, 20, 7, h ? Ui.BLUE_HI : Ui.BLUE, 0x50FFFFFF);
-			Ui.icon(g, "gear", bx + 14, cy + 37, 10, 0xFFFFFFFF);
-			Ui.text(g, font, "Open settings", Ui.BOLD, bx + 30, cy + 38, 0xFFFFFFFF);
+			Ui.fill(g, bx, cy + 32, bw, 20, 10, h ? Ui.BLUE_HI : Ui.BLUE);
+			Ui.center(g, font, "Open settings", bx + bw / 2, cy + 38, Ui.ON_ACCENT);
 			return;
 		}
 
@@ -189,14 +183,14 @@ public class FriendsScreen extends Screen {
 		int fy = f.cy + 58;
 		int bw = Ui.width(font, mode == 0 ? "Add" : "Create") + 24;
 		int fw = w() - bw - 6;
-		Ui.box(g, x(), fy, fw, 20, 10, 0x40000000, addFocus ? Ui.blue(0xA0) : 0x1EFFFFFF);
+		Ui.box(g, x(), fy, fw, 20, 10, Ui.FIELD, addFocus ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
 		Ui.icon(g, mode == 0 ? "plus" : "friends", x() + 8, fy + 5, 10, Ui.MUTE);
 		String hint = mode == 0 ? "Add a friend by Minecraft name" : "Name of a new group";
 		String shown = addText.isEmpty() && !addFocus ? hint : addText + (addFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 		Ui.text(g, font, Ui.fit(font, shown, fw - 32), x() + 24, fy + 6, addText.isEmpty() ? Ui.MUTE : Ui.TEXT);
 		boolean bh = Ui.in(mx, my, x() + fw + 6, fy, bw, 20);
 		Ui.fill(g, x() + fw + 6, fy, bw, 20, 10, bh ? Ui.BLUE_HI : Ui.BLUE);
-		Ui.center(g, font, mode == 0 ? "Add" : "Create", x() + fw + 6 + bw / 2, fy + 6, 0xFFFFFFFF);
+		Ui.center(g, font, mode == 0 ? "Add" : "Create", x() + fw + 6 + bw / 2, fy + 6, Ui.ON_ACCENT);
 
 		List<Row> rows = rows();
 		int contentH = rows.size() * (ROW_H + 4);
@@ -364,12 +358,12 @@ public class FriendsScreen extends Screen {
 		String initial = r.title.isEmpty() ? "?" : r.title.substring(0, 1).toUpperCase(Locale.ROOT);
 		Ui.center(g, font, initial, x() + 16, y + 11, 0xFFFFFFFF);
 		if (r.dot != 0) {
-			Ui.fill(g, x() + 19, y + 18, 8, 8, 4, 0xFF0B0E16);
-			Ui.fill(g, x() + 20, y + 19, 6, 6, 3, r.dot == 1 ? 0xFF2FD57A : 0xFF6E778B);
+			Ui.fill(g, x() + 19, y + 18, 8, 8, 4, Look.dark() ? 0xFF0E0E10 : 0xFFF2F2F4);
+			Ui.fill(g, x() + 20, y + 19, 6, 6, 3, r.dot == 1 ? Ui.GREEN : Ui.MUTE);
 		}
 		int[] xs = buttonXs(r);
 		int textRight = xs.length > 0 ? xs[0] - 8 : x() + w() - 34;
-		Ui.text(g, font, Ui.fit(font, r.title, textRight - x() - 34), x() + 34, y + 6, 0xFFFFFFFF);
+		Ui.text(g, font, Ui.fit(font, r.title, textRight - x() - 34), x() + 34, y + 6, Ui.TEXT);
 		Ui.textScaled(g, font, Ui.fit(font, r.subtitle, (int) ((textRight - x() - 34) / 0.8f)), Ui.REG, x() + 34, y + 18,
 				r.dot == 1 ? Ui.BLUE_TEXT : Ui.MUTE, 0.8f);
 		if (r.unreadConv != null) {
@@ -379,20 +373,20 @@ public class FriendsScreen extends Screen {
 				int bw = Math.max(14, Ui.width(font, t) + 8);
 				int bx = textRight - bw;
 				Ui.fill(g, bx, y + 8, bw, 14, 7, Ui.BLUE);
-				Ui.center(g, font, t, bx + bw / 2, y + 11, 0xFFFFFFFF);
+				Ui.center(g, font, t, bx + bw / 2, y + 11, Ui.ON_ACCENT);
 			}
 		}
 		for (int i = 0; i < r.buttons.size(); i++) {
 			String b = r.buttons.get(i);
 			int bw = buttonW(b);
 			boolean bh = Ui.in(mx, my, xs[i], y + 6, bw, 18);
-			int fill = i == r.blueButton ? (bh ? Ui.BLUE_HI : Ui.BLUE) : (bh ? 0x34FFFFFF : 0x1CFFFFFF);
+			int fill = i == r.blueButton ? (bh ? Ui.BLUE_HI : Ui.BLUE) : (bh ? Ui.TILE_HOVER : Ui.FIELD);
 			Ui.fill(g, xs[i], y + 6, bw, 18, 9, fill);
-			Ui.center(g, font, b, xs[i] + bw / 2, y + 11, 0xFFFFFFFF);
+			Ui.center(g, font, b, xs[i] + bw / 2, y + 11, i == r.blueButton ? Ui.ON_ACCENT : Ui.TEXT);
 		}
 		if (r.menu != null) {
 			int dx = x() + w() - 28;
-			Ui.iconButton(g, "dots", dx, y + 6, 18, Ui.in(mx, my, dx, y + 6, 18, 18), 0x40FFFFFF, Ui.DIM);
+			Ui.iconButton(g, "dots", dx, y + 6, 18, Ui.in(mx, my, dx, y + 6, 18, 18), Ui.TILE_HOVER, Ui.DIM);
 		}
 	}
 
@@ -487,15 +481,15 @@ public class FriendsScreen extends Screen {
 		g.pose().pushMatrix();
 		g.nextStratum();
 		Ui.shadow(g, popX, popY, pw, ph, 8);
-		Ui.box(g, popX, popY, pw, ph, 8, 0xF50B0E16, 0x30FFFFFF);
+		Ui.box(g, popX, popY, pw, ph, 10, Ui.PANEL, Ui.PANEL_RING);
 		for (int i = 0; i < popup.size(); i++) {
 			Action a = popup.get(i);
 			int iy = popY + 3 + i * 18;
 			boolean h = Ui.in(mx, my, popX + 3, iy, pw - 6, 18);
 			if (h) {
-				Ui.fill(g, popX + 3, iy, pw - 6, 18, 6, a.danger() ? 0xFFD2494F : Ui.BLUE);
+				Ui.fill(g, popX + 3, iy, pw - 6, 18, 6, a.danger() ? Ui.RED : Ui.BLUE);
 			}
-			Ui.text(g, font, a.label(), popX + 12, iy + 5, h ? 0xFFFFFFFF : (a.danger() ? 0xFFFF8F88 : Ui.TEXT));
+			Ui.text(g, font, a.label(), popX + 12, iy + 5, h ? (a.danger() ? 0xFFFFFFFF : Ui.ON_ACCENT) : (a.danger() ? Ui.RED : Ui.TEXT));
 		}
 		g.pose().popMatrix();
 	}
@@ -555,14 +549,14 @@ public class FriendsScreen extends Screen {
 			}
 		}
 		boolean back = Ui.in(mx, my, x(), f.cy + 2, 20, 20);
-		Ui.iconButton(g, "chevron_left", x(), f.cy + 2, 20, back, 0x40FFFFFF, Ui.TEXT);
+		Ui.iconButton(g, "chevron_left", x(), f.cy + 2, 20, back, Ui.TILE_HOVER, Ui.TEXT);
 		f.title(g, font, Ui.fit(font, title, w() - 80), Ui.fit(font, subtitle, (int) ((w() - 60) / 0.8f)), x() + 28, Ui.MUTE);
 		if (!chatGroup) {
 			int dx = x() + w() - 20;
-			Ui.iconButton(g, "dots", dx, f.cy + 2, 20, Ui.in(mx, my, dx, f.cy + 2, 20, 20), 0x40FFFFFF, Ui.DIM);
+			Ui.iconButton(g, "dots", dx, f.cy + 2, 20, Ui.in(mx, my, dx, f.cy + 2, 20, 20), Ui.TILE_HOVER, Ui.DIM);
 		} else {
 			int dx = x() + w() - 20;
-			Ui.iconButton(g, "dots", dx, f.cy + 2, 20, Ui.in(mx, my, dx, f.cy + 2, 20, 20), 0x40FFFFFF, Ui.DIM);
+			Ui.iconButton(g, "dots", dx, f.cy + 2, 20, Ui.in(mx, my, dx, f.cy + 2, 20, 20), Ui.TILE_HOVER, Ui.DIM);
 		}
 
 		int top = f.cy + 34;
@@ -611,9 +605,9 @@ public class FriendsScreen extends Screen {
 				Ui.textScaled(g, font, m.from(), Ui.BOLD, x() + 6, y + 1, Ui.BLUE_TEXT, 0.75f);
 			}
 			int bh = lines.size() * 10 + 8;
-			Ui.fill(g, bx, by, bw, bh, 8, system ? 0x10FFFFFF : mine ? Ui.BLUE : 0x24FFFFFF);
+			Ui.fill(g, bx, by, bw, bh, 8, system ? Ui.TILE : mine ? Ui.BLUE : Ui.TILE_HOVER);
 			for (int l = 0; l < lines.size(); l++) {
-				Txt.drawString(g, font, lines.get(l), bx + 8, by + 5 + l * 10, system ? Ui.MUTE : 0xFFFFFFFF, false);
+				Txt.drawString(g, font, lines.get(l), bx + 8, by + 5 + l * 10, system ? Ui.MUTE : mine ? Ui.ON_ACCENT : Ui.TEXT, false);
 			}
 			String time = fmt.format(new Date(m.time()));
 			float tx = mine ? bx - 4 - Ui.width(font, time) * 0.7f : bx + bw + 4;
@@ -628,7 +622,7 @@ public class FriendsScreen extends Screen {
 		int iy = inputY();
 		int sendW = 24;
 		int fw = w() - sendW - 6;
-		Ui.box(g, x(), iy, fw, 22, 11, 0x40000000, Ui.blue(0xA0));
+		Ui.box(g, x(), iy, fw, 22, 11, Ui.FIELD, Look.alpha(Ui.BLUE, 0x90));
 		String shown = chatText.isEmpty() ? "Write a message..." : chatText;
 		while (Ui.width(font, shown) > fw - 22 && shown.length() > 1) {
 			shown = shown.substring(1);
@@ -638,7 +632,7 @@ public class FriendsScreen extends Screen {
 				chatText.isEmpty() ? Ui.MUTE : Ui.TEXT);
 		boolean sh = Ui.in(mx, my, x() + fw + 6, iy, sendW, 22);
 		Ui.fill(g, x() + fw + 6, iy, sendW, 22, 11, sh ? Ui.BLUE_HI : Ui.BLUE);
-		Ui.icon(g, "send", x() + fw + 12, iy + 5, 12, 0xFFFFFFFF);
+		Ui.icon(g, "send", x() + fw + 12, iy + 5, 12, Ui.ON_ACCENT);
 	}
 
 	private void sendChat() {

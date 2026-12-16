@@ -42,7 +42,6 @@ public class JenoXxClient implements ClientModInitializer {
 		}
 		ChatHistory.startup();
 		repairPackMeta();
-		Accent.tick();
 		Hooks.check();
 
 		menuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -51,9 +50,9 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.START_CLIENT_TICK.register(ToggleSprint::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
 		UpdateCheck.start();
-		ClientTickEvents.END_CLIENT_TICK.register(client -> Accent.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(client -> Look.update());
 		// Hitboxen, Block-Overlay und Licht-Overlay: ab 1.21.9 ueber LevelRendererMixin (Fabric API ohne WorldRenderEvents)
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);
@@ -118,7 +117,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
-			JxPauseMenu.onInit(client, screen, w, h);
+			JenoMenus.onInit(client, screen);
 		});
 
 		// Chat: Aliase, Verlauf

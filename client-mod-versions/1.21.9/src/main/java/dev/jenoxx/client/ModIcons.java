@@ -32,10 +32,10 @@ public final class ModIcons {
 				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "height_limit", "saturation", "scoreboard", "cps", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3",
 				 "shield_status", "streamer", "armor_hud", "player_preview", "item_tracker", "reach", "shader_hud", "pack_hud",
 				 "locator_bar", "minimap", "voice_overlay", "action_bar" -> CAT_HUD;
-			case "pings" -> CAT_GAMEPLAY;
+			case "chat", "nick", "tab_editor", "pings" -> CAT_CHAT;
 			case "zoom", "freelook", "fullbright", "motion_blur", "low_fire", "low_shield", "time_changer",
 				 "weather_changer", "no_hurtcam", "fov_changer", "freecam" -> CAT_CAMERA;
-			case "toggle_sneak", "low_health", "host_world", "inventory", "shulker_tooltip", "tab_editor", "nick", "chat", "drop_stack", "todo", "borderless", "confirm_disconnect", "chest_search", "sound_muffler", "kill_sound", "calculator" -> CAT_GAMEPLAY;
+			case "toggle_sneak", "low_health", "host_world", "inventory", "shulker_tooltip", "drop_stack", "todo", "borderless", "confirm_disconnect", "chest_search", "sound_muffler", "kill_sound", "calculator" -> CAT_GAMEPLAY;
 			default -> CAT_VISUAL;
 		};
 	}

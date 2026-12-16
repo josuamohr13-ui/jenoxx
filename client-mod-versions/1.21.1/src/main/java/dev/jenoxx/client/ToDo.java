@@ -86,9 +86,9 @@ public final class ToDo {
 	/** Kreis: hohl = offen, weiss gefuellt = erledigt. */
 	public static void circle(GuiGraphics g, int x, int y, int size, boolean done, int color) {
 		if (done) {
-			Ui.fill(g, x, y, size, size, size / 2, color);
+			Ui.fillRaw(g, x, y, size, size, size / 2, color);
 		} else {
-			Ui.ring(g, x, y, size, size, size / 2, color);
+			Ui.ringRaw(g, x, y, size, size, size / 2, color);
 		}
 	}
 

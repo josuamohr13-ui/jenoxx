@@ -34,7 +34,6 @@ public final class NewMods {
 				MiniMap.tick(mc);
 			}
 			VoiceHud.tick(mc);
-			JxPauseMenu.tick(mc);
 		});
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, dir) ->
 				world.isClientSide() && Freecam.blocksInteraction() ? InteractionResult.FAIL : InteractionResult.PASS);

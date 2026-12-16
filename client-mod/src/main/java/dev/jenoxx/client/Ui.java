@@ -6,41 +6,31 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
- * "Mono"-Design des JenoXx Clients: deckende, flache Flaechen ohne Glas, kleine Ecken, feine Linien und nur Schwarz,
- * Weiss und Grau. Ausgewaehltes wird invertiert (helle Flaeche, dunkle Schrift). Es gibt einen dunklen und einen hellen
- * Modus: alle Farben sind fuer Dunkel festgelegt, im hellen Modus dreht tone() neutrale Farben (Grau/Schwarz/Weiss)
- * automatisch um; bunte Farben (Gruen, Rot, Gold ...) bleiben. So funktionieren auch alle anderen Menues ohne Umbau.
- * Die Rundungen kommen aus 9-Slice-Texturen (fill_* / ring_*), die Schrift ist Poppins.
+ * Das JenoXx-Design: Milchglas-Flaechen, Schwarz/Weiss oder eine eigene Akzentfarbe, runde oder eckige Ecken,
+ * Schrift Inter statt Minecraft-Pixelschrift. Faellt die Schrift aus, greift automatisch die Standardschrift.
  */
 public final class Ui {
-	// ---- Palette (Mono, dunkler Modus; der helle Modus entsteht ueber tone()) ----
-	public static final int PANEL = 0xF6151517;
-	public static final int PANEL_RING = 0xFF2A2A2E;
-	public static final int CARD = 0xFF1C1C1F;
-	public static final int CARD_HOVER = 0xFF242428;
-	public static final int CARD_RING = 0xFF2C2C31;
-	public static final int FIELD = 0xFF0F0F11;
-	public static int ACCENT = 0xFFE8E8EA;
-	public static int ACCENT_DEEP = 0xFF3F3F46;
-	public static final int TEXT = 0xFFF2F2F3;
-	public static final int DIM = 0xFF9B9BA2;
-	public static final int MUTE = 0xFF62626A;
-	public static final int GREEN = 0xFF22B567;
-	public static final int GREEN_HI = 0xFF34CC7A;
-	public static final int RED = 0xFFE5484D;
-
-	/** Vordergrund (ausgewaehlte Flaeche) und Schrift darauf. */
-	public static final int WHITE = 0xFFEDEDEE;
-	public static final int INK = 0xFF111113;
-	/** Popups (Ausklapplisten, Farbwaehler, Tooltips): deckend. */
-	public static final int POPUP = 0xFF1B1B1E;
-	/** Fenster und dichtere Leisten (Namen aus dem Glas-Design, jetzt deckend). */
-	public static final int GLASS = 0xF6151517;
-	public static final int GLASS_DENSE = 0xFA151517;
+	// ---- Palette (wird von Look.update() je nach Design gesetzt) ----
+	public static int ON_ACCENT = 0xFF0B0B0C;
+	public static int SURFACE = 0x22FFFFFF;
+	public static int HILITE = 0x30FFFFFF;
+	public static int TRACK = 0x30FFFFFF;
+	public static int SHADE = 0x52000000;
+	public static int PANEL = 0xB0101420;
+	public static int PANEL_RING = 0x3CFFFFFF;
+	public static int CARD = 0x1AFFFFFF;
+	public static int CARD_HOVER = 0x2AFFFFFF;
+	public static int CARD_RING = 0x22FFFFFF;
+	public static int FIELD = 0x30000000;
+	public static int ACCENT = 0xFF5CB8FF;
+	public static int ACCENT_DEEP = 0xFF2F7FE0;
+	public static int TEXT = 0xFFF4F7FC;
+	public static int DIM = 0xFFA3ACBF;
+	public static int MUTE = 0xFF6E778B;
+	public static int GREEN = 0xFF1FA35A;
+	public static int GREEN_HI = 0xFF2BB96B;
+	public static int RED = 0xFFD2494F;
 
 	// ---- Schrift ----
 	public static final ResourceLocation REG = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "ui");
@@ -58,94 +48,21 @@ public final class Ui {
 		}
 	}
 
-	// ---- Flaechen ----
-	public static final int BG = 0xFA101012;
-	public static final int SIDEBAR = 0xFF111113;
-	public static final int LINE = 0xFF27272B;
-	public static final int TILE = 0xFF1C1C1F;
-	public static final int TILE_HOVER = 0xFF242428;
-	/** Akzent: im Mono-Design ein neutrales Grau (mit "Accent colour in menus" die echte Akzentfarbe). */
-	public static int BLUE = 0xFF3F3F46;
-	public static int BLUE_HI = 0xFF52525B;
-	public static int BLUE_SOFT = 0x333F3F46;
-	public static int BLUE_TEXT = 0xFFD4D4D8;
+	public static int BG = 0xE0080A10;
+	public static int SIDEBAR = 0x50000000;
+	public static int LINE = 0x14FFFFFF;
+	public static int TILE = 0x0FFFFFFF;
+	public static int TILE_HOVER = 0x1CFFFFFF;
+	public static int BLUE = 0xFF3D8BFF;
+	public static int BLUE_HI = 0xFF5C9DFF;
+	public static int BLUE_SOFT = 0x333D8BFF;
+	public static int BLUE_TEXT = 0xFF8CBBFF;
+
+	static {
+		Look.update();
+	}
 
 	private Ui() {}
-
-	// ---- Hell / Dunkel ----
-
-	/** Wird waehrend des HUD-Zeichnens gesetzt: das HUD bleibt immer wie es ist. */
-	public static boolean hud;
-	/** Kurz ausschalten, um etwas ohne Umfaerben zu zeichnen (z. B. Bilder-Vorschau). */
-	public static boolean noTone;
-
-	/** Heller Modus aktiv? (nur in JenoXx-Menues und im JenoXx-Esc-Menue, nie im HUD) */
-	public static boolean light() {
-		if (hud || noTone || Settings.CL_THEME.get() != 1) {
-			return false;
-		}
-		var s = net.minecraft.client.Minecraft.getInstance().screen;
-		if (s == null) {
-			return false;
-		}
-		if (s instanceof net.minecraft.client.gui.screens.PauseScreen) {
-			return Settings.CL_PAUSE.bool();
-		}
-		return s.getClass().getName().startsWith("dev.jenoxx");
-	}
-
-	/**
-	 * Farbe fuer den aktuellen Modus: im hellen Modus werden neutrale Farben (kaum Buntheit) umgedreht, Weiss wird
-	 * Schwarz und umgekehrt. Bunte Farben bleiben, Alpha bleibt.
-	 */
-	public static int tone(int argb) {
-		if ((argb >>> 24) == 0 || !light()) {
-			return argb;
-		}
-		return invertNeutral(argb);
-	}
-
-	private static int invertNeutral(int argb) {
-		int r = (argb >> 16) & 0xFF, gg = (argb >> 8) & 0xFF, b = argb & 0xFF;
-		int max = Math.max(r, Math.max(gg, b)), min = Math.min(r, Math.min(gg, b));
-		if (max - min > 34) {
-			return argb;
-		}
-		// leicht warmes Papierweiss statt reinem Weiss
-		int nr = 255 - r, ng = 255 - gg, nb = 255 - b;
-		if (nr > 200) {
-			nb = Math.max(0, nb - 3);
-		}
-		return (argb & 0xFF000000) | (nr << 16) | (ng << 8) | nb;
-	}
-
-	/**
-	 * Feste Farbe je Modus: dark im dunklen, lightCol im hellen Modus (wird so vorbereitet, dass tone() genau lightCol
-	 * ergibt). Fuer Stellen, an denen die automatische Umkehr nicht passt.
-	 */
-	public static int pick(int dark, int lightCol) {
-		return light() ? invertNeutral(lightCol) : dark;
-	}
-
-	/** Schleier hinter den Menues (dunkel: abdunkeln, hell: aufhellen). */
-	public static void veil(GuiGraphics g, int w, int h, int alpha) {
-		g.fill(0, 0, w, h, light() ? ((Math.min(255, alpha * 3) << 24) | 0xF2F2EF) : (alpha << 24));
-	}
-
-	/** Akzentfarbe (siehe Accent) mit eigenem Alpha, z. B. blue(0xA0). */
-	public static int blue(int alpha) {
-		return (alpha << 24) | (BLUE & 0xFFFFFF);
-	}
-
-	/** Dunklere Akzentfarbe mit eigenem Alpha. */
-	public static int deep(int alpha) {
-		return (alpha << 24) | (ACCENT_DEEP & 0xFFFFFF);
-	}
-
-	/** Weiss mit eigenem Alpha (im hellen Modus wird daraus Schwarz). */
-	public static int white(int alpha) {
-		return (alpha << 24) | 0xFFFFFF;
-	}
 
 	private static ResourceLocation tex(String name) {
 		return ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/gui/ui/" + name + ".png");
@@ -166,19 +83,19 @@ public final class Ui {
 	}
 
 	public static void text(GuiGraphics g, Font f, String s, int x, int y, int color) {
-		g.drawString(f, c(s, REG), x, y, tone(color), false);
+		g.drawString(f, c(s, REG), x, y, color, false);
 	}
 
 	public static void text(GuiGraphics g, Font f, String s, ResourceLocation font, int x, int y, int color) {
-		g.drawString(f, c(s, font), x, y, tone(color), false);
+		g.drawString(f, c(s, font), x, y, color, false);
 	}
 
 	public static void center(GuiGraphics g, Font f, String s, int cx, int y, int color) {
-		g.drawString(f, c(s, REG), cx - width(f, s) / 2, y, tone(color), false);
+		g.drawString(f, c(s, REG), cx - width(f, s) / 2, y, color, false);
 	}
 
 	public static void right(GuiGraphics g, Font f, String s, int rx, int y, int color) {
-		g.drawString(f, c(s, REG), rx - width(f, s), y, tone(color), false);
+		g.drawString(f, c(s, REG), rx - width(f, s), y, color, false);
 	}
 
 	/** Kuerzt Text mit "..." auf maxW Pixel. */
@@ -244,14 +161,32 @@ public final class Ui {
 		}
 	}
 
-	/** Abgerundete Flaeche (ARGB, auch halbtransparent). */
+	/** Flaeche in Menues (Ecken je nach Design rund oder eckig). */
 	public static void fill(GuiGraphics g, int x, int y, int w, int h, int r, int argb) {
-		nine(g, FILL, x, y, w, h, r, tone(argb));
+		nine(g, FILL, x, y, w, h, Look.r(r), argb);
 	}
 
-	/** Duenner abgerundeter Rahmen. */
+	/** Duenner Rahmen in Menues. */
 	public static void ring(GuiGraphics g, int x, int y, int w, int h, int r, int argb) {
-		nine(g, RING, x, y, w, h, r, tone(argb));
+		nine(g, RING, x, y, w, h, Look.r(r), argb);
+	}
+
+	/** Abgerundete Flaeche unabhaengig vom Menue-Design (fuer HUD und Welt-Anzeigen mit eigenen Einstellungen). */
+	public static void fillRaw(GuiGraphics g, int x, int y, int w, int h, int r, int argb) {
+		nine(g, FILL, x, y, w, h, r, argb);
+	}
+
+	public static void ringRaw(GuiGraphics g, int x, int y, int w, int h, int r, int argb) {
+		nine(g, RING, x, y, w, h, r, argb);
+	}
+
+	/** Milchglas: Schatten, Flaeche, heller Lichtrand oben und feiner Rahmen. */
+	public static void glass(GuiGraphics g, int x, int y, int w, int h, int r, int fill) {
+		shadow(g, x, y, w, h, r);
+		fill(g, x, y, w, h, r, fill);
+		int rr = Look.r(r);
+		g.fill(x + Math.max(2, rr), y + 1, x + w - Math.max(2, rr), y + 2, HILITE);
+		ring(g, x, y, w, h, r, PANEL_RING);
 	}
 
 	public static void box(GuiGraphics g, int x, int y, int w, int h, int r, int fill, int ring) {
@@ -261,132 +196,45 @@ public final class Ui {
 		}
 	}
 
-	/** Flacher, kurzer Schatten (eine Lage, leicht nach unten versetzt; im hellen Modus zarter). */
+	/** Weicher Schatten unter einer Flaeche. */
 	public static void shadow(GuiGraphics g, int x, int y, int w, int h, int r) {
-		boolean l = light();
-		nine(g, FILL, x - 1, y + 1, w + 2, h + 3, r + 1, l ? 0x10000000 : 0x38000000);
-		nine(g, FILL, x - 3, y + 2, w + 6, h + 6, r + 3, l ? 0x08000000 : 0x18000000);
-	}
-
-	/** Im Mono-Design gibt es keinen Glanz mehr (bleibt fuer aeltere Aufrufe erhalten). */
-	public static void sheen(GuiGraphics g, int x, int y, int w, int h, int r, int alpha) {
-	}
-
-	/** Fenster: deckende Flaeche mit feinem Rand und kurzem Schatten (Name aus dem Glas-Design). */
-	public static void glass(GuiGraphics g, int x, int y, int w, int h, int r, int fill) {
-		r = Math.min(r, 8);
-		shadow(g, x, y, w, h, r);
-		fill(g, x, y, w, h, r, 0xFF000000 | fill);
-		ring(g, x, y, w, h, r, PANEL_RING);
-	}
-
-	/** Nur noch der feine Rand (k = Deckkraft 0..1). */
-	public static void frost(GuiGraphics g, int x, int y, int w, int h, int r, float k) {
-		ring(g, x, y, w, h, Math.min(r, 8), fade(PANEL_RING, k));
+		int a = SHADE >>> 24;
+		fill(g, x - 6, y - 2, w + 12, h + 12, r + 8, Look.alpha(0, a / 5));
+		fill(g, x - 3, y, w + 6, h + 6, r + 4, Look.alpha(0, a / 3));
+		fill(g, x - 1, y + 1, w + 2, h + 2, r + 1, Look.alpha(0, a / 3));
 	}
 
 	public static void panel(GuiGraphics g, int x, int y, int w, int h, int r) {
 		glass(g, x, y, w, h, r, PANEL);
 	}
 
-	/** Popup-Flaeche (Ausklappliste, Farbwaehler): deckend, hellerer Rand, Schatten. */
-	public static void popup(GuiGraphics g, int x, int y, int w, int h, int r) {
-		r = Math.min(r, 6);
-		shadow(g, x, y, w, h, r);
-		shadow(g, x, y + 2, w, h, r);
-		fill(g, x, y, w, h, r, POPUP);
-		ring(g, x, y, w, h, r, 0xFF34343A);
-	}
-
 	// ---- Bausteine ----
 
-	/** Kleines Feld mit zentriertem Text (frueher eine Pille, jetzt mit kleinen Ecken). */
+	/** Pille mit zentriertem Text. */
 	public static void pill(GuiGraphics g, Font f, int x, int y, int w, int h, String label, int fill, int ring, int textColor) {
-		box(g, x, y, w, h, Math.min(4, h / 2), fill, ring);
+		box(g, x, y, w, h, h / 2, fill, ring);
 		center(g, f, fit(f, label, w - 8), x + w / 2, y + (h - 8) / 2, textColor);
 	}
 
-	/**
-	 * Mono-Knopf: 0 normal (Flaeche mit Rand), 1 Haupt-Knopf (Vordergrund-Flaeche, dunkle Schrift), 2 gruen,
-	 * 3 Gefahr (roter Rand, bei Hover voll rot), 4 wie 1. hover 0..1 (weich animiert). Gibt die Schriftfarbe zurueck.
-	 */
-	public static int button(GuiGraphics g, int x, int y, int w, int h, int kind, float hover, boolean enabled) {
-		int r = Math.min(4, h / 2);
-		float k = enabled ? clamp01(hover) : 0f;
-		int text;
-		switch (kind) {
-			case 1, 4 -> {
-				fill(g, x, y, w, h, r, lerp(WHITE, 0xFFFFFFFF, k));
-				text = INK;
-			}
-			case 2 -> {
-				fill(g, x, y, w, h, r, lerp(GREEN, GREEN_HI, k));
-				text = 0xFFFFFFFF;
-			}
-			case 3 -> {
-				fill(g, x, y, w, h, r, lerp(CARD, RED, k));
-				ring(g, x, y, w, h, r, lerp(0xFF7A2E31, RED, k));
-				text = lerp(0xFFFF8A8E, 0xFFFFFFFF, k);
-			}
-			default -> {
-				fill(g, x, y, w, h, r, lerp(CARD, 0xFF2A2A2F, k));
-				ring(g, x, y, w, h, r, lerp(CARD_RING, 0xFF45454C, k));
-				text = lerp(0xFFDCDCDF, 0xFFFFFFFF, k);
-			}
-		}
-		if (!enabled) {
-			fill(g, x, y, w, h, r, 0x80000000);
-			text = MUTE;
-		}
-		return text;
-	}
-
-	/** Animierter Zustand der Schalter (nach Position), damit sie weich umschalten: {Wert, Zeit in ns}. */
-	private static final Map<Long, double[]> TOGGLES = new HashMap<>();
-	/** Animierte Position der Auswahl in Segment-Schaltern. */
-	private static final Map<Long, double[]> SEGS = new HashMap<>();
-
-	private static long key(int x, int y, int w, int h) {
-		return ((long) x << 40) ^ ((long) (y & 0xFFFFF) << 16) ^ ((long) w << 8) ^ h;
-	}
-
-	/** Eckiger Schalter: aus = dunkle Rinne mit grauem Knopf links, an = helle Flaeche mit dunklem Knopf rechts. */
+	/** Runder Schalter. */
 	public static void toggle(GuiGraphics g, int x, int y, int w, int h, boolean on, boolean hover) {
-		float t = animStep(TOGGLES, key(x, y, w, h), on ? 1f : 0f, 16f);
-		int r = Math.min(4, h / 2);
-		fill(g, x, y, w, h, r, lerp(hover ? 0xFF16161A : FIELD, WHITE, t));
-		ring(g, x, y, w, h, r, lerp(hover ? 0xFF4A4A52 : 0xFF34343A, WHITE, t));
+		int r = h / 2;
+		fill(g, x, y, w, h, r, on ? (hover ? BLUE_HI : BLUE) : (hover ? Look.alpha(TRACK, (TRACK >>> 24) + 24) : TRACK));
 		int d = h - 4;
-		int kx = Math.round(x + 2 + (w - d - 4) * t);
-		fill(g, kx, y + 2, d, d, Math.max(1, r - 1), lerp(hover ? 0xFF8A8A92 : 0xFF6A6A72, INK, t));
+		int kx = on ? x + w - d - 2 : x + 2;
+		fill(g, kx, y + 3, d, d, d / 2, 0x30000000);
+		fill(g, kx, y + 2, d, d, d / 2, on ? ON_ACCENT : 0xFFFFFFFF);
 	}
 
-	/** Zeitbasierte, weiche Annaeherung an target (unabhaengig von der Bildrate). */
-	private static float animStep(Map<Long, double[]> map, long key, float target, float speed) {
-		long now = System.nanoTime();
-		if (map.size() > 512) {
-			map.clear();
-		}
-		double[] st = map.computeIfAbsent(key, k -> new double[]{target, now});
-		double dt = Math.min(0.1, Math.max(0, (now - st[1]) / 1e9));
-		st[1] = now;
-		st[0] += (target - st[0]) * Math.min(1.0, dt * speed);
-		if (Math.abs(st[0] - target) < 0.004) {
-			st[0] = target;
-		}
-		return (float) st[0];
-	}
-
-	/** UI-Symbol (textures/gui/ui/NAME.png, 64x64), eingefaerbt. */
+	/** Weisses UI-Symbol (textures/gui/ui/NAME.png, 128x128), eingefaerbt mit tint. */
 	public static void icon(GuiGraphics g, String name, int x, int y, int size, int tint) {
-		g.blit(RenderType::guiTextured, tex(name), x, y, 0f, 0f, size, size, 64, 64, 64, 64, tone(tint));
+		g.blit(RenderType::guiTextured, tex(name), x, y, 0f, 0f, size, size, 128, 128, 128, 128, tint);
 	}
 
 	/** Farbquadrat (bei Rainbow zweifarbig animiert). */
 	public static void swatch(GuiGraphics g, int x, int y, int w, int h, Setting color) {
-		fill(g, x, y, w, h, 3, 0xFF3A3A40);
-		boolean was = noTone;
-		noTone = true; // die gewaehlte Farbe selbst nie umdrehen
+		fill(g, x, y, w, h, 4, LINE | 0xFF000000 & 0x60FFFFFF);
+		fill(g, x + 1, y + 1, w - 2, h - 2, 3, FIELD | 0xFF000000);
 		if (color.rainbow()) {
 			int half = (w - 4) / 2;
 			fill(g, x + 2, y + 2, w - 4, h - 4, 2, color.argb());
@@ -394,7 +242,6 @@ public final class Ui {
 		} else {
 			fill(g, x + 2, y + 2, w - 4, h - 4, 2, color.argb());
 		}
-		noTone = was;
 	}
 
 	/** Text in einer bestimmten Groesse (1 = normal). */
@@ -402,55 +249,20 @@ public final class Ui {
 		g.pose().pushPose();
 		g.pose().translate(x, y, 0);
 		g.pose().scale(scale, scale, 1f);
-		g.drawString(f, c(s, font), 0, 0, tone(color), false);
+		g.drawString(f, c(s, font), 0, 0, color, false);
 		g.pose().popPose();
 	}
 
-	/** Text mit Buchstabenabstand (Logo-Schrift, kleine Ueberschriften). */
-	public static void spaced(GuiGraphics g, Font f, String s, ResourceLocation font, int x, int y, int color, float gap) {
-		spaced(g, f, s, font, x, y, color, gap, 1f);
-	}
-
-	public static void spaced(GuiGraphics g, Font f, String s, ResourceLocation font, int x, int y, int color, float gap, float scale) {
-		float cx = x;
-		for (int i = 0; i < s.length(); i++) {
-			String ch = s.substring(i, i + 1);
-			textScaled(g, f, ch, font, cx, y, color, scale);
-			cx += (width(f, ch, font) + gap) * scale;
-		}
-	}
-
-	/** Breite eines gesperrten Textes (wie spaced). */
-	public static float spacedWidth(Font f, String s, ResourceLocation font, float gap, float scale) {
-		float w = 0;
-		for (int i = 0; i < s.length(); i++) {
-			w += (width(f, s.substring(i, i + 1), font) + gap) * scale;
-		}
-		return w - gap * scale;
-	}
-
-	/** Kleine Ueberschrift in Grossbuchstaben mit Abstand (z. B. "GENERAL"). */
-	public static void label(GuiGraphics g, Font f, String s, int x, int y, int color) {
-		spaced(g, f, s.toUpperCase(java.util.Locale.ROOT), BOLD, x, y, color, 1.2f, 0.62f);
-	}
-
-	/** Flaeche, bei der nur die unteren Ecken rund sind. */
-	public static void fillBottom(GuiGraphics g, int x, int y, int w, int h, int r, int argb) {
-		g.enableScissor(x, y, x + w, y + h);
-		fill(g, x, y - r - 2, w, h + r + 2, r, argb);
-		g.disableScissor();
-	}
-
-	/** Im Mono-Design gibt es keine Lichtflecken mehr (bleibt fuer aeltere Aufrufe erhalten). */
+	/** Weicher Lichtfleck. */
 	public static void glow(GuiGraphics g, int cx, int cy, int radius, int argb) {
+		g.blit(RenderType::guiTextured, tex("glow"), cx - radius, cy - radius, 0f, 0f, radius * 2, radius * 2, 128, 128, 128, 128, argb);
 	}
 
-	/** Symbol-Knopf (Quadrat mit kleinen Ecken), z. B. Zahnrad oder Papierkorb. */
+	/** Runder Symbol-Knopf (Kreis mit Symbol), z. B. Zahnrad oder Papierkorb. */
 	public static void iconButton(GuiGraphics g, String icon, int x, int y, int size, boolean hover, int hoverFill, int tint) {
-		int r = Math.min(4, size / 3);
-		box(g, x, y, size, size, r, hover ? CARD_HOVER : CARD, hover ? 0xFF45454C : CARD_RING);
+		fill(g, x, y, size, size, size / 2, hover ? TILE_HOVER : TILE);
 		int is = Math.max(6, size - 8);
-		icon(g, icon, x + (size - is) / 2, y + (size - is) / 2, is, hover ? 0xFFFFFFFF : tint);
+		icon(g, icon, x + (size - is) / 2, y + (size - is) / 2, is, hover ? TEXT : tint);
 	}
 
 	/** Breite eines Segment-Schalters mit diesen Optionen (Text + Polster je Option). */
@@ -462,25 +274,22 @@ public final class Ui {
 		return w;
 	}
 
-	/** Segment-Schalter: dunkle Rinne, die gewaehlte Option ist eine helle Flaeche, die weich hinueber gleitet. */
+	/** Segment-Schalter: alle Optionen sichtbar, die gewaehlte liegt auf einer hellen Glas-Pille. Gibt die Options-Breiten zurueck. */
 	public static void segmented(GuiGraphics g, Font f, int x, int y, int w, int h, String[] opts, int sel, int mx, int my) {
-		int r = Math.min(4, h / 2);
-		box(g, x, y, w, h, r, FIELD, 0xFF2E2E33);
+		fill(g, x, y, w, h, h / 2, FIELD);
+		ring(g, x, y, w, h, h / 2, LINE);
 		int[] xs = segmentEdges(f, x, w, opts);
-		if (sel >= 0 && sel < opts.length) {
-			long k = key(x, y, w, h);
-			float px = animStep(SEGS, k, xs[sel], 18f);
-			float pw = animStep(SEGS, k ^ 0x5A5A5A5AL, xs[sel + 1] - xs[sel], 18f);
-			fill(g, Math.round(px), y + 2, Math.round(pw), h - 4, Math.max(1, r - 1), WHITE);
-		}
 		for (int i = 0; i < opts.length; i++) {
 			int sx = xs[i];
 			int sw = xs[i + 1] - xs[i];
 			boolean hov = mx >= sx && mx < sx + sw && my >= y && my < y + h;
-			if (i != sel && hov) {
-				fill(g, sx, y + 2, sw, h - 4, Math.max(1, r - 1), 0xFF222226);
+			if (i == sel) {
+				fill(g, sx, y + 3, sw, h - 4, (h - 4) / 2, 0x22000000);
+				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, SURFACE);
+			} else if (hov) {
+				fill(g, sx, y + 2, sw, h - 4, (h - 4) / 2, TILE);
 			}
-			center(g, f, fit(f, opts[i], sw - 6), sx + sw / 2, y + (h - 8) / 2, i == sel ? INK : (hov ? TEXT : DIM));
+			center(g, f, fit(f, opts[i], sw - 6), sx + sw / 2, y + (h - 8) / 2, i == sel ? TEXT : (hov ? TEXT : DIM));
 		}
 	}
 
@@ -517,13 +326,13 @@ public final class Ui {
 		return -1;
 	}
 
-	/** Schmale Scrollleiste (feine Linie, Daumen wird bei Hover hell); gibt {daumenY, daumenH} zurueck. */
+	/** Schmale Scrollleiste; gibt {daumenY, daumenH} zurueck. */
 	public static int[] scrollbar(GuiGraphics g, int x, int y, int h, int content, int view, int scroll, boolean active) {
 		int max = Math.max(1, content - view);
 		int thumbH = Math.max(18, (int) ((long) h * view / Math.max(1, content)));
 		int thumbY = y + (int) ((h - thumbH) * (scroll / (double) max));
-		fill(g, x + 1, y, 2, h, 1, 0xFF222226);
-		fill(g, x + 1, thumbY, 2, thumbH, 1, active ? 0xFFE0E0E3 : 0xFF55555C);
+		fill(g, x, y, 4, h, 2, LINE);
+		fill(g, x, thumbY, 4, thumbH, 2, active ? TEXT : MUTE);
 		return new int[]{thumbY, thumbH};
 	}
 
@@ -539,57 +348,61 @@ public final class Ui {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
 
-	/** Duenne Linie (1 Pixel) in Linienfarbe des Modus. */
-	public static void hline(GuiGraphics g, int x1, int x2, int y, int argb) {
-		g.fill(x1, y, x2, y + 1, tone(argb));
+	// ---- Hilfen fuer Bildschirme, die nach dem Design dazugekommen sind (Cosmetics, MCStory, Emotes ...) ----
+
+	/** Vordergrund (helle Flaeche) und Schrift darauf. */
+	public static final int WHITE = 0xFFEDEDEE;
+	public static final int INK = 0xFF111113;
+	/** Wird waehrend des HUD-Zeichnens gesetzt. */
+	public static boolean hud;
+
+	public static boolean light() {
+		return !hud && !Look.dark();
 	}
 
-	/** Sonne/Mond-Symbol fuer den Hell/Dunkel-Schalter (aus Formen gezeichnet, keine eigene Textur). */
-	public static void themeIcon(GuiGraphics g, int x, int y, int size, int color, boolean sun) {
-		if (sun) {
-			int c = size / 2;
-			int d = Math.max(4, size / 2);
-			fill(g, x + c - d / 2, y + c - d / 2, d, d, d / 2, color);
-			int col = tone(color);
-			int o = c - 1;
-			g.fill(x + c, y, x + c + 1, y + 2, col);
-			g.fill(x + c, y + size - 2, x + c + 1, y + size, col);
-			g.fill(x, y + c, x + 2, y + c + 1, col);
-			g.fill(x + size - 2, y + c, x + size, y + c + 1, col);
-			g.fill(x + 1, y + 1, x + 2, y + 2, col);
-			g.fill(x + size - 2, y + 1, x + size - 1, y + 2, col);
-			g.fill(x + 1, y + size - 2, x + 2, y + size - 1, col);
-			g.fill(x + size - 2, y + size - 2, x + size - 1, y + size - 1, col);
-			if (o < 0) {
-				return;
-			}
-		} else {
-			int d = size - 2;
-			fill(g, x + 1, y + 1, d, d, d / 2, color);
-			int bg = (color & 0xFF000000) | (CARD & 0xFFFFFF);
-			fill(g, x + 1 + d * 2 / 5, y - 1, d, d, d / 2, bg);
-		}
+	public static int tone(int argb) {
+		return argb;
 	}
 
-	// ---- Farben ----
-
-	public static float clamp01(float v) {
-		return v < 0f ? 0f : (v > 1f ? 1f : v);
+	public static int pick(int dark, int lightCol) {
+		return light() ? lightCol : dark;
 	}
 
-	/** Mischt zwei ARGB-Farben (t = 0..1). */
-	public static int lerp(int c1, int c2, float t) {
-		t = clamp01(t);
-		int a = Math.round(((c1 >>> 24) & 0xFF) + (((c2 >>> 24) & 0xFF) - ((c1 >>> 24) & 0xFF)) * t);
-		int r = Math.round(((c1 >> 16) & 0xFF) + (((c2 >> 16) & 0xFF) - ((c1 >> 16) & 0xFF)) * t);
-		int gg = Math.round(((c1 >> 8) & 0xFF) + (((c2 >> 8) & 0xFF) - ((c1 >> 8) & 0xFF)) * t);
-		int b = Math.round((c1 & 0xFF) + ((c2 & 0xFF) - (c1 & 0xFF)) * t);
-		return (a << 24) | (r << 16) | (gg << 8) | b;
+	public static int blue(int alpha) {
+		return (alpha << 24) | (BLUE & 0xFFFFFF);
 	}
 
-	/** Farbe mit zusaetzlichem Deckungsfaktor k (0..1). */
+	public static int deep(int alpha) {
+		return (alpha << 24) | (ACCENT_DEEP & 0xFFFFFF);
+	}
+
 	public static int fade(int argb, float k) {
-		int a = Math.round(((argb >>> 24) & 0xFF) * clamp01(k));
+		int a = Math.round(((argb >>> 24) & 0xFF) * Math.max(0f, Math.min(1f, k)));
 		return (a << 24) | (argb & 0xFFFFFF);
+	}
+
+	public static int lerp(int c1, int c2, float t) {
+		return Look.mix(c1, c2, Math.max(0f, Math.min(1f, t)));
+	}
+
+	public static void veil(GuiGraphics g, int w, int h, int alpha) {
+		g.fill(0, 0, w, h, light() ? ((Math.min(255, alpha * 2) << 24) | 0xF2F2F4) : (alpha << 24));
+	}
+
+	public static void sheen(GuiGraphics g, int x, int y, int w, int h, int r, int alpha) {
+		g.fill(x + Math.max(2, r), y + 1, x + w - Math.max(2, r), y + 2, (alpha << 24) | 0xFFFFFF);
+	}
+
+	public static void spaced(GuiGraphics g, Font f, String s, ResourceLocation font, int x, int y, int color, float gap) {
+		spaced(g, f, s, font, x, y, color, gap, 1f);
+	}
+
+	public static void spaced(GuiGraphics g, Font f, String s, ResourceLocation font, int x, int y, int color, float gap, float scale) {
+		float cx = x;
+		for (int i = 0; i < s.length(); i++) {
+			String ch = s.substring(i, i + 1);
+			textScaled(g, f, ch, font, cx, y, color, scale);
+			cx += (width(f, ch, font) + gap) * scale;
+		}
 	}
 }

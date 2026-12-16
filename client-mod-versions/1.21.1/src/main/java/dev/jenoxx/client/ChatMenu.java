@@ -171,14 +171,14 @@ public final class ChatMenu {
 		g.pose().pushPose();
 		g.pose().translate(0, 0, 400);
 		Ui.shadow(g, x, y, W, height(), 8);
-		Ui.box(g, x, y, W, height(), 8, 0xF50B0E16, 0x30FFFFFF);
+		Ui.box(g, x, y, W, height(), 10, Ui.PANEL, Ui.PANEL_RING);
 		for (int i = 0; i < entries.size(); i++) {
 			int ry = y + 3 + i * ROW;
 			boolean hover = mouseX >= x + 3 && mouseX < x + W - 3 && mouseY >= ry && mouseY < ry + ROW;
 			if (hover) {
 				Ui.fill(g, x + 3, ry, W - 6, ROW, 6, Ui.BLUE);
 			}
-			Ui.text(g, mc.font, entries.get(i).label(), x + 10, ry + 4, hover ? 0xFFFFFFFF : Ui.TEXT);
+			Ui.text(g, mc.font, entries.get(i).label(), x + 10, ry + 4, hover ? Ui.ON_ACCENT : Ui.TEXT);
 		}
 		g.pose().popPose();
 	}

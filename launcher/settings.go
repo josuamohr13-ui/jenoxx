@@ -17,7 +17,14 @@ type launcherSettings struct {
 	Channel            string `json:"channel"`            // beta | stable
 	AutoUpdateLauncher bool   `json:"autoUpdateLauncher"` // Launcher-Update beim Start sofort installieren
 	AutoUpdateMods     bool   `json:"autoUpdateMods"`     // JenoXx-Mod vor dem Start aktualisieren
-	Accent             string `json:"accent"`             // Akzentfarbe (#rrggbb)
+	Accent             string `json:"accent"`             // alt (vor dem neuen Design), nur noch gelesen
+	ThemeMode          string `json:"themeMode"`          // dark | light | system
+	ThemePreset        string `json:"themePreset"`        // mono, zitrone, ... oder custom
+	ThemeAccent        string `json:"themeAccent"`        // eigene Knopf-Farbe (#rrggbb, bei custom)
+	ThemeBg            string `json:"themeBg"`            // eigene Hintergrundfarbe (#rrggbb, bei custom)
+	Corners            string `json:"corners"`            // round | square
+	ThemeSync          bool   `json:"themeSync"`          // Design beim Start ins Spiel uebernehmen
+	ThemeResolved      string `json:"themeResolved"`      // bei "system": tatsaechlich angezeigter Modus (vom Fenster)
 	Animations         bool   `json:"animations"`
 	DefaultRAM         int    `json:"defaultRam"`
 	Selected           string `json:"selected,omitempty"` // zuletzt gewaehltes Profil
@@ -83,8 +90,9 @@ type settingsStore struct {
 var settings = &settingsStore{}
 
 func defaultSettings() launcherSettings {
-	return launcherSettings{Channel: "beta", AutoUpdateLauncher: true, AutoUpdateMods: true, Accent: "#3d8bff", Animations: true, DefaultRAM: 4096,
-		NotifyGameEnd: true, DefaultJVMArgs: defaultJVMArgs, DownloadWorkers: 16}
+	return launcherSettings{Channel: "beta", AutoUpdateLauncher: true, AutoUpdateMods: true, Accent: "#ffffff", Animations: true, DefaultRAM: 4096,
+		NotifyGameEnd: true, DefaultJVMArgs: defaultJVMArgs, DownloadWorkers: 16,
+		ThemeMode: "dark", ThemePreset: "mono", ThemeAccent: "#ffffff", ThemeBg: "#101014", Corners: "round", ThemeSync: true}
 }
 
 func settingsPath() (string, error) {
@@ -142,9 +150,10 @@ func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
 		b.Channel = "beta"
 	}
 	if !reHexColor.MatchString(b.Accent) {
-		b.Accent = "#3d8bff"
+		b.Accent = "#ffffff"
 	}
 	cleanBackground(&b)
+	normalizeTheme(&b)
 	if b.DefaultRAM < 1024 || b.DefaultRAM > 65536 {
 		b.DefaultRAM = 4096
 	}
@@ -199,4 +208,29 @@ func (s *server) selectProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = settings.set(func(l *launcherSettings) { l.Selected = b.ID })
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// Gueltige Design-Vorlagen (gleiche Liste wie Webseite und Mod).
+var themePresets = map[string]bool{"mono": true, "zitrone": true, "smaragd": true, "minze": true, "lavendel": true,
+	"pink": true, "kirsche": true, "mandarine": true, "sand": true, "rose": true, "custom": true}
+
+func normalizeTheme(b *launcherSettings) {
+	if b.ThemeMode != "light" && b.ThemeMode != "system" {
+		b.ThemeMode = "dark"
+	}
+	if !themePresets[b.ThemePreset] {
+		b.ThemePreset = "mono"
+	}
+	if !reHexColor.MatchString(b.ThemeAccent) {
+		b.ThemeAccent = "#ffffff"
+	}
+	if !reHexColor.MatchString(b.ThemeBg) {
+		b.ThemeBg = "#101014"
+	}
+	if b.Corners != "square" {
+		b.Corners = "round"
+	}
+	if b.ThemeResolved != "light" {
+		b.ThemeResolved = "dark"
+	}
 }

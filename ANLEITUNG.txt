@@ -83,7 +83,23 @@ INHALT DIESES ORDNERS
 
 
 -----------------------------------------------------------
- 3. FREUNDE UND WELT-HOSTING
+ 3. DESIGN
+-----------------------------------------------------------
+  Launcher: Einstellungen -> Design. Im Spiel: Mod-Menue -> Design.
+  - Hell / Dunkel (im Launcher auch "System")
+  - 10 Farben: Mono, Zitrone, Smaragd, Minze, Lavendel, Pink,
+    Kirsche, Mandarine, Sand, Rose - oder eigene Farben fuer
+    Hintergrund und Knoepfe
+  - Ecken abgerundet oder eckig (Launcher und Menues; HUD-Mods
+    haben ihre eigenen Einstellungen)
+  - Eigenes Titel- und Pausenmenue und alle Minecraft-Knoepfe im
+    JenoXx-Stil (beides abschaltbar unter Design -> Menus)
+  Mit "Design im Spiel uebernehmen" (Launcher) bekommt das Spiel
+  beim Start automatisch dieselben Farben wie der Launcher.
+
+
+-----------------------------------------------------------
+ 4. FREUNDE UND WELT-HOSTING
 -----------------------------------------------------------
   Freunde, Gruppen, Chat und Einladungen laufen ueber den Freunde-
   Server in der Cloud (wird bei jedem Update automatisch mit
@@ -99,7 +115,7 @@ INHALT DIESES ORDNERS
 
 
 -----------------------------------------------------------
- 4. MICROSOFT-ANMELDUNG
+ 5. MICROSOFT-ANMELDUNG
 -----------------------------------------------------------
   Funktioniert ohne Einrichtung: "Anmelden" klicken -> es oeffnet
   sich ein Microsoft-Fenster, der Code ist schon eingetragen ->
@@ -107,7 +123,7 @@ INHALT DIESES ORDNERS
 
 
 -----------------------------------------------------------
- 5. MINECRAFT-VERSIONEN
+ 6. MINECRAFT-VERSIONEN
 -----------------------------------------------------------
   Der Launcher startet Minecraft 1.8.9 (Vanilla) und 1.17 bis 26.x
   (Vanilla oder Fabric mit Mod-Browser).
@@ -132,7 +148,7 @@ INHALT DIESES ORDNERS
 
 
 -----------------------------------------------------------
- 6. FUER SPAETER (optional)
+ 7. FUER SPAETER (optional)
 -----------------------------------------------------------
   Eigene Domain statt workers.dev: Domain in Cloudflare einrichten,
   dem Worker "client" zuweisen und bei GitHub unter "Settings" ->

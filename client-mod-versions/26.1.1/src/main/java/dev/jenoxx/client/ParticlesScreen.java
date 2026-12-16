@@ -73,7 +73,7 @@ public class ParticlesScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			extractBlurredBackground(g);
-			g.fill(0, 0, width, height, 0x40000000);
+			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
 		} else {
 			super.extractBackground(g, mouseX, mouseY, partialTick);
 		}
@@ -83,25 +83,26 @@ public class ParticlesScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		Look.update();
+		Ui.glass(g, px, py, pw, ph, 16, Ui.BG);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + 60, py, 140, Ui.blue(0x28));
+		
 		g.disableScissor();
 
 		boolean back = Ui.in(mouseX, mouseY, px + 14, py + 14, 20, 20);
-		Ui.iconButton(g, "chevron_left", px + 14, py + 14, 20, back, 0x40FFFFFF, Ui.TEXT);
-		Ui.textScaled(g, font, "Particles", Ui.BOLD, px + 42, py + 15, 0xFFFFFFFF, 1.35f);
+		Ui.iconButton(g, "chevron_left", px + 14, py + 14, 20, back, Ui.TILE_HOVER, Ui.TEXT);
+		Ui.textScaled(g, font, "Particles", Ui.BOLD, px + 42, py + 15, Ui.TEXT, 1.35f);
 		Ui.textScaled(g, font, all.size() + " particle types", Ui.REG, px + 42, py + 29, Ui.MUTE, 0.8f);
 
 		// Suche + Zuruecksetzen
 		int rw = Ui.width(font, "Reset all") + 20;
 		int rx = px + pw - 16 - rw;
 		boolean rh = Ui.in(mouseX, mouseY, rx, py + 15, rw, 18);
-		Ui.box(g, rx, py + 15, rw, 18, 9, rh ? 0x34FFFFFF : 0x1CFFFFFF, 0x18FFFFFF);
-		Ui.center(g, font, "Reset all", rx + rw / 2, py + 20, 0xFFFFFFFF);
+		Ui.box(g, rx, py + 15, rw, 18, 9, rh ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
+		Ui.center(g, font, "Reset all", rx + rw / 2, py + 20, Ui.TEXT);
 		int sw = 130;
 		int sx = rx - 8 - sw;
-		Ui.box(g, sx, py + 15, sw, 18, 9, 0x40000000, searchFocus ? Ui.blue(0xA0) : 0x1EFFFFFF);
+		Ui.box(g, sx, py + 15, sw, 18, 9, Ui.FIELD, searchFocus ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
 		Ui.icon(g, "search", sx + 7, py + 19, 9, Ui.MUTE);
 		String shown = search.isEmpty() && !searchFocus ? "Search" : search + (searchFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 		Ui.text(g, font, Ui.fit(font, shown, sw - 28), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
@@ -122,7 +123,7 @@ public class ParticlesScreen extends Screen {
 			String id = list.get(i);
 			int[] v = ParticleControl.get(id);
 			boolean changed = v[0] == 0 || v[1] != 100 || v[2] != 100;
-			Ui.fill(g, listX, y + 1, listW, ROW - 2, 7, i % 2 == 0 ? 0x0CFFFFFF : 0x06FFFFFF);
+			Ui.fill(g, listX, y + 1, listW, ROW - 2, 7, i % 2 == 0 ? Ui.TILE : Look.alpha(Ui.TILE, (Ui.TILE >>> 24) / 2));
 			if (changed) {
 				Ui.fill(g, listX + 4, y + 8, 4, 4, 2, Ui.BLUE);
 			}
@@ -144,10 +145,10 @@ public class ParticlesScreen extends Screen {
 	private void slider(GuiGraphicsExtractor g, int x, int y, int w, double f, String value, boolean on) {
 		int trackW = w - 30;
 		int ty = y + ROW / 2 - 2;
-		Ui.fill(g, x, ty, trackW, 4, 2, 0x30FFFFFF);
+		Ui.fill(g, x, ty, trackW, 4, 2, Ui.TRACK);
 		int filled = (int) Math.round(trackW * Mth.clamp(f, 0, 1));
-		Ui.fill(g, x, ty, Math.max(4, filled), 4, 2, on ? Ui.BLUE : 0x60FFFFFF);
-		Ui.fill(g, Mth.clamp(x + filled - 4, x - 1, x + trackW - 7), ty - 3, 8, 10, 4, 0xFFE8ECF4);
+		Ui.fill(g, x, ty, Math.max(4, filled), 4, 2, on ? Ui.BLUE : Ui.MUTE);
+		Ui.fill(g, Mth.clamp(x + filled - 4, x - 1, x + trackW - 7), ty - 3, 10, 10, 5, 0xFFFFFFFF);
 		Ui.textScaled(g, font, value, Ui.REG, x + trackW + 5, y + 7.5f, Ui.DIM, 0.8f);
 	}
 

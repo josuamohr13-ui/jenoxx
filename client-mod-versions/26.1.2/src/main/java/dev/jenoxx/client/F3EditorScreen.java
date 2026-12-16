@@ -90,9 +90,10 @@ public class F3EditorScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractBackground(g, mouseX, mouseY, partialTick);
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
-		ModIcons.draw(g, "better_f3", px + 16, py + 12, 16, 0xFFFFFFFF);
-		Ui.textScaled(g, font, "Better F3", Ui.BOLD, px + 38, py + 12, 0xFFFFFFFF, 1.2f);
+		Look.update();
+		Ui.glass(g, px, py, pw, ph, 16, Ui.BG);
+		ModIcons.draw(g, "better_f3", px + 16, py + 12, 16, Ui.TEXT);
+		Ui.textScaled(g, font, "Better F3", Ui.BOLD, px + 38, py + 12, Ui.TEXT, 1.2f);
 		Ui.textScaled(g, font, "Arrows move a block, the switch shows / hides a line", Ui.REG, px + 38, py + 26, Ui.MUTE, 0.8f);
 	}
 
@@ -117,14 +118,14 @@ public class F3EditorScreen extends Screen {
 		g.enableScissor(x - 2, top(), x + w + 2, bottom());
 		for (int bi = 0; bi < blocks.size(); bi++) {
 			List<String> b = blocks.get(bi);
-			Ui.fill(g, x, y, w, ROW + 2, 6, Ui.blue(0x18));
-			Ui.text(g, font, Ui.fit(font, "Block: " + BetterF3.key(b.get(0)), w - 50), Ui.BOLD, x + 6, y + 5, 0xFFFFFFFF);
-			Ui.iconButton(g, "chevron_down", x + w - 40, y + 1, 16, Ui.in(mx, my, x + w - 40, y + 1, 16, 16), 0x40FFFFFF, Ui.DIM);
+			Ui.fill(g, x, y, w, ROW + 2, 6, Look.alpha(Ui.BLUE, 0x20));
+			Ui.text(g, font, Ui.fit(font, "Block: " + BetterF3.key(b.get(0)), w - 50), Ui.BOLD, x + 6, y + 5, Ui.TEXT);
+			Ui.iconButton(g, "chevron_down", x + w - 40, y + 1, 16, Ui.in(mx, my, x + w - 40, y + 1, 16, 16), Ui.TILE_HOVER, Ui.DIM);
 			g.pose().pushMatrix();
 			// Pfeil nach oben = gespiegelter Pfeil nach unten
 			g.pose().translate(x + w - 12, y + 17);
 			g.pose().scale(1, -1);
-			Ui.iconButton(g, "chevron_down", -8, 0, 16, Ui.in(mx, my, x + w - 20, y + 1, 16, 16), 0x40FFFFFF, Ui.DIM);
+			Ui.iconButton(g, "chevron_down", -8, 0, 16, Ui.in(mx, my, x + w - 20, y + 1, 16, 16), Ui.TILE_HOVER, Ui.DIM);
 			g.pose().popMatrix();
 			y += ROW + 4;
 			Set<String> seen = new LinkedHashSet<>();

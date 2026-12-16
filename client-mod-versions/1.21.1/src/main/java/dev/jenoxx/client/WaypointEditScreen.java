@@ -121,17 +121,18 @@ public class WaypointEditScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			renderBlurredBackground(0f);
-			g.fill(0, 0, width, height, 0x40000000);
+			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
 		}
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		Look.update();
+		Ui.glass(g, px, py, pw, ph, 16, Ui.BG);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
-		Ui.glow(g, px + 40, py, 120, Ui.blue(0x28));
+		
 		g.disableScissor();
 		Ui.icon(g, "pin", px + 16, py + 13, 12, Ui.BLUE_TEXT);
-		Ui.textScaled(g, font, editing == null ? "New waypoint" : "Edit waypoint", Ui.BOLD, px + 34, py + 13, 0xFFFFFFFF, 1.2f);
+		Ui.textScaled(g, font, editing == null ? "New waypoint" : "Edit waypoint", Ui.BOLD, px + 34, py + 13, Ui.TEXT, 1.2f);
 		g.fill(px + 16, py + 27, px + pw - 16, py + 28, Ui.LINE);
 		Ui.text(g, font, "Name", px + 16, py + 41, Ui.DIM);
 		Ui.text(g, font, "Abbr.", px + 266, py + 41, Ui.DIM);
@@ -152,9 +153,9 @@ public class WaypointEditScreen extends Screen {
 			int sy = py + 142;
 			boolean hover = ModMenuScreen.in(mouseX, mouseY, sx, sy, 24, 20);
 			if (i == color) {
-				Ui.ring(g, sx - 3, sy - 3, 30, 26, 8, 0xFFFFFFFF);
+				Ui.ring(g, sx - 3, sy - 3, 30, 26, 8, Ui.TEXT);
 			} else if (hover) {
-				Ui.ring(g, sx - 3, sy - 3, 30, 26, 8, 0x70FFFFFF);
+				Ui.ring(g, sx - 3, sy - 3, 30, 26, 8, Look.alpha(Ui.TEXT, 0x70));
 			}
 			Ui.fill(g, sx, sy, 24, 20, 6, 0xFF000000 | Waypoints.COLORS[i]);
 		}
