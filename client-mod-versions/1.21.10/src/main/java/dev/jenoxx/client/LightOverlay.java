@@ -148,7 +148,6 @@ public final class LightOverlay {
 		int style = Settings.LO_STYLE.get();
 		pose.pushPose();
 		pose.translate(-cam.x, -cam.y, -cam.z);
-		VertexConsumer lines = style != 1 ? src.getBuffer(RenderType.lines()) : null;
 		for (int i = 0; i < count; i++) {
 			float[] c = color(kind[i]);
 			double x = xs[i];
@@ -158,7 +157,8 @@ public final class LightOverlay {
 				DebugRenderer.renderFilledBox(pose, src, x + 0.08, y - 0.01, z + 0.08, x + 0.92, y + 0.005, z + 0.92,
 						c[0], c[1], c[2], alpha * (style == 2 ? 0.3f : 0.55f));
 			}
-			if (lines != null) {
+			if (style != 1) {
+				VertexConsumer lines = src.getBuffer(RenderType.lines()); // jedes Mal neu: die Flaeche beendet den Linien-Puffer
 				line(pose, lines, x + 0.12, y + 0.01, z + 0.12, x + 0.88, y + 0.01, z + 0.88, c, alpha);
 				line(pose, lines, x + 0.88, y + 0.01, z + 0.12, x + 0.12, y + 0.01, z + 0.88, c, alpha);
 			}

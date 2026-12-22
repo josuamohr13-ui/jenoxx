@@ -42,7 +42,7 @@ function unb64url(s) {
 	return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 }
 
-/** Anmeldung pruefen. Ergebnis: { uuid, challenge } oder { why }. */
+/** Anmeldung pruefen. Ergebnis: { uuid, name, challenge } oder { why }. */
 export async function cloudAuth(request, env, opts = {}) {
 	const challenge = request.headers.get("x-jx-challenge") || "";
 	const m = CHALLENGE_RE.exec(challenge);
@@ -51,7 +51,7 @@ export async function cloudAuth(request, env, opts = {}) {
 	// Lokale Tests ohne echtes Konto (wie ALLOW_OFFLINE beim Freunde-Server)
 	if (env.ALLOW_OFFLINE === "1" && request.headers.get("x-jx-offline")) {
 		const uuid = request.headers.get("x-jx-offline").toLowerCase();
-		return /^[0-9a-f]{32}$/.test(uuid) ? { uuid, challenge } : { why: "bad uuid" };
+		return /^[0-9a-f]{32}$/.test(uuid) ? { uuid, challenge, name: request.headers.get("x-jx-offline-name") || "" } : { why: "bad uuid" };
 	}
 	let fields;
 	try {
@@ -61,7 +61,7 @@ export async function cloudAuth(request, env, opts = {}) {
 	}
 	if (!Array.isArray(fields) || fields[0] !== "AUTH_KEY") return { why: "malformed login" };
 	const res = await verifyKeyAuth(fields, challenge, opts);
-	return res.uuid ? { uuid: res.uuid, challenge } : res;
+	return res.uuid ? { uuid: res.uuid, name: res.name, challenge } : res;
 }
 
 export async function cloudRoute(request, env, url, path) {

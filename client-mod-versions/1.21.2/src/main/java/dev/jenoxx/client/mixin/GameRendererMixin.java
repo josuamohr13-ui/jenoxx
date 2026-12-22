@@ -53,7 +53,9 @@ public abstract class GameRendererMixin {
 	private float jenoxx$hurtShake(float value) {
 		Hooks.hurtcam = true;
 		float sin = Mth.sin(value);
-		return Settings.NO_HURTCAM.enabled ? sin * (Settings.NH_STRENGTH.get() / 100f) : sin;
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		boolean full = p != null && p.getHealth() < Settings.NH_LOW.get() * 2f;
+		return Settings.NO_HURTCAM.enabled && !full ? sin * (Settings.NH_STRENGTH.get() / 100f) : sin;
 	}
 
 	/** No Hurtcam: optional keine Kippbewegung beim Sterben. */

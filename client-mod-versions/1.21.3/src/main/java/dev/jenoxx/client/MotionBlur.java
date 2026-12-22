@@ -63,7 +63,7 @@ public final class MotionBlur {
 			havePrevious = false;
 			return;
 		}
-		if (Settings.MB_ZOOM.bool() && Features.zoomFactor() < 0.99f) {
+		if (Settings.MB_ZOOM.bool() && Features.zooming() || Settings.MB_FIRST.bool() && !mc.options.getCameraType().isFirstPerson()) {
 			havePrevious = false;
 			return;
 		}

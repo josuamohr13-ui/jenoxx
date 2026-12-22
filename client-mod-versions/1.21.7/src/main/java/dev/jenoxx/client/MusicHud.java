@@ -50,9 +50,16 @@ public final class MusicHud {
 			} else if (Settings.MUSIC_HIDE_IDLE.bool()) {
 				hasButtons = false;
 				return;
+			} else {
+				info = new MediaBridge.Info(0, 0, 0, "Nothing playing", "", "", "", System.currentTimeMillis());
+				sample = true;
 			}
 		}
 
+		if (Settings.MUSIC_HIDE_PAUSED.bool() && !sample && info != null && !info.playing() && mc.screen == null) {
+			hasButtons = false;
+			return;
+		}
 		Font font = mc.font;
 		HudSettings hud = Settings.MUSIC_HUD;
 		boolean cover = Settings.MUSIC_COVER.bool();
@@ -106,8 +113,10 @@ public final class MusicHud {
 		}
 		double frac = info.durMs() > 0 ? Math.max(0, Math.min(1, pos / (double) info.durMs())) : 0;
 		int barY = 28;
-		g.fill(textX, barY, textX + textMaxW, barY + 3, 0x80000000);
-		g.fill(textX, barY, textX + (int) Math.round(textMaxW * frac), barY + 3, Settings.MUSIC_BAR_COLOR.argb());
+		if (Settings.MUSIC_BAR.bool()) {
+			g.fill(textX, barY, textX + textMaxW, barY + 3, 0x80000000);
+			g.fill(textX, barY, textX + (int) Math.round(textMaxW * frac), barY + 3, Settings.MUSIC_BAR_COLOR.argb());
+		}
 		if (time) {
 			String left = fmt(pos);
 			String right = info.durMs() > 0 ? fmt(info.durMs()) : "--:--";

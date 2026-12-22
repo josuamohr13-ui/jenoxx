@@ -44,6 +44,10 @@ public final class ItemCounterHud {
 			if (!s.isEmpty() && ItemStack.isSameItem(s, like)) {
 				total += s.getCount();
 			}
+			var box = s.isEmpty() || !Settings.IC_SHULKER.bool() ? null : s.get(net.minecraft.core.component.DataComponents.CONTAINER);
+			if (box != null) {
+				total += box.nonEmptyItemCopyStream().filter(b -> ItemStack.isSameItem(b, like)).mapToInt(ItemStack::getCount).sum();
+			}
 		}
 		return total;
 	}
@@ -102,18 +106,21 @@ public final class ItemCounterHud {
 		for (HudRenderer.Line l : lines) {
 			textW = Math.max(textW, font.width(l.text()));
 		}
-		int w = PAD * 2 + 16 + 5 + textW + 1;
+		int left = Settings.IC_ICON.bool() ? 21 : 1;
+		int w = PAD * 2 + left + textW + 1;
 		int textH = lines.size() * 10;
-		int hgt = PAD * 2 + Math.max(16, textH);
+		int hgt = PAD * 2 + Math.max(left > 1 ? 16 : 8, textH - 1);
 
 		HudRenderer.begin(g, h, w, hgt);
 		HudRenderer.background(g, h, w, hgt);
-		g.item(shown, PAD, (hgt - 16) / 2);
+		if (left > 1) {
+			g.item(shown, PAD, (hgt - 16) / 2);
+		}
 		int base = h.color.argb();
 		boolean shadow = h.shadow.bool();
 		int ty = (hgt - textH) / 2 + 1;
 		for (HudRenderer.Line l : lines) {
-			Txt.drawString(g, font, l.text(), PAD + 16 + 5, ty, l.color() >= 0 ? (0xFF000000 | l.color()) : base, shadow);
+			Txt.drawString(g, font, l.text(), PAD + left, ty, l.color() >= 0 ? (0xFF000000 | l.color()) : base, shadow);
 			ty += 10;
 		}
 		HudRenderer.end(g);

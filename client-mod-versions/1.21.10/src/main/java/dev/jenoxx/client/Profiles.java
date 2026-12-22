@@ -107,7 +107,6 @@ public final class Profiles {
 			}
 			Settings.apply(props, Profiles::inProfile);
 		}
-		Freecam.flying = false;
 		Settings.CL_PROFILE.setText(name);
 		Settings.save();
 		write(name);

@@ -118,15 +118,17 @@ public final class SkinSync {
 
 	/** Vom Mixin (AbstractClientPlayer.getSkin): ersetzter Skin oder null. */
 	public static PlayerSkin apply(String name, PlayerSkin orig) {
-		if (orig == null || SKINS.isEmpty()) {
+		if (orig == null) {
 			return null;
 		}
-		Loaded l = SKINS.get(name.toLowerCase(Locale.ROOT));
-		if (l == null) {
+		Loaded l = SKINS.isEmpty() ? null : SKINS.get(name.toLowerCase(Locale.ROOT));
+		ResourceLocation cape = CommunityCapes.of(name);
+		if (l == null && cape == null) {
 			return null;
 		}
-		return new PlayerSkin(l.tex(), l.url(), orig.capeTexture(), orig.elytraTexture(),
-				l.slim() ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, orig.secure());
+		return new PlayerSkin(l == null ? orig.texture() : l.tex(), l == null ? orig.textureUrl() : l.url(),
+				cape == null ? orig.capeTexture() : cape, cape == null ? orig.elytraTexture() : null,
+				l == null ? orig.model() : l.slim() ? PlayerSkin.Model.SLIM : PlayerSkin.Model.WIDE, orig.secure());
 	}
 
 	/** Beim Verlassen einer Welt: fremde Skins vergessen (eigener bleibt). */

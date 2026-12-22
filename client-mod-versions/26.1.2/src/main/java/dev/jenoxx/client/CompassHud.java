@@ -13,13 +13,14 @@ import net.minecraft.util.Mth;
 public final class CompassHud {
 	private static final String[] LABELS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 	/** Sichtbarer Ausschnitt der Leiste in Grad. */
-	private static final float SPAN = 120f;
+	private static float SPAN = 120f;
 	private static final int BAR_H = 14;
 
 	private CompassHud() {}
 
 	public static void render(GuiGraphicsExtractor g, Minecraft mc, LocalPlayer p, float partialTick) {
 		HudSettings h = Settings.DIR_HUD;
+		SPAN = Settings.DIR_C_SPAN.get();
 		Font font = mc.font;
 		boolean degrees = Settings.DIR_C_DEGREES.bool();
 		int w = Settings.DIR_C_WIDTH.get();
@@ -43,9 +44,7 @@ public final class CompassHud {
 		boolean shadow = h.shadow.bool();
 
 		HudRenderer.begin(g, h, w, total);
-		if (h.background.bool()) {
-			Draw.roundedFill(g, 0, barY, w, BAR_H, h.cornerRadius(), h.backgroundColor());
-		}
+		HudRenderer.box(g, h, 0, barY, w, BAR_H);
 
 		float pxPerDeg = w / SPAN;
 		int first = (int) Math.floor((heading - SPAN / 2) / 15f) * 15;
@@ -60,10 +59,10 @@ public final class CompassHud {
 				continue;
 			}
 			int dd = Math.floorMod(d, 360);
-			if (dd % 45 == 0) {
+			if (dd % 90 == 0 || dd % 45 == 0 && !Settings.DIR_C_MAIN.bool()) {
 				String label = LABELS[dd / 45];
 				int c = withAlpha(dd == 0 ? accent : text, a);
-				g.text(font, label, x - font.width(label) / 2 + 1,barY + 3, c, shadow);
+				Txt.drawString(g, font, label, x - font.width(label) / 2 + 1,barY + 3, c, shadow);
 			} else {
 				g.fill(x, barY + BAR_H - 6, x + 1, barY + BAR_H - 2, withAlpha(text, a * 2 / 3));
 			}
@@ -107,13 +106,13 @@ public final class CompassHud {
 
 		// Pfeil auf die Blickrichtung und Gradzahl
 		int cx = w / 2;
-		for (int row = 0; row < 4; row++) {
+		for (int row = 0; row < 4 && Settings.DIR_C_ARROW.bool(); row++) {
 			int half = 3 - row;
 			g.fill(cx - half, top + row, cx + half + 1, top + row + 1, accent);
 		}
 		if (degrees) {
 			String deg = String.valueOf(Math.round(heading) % 360);
-			g.text(font, deg, cx - font.width(deg) / 2 + 1, 0, text, shadow);
+			Txt.drawString(g, font, deg, cx - font.width(deg) / 2 + 1, 0, text, shadow);
 		}
 		HudRenderer.end(g);
 	}

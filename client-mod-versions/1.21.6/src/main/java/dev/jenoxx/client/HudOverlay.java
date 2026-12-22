@@ -19,7 +19,48 @@ public final class HudOverlay {
 	private static int frames = 0;
 	private static int fps = 0;
 
+	/** FPS der letzten 30 Sekunden (fuer Durchschnitt und Tiefstwert). */
+	private static final int[] HISTORY = new int[30];
+	private static int historyN;
+	/** Ganzes JenoXx-HUD per Taste ausgeblendet. */
+	private static boolean hidden;
+
 	private HudOverlay() {}
+
+	public static void toggleHidden() {
+		hidden = !hidden;
+	}
+
+	private static boolean hiddenNow(Minecraft mc) {
+		if (HudEditorScreen.active) {
+			return false;
+		}
+		return hidden || (Settings.CL_HUD_CHAT.bool() && mc.screen instanceof net.minecraft.client.gui.screens.ChatScreen)
+				|| (Settings.CL_HUD_F3.bool() && System.currentTimeMillis() - Hooks.f3At < 150);
+	}
+
+	/** Taste: Koordinaten in die Zwischenablage. */
+	public static void copyCoords() {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) {
+			String s = mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
+			mc.keyboardHandler.setClipboard(s);
+			mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("Copied: " + s), false);
+		}
+	}
+
+	private static int fpsStat(boolean lowest) {
+		int n = Math.min(historyN, HISTORY.length);
+		if (n == 0) {
+			return fps;
+		}
+		int sum = 0, min = Integer.MAX_VALUE;
+		for (int i = 0; i < n; i++) {
+			sum += HISTORY[i];
+			min = Math.min(min, HISTORY[i]);
+		}
+		return lowest ? min : sum / n;
+	}
 
 	/** Eigener FPS-Zaehler (zaehlt gerenderte HUD-Frames pro Sekunde). */
 	private static void countFrame() {
@@ -27,6 +68,10 @@ public final class HudOverlay {
 		long now = System.nanoTime();
 		if (now - windowStart >= 1_000_000_000L) {
 			fps = frames;
+			HISTORY[historyN++ % HISTORY.length] = fps;
+			if (historyN > 1_000_000) {
+				historyN = HISTORY.length;
+			}
 			frames = 0;
 			windowStart = now;
 		}
@@ -55,6 +100,11 @@ public final class HudOverlay {
 		if (mc.options.hideGui || mc.player == null || mc.screen instanceof EmoteWheelScreen) {
 			return;
 		}
+		if (hiddenNow(mc)) {
+			WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
+			FriendToasts.render(g);
+			return;
+		}
 		LocalPlayer p = mc.player;
 		if (Settings.LOW_HP.enabled) {
 			ExtraMods.renderHealth(g, mc);
@@ -67,9 +117,18 @@ public final class HudOverlay {
 			}
 			int color = -1;
 			if (Settings.FPS_COLOR.bool()) {
-				color = fps >= 60 ? 0x55FF55 : fps >= 30 ? 0xFFAA00 : 0xFF5555;
+				color = fps >= Settings.FPS_GOOD.get() ? 0x55FF55 : fps >= Settings.FPS_BAD.get() ? 0xFFAA00 : 0xFF5555;
 			}
-			HudRenderer.drawLines(g, mc, Settings.FPS_HUD, List.of(new HudRenderer.Line(text, color)));
+			List<HudRenderer.Line> lines = new ArrayList<>();
+			lines.add(new HudRenderer.Line(text, color));
+			int extra = Settings.FPS_EXTRA.get();
+			if (extra == 1 || extra == 3) {
+				lines.add(new HudRenderer.Line("Avg " + fpsStat(false)));
+			}
+			if (extra >= 2) {
+				lines.add(new HudRenderer.Line("Low " + fpsStat(true)));
+			}
+			HudRenderer.drawLines(g, mc, Settings.FPS_HUD, lines);
 		}
 
 		if (Settings.COORDINATES.enabled && !Streamer.hideCoords()) {
@@ -78,11 +137,23 @@ public final class HudOverlay {
 			List<HudRenderer.Line> lines = new ArrayList<>();
 			if (Settings.COORD_LAYOUT.get() == 0) {
 				lines.add(new HudRenderer.Line(String.format(Locale.ROOT,
-						"XYZ: " + f + " / " + f + " / " + f, p.getX(), p.getY(), p.getZ())));
+						(Settings.COORD_LABELS.bool() ? "XYZ: " : "") + f + " / " + f + " / " + f, p.getX(), p.getY(), p.getZ())));
 			} else {
-				lines.add(new HudRenderer.Line(String.format(Locale.ROOT, "X: " + f, p.getX())));
-				lines.add(new HudRenderer.Line(String.format(Locale.ROOT, "Y: " + f, p.getY())));
-				lines.add(new HudRenderer.Line(String.format(Locale.ROOT, "Z: " + f, p.getZ())));
+				lines.add(new HudRenderer.Line(String.format(Locale.ROOT, (Settings.COORD_LABELS.bool() ? "X: " : "") + f, p.getX())));
+				lines.add(new HudRenderer.Line(String.format(Locale.ROOT, (Settings.COORD_LABELS.bool() ? "Y: " : "") + f, p.getY())));
+				lines.add(new HudRenderer.Line(String.format(Locale.ROOT, (Settings.COORD_LABELS.bool() ? "Z: " : "") + f, p.getZ())));
+			}
+			if (Settings.COORD_OTHER.bool() && mc.level != null) {
+				boolean nether = mc.level.dimension() == net.minecraft.world.level.Level.NETHER;
+				if (nether || mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+					double k = nether ? 8 : 0.125;
+					lines.add(new HudRenderer.Line((nether ? "Overworld: " : "Nether: ") + Mth.floor(p.getX() * k) + " / " + Mth.floor(p.getZ() * k),
+							nether ? 0x8CE99A : 0xFF8F7A));
+				}
+			}
+			if (Settings.COORD_CHUNK.bool()) {
+				lines.add(new HudRenderer.Line("Chunk: " + (p.getBlockX() >> 4) + " / " + (p.getBlockZ() >> 4)
+						+ " (" + (p.getBlockX() & 15) + " " + (p.getBlockZ() & 15) + ")"));
 			}
 			if (Settings.COORD_BIOME.bool() && mc.level != null) {
 				String biome = mc.level.getBiome(p.blockPosition()).unwrapKey()
@@ -92,6 +163,7 @@ public final class HudOverlay {
 			HudRenderer.drawLines(g, mc, Settings.COORD_HUD, lines);
 		}
 
+		Settings.DIR_HUD.plain = Settings.DIR_STYLE.get() == 1;
 		if (Settings.DIRECTION.enabled && Settings.DIR_STYLE.get() == 0) {
 			CompassHud.render(g, mc, p, tickCounter.getGameTimeDeltaPartialTick(true));
 		} else if (Settings.DIRECTION.enabled) {
@@ -205,6 +277,9 @@ public final class HudOverlay {
 		List<HudRenderer.Line> lines = new ArrayList<>();
 		lines.add(new HudRenderer.Line(LocalTime.now().format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))));
 
+		if (Settings.CLOCK_WEEKDAY.bool()) {
+			lines.add(new HudRenderer.Line(LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH))));
+		}
 		if (Settings.CLOCK_DATE.bool()) {
 			String dp = switch (Settings.CLOCK_DATE_FORMAT.get()) {
 				case 1 -> "MM/dd/yyyy";

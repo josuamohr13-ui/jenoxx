@@ -63,6 +63,7 @@
 		"ShieldTintMixin",
 		"ShulkerBoxBlockMixin",
 		"WindowMixin",
+		"WorldProjectionMixin",
 		"ActionBarMixin",
 		"VoiceChatHideMixin"
 	],

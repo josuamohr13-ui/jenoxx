@@ -59,6 +59,7 @@
 		"ClipFrameMixin",
 		"ClipSoundMixin",
 		"SkyBoxMixin",
+		"SkyBodiesMixin",
 		"SkyColorMixin",
 		"SunsetColorMixin",
 		"SkyFogColorMixin",
@@ -68,6 +69,7 @@
 		"ShieldTintMixin",
 		"ShulkerBoxBlockMixin",
 		"WindowMixin",
+		"WorldProjectionMixin",
 		"ActionBarMixin",
 		"VoiceChatHideMixin"
 	],

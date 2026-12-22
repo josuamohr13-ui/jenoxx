@@ -22,11 +22,18 @@ public final class Borderless {
 		return active;
 	}
 
+	private static boolean onTop;
+
 	public static void tick(Minecraft mc) {
 		if (mc.getWindow() == null || mc.options == null) {
 			return;
 		}
 		boolean want = Settings.BORDERLESS.enabled && !windowed;
+		boolean top = want && active && Settings.BL_TOP.bool();
+		if (top != onTop) {
+			onTop = top;
+			org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(mc.getWindow().handle(), org.lwjgl.glfw.GLFW.GLFW_FLOATING, top ? org.lwjgl.glfw.GLFW.GLFW_TRUE : org.lwjgl.glfw.GLFW.GLFW_FALSE);
+		}
 		if (want != active) {
 			apply(mc, want);
 			return;

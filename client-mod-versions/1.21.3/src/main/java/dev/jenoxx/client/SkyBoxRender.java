@@ -22,7 +22,7 @@ public final class SkyBoxRender {
 	private SkyBoxRender() {}
 
 	private static boolean ready() {
-		if (quads != null) {
+		if (quads != null && SkyBox.current()) {
 			return true;
 		}
 		SkyBox.prepare();

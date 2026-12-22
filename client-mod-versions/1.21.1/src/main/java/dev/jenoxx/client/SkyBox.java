@@ -16,23 +16,51 @@ public final class SkyBox {
 	public static final int FACE = 1280, PAD = 3, CELL = FACE + 2 * PAD, WIDTH = CELL * 3, HEIGHT = CELL * 2;
 
 	private static volatile int[] pixels;
-	private static volatile boolean started;
+	/** Welcher Himmel (0 = Nachthimmel, sonst SkyScenes) gerade entsteht, fertig ist und auf der Grafikkarte liegt. */
+	private static volatile int loading = -1, ready = -1, shown = -1;
+	private static long shownAt;
+
+	private static int wanted() {
+		return CustomSky.scene() == null ? 0 : Settings.SKY_SCENE.get();
+	}
+
+	/** Liegt der gewaehlte Himmel schon auf der Grafikkarte? */
+	public static boolean current() {
+		return shown == wanted();
+	}
+
+	/** Drehung: der Nachthimmel folgt den Sternen, die Himmel-Welten stehen gerade und drehen sich nur langsam. */
+	public static org.joml.Matrix4f matrix(org.joml.Matrix4f stars) {
+		return CustomSky.scene() == null ? stars : new org.joml.Matrix4f().rotateY(turn());
+	}
+
+	public static float turn() {
+		double spin = System.currentTimeMillis() % 86_400_000L / 60000.0 * Settings.SKY_SPIN.get() * 2;
+		return (float) Math.toRadians((Settings.SKY_TURN.get() + spin) % 360);
+	}
 
 	private SkyBox() {}
 
 	/** Erzeugung starten (einmal, im Hintergrund). */
 	public static void prepare() {
-		if (started) {
+		int want = wanted();
+		if (loading == want || ready == want && pixels != null) {
 			return;
 		}
-		started = true;
+		if (loading >= 0) {
+			return; // erst den laufenden fertig werden lassen
+		}
+		loading = want;
 		Thread t = new Thread(() -> {
 			try {
 				long t0 = System.nanoTime();
-				pixels = generate(20260205L);
-				JenoXxClient.LOGGER.info("Custom Sky: Nachthimmel erzeugt ({} ms)", (System.nanoTime() - t0) / 1_000_000);
+				int[] px = want == 0 ? generate(20260205L) : SkyScenes.generate(want);
+				ready = want;
+				pixels = px;
+				loading = -1;
+				JenoXxClient.LOGGER.info("Custom Sky: Himmel {} erzeugt ({} ms)", want, (System.nanoTime() - t0) / 1_000_000);
 			} catch (Throwable e) {
-				JenoXxClient.LOGGER.warn("Custom Sky: Nachthimmel fehlgeschlagen", e);
+				JenoXxClient.LOGGER.warn("Custom Sky: Himmel fehlgeschlagen", e); // bleibt auf "loading": nicht endlos neu versuchen
 			}
 		}, "JenoXx-SkyBox");
 		t.setDaemon(true);
@@ -42,21 +70,28 @@ public final class SkyBox {
 
 	/** Fertige Pixel (oder null, solange noch erzeugt wird). Nach dem Hochladen mit {@link #release()} freigeben. */
 	public static int[] pixels() {
-		return pixels;
+		return ready == wanted() ? pixels : null;
 	}
 
 	public static void release() {
 		pixels = null;
+		shown = ready;
+		shownAt = System.currentTimeMillis();
 	}
 
 	/** Soll der Nachthimmel gezeichnet werden? (Custom Sky an, Oberwelt, Schalter an) */
 	public static boolean active() {
-		return CustomSky.active() && Settings.SKY_BOX.bool();
+		return CustomSky.active() && (CustomSky.scene() != null || Settings.SKY_BOX.bool());
 	}
 
 	/** Farbe (RGB 0..1) und Deckkraft fuer die aktuelle Sternen-Helligkeit (0..1). */
 	public static float[] color(float starBrightness) {
 		float a = Math.max(0, Math.min(1, starBrightness)) * Settings.SKY_BOX_BRIGHTNESS.get() / 100f;
+		a *= Math.min(1, (System.currentTimeMillis() - shownAt) / 900f); // neuer Himmel blendet weich ein
+		if (CustomSky.scene() != null) {
+			a *= CustomSky.sceneLight();
+			return new float[]{1, 1, 1, Math.min(1, a)};
+		}
 		int tint = CustomSky.nightTint();
 		return new float[]{((tint >> 16) & 255) / 255f, ((tint >> 8) & 255) / 255f, (tint & 255) / 255f, Math.min(1, a)};
 	}
@@ -115,7 +150,7 @@ public final class SkyBox {
 
 	// ---------- Erzeugung ----------
 
-	private record Star(float x, float y, float z, float r, float g, float b, float size) {}
+	record Star(float x, float y, float z, float r, float g, float b, float size) {}
 
 	static int[] generate(long seed) {
 		Random rnd = new Random(seed);
@@ -254,7 +289,7 @@ public final class SkyBox {
 	}
 
 	/** Stern als weicher Punkt (Gauss) auf Seite f, mit Lichthof bei hellen Sternen. */
-	private static void splat(int f, Star st, float[] light) {
+	static void splat(int f, Star st, float[] light) {
 		float x = st.x(), y = st.y(), z = st.z();
 		// Seitenkoordinaten (Umkehrung von dir())
 		float s, t, m;
@@ -301,24 +336,24 @@ public final class SkyBox {
 
 	// ---------- Mathe ----------
 
-	private static float dot(float[] a, float[] b) {
+	static float dot(float[] a, float[] b) {
 		return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 	}
 
-	private static float[] cross(float[] a, float[] b) {
+	static float[] cross(float[] a, float[] b) {
 		return new float[]{a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 	}
 
-	private static float[] norm(float... v) {
+	static float[] norm(float... v) {
 		float l = (float) Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
 		return new float[]{v[0] / l, v[1] / l, v[2] / l};
 	}
 
-	private static float clamp(float v, float lo, float hi) {
+	static float clamp(float v, float lo, float hi) {
 		return v < lo ? lo : v > hi ? hi : v;
 	}
 
-	private static float smooth(float a, float b, float v) {
+	static float smooth(float a, float b, float v) {
 		float t = clamp((v - a) / (b - a), 0, 1);
 		return t * t * (3 - 2 * t);
 	}

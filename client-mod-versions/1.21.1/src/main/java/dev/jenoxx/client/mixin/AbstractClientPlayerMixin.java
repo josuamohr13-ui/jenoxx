@@ -17,7 +17,11 @@ public abstract class AbstractClientPlayerMixin {
 		if (!Settings.FOV_CHANGER.enabled) {
 			return scale;
 		}
-		return Settings.FV_EFFECTS.get() / 100f;
+		AbstractClientPlayer p = (AbstractClientPlayer) (Object) this;
+		if (p.isUsingItem() && p.getUseItem().is(net.minecraft.world.item.Items.BOW)) {
+			return Settings.FV_BOW.get() / 100f;
+		}
+		return Settings.FV_FLY.bool() && p.getAbilities().flying ? 0f : Settings.FV_EFFECTS.get() / 100f;
 	}
 
 	/** Skin-Sync: neuer Skin eines JenoXx-Spielers sofort sichtbar (ohne neu beitreten). */

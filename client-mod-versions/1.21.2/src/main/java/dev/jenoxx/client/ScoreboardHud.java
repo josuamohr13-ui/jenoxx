@@ -55,8 +55,8 @@ public final class ScoreboardHud {
 				}
 			}
 			entries.sort(ORDER);
-			if (entries.size() > 15) {
-				entries = entries.subList(0, 15);
+			if (entries.size() > Settings.SB_MAX.get()) {
+				entries = entries.subList(0, Settings.SB_MAX.get());
 			}
 			for (PlayerScoreEntry e : entries) {
 				PlayerTeam t = sb.getPlayersTeam(e.owner());
@@ -85,8 +85,9 @@ public final class ScoreboardHud {
 			w = Math.max(w, rw);
 		}
 		w += 6;
-		int line = 9;
-		int titleH = showTitle ? line + 2 : 0;
+		int line = 9 + Settings.SB_LINE.get();
+		int numberColor = 0xFF000000 | Settings.SB_NUM_COLOR.argb();
+		int titleH = showTitle ? 11 : 0;
 		int h = titleH + rows.size() * line + 3;
 
 		HudSettings hud = Settings.SB_HUD;
@@ -103,7 +104,8 @@ public final class ScoreboardHud {
 		for (Component[] r : rows) {
 			g.drawString(font, r[0], 3, y, 0xFFFFFFFF, shadow);
 			if (numbers) {
-				g.drawString(font, r[1], w - 3 - font.width(r[1]), y, 0xFFFFFFFF, shadow);
+				g.drawString(font, r[1].getStyle().getColor() == null || r[1].getStyle().getColor().getValue() == 0xFF5555
+						? Component.literal(r[1].getString()) : r[1], w - 3 - font.width(r[1]), y, numberColor, shadow); // Server-Farben bleiben
 			}
 			y += line;
 		}

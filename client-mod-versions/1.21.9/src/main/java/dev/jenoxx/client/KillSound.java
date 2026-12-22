@@ -96,8 +96,12 @@ public final class KillSound {
 			return;
 		}
 		Sound s = selected();
-		playId(s.id(), s.pitch(), volMul);
+		playId(s.id(), s.pitch() * streakPitch, volMul);
 	}
+
+	private static float streakPitch = 1f;
+	private static int streak;
+	private static long streakAt;
 
 	private static void playId(String id, float pitch) {
 		playId(id, pitch, 1f);
@@ -137,7 +141,11 @@ public final class KillSound {
 			return;
 		}
 		PLAYED.put(key, now);
+		streak = Settings.KS_STREAK.bool() && now - streakAt < Settings.KS_STREAK_TIME.get() * 1000L ? Math.min(7, streak + 1) : 0;
+		streakAt = now;
+		streakPitch = (float) Math.pow(2, streak / 12.0);
 		play(volMul);
+		streakPitch = 1f;
 	}
 
 	public static void tick(Minecraft mc) {

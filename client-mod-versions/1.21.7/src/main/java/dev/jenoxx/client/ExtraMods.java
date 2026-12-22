@@ -19,7 +19,7 @@ public final class ExtraMods {
 	private ExtraMods() {}
 
 	/** Mods, die im Menue ein "NEW"-Abzeichen bekommen. */
-	public static final Set<String> NEW = Set.of("locator_bar", "minimap", "freecam", "voice_overlay", "action_bar", "shiny_pots");
+	public static final Set<String> NEW = Set.of("locator_bar", "voice_overlay", "action_bar", "shiny_pots");
 
 	/** Ohne JenoXx-Launcher gestartet (JenoXx Mod in einem anderen Client, z. B. NoRisk)? */
 	public static boolean standalone() {
@@ -47,15 +47,24 @@ public final class ExtraMods {
 	// ---------------- FPS Boost ----------------
 
 	private static int savedLimit = -1;
+	private static double idleMouse;
+	private static long idleAt;
 
 	private static void tickBoost(Minecraft mc) {
-		boolean limit = Settings.FPS_BOOST.enabled && Settings.FB_BACKGROUND.bool() && !mc.isWindowActive();
+		boolean away = Settings.FB_BACKGROUND.bool() && !mc.isWindowActive();
+		double mx = mc.mouseHandler.xpos() + mc.mouseHandler.ypos();
+		if (mx != idleMouse || mc.screen == null) {
+			idleMouse = mx;
+			idleAt = System.currentTimeMillis();
+		}
+		boolean idle = Settings.FB_MENU.get() > 0 && mc.screen != null && !HudEditorScreen.active && System.currentTimeMillis() - idleAt > 3000;
+		boolean limit = Settings.FPS_BOOST.enabled && (away || idle);
 		var opt = mc.options.framerateLimit();
 		if (limit) {
 			if (savedLimit < 0) {
 				savedLimit = opt.get();
 			}
-			int want = Math.max(10, Settings.FB_BG_FPS.get() / 10 * 10);
+			int want = Math.max(10, (away ? Settings.FB_BG_FPS : Settings.FB_MENU).get() / 10 * 10);
 			if (opt.get() != want) {
 				opt.set(want);
 			}
@@ -77,11 +86,24 @@ public final class ExtraMods {
 		Minecraft mc = Minecraft.getInstance();
 		var o = mc.options;
 		if (Settings.FB_BACKUP.getText().isEmpty()) {
-			Settings.FB_BACKUP.setText(o.cloudStatus().get().name() + "," + o.entityShadows().get() + "," + o.biomeBlendRadius().get());
+			Settings.FB_BACKUP.setText(o.cloudStatus().get().name() + "," + o.entityShadows().get() + "," + o.biomeBlendRadius().get()
+					+ "," + o.particles().get().name() + "," + o.renderDistance().get());
 		}
-		o.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
-		o.entityShadows().set(false);
-		o.biomeBlendRadius().set(0);
+		if (Settings.FB_P_CLOUDS.bool()) {
+			o.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+		}
+		if (Settings.FB_P_SHADOWS.bool()) {
+			o.entityShadows().set(false);
+		}
+		if (Settings.FB_P_BIOME.bool()) {
+			o.biomeBlendRadius().set(0);
+		}
+		if (Settings.FB_P_PARTICLES.bool()) {
+			o.particles().set(net.minecraft.server.level.ParticleStatus.DECREASED);
+		}
+		if (Settings.FB_P_DISTANCE.bool() && o.renderDistance().get() > 8) {
+			o.renderDistance().set(8);
+		}
 		o.save();
 		mc.levelRenderer.allChanged();
 		Settings.save();
@@ -91,7 +113,7 @@ public final class ExtraMods {
 	public static void undoPreset() {
 		Minecraft mc = Minecraft.getInstance();
 		String[] p = Settings.FB_BACKUP.getText().split(",");
-		if (p.length != 3) {
+		if (p.length < 3) {
 			message(mc, "FPS Boost: nothing to undo");
 			return;
 		}
@@ -100,6 +122,10 @@ public final class ExtraMods {
 			o.cloudStatus().set(net.minecraft.client.CloudStatus.valueOf(p[0]));
 			o.entityShadows().set(Boolean.parseBoolean(p[1]));
 			o.biomeBlendRadius().set(Integer.parseInt(p[2]));
+			if (p.length >= 5) {
+				o.particles().set(net.minecraft.server.level.ParticleStatus.valueOf(p[3]));
+				o.renderDistance().set(Integer.parseInt(p[4]));
+			}
 		} catch (RuntimeException ignored) {
 			// alte Sicherung unlesbar: einfach verwerfen
 		}
@@ -123,6 +149,7 @@ public final class ExtraMods {
 	// ---------------- Low Health Warning ----------------
 
 	private static boolean lowBefore;
+	private static long lowSound;
 
 	private static boolean lowHealth(Minecraft mc) {
 		var p = mc.player;
@@ -131,7 +158,10 @@ public final class ExtraMods {
 
 	private static void tickHealth(Minecraft mc) {
 		boolean low = Settings.LOW_HP.enabled && lowHealth(mc);
-		if (low && !lowBefore && Settings.LH_SOUND.bool()) {
+		long now = System.currentTimeMillis();
+		int every = Settings.LH_REPEAT.get();
+		if (low && Settings.LH_SOUND.bool() && (!lowBefore || every > 0 && now - lowSound >= every * 1000L)) {
+			lowSound = now;
 			sound(mc, 0.6f);
 		}
 		lowBefore = low;
@@ -149,7 +179,7 @@ public final class ExtraMods {
 		}
 		int maxA = Math.round(Settings.LH_STRENGTH.get() * 2.3f * Math.min(1f, k));
 		int w = g.guiWidth(), h = g.guiHeight();
-		int depth = Math.max(16, Math.min(w, h) / 5);
+		int depth = Math.max(16, Math.min(w, h) * Settings.LH_SIZE.get() / 500);
 		int steps = 14;
 		int step = Math.max(1, depth / steps);
 		for (int i = 0; i < steps; i++) {
@@ -158,7 +188,7 @@ public final class ExtraMods {
 			if (a <= 0) {
 				continue;
 			}
-			int c = (a << 24) | 0xC81E24;
+			int c = (a << 24) | (Settings.LH_COLOR.argb() & 0xFFFFFF);
 			int o = i * step;
 			g.fill(0, o, w, o + step, c);
 			g.fill(0, h - o - step, w, h - o, c);
@@ -182,9 +212,15 @@ public final class ExtraMods {
 		};
 		int col = -1;
 		if (Settings.MEM_COLOR.bool()) {
-			col = pct < 60 ? 0x5DE37A : pct < 85 ? 0xFFD166 : 0xFF6B6B;
+			int red = Settings.MEM_WARN.get();
+			col = pct < red - 25 ? 0x5DE37A : pct < red ? 0xFFD166 : 0xFF6B6B;
 		}
-		HudRenderer.drawLines(g, mc, Settings.MEM_HUD, List.of(new HudRenderer.Line(text, col)));
+		List<HudRenderer.Line> lines = new ArrayList<>();
+		lines.add(new HudRenderer.Line(text, col));
+		if (Settings.MEM_LABEL.bool()) {
+			lines.add(new HudRenderer.Line(String.format(Locale.ROOT, "Reserved %.1f GB", rt.totalMemory() / 1073741824.0), 0xAAAAAA));
+		}
+		HudRenderer.drawLines(g, mc, Settings.MEM_HUD, lines);
 	}
 
 	// ---------------- Durability Alert ----------------
@@ -217,15 +253,22 @@ public final class ExtraMods {
 			String key = i + ":" + s.getItem();
 			now.add(key);
 			if (!warned.contains(key) && Settings.DA_SOUND.bool()) {
-				sound(mc, 1.4f);
+				mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 1.4f, Settings.DA_VOLUME.get() / 100f));
 			}
-			lowItems.add(new HudRenderer.Line(s.getHoverName().getString() + "  " + left + " left", pct <= 5 ? 0xFF5A5F : 0xFFB347));
+			lowItems.add(new HudRenderer.Line(s.getHoverName().getString() + "  " + switch (Settings.DA_FORMAT.get()) {
+				case 1 -> pct + "%";
+				case 2 -> left + " left (" + pct + "%)";
+				default -> left + " left";
+			}, pct <= 5 ? 0xFF5A5F : 0xFFB347));
 		}
 		warned.clear();
 		warned.addAll(now);
 	}
 
 	public static void renderDurability(GuiGraphics g, Minecraft mc) {
+		if (!Settings.DA_HUD_ON.bool()) {
+			return;
+		}
 		List<HudRenderer.Line> lines = lowItems;
 		if (lines.isEmpty()) {
 			if (!HudEditorScreen.active) {
@@ -238,7 +281,7 @@ public final class ExtraMods {
 
 	// ---------------- Combo Counter ----------------
 
-	private static int combo;
+	private static int combo, bestCombo;
 	private static long lastHit;
 	private static int lastHurt;
 
@@ -246,6 +289,7 @@ public final class ExtraMods {
 	public static void onAttack() {
 		long now = System.currentTimeMillis();
 		combo = now - lastHit > Settings.CO_RESET.get() * 1000L ? 1 : combo + 1;
+		bestCombo = Math.max(bestCombo, combo);
 		lastHit = now;
 	}
 
@@ -255,7 +299,7 @@ public final class ExtraMods {
 			return;
 		}
 		int hurt = mc.player.hurtTime;
-		if (hurt > lastHurt) {
+		if (hurt > lastHurt && Settings.CO_HIT_RESET.bool()) {
 			combo = 0; // selbst getroffen
 		}
 		lastHurt = hurt;
@@ -274,6 +318,11 @@ public final class ExtraMods {
 			case 2 -> String.valueOf(c);
 			default -> "Combo: " + c;
 		};
-		HudRenderer.drawLines(g, mc, Settings.CO_HUD, List.of(new HudRenderer.Line(text, c >= 5 ? 0xFFD166 : -1)));
+		List<HudRenderer.Line> lines = new ArrayList<>();
+		lines.add(new HudRenderer.Line(text, c >= Settings.CO_GOLD.get() ? 0xFFD166 : -1));
+		if (Settings.CO_BEST.bool()) {
+			lines.add(new HudRenderer.Line("Best: " + bestCombo, 0xAAAAAA));
+		}
+		HudRenderer.drawLines(g, mc, Settings.CO_HUD, lines);
 	}
 }

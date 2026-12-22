@@ -38,6 +38,14 @@ type launcherSettings struct {
 	DownloadWorkers   int    `json:"downloadWorkers"`   // gleichzeitige Downloads
 	HidePreview       bool   `json:"hidePreview"`       // Startseite: 3D-Skin mit Cosmetics ausblenden
 	CloudOff          bool   `json:"cloudOff"`          // Cloud-Sync der Profile ausgeschaltet
+	StartPage         string `json:"startPage"`         // "" = Start, profiles, mods, skins, capes
+	UIScale           int    `json:"uiScale"`           // Groesse der Oberflaeche in Prozent (0 = 100)
+	NoBlur            bool   `json:"noBlur"`            // Milchglas ohne Weichzeichnen (schwache Grafikkarten)
+	CompactLists      bool   `json:"compactLists"`      // Mods, Packs und Welten enger untereinander
+	NormalPriority    bool   `json:"normalPriority"`    // Minecraft ohne erhoehte Prioritaet starten
+	NoRunWarning      bool   `json:"noRunWarning"`      // nicht nachfragen, wenn das Profil schon laeuft
+	DefaultWidth      int    `json:"defaultWidth"`      // Fenstergroesse fuer neue Profile (0 = Minecraft-Standard)
+	DefaultHeight     int    `json:"defaultHeight"`
 	// Hintergrund (siehe background.go)
 	BgMode         string `json:"bgMode"`         // "" = Standard, color, gradient, image
 	BgScene        string `json:"bgScene"`        // Minecraft-Szene im Modus Standard ("" = Kirschblueten, siehe bgScenes)
@@ -135,6 +143,8 @@ func (st *settingsStore) set(fn func(*launcherSettings)) (launcherSettings, erro
 	return cur, nil
 }
 
+var startPages = map[string]bool{"": true, "profiles": true, "mods": true, "skins": true, "capes": true}
+
 var reHexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (s *server) settingsGet(w http.ResponseWriter, r *http.Request) {
@@ -168,6 +178,15 @@ func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.DownloadWorkers < 2 || b.DownloadWorkers > 32 {
 		b.DownloadWorkers = 16
+	}
+	if !startPages[b.StartPage] {
+		b.StartPage = ""
+	}
+	if b.UIScale < 80 || b.UIScale > 130 {
+		b.UIScale = 0
+	}
+	if validateWindow(b.DefaultWidth, b.DefaultHeight) != nil {
+		b.DefaultWidth, b.DefaultHeight = 0, 0
 	}
 	b.UpdateURL = strings.TrimSpace(b.UpdateURL)
 	if b.UpdateURL != "" {

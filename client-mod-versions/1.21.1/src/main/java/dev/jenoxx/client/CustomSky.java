@@ -40,7 +40,28 @@ public final class CustomSky {
 		}
 		Hooks.sky = true;
 		Minecraft mc = Minecraft.getInstance();
-		return mc.level != null && mc.level.dimension() == Level.OVERWORLD;
+		return mc.level != null && mc.level.dimension() == Level.OVERWORLD && (mc.player == null
+				|| !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) && !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
+	}
+
+	/** Helligkeit des Tages (0 = Nacht, 1 = Tag), abgelesen aus der zuletzt gesehenen Himmelsfarbe. */
+	private static float daylight = 1;
+
+	/** Gewaehlte Himmel-Welt oder null (nur Farben). */
+	static SkyScenes.Scene scene() {
+		int i = Settings.SKY_SCENE.get();
+		return i > 0 && i < SkyScenes.ALL.length ? SkyScenes.ALL[i] : null;
+	}
+
+	/** Wie stark die Himmel-Welt gerade zu sehen ist (0..1). */
+	static float sceneAmount() {
+		return scene() == null ? 0 : Settings.SKY_WHEN.get() == 0 ? 1 : 1 - Math.min(1, daylight * 1.6f);
+	}
+
+	/** Helle Himmel (Sonnenuntergang, Wolken) werden nachts dunkler. */
+	static float sceneLight() {
+		SkyScenes.Scene sc = scene();
+		return sc == null || !sc.day() ? 1 : 0.28f + 0.72f * daylight;
 	}
 
 	private static Preset preset() {
@@ -69,6 +90,22 @@ public final class CustomSky {
 
 	private static int recolor(int rgb, boolean fog) {
 		rgb &= 0xFFFFFF;
+		if (!fog) {
+			daylight = Math.min(1, lum(rgb) / SKY_REF);
+		}
+		if (fog && !Settings.SKY_FOG.bool()) {
+			return rgb;
+		}
+		float k = sceneAmount();
+		if (k <= 0) {
+			return tint(rgb, fog);
+		}
+		SkyScenes.Scene sc = scene();
+		int to = mix(0x04050A, fog ? sc.horizon() : sc.zenith(), sceneLight());
+		return k >= 1 ? to : mix(tint(rgb, fog), to, k);
+	}
+
+	private static int tint(int rgb, boolean fog) {
 		Preset p = preset();
 		int out;
 		if (p == null) { // Realistisch: tieferes, satteres Blau oben, heller Dunst unten, dunklere Nacht
@@ -109,6 +146,10 @@ public final class CustomSky {
 
 	/** Sonnenauf-/untergang (ARGB, Alpha = Staerke). */
 	public static int sunset(int argb) {
+		float k = sceneAmount();
+		if (k > 0) {
+			return (Math.round(((argb >>> 24) & 255) * (1 - k)) << 24) | (argb & 0xFFFFFF);
+		}
 		Preset p = preset();
 		int a = (argb >>> 24) & 255;
 		int out;
@@ -131,7 +172,10 @@ public final class CustomSky {
 		Preset p = preset();
 		int rgb = argb & 0xFFFFFF;
 		int tint;
-		if (p == null) {
+		float k = sceneAmount();
+		if (k > 0.5f) {
+			tint = scene().cloud();
+		} else if (p == null) {
 			tint = 0xFFF6EC; // Realistisch: leicht warmes Weiss
 		} else {
 			tint = mix(0xFFFFFF, mix(p.haze(), p.day(), 0.35f), 0.6f);
@@ -139,7 +183,7 @@ public final class CustomSky {
 		int r = ((rgb >> 16) & 255) * ((tint >> 16) & 255) / 255;
 		int g = ((rgb >> 8) & 255) * ((tint >> 8) & 255) / 255;
 		int b = (rgb & 255) * (tint & 255) / 255;
-		int out = mix(rgb, (r << 16) | (g << 8) | b, strength());
+		int out = mix(rgb, (r << 16) | (g << 8) | b, k > 0.5f ? 1 : strength());
 		return (argb & 0xFF000000) | out;
 	}
 
@@ -154,6 +198,9 @@ public final class CustomSky {
 
 	/** Sterne-Helligkeit (0..1). */
 	public static float stars(float v) {
+		if (scene() != null) {
+			return Settings.SKY_WHEN.get() == 0 ? 1 : Math.min(1, v * 2);
+		}
 		Preset p = preset();
 		float k = p == null ? 1.9f : p.stars() / 100f;
 		float out = Math.min(1, v * k);

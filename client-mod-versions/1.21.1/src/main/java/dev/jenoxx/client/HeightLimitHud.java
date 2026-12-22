@@ -12,6 +12,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 public final class HeightLimitHud {
 	private static final int H = 30;
 
+	private static int lastDist;
+
 	private HeightLimitHud() {}
 
 	/** Hoechste Bauhoehe der Welt (erste Y, auf der man nicht mehr bauen darf). */
@@ -32,6 +34,10 @@ public final class HeightLimitHud {
 		int limit = Settings.HL_MODE.get() == 1 ? Settings.HL_CUSTOM.get() : worldLimit(level);
 		int y = (int) Math.floor(mc.player.getY());
 		int dist = limit - y;
+		if (dist <= 0 && lastDist > 0 && Settings.HL_SOUND.bool()) {
+			mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING, 0.8F));
+		}
+		lastDist = dist;
 		boolean editing = mc.screen instanceof HudEditorScreen;
 		if (Settings.HL_NEAR.bool() && dist > Settings.HL_NEAR_AT.get() && !editing) {
 			return;
@@ -48,36 +54,40 @@ public final class HeightLimitHud {
 
 		String big = dist <= 0 ? "MAX" : String.valueOf(dist);
 		String unit = dist <= 0 ? "" : dist == 1 ? "block" : "blocks";
-		String sub = "\u2191 " + limit;
+		String sub = (Settings.HL_Y.bool() ? "Y " + y + "  " : "") + "\u2191 " + limit;
+		boolean meter = Settings.HL_METER.bool();
+		int tx = meter ? 16 : 5;
 		int bigW = Math.round(font.width(big) * 1.5f);
-		int W = Math.max(Math.max(18 + bigW + 2 + font.width(unit), 16 + font.width(sub)) + 6, title ? font.width("SKY LIMIT") + 2 : 0);
+		int W = Math.max(Math.max(tx + 2 + bigW + 2 + font.width(unit), tx + font.width(sub)) + 6, title ? font.width("SKY LIMIT") + 2 : 0);
 		HudRenderer.begin(g, h, W, H + top);
 		if (title) {
 			g.drawString(font, "SKY LIMIT", 1, 0, 0xFF000000 | 0x9FB4D8, shadow);
 		}
-		if (h.background.bool()) {
-			Draw.roundedFill(g, 0, top, W, H, h.cornerRadius(), h.backgroundColor());
-		}
+		HudRenderer.box(g, h, 0, top, W, H);
 		// Hoehenmesser: Schiene von unten (Weltboden) bis oben (Grenze)
 		int bx = 6, by = top + 4, bh = H - 8;
-		g.fill(bx, by, bx + 4, by + bh, 0x40FFFFFF);
+		if (meter) {
+			g.fill(bx, by, bx + 4, by + bh, 0x40FFFFFF);
+		}
 		int bottom = worldBottom(level);
 		float frac = limit <= bottom ? 1f : Math.max(0f, Math.min(1f, (y - bottom) / (float) (limit - bottom)));
 		int fh = Math.max(1, Math.round(bh * frac));
 		int alpha = danger ? (int) (170 + 85 * (0.5f + 0.5f * Math.sin(t * 9))) : 255;
-		g.fill(bx, by + bh - fh, bx + 4, by + bh, (alpha << 24) | accent);
-		// Kerbe ganz oben = die Grenze
-		g.fill(bx - 2, by - 1, bx + 6, by, 0xFFFFFFFF);
+		if (meter) {
+			g.fill(bx, by + bh - fh, bx + 4, by + bh, (alpha << 24) | accent);
+			// Kerbe ganz oben = die Grenze
+			g.fill(bx - 2, by - 1, bx + 6, by, 0xFFFFFFFF);
+		}
 
 		// grosse Zahl: Bloecke bis zur Grenze
 		var pose = g.pose();
 		pose.pushPose();
-		pose.translate(16, top + 5, 0);
+		pose.translate(tx, top + 5, 0);
 		pose.scale(1.5f, 1.5f, 1f);
 		g.drawString(font, big, 0, 0, 0xFF000000 | accent, shadow);
 		pose.popPose();
-		g.drawString(font, unit, 18 + bigW, top + 9, 0xFF8C97AB, shadow);
-		g.drawString(font, sub, 16, top + 19, h.color.argb(), shadow);
+		g.drawString(font, unit, tx + 2 + bigW, top + 9, 0xFF8C97AB, shadow);
+		g.drawString(font, sub, tx, top + 19, h.color.argb(), shadow);
 		HudRenderer.end(g);
 	}
 }

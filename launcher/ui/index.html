@@ -249,6 +249,53 @@ label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-
 .item .ii.big img { image-rendering: auto; }
 .item .d { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 1px 0 3px; }
 .item.mrow { padding: 10px 12px; }
+body.compact .item { padding: 6px 10px; }
+body.compact .item .ii.big { width: 34px; height: 34px; }
+body.compact .list { gap: 5px; }
+body.noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Community-Umhaenge: gezeigt wird die Rueckseite (10 x 16 Pixel ab 1,1 im 64 x 32 Bild) */
+.capehead { display: flex; align-items: center; gap: 16px; padding: 16px 18px; margin-bottom: 14px; border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hi); }
+.capehead .t { flex: 1; min-width: 0; }
+.capehead .t b { display: block; font-size: 16px; font-weight: 680; margin-bottom: 3px; }
+.capepic { display: block; background-repeat: no-repeat; background-size: 640% 200%; background-position: 1.852% 6.25%; image-rendering: pixelated; border-radius: 5px; aspect-ratio: 10 / 16; box-shadow: 0 8px 22px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.08); }
+.capehead .capepic { width: 44px; flex: none; }
+.capehead .none { width: 44px; aspect-ratio: 10 / 16; flex: none; border-radius: 6px; border: 1px dashed var(--line-2); display: grid; place-items: center; color: var(--ink-3); }
+.capehead .none .ic { width: 16px; height: 16px; }
+.capegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+.capegrid .empty { grid-column: 1 / -1; }
+.capecard { position: relative; display: flex; flex-direction: column; align-items: center; padding: 18px 12px 12px; border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hi); transition: background .2s, border-color .2s, transform .25s; }
+.capecard:hover { background: var(--glass-2); border-color: var(--line-2); transform: translateY(-2px); }
+.capecard.on { border-color: var(--accent-line); background: var(--glass-2); }
+.capecard.hid { opacity: .55; }
+.capecard .capepic { width: 76px; margin-bottom: 12px; transition: transform .35s; transform-origin: top; }
+.capecard:hover .capepic { transform: perspective(300px) rotateX(9deg); }
+.capecard .n { max-width: 100%; font-size: 13.5px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.capecard .by { max-width: 100%; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 9px; }
+.capecard .u { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-2); margin-bottom: 10px; }
+.capecard .u .ic { width: 13px; height: 13px; }
+.capecard .btn { width: 100%; }
+.capecard .more { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; color: var(--ink-3); display: grid; place-items: center; cursor: pointer; opacity: 0; transition: opacity .2s, background .2s; }
+.capecard:hover .more, .capecard .more:focus-visible { opacity: 1; }
+.capecard .more:hover { background: var(--glass-3); color: var(--ink); }
+.capecard .more .ic { width: 14px; height: 14px; }
+.capeup { display: flex; gap: 20px; flex-wrap: wrap; }
+.capeprev { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.capeprev canvas { width: 130px; height: 208px; border-radius: 8px; background: var(--glass); border: 1px solid var(--line); cursor: grab; }
+.jxmods { margin-bottom: 14px; padding: 16px; border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hi); }
+.jxmods .jh { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 12px; }
+.jxmods .jh h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.jxmods .jh h3 .ic { width: 16px; height: 16px; }
+.jxmods .jgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; }
+.jxmods .jm { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--glass); border: 1px solid var(--line); transition: background .2s; }
+.jxmods .jm:hover { background: var(--glass-2); }
+.jxmods .jm.off { opacity: .55; }
+.jxmods .jm .ii { width: 38px; height: 38px; border-radius: 10px; background: var(--glass-3); display: grid; place-items: center; flex: none; overflow: hidden; color: var(--ink-2); }
+.jxmods .jm .ii .ic { width: 18px; height: 18px; }
+.jxmods .jm .ii img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.jxmods .jm .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.jxmods .jm .t b { font-size: 13px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jxmods .jm .t span { font-size: 11.5px; line-height: 1.35; color: var(--ink-3); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.jxmods .jm > .chip { flex: none; }
 .item.hasupd { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .vchip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line2); background: rgba(255,255,255,.05); color: var(--text, #fff); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex: none; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vchip:hover { background: rgba(255,255,255,.1); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
@@ -303,7 +350,7 @@ label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-
 .clipempty .big { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .player { position: fixed; inset: 0; z-index: 61; background: rgba(3,5,9,.92); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 26px 40px; gap: 12px; backdrop-filter: blur(6px); }
 .player.show { display: flex; animation: fadeIn .2s; }
-.player .vbox { position: relative; max-width: 100%; max-height: calc(100vh - 170px); aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 90px rgba(0,0,0,.7); cursor: pointer; }
+.player .vbox { position: relative; max-width: 100%; max-height: calc(100vh / var(--z, 1) - 170px); aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 90px rgba(0,0,0,.7); cursor: pointer; }
 .player canvas { width: 100%; height: 100%; display: block; }
 .player .big { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity .2s; }
 .player .big.on { opacity: 1; }
@@ -327,11 +374,11 @@ label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-
 .pacts .ttl span { font-size: 12px; color: var(--mute); }
 .lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.86); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; gap: 14px; }
 .lightbox.show { display: flex; animation: fadeIn .2s; }
-.lightbox img { max-width: 100%; max-height: calc(100vh - 130px); border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.lightbox img { max-width: 100%; max-height: calc(100vh / var(--z, 1) - 130px); border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 .shot .cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 7px; font-size: 11px; background: linear-gradient(transparent, rgba(0,0,0,.75)); color: #f5f5f7; }
 .lightbox { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(30px); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 30px; gap: 14px; }
 .lightbox.show { display: flex; animation: fadeIn .25s; }
-.lightbox img { max-width: 100%; max-height: calc(100vh - 130px); border-radius: var(--r-md); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.lightbox img { max-width: 100%; max-height: calc(100vh / var(--z, 1) - 130px); border-radius: var(--r-md); box-shadow: 0 30px 80px rgba(0,0,0,.5); }
 .lightbox .nav2 { position: absolute; top: 50%; transform: translateY(-50%); }
 @keyframes fadeIn { from { opacity: 0; } }
 
@@ -391,7 +438,7 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 .cape .none { width: 40px; height: 64px; margin: 0 auto 5px; border-radius: 4px; border: 1px dashed var(--line-2); display: grid; place-items: center; }
 
 /* ---------- Konsole ---------- */
-.console { height: calc(100vh - 230px); min-height: 260px; overflow: auto; padding: 14px 16px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); font: 12px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; user-select: text; white-space: pre-wrap; word-break: break-word; }
+.console { height: calc(100vh / var(--z, 1) - 230px); min-height: 260px; overflow: auto; padding: 14px 16px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--bg) 70%, transparent); border: 1px solid var(--line); font: 12px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; user-select: text; white-space: pre-wrap; word-break: break-word; }
 .console div.e { color: var(--red); }
 .console div.w { color: var(--amber); }
 .console div.g { color: var(--ink-2); }
@@ -424,8 +471,8 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 #picBox { cursor: zoom-out; }
 #picBox img { max-width: 92vw; max-height: 88vh; border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,.5); }
 .overlay.show { display: grid; animation: fadeIn .25s; }
-.modal { width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 60px); overflow: auto; padding: 24px 26px; border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg-2) 86%, transparent); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi), 0 40px 100px rgba(0,0,0,.45); backdrop-filter: blur(40px) saturate(180%); animation: popIn .35s cubic-bezier(.2,1.25,.4,1); }
-.modal.wide { width: min(900px, calc(100vw - 40px)); }
+.modal { width: min(520px, calc(100vw / var(--z, 1) - 40px)); max-height: calc(100vh / var(--z, 1) - 60px); overflow: auto; padding: 24px 26px; border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg-2) 86%, transparent); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi), 0 40px 100px rgba(0,0,0,.45); backdrop-filter: blur(40px) saturate(180%); animation: popIn .35s cubic-bezier(.2,1.25,.4,1); }
+.modal.wide { width: min(900px, calc(100vw / var(--z, 1) - 40px)); }
 .pcl { display: flex; flex-direction: column; gap: 8px; }
 .pci { border: 1px solid var(--line); border-radius: 13px; background: var(--tile); transition: background .15s, border-color .15s; animation: fadeIn .25s both; }
 .pci:hover { background: var(--tile-h); border-color: var(--line2); }
@@ -476,7 +523,7 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 .vrow b { min-width: 70px; }
 .vrow .sp { flex: 1; }
 /* ---------- Grundlayout: schwebende Symbolleiste links, Inhalt direkt auf dem Hintergrund ---------- */
-.app { position: relative; z-index: 1; display: grid; grid-template-columns: 92px minmax(0, 1fr); height: 100vh; padding: 14px 0 0 14px; gap: 20px; }
+.app { position: relative; z-index: 1; display: grid; grid-template-columns: 92px minmax(0, 1fr); height: calc(100vh / var(--z, 1)); padding: 14px 0 0 14px; gap: 20px; }
 .rail { display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; padding: 16px 10px 12px; min-height: 0; z-index: 2; }
 .rail .brand { width: 44px; height: 44px; margin-bottom: 14px; border: 0; padding: 0; background: none; cursor: pointer; flex: none; transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
 .rail .brand:hover { transform: rotate(-8deg) scale(1.06); }
@@ -578,7 +625,7 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 .hload { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; display: grid; justify-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--r-md); background: color-mix(in srgb, var(--bg-2) 60%, transparent); backdrop-filter: blur(20px); color: var(--ink-2); font-size: 13px; text-align: center; max-width: 80%; }
 .hload.err { color: var(--red); }
 .hempty { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 230px; padding: 22px; border-radius: 26px; background: color-mix(in srgb, var(--bg-2) 45%, transparent); backdrop-filter: blur(28px) saturate(160%); display: grid; justify-items: center; gap: 12px; color: var(--ink); text-align: center; font-weight: 560; z-index: 2; }
-.newsbox { position: relative; z-index: 3; width: min(430px, 44%); margin: auto 0 16px; padding: 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; max-height: clamp(270px, calc(100vh - 400px), 420px); }
+.newsbox { position: relative; z-index: 3; width: min(430px, 44%); margin: auto 0 16px; padding: 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; max-height: clamp(270px, calc(100vh / var(--z, 1) - 400px), 420px); }
 .newsbox .nh { display: flex; align-items: center; gap: 8px; padding: 2px 6px 10px; font-size: 14px; font-weight: 700; letter-spacing: -.02em; }
 .newsbox .nh .sp { flex: 1; }
 .newslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-right: -6px; padding-right: 6px; }
@@ -723,12 +770,13 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 [data-corners=square] .modal, [data-corners=square] .menu, [data-corners=square] .menu .mi { border-radius: var(--r-md); }
 .dock { border-radius: 28px; }
 body[data-page=home] .dock { bottom: 112px; }
-.console { height: calc(100vh - 170px); border-radius: 26px; }
+.console { height: calc(100vh / var(--z, 1) - 170px); border-radius: 26px; }
 [data-corners=square] .console { border-radius: var(--r-lg); }
 button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1120px) { .hbtn .hl, .hbtn .chev { display: none; } .lstat { display: none; } .setwrap { grid-template-columns: 64px minmax(0, 1fr); } .setnav button { justify-content: center; padding: 0; } .setnav .l { display: none; } .skinwrap { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .acc .txt, .acc .chev { display: none; } .acc { padding: 0 6px; } .playsel { min-width: 200px; } .playbtn { min-width: 150px; padding: 0 20px; } .pgrid { grid-template-columns: 1fr; } }
-@media (max-height: 640px) { .newsbox { display: none; } .nav button { font-size: 0; gap: 0; } }
+body.short .nav button { font-size: 0; gap: 0; }
+body.tiny .newsbox, body.tiny .verline { display: none; }
 </style>
 </head>
 <body data-page="home">
@@ -743,6 +791,7 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
       <button data-p="profiles"><span class="ic" data-i="layers"></span><span>Profile</span></button>
       <button data-p="mods"><span class="ic" data-i="cube"></span><span>Mods</span></button>
       <button data-p="skins"><span class="ic" data-i="shirt"></span><span>Skins</span></button>
+      <button data-p="capes"><span class="ic" data-i="flag"></span><span>Umhänge</span></button>
       <button data-p="clips"><span class="ic" data-i="film"></span><span>Clips</span><span class="badge hide" id="clipBadge"></span></button>
       <button id="navShop" title="Cosmetics, Emotes und JenoXx+ auf der Website"><span class="ic" data-i="star"></span><span>Shop</span></button>
       <span class="sp"></span>
@@ -891,6 +940,19 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
       </div>
     </section>
 
+    <!-- Community-Umhaenge -->
+    <section class="page" id="p-capes">
+      <div class="capehead" id="cpMe"></div>
+      <div class="toolbar">
+        <div class="seg" id="cpSeg"><button data-t="popular">Beliebt</button><button data-t="new">Neu</button><button data-t="mine">Meine</button><button data-t="reported" class="hide">Gemeldet</button></div>
+        <div class="search"><span class="ic" data-i="search"></span><input class="field" id="cpQ" placeholder="Umhang oder Spieler suchen..." maxlength="32"></div>
+        <div class="sp"></div>
+        <span class="small muted" id="cpCount"></span>
+      </div>
+      <div class="capegrid" id="cpGrid"></div>
+      <div class="row" style="justify-content:center;margin-top:16px"><button class="btn hide" id="cpMore">Mehr laden</button></div>
+    </section>
+
     <!-- Clips -->
     <section class="page" id="p-clips">
       <div class="cliphint"><span class="ic" data-i="film" style="width:20px;height:20px;color:var(--accent-text)"></span><div style="flex:1">Im Spiel <kbd>F8</kbd> drücken – die letzten Sekunden werden mit Spielsound gespeichert. Taste, Länge (5 Sek. bis 5 Min.), Auflösung und Bildrate stellst du im JenoXx-Menü (<kbd>Rechte Umschalttaste</kbd>) unter <b>Clips</b> ein.</div></div>
@@ -942,6 +1004,10 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
           <div class="setrow"><div class="st"><b>Ecken</b><span>Für Launcher und Menüs im Spiel.</span></div><div class="seg" id="thCorners"><button data-v="round"><span class="ic" data-i="squircle"></span>Abgerundet</button><button data-v="square"><span class="ic" data-i="square"></span>Eckig</button></div></div>
           <div class="setrow"><div class="st"><b>Design im Spiel übernehmen</b><span>Beim Start dieselben Farben und Ecken im JenoXx-Menü setzen.</span></div><label class="sw"><input type="checkbox" id="setSync"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Animationen</b><span>Bewegte Übergänge und Hintergrund.</span></div><label class="sw"><input type="checkbox" id="setAnim"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Größe der Oberfläche</b><span id="setScaleTxt">100 %</span></div><input type="range" class="range" id="setScale" min="80" max="130" step="5" style="width:180px"></div>
+          <div class="setrow"><div class="st"><b>Startseite</b><span>Diese Seite ist nach dem Öffnen zu sehen.</span></div><select class="field" id="setStart" style="width:auto;min-width:150px"><option value="">Start</option><option value="profiles">Profile</option><option value="mods">Mods</option><option value="skins">Skins</option><option value="capes">Umhänge</option></select></div>
+          <div class="setrow"><div class="st"><b>Milchglas weichzeichnen</b><span>Aus = schneller auf schwachen Grafikkarten.</span></div><label class="sw"><input type="checkbox" id="setBlur"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Kompakte Listen</b><span>Mods und Packs enger untereinander.</span></div><label class="sw"><input type="checkbox" id="setCompact"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Standard-RAM für neue Profile</b><span id="defRamTxt">4 GB</span></div><input type="range" class="range" id="setRam" min="1024" max="16384" step="512" style="width:180px"></div>
         </div>
         <div class="card" data-s="look" id="stCard">
@@ -976,6 +1042,9 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
           <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
           <div class="setrow"><div class="st"><b>3D-Skin auf der Startseite</b><span>Zeigt deinen Skin mit den getragenen Cosmetics.</span></div><label class="sw"><input type="checkbox" id="setPreview"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Hinweis bei Spielende</b><span>Meldung, wenn Minecraft beendet wurde.</span></div><label class="sw"><input type="checkbox" id="setNotify"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Minecraft bevorzugen</b><span>Windows gibt dem Spiel zuerst Rechenzeit. Gut, wenn nebenbei Discord oder der Browser läuft.</span></div><label class="sw"><input type="checkbox" id="setPrio"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Nachfragen, wenn das Profil schon läuft</b><span>Verhindert, dass Minecraft aus Versehen doppelt startet.</span></div><label class="sw"><input type="checkbox" id="setRunWarn"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Fenstergröße für neue Profile</b><span>So groß öffnet sich Minecraft.</span></div><select class="field" id="setWin" style="width:auto;min-width:150px"><option value="0x0">Standard</option><option value="1280x720">1280 × 720</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option></select></div>
           <div class="setrow"><div class="st"><b>Neue Profile im Vollbild</b><span>Gilt für ab jetzt erstellte Profile.</span></div><label class="sw"><input type="checkbox" id="setFull"><span></span></label></div>
           <div class="setrow" style="flex-wrap:wrap"><div class="st"><b>JVM-Argumente für neue Profile</b><span>Standard: -XX:+UseG1GC (empfohlen).</span></div>
             <div class="row" style="gap:8px;flex:1;min-width:220px"><input class="field" id="setJvm" style="flex:1" placeholder="-XX:+UseG1GC"><button class="btn sm" id="setJvmSave">Speichern</button></div></div>
@@ -1070,6 +1139,25 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
   <label class="lbl">API-SCHLÜSSEL</label><input class="field" id="cfKey" placeholder="$2a$10$...">
   <div class="small muted" id="cfMsg" style="margin-top:8px"></div>
   <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="cfSave">Speichern</button></div>
+</div></div>
+
+<div class="overlay" id="mCape"><div class="modal">
+  <h2>Umhang hochladen</h2>
+  <p>Nimm ein beliebiges Bild oder eine fertige Umhang-Datei. Alle JenoXx-Spieler können ihn danach auswählen und sehen.</p>
+  <div class="capeup">
+    <div class="capeprev"><canvas id="cuPrev" width="160" height="256"></canvas><span class="small muted">Rückseite im Spiel</span></div>
+    <div class="col" style="gap:12px;flex:1;min-width:220px">
+      <button class="btn" id="cuPick"><span class="ic" data-i="image" style="width:16px;height:16px"></span>Bild wählen</button>
+      <div id="cuOpts" class="col hide" style="gap:12px">
+        <div class="seg" id="cuKind"><button data-k="pic">Bild</button><button data-k="cape">Umhang-Datei</button></div>
+        <label class="small dim" id="cuZoomL">Ausschnitt<input type="range" class="range" id="cuZoom" min="100" max="300" step="1" value="100" style="width:100%"></label>
+      </div>
+      <div><label class="lbl">NAME</label><input class="field" id="cuName" maxlength="24" placeholder="z. B. Sternenhimmel"></div>
+      <div class="small muted" id="cuMsg">Bitte nur eigene Bilder ohne Beleidigungen. Gemeldete Umhänge werden ausgeblendet.</div>
+    </div>
+  </div>
+  <input type="file" id="cuFile" accept="image/png,image/jpeg,image/webp" class="hide">
+  <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="cuGo" disabled>Hochladen und tragen</button></div>
 </div></div>
 
 <div class="overlay" id="mConfirm"><div class="modal">
@@ -1422,11 +1510,11 @@ function openMenu(anchor, items, align) {
     m.append(b);
   }
   m.classList.add("show");
-  const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  const r = anchor.getBoundingClientRect(), z = uiZ(), mw = m.offsetWidth * z, mh = m.offsetHeight * z;
   let x = align === "right" ? r.right - mw : r.left, y = r.bottom + 6;
   if (y + mh > innerHeight - 10) y = Math.max(10, r.top - mh - 6);
   x = Math.max(10, Math.min(x, innerWidth - mw - 10));
-  m.style.left = x + "px"; m.style.top = y + "px";
+  m.style.left = x / z + "px"; m.style.top = y / z + "px";
 }
 function closeMenu() { $("menu").classList.remove("show"); }
 document.addEventListener("mousedown", e => { if (!e.target.closest("#menu")) closeMenu(); });
@@ -1464,7 +1552,7 @@ function renderAll() {
 }
 
 /* ---------- Navigation ---------- */
-const TITLES = { home: "", profiles: "Profile", profile: "", mods: "", skins: "Skins", clips: "Clips", console: "Konsole", settings: "Optionen" };
+const TITLES = { home: "", profiles: "Profile", profile: "", mods: "", skins: "Skins", capes: "Umhänge", clips: "Clips", console: "Konsole", settings: "Optionen" };
 function go(p, opts) {
   opts = opts || {};
   if (p === "mods") { if (!homeP()) { go("profiles"); toast("Lege zuerst ein Profil an.", ""); return; } if (isSub(cur())) sel = homeP().id; p = "profile"; opts.tab = "mods"; }
@@ -1478,6 +1566,7 @@ function go(p, opts) {
   $("topActs").textContent = "";
   if (p === "profile") setPTab(opts.tab || ptab);
   if (p === "skins") loadSkins();
+  if (p === "capes") loadCapesPage();
   if (p === "clips") loadClips();
   if (p === "settings") renderSettings();
   if (p === "console") renderLog();
@@ -1491,7 +1580,7 @@ function navSlide() {
   if (on) { sel.style.height = on.offsetHeight + "px"; sel.style.transform = "translateY(" + on.offsetTop + "px)"; }
 }
 new MutationObserver(navSlide).observe($("nav"), { subtree: true, attributes: true, attributeFilter: ["class"] });
-addEventListener("resize", navSlide);
+addEventListener("resize", uiFit);
 $("nav").onclick = e => { const b = e.target.closest("button[data-p]"); if (b) go(b.dataset.p); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
 $("crumb").onclick = () => go("profiles");
@@ -1760,6 +1849,7 @@ function friendHead(name) {
 /* ---------- Spielen / Installieren ---------- */
 async function playProfile(id, server, account) {
   const p = S.profiles.find(x => x.id === id); if (!p) return;
+  if (p.running && !(CFG && CFG.noRunWarning) && !await confirmBox("„" + p.name + "“ läuft schon", "Soll Minecraft ein zweites Mal starten?", "Trotzdem starten")) return;
   if (p.running && !account) { const o = otherAccounts(p); if (o.length) account = o[0].uuid; }
   if (!A.loggedIn) { startLogin({ id, server }); return; }
   if (!p.installed) { startInstall(id, false, { id, server }); return; }
@@ -2174,13 +2264,14 @@ function jxClientModsBox(p) {
   const g = h("div", { class: "jgrid" });
   const main = bundledCache.filter(b => !b.dep), deps = bundledCache.filter(b => b.dep && b.status === "ok");
   for (const b of main) {
-    const m = modsCache.find(x => x.file === b.file);
+    const m = modsCache.find(x => x.file === b.file), pr = m && modInfo(m).pr;
+    const pic = pr && pr.icon_url ? h("img", { src: pr.icon_url, alt: "", loading: "lazy" }) : icon("bolt");
     const chip = b.status === "ok" ? (m && loadChip(m)) || h("span", { class: "chip green" }, "Aktiv")
       : b.status === "own" ? h("span", { class: "chip", title: b.note || "" }, "Aus · eigene Version")
       : b.status === "unavailable" ? h("span", { class: "chip", title: b.note || "" }, "Nicht für " + p.mc)
       : h("span", { class: "chip red", title: b.note || "" }, "Problem");
     g.append(h("div", { class: "jm" + (b.status === "ok" ? "" : " off"), title: (b.file || b.slug) + (b.note ? " - " + b.note : "") },
-      h("div", { class: "ii" }, icon("bolt")),
+      h("div", { class: "ii" }, pic),
       h("div", { class: "t" }, h("b", {}, b.title || b.slug), h("span", {}, (b.desc || "") + (b.version ? " · " + b.version : ""))),
       chip));
   }
@@ -2936,13 +3027,149 @@ $("logFilter").oninput = renderLog;
 $("logCopy").onclick = async () => toast((await copyText(LOG.filter(logMatch).join("\n"))) ? "Protokoll kopiert" : "Kopieren nicht möglich", "ok");
 $("logClear").onclick = () => { LOG = []; renderLog(); };
 
+/* ---------- Community-Umhaenge ---------- */
+const CP = { me: null, tab: "popular", page: 0, pages: 0, list: [], total: 0, seq: 0 };
+const capePic = id => h("span", { class: "capepic", style: 'background-image:url("api/capes/img?id=' + enc(id) + '")' });
+async function loadCapesPage() {
+  if (A.loggedIn) { try { CP.me = await api("capes/me"); } catch (e) { CP.me = null; CP.why = e.message; } } else CP.me = null;
+  renderCapeHead(); loadCapeList(false);
+}
+function renderCapeHead() {
+  const box = $("cpMe"), me = CP.me, c = me && me.current; box.textContent = "";
+  box.append(c ? capePic(c.id) : h("span", { class: "none" }, icon("flag")),
+    h("div", { class: "t" }, h("b", {}, c ? c.name : "Community-Umhänge"),
+      h("span", { class: "small dim" }, c ? "Dein Umhang · von " + c.by + (c.hidden ? " · wird gerade geprüft und nicht angezeigt" : "") + ". Alle JenoXx-Spieler sehen ihn."
+        : !A.loggedIn ? "Melde dich an, um einen Umhang zu tragen oder hochzuladen." : !me ? "Dein Umhang ist gerade nicht abrufbar: " + (CP.why || "") : "Wähle einen Umhang von anderen Spielern oder lade deinen eigenen hoch.")),
+    c ? h("button", { class: "btn", onclick: () => wearCape("") }, "Ablegen") : "",
+    !A.loggedIn ? h("button", { class: "btn primary", onclick: () => startLogin() }, "Anmelden")
+      : h("button", { class: "btn primary", disabled: !me || !me.left, title: me && !me.left ? "Mehr geht gerade nicht (5 am Tag, 20 insgesamt)" : "", onclick: openCapeUpload }, icon("upload", 16), "Hochladen"));
+  const rep = document.querySelector("#cpSeg [data-t=reported]"); rep.classList.toggle("hide", !(me && me.owner));
+  if (me && me.owner) rep.textContent = "Gemeldet" + (me.reported.length ? " " + me.reported.length : "");
+  if (CP.tab === "reported" && !(me && me.owner)) CP.tab = "popular";
+}
+async function loadCapeList(more) {
+  const seq = ++CP.seq, grid = $("cpGrid");
+  document.querySelectorAll("#cpSeg button").forEach(b => b.classList.toggle("on", b.dataset.t === CP.tab));
+  const own = CP.tab === "mine" || CP.tab === "reported", q = $("cpQ").value.trim();
+  if (own) {
+    const all = CP.me ? CP.me[CP.tab] : [];
+    CP.list = all.filter(c => !q || (c.name + " " + c.by).toLowerCase().includes(q.toLowerCase())); CP.total = CP.list.length; CP.page = 0; CP.pages = 1;
+  } else {
+    const page = more ? CP.page + 1 : 0;
+    try {
+      const r = await api("capes/list?sort=" + CP.tab + "&page=" + page + "&q=" + enc(q)); if (seq !== CP.seq) return;
+      CP.list = more ? CP.list.concat(r.capes.filter(c => !CP.list.some(x => x.id === c.id))) : r.capes; CP.page = page; CP.pages = r.pages; CP.total = r.total;
+    } catch (e) { if (seq !== CP.seq) return; grid.textContent = ""; grid.append(h("div", { class: "empty" }, icon("warn"), e.message)); $("cpMore").classList.add("hide"); $("cpCount").textContent = ""; return; }
+  }
+  grid.textContent = "";
+  for (const c of CP.list) grid.append(capeCard(c));
+  if (!CP.list.length) grid.append(h("div", { class: "empty" }, icon("flag"), q ? "Kein passender Umhang gefunden." : CP.tab === "mine" ? (A.loggedIn ? "Du hast noch keinen Umhang hochgeladen." : "Melde dich an, um eigene Umhänge zu sehen.") : CP.tab === "reported" ? "Keine Meldungen offen." : "Noch keine Umhänge da. Lade den ersten hoch!"));
+  $("cpMore").classList.toggle("hide", CP.page + 1 >= CP.pages);
+  $("cpCount").textContent = CP.total ? CP.total + (CP.total === 1 ? " Umhang" : " Umhänge") : "";
+}
+function capeCard(c) {
+  const on = CP.me && CP.me.cape === c.id, mine = CP.me && CP.me.mine.some(x => x.id === c.id), owner = CP.me && CP.me.owner;
+  const acts = [];
+  if (owner && CP.tab === "reported") acts.push(h("button", { class: "more", style: "right:36px;opacity:1", title: "Ist in Ordnung - Meldungen verwerfen", onclick: () => capeDo("allow", c, "Freigegeben") }, icon("check")));
+  if (mine || owner) acts.push(h("button", { class: "more", title: "Umhang löschen", onclick: async () => { if (await confirmBox("„" + c.name + "“ löschen?", "Der Umhang verschwindet für alle" + (c.users ? " (" + c.users + " tragen ihn gerade)" : "") + ".")) capeDo("delete", c, "Umhang gelöscht"); } }, icon("trash")));
+  else if (CP.me) acts.push(h("button", { class: "more", title: "Umhang melden", onclick: async () => { if (await confirmBox("„" + c.name + "“ melden?", "Melde nur Bilder, die beleidigend oder nicht jugendfrei sind.", "Melden")) capeDo("report", c, "Danke, der Umhang wird geprüft"); } }, icon("flag")));
+  return h("div", { class: "capecard" + (on ? " on" : "") + (c.hidden ? " hid" : "") }, capePic(c.id), h("div", { class: "n", title: c.name }, c.name), h("div", { class: "by" }, "von " + c.by),
+    h("div", { class: "u", title: "So viele Spieler tragen ihn" }, icon("users"), c.users === 1 ? "1 Spieler" : c.users + " Spieler"),
+    h("button", { class: "btn sm" + (on ? " primary" : ""), disabled: c.hidden, onclick: () => A.loggedIn ? wearCape(on ? "" : c.id) : startLogin() }, on ? "Wird getragen" : "Tragen"), ...acts);
+}
+async function capeDo(action, c, msg) { try { await api("capes/" + action, { id: c.id }); toast(msg, "ok"); } catch (e) { toast(e.message, "err"); } loadCapesPage(); }
+async function wearCape(id) {
+  try { await api("capes/use", { id }); toast(id ? "Umhang angelegt - im Spiel in etwa einer Minute zu sehen" : "Umhang abgelegt", "ok"); } catch (e) { toast(e.message, "err"); }
+  loadCapesPage();
+}
+$("cpSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; CP.tab = b.dataset.t; loadCapeList(false); };
+let cpTimer = 0; $("cpQ").oninput = () => { clearTimeout(cpTimer); cpTimer = setTimeout(() => loadCapeList(false), 300); };
+$("cpMore").onclick = () => loadCapeList(true);
+/* Hochladen: aus jedem Bild wird ein 512 x 256 Umhang (8-fach), fertige Umhang-Dateien bleiben, wie sie sind */
+const CU = { img: null, file: null, kind: "pic", x: .5, y: .5 };
+function openCapeUpload() { CU.img = CU.file = null; $("cuName").value = ""; $("cuGo").disabled = true; $("cuOpts").classList.add("hide"); $("cuZoom").value = 100; const c = $("cuPrev"); c.getContext("2d").clearRect(0, 0, c.width, c.height); showModal("mCape"); }
+$("cuPick").onclick = () => $("cuFile").click();
+$("cuFile").onchange = async () => {
+  const f = $("cuFile").files[0]; $("cuFile").value = ""; if (!f) return;
+  // als data:-Adresse, blob: laesst die Content-Security-Policy nicht zu
+  try { CU.img = await loadImg(await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); })); }
+  catch (e) { toast("Dieses Bild lässt sich nicht öffnen.", "err"); return; }
+  const w = CU.img.naturalWidth, hh = CU.img.naturalHeight, fits = f.type === "image/png" && w === hh * 2 && [64, 128, 256, 512, 1024].includes(w);
+  CU.file = fits ? f : null; CU.kind = fits ? "cape" : "pic"; CU.x = CU.y = .5; $("cuZoom").value = 100;
+  document.querySelector("#cuKind [data-k=cape]").disabled = !fits; $("cuOpts").classList.remove("hide");
+  if (!$("cuName").value) $("cuName").value = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 24);
+  drawCapePrev();
+};
+function cuCrop(aspect) {
+  const w = CU.img.naturalWidth, hh = CU.img.naturalHeight, z = $("cuZoom").value / 100;
+  let cw = w, ch = w / aspect; if (ch > hh) { ch = hh; cw = hh * aspect; } cw /= z; ch /= z;
+  return [(w - cw) * CU.x, (hh - ch) * CU.y, cw, ch];
+}
+function drawCapePrev() {
+  document.querySelectorAll("#cuKind button").forEach(b => b.classList.toggle("on", b.dataset.k === CU.kind));
+  $("cuZoomL").classList.toggle("hide", CU.kind !== "pic");
+  if (!CU.img) return;
+  const c = $("cuPrev"), x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height);
+  const k = CU.img.naturalWidth / 64;
+  if (CU.kind === "cape") { x.imageSmoothingEnabled = false; x.drawImage(CU.img, k, k, 10 * k, 16 * k, 0, 0, c.width, c.height); }
+  else { x.imageSmoothingQuality = "high"; x.drawImage(CU.img, ...cuCrop(10 / 16), 0, 0, c.width, c.height); }
+  $("cuGo").disabled = $("cuName").value.trim().length < 2;
+}
+function cuBuild() {
+  const K = 8, cv = h("canvas", { width: 64 * K, height: 32 * K }), x = cv.getContext("2d"); x.imageSmoothingQuality = "high";
+  const one = h("canvas", { width: 1, height: 1 }), o = one.getContext("2d"); o.drawImage(CU.img, ...cuCrop(10 / 16), 0, 0, 1, 1);
+  const [r, g, b] = o.getImageData(0, 0, 1, 1).data, dark = f => "rgb(" + [r, g, b].map(v => Math.round(v * f)).join(",") + ")";
+  x.fillStyle = dark(.55); x.fillRect(0, 0, 22 * K, 17 * K);              // Raender und Innenseite
+  x.fillStyle = dark(.4); x.fillRect(12 * K, K, 10 * K, 16 * K);
+  x.drawImage(CU.img, ...cuCrop(10 / 16), K, K, 10 * K, 16 * K);           // Rueckseite
+  x.fillStyle = dark(.55); x.fillRect(22 * K, 0, 24 * K, 22 * K);          // Elytren
+  x.drawImage(CU.img, ...cuCrop(10 / 20), 36 * K, 2 * K, 10 * K, 20 * K);
+  x.fillStyle = dark(.4); x.fillRect(24 * K, 2 * K, 10 * K, 20 * K);
+  return cv;
+}
+const cvBlob = cv => new Promise(res => cv.toBlob(res, "image/png"));
+$("cuKind").onclick = e => { const b = e.target.closest("button"); if (!b || b.disabled) return; CU.kind = b.dataset.k; drawCapePrev(); };
+$("cuZoom").oninput = drawCapePrev; $("cuName").oninput = () => { $("cuGo").disabled = !CU.img || $("cuName").value.trim().length < 2; };
+(() => {
+  const c = $("cuPrev"); let d = null;
+  c.onpointerdown = e => { if (CU.img && CU.kind === "pic") { d = [e.clientX, e.clientY, CU.x, CU.y]; c.setPointerCapture(e.pointerId); } };
+  c.onpointermove = e => { if (!d) return; const cl = v => Math.min(1, Math.max(0, v)); CU.x = cl(d[2] - (e.clientX - d[0]) / 130); CU.y = cl(d[3] - (e.clientY - d[1]) / 208); drawCapePrev(); };
+  c.onpointerup = c.onpointercancel = () => { d = null; };
+})();
+$("cuGo").onclick = async () => {
+  const b = $("cuGo"); b.disabled = true; b.textContent = "Lädt hoch...";
+  try {
+    let data = CU.kind === "cape" ? CU.file : null;
+    if (!data) {
+      const cv = cuBuild(); data = await cvBlob(cv);
+      for (const w of [256, 128]) if (data.size > 256 << 10) { const s = h("canvas", { width: w, height: w / 2 }), x = s.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(cv, 0, 0, w, w / 2); data = await cvBlob(s); }
+    }
+    const r = await apiUpload("capes/upload?name=" + enc($("cuName").value.trim()), data);
+    hideModal("mCape"); CP.tab = "mine"; await wearCape(r.id);
+  } catch (e) { toast(e.message, "err"); }
+  b.textContent = "Hochladen und tragen"; b.disabled = false;
+};
+
 /* ---------- Einstellungen ---------- */
+function applyUi() {
+  const z = (CFG.uiScale || 100) / 100, st = document.documentElement.style;
+  document.body.style.zoom = z === 1 ? "" : z; st.setProperty("--z", z);
+  document.body.classList.toggle("noblur", !!CFG.noBlur); document.body.classList.toggle("compact", !!CFG.compactLists);
+  uiFit();
+}
+/* Niedriges Fenster (auch durch eine groessere Oberflaeche): Seitenleiste ohne Beschriftung */
+function uiFit() {
+  const hh = innerHeight / uiZ();
+  document.body.classList.toggle("short", hh <= 740); document.body.classList.toggle("tiny", hh <= 640);
+  requestAnimationFrame(navSlide);
+}
+const uiZ = () => (CFG.uiScale || 100) / 100; // Mausposition -> Koordinaten in der vergroesserten Oberflaeche
 function themeState() { return { mode: CFG.themeMode || "dark", preset: CFG.themePreset || "mono", accent: CFG.themeAccent || "#ffffff", bg: CFG.themeBg || "#101014", corners: CFG.corners || "round" }; }
 function applyLook() {
   CFG.themeResolved = jxApply(document.documentElement, themeState());
   document.documentElement.dataset.theme = CFG.themeResolved === "light" ? "light" : "dark"; applyThemeBtn();
   document.body.classList.toggle("noanim", !CFG.animations);
-  applyBg(); applyStage();
+  applyBg(); applyStage(); applyUi();
 }
 const THEME_SVG = {
   dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
@@ -3102,6 +3329,9 @@ function renderSettings() {
   $("setRam").value = CFG.defaultRam || 4096; $("defRamTxt").textContent = ram(+$("setRam").value);
   $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setFull").checked = !!CFG.defaultFullscreen; $("setPreview").checked = !CFG.hidePreview;
   $("setJvm").value = CFG.defaultJvmArgs || "-XX:+UseG1GC"; $("setDl").value = CFG.downloadWorkers || 16; $("dlTxt").textContent = (CFG.downloadWorkers || 16) + " gleichzeitig";
+  $("setScale").value = CFG.uiScale || 100; $("setScaleTxt").textContent = (CFG.uiScale || 100) + " %"; $("setStart").value = CFG.startPage || "";
+  $("setBlur").checked = !CFG.noBlur; $("setCompact").checked = !!CFG.compactLists; $("setPrio").checked = !CFG.normalPriority; $("setRunWarn").checked = !CFG.noRunWarning;
+  $("setWin").value = (CFG.defaultWidth || 0) + "x" + (CFG.defaultHeight || 0); if (!$("setWin").value) $("setWin").value = "0x0";
   renderTheme(); renderUpdCard(); renderAccounts(); loadCloud(); renderStage(); renderBg();
   api("cf/status").then(r => { $("cfState").textContent = r.ownKey ? "Eigener Schlüssel verbunden." : r.hasKey ? "Automatisch über JenoXx - nichts einzurichten." : "Eigener API-Schlüssel nötig."; $("cfSetup").textContent = r.ownKey ? "Ändern" : "Eigener Schlüssel"; }).catch(() => {});
   $("aboutVer").textContent = "Version " + (S.version || U.version || "?") + " · Kanal " + (CFG.channel === "stable" ? "Stabil" : "Beta") + " · JenoXx-Mod für " + S.ownMC;
@@ -3187,6 +3417,14 @@ for (const id of ["thBg", "thAc"]) $(id).oninput = () => {
 $("setRam").oninput = () => { $("defRamTxt").textContent = ram(+$("setRam").value); };
 $("setRam").onchange = () => saveCfg({ defaultRam: +$("setRam").value });
 $("setConsole").onchange = () => saveCfg({ consoleOnLaunch: $("setConsole").checked });
+$("setScale").oninput = () => { $("setScaleTxt").textContent = $("setScale").value + " %"; };
+$("setScale").onchange = () => saveCfg({ uiScale: +$("setScale").value });
+$("setStart").onchange = () => saveCfg({ startPage: $("setStart").value });
+$("setBlur").onchange = () => saveCfg({ noBlur: !$("setBlur").checked });
+$("setCompact").onchange = () => saveCfg({ compactLists: $("setCompact").checked });
+$("setPrio").onchange = () => saveCfg({ normalPriority: !$("setPrio").checked });
+$("setRunWarn").onchange = () => saveCfg({ noRunWarning: !$("setRunWarn").checked });
+$("setWin").onchange = () => { const [w, hh] = $("setWin").value.split("x"); saveCfg({ defaultWidth: +w, defaultHeight: +hh }); };
 $("setNotify").onchange = () => saveCfg({ notifyGameEnd: $("setNotify").checked });
 $("setPreview").onchange = () => { saveCfg({ hidePreview: !$("setPreview").checked }); hmRefresh(false); };
 $("setFull").onchange = () => saveCfg({ defaultFullscreen: $("setFull").checked });
@@ -3550,7 +3788,7 @@ function connect() {
   applyLook();
   if (CFG.themeMode === "system" && CFG.themeResolved !== savedMode) saveCfg({});
   await refresh(); refreshAccount(); loadUpdate(false);
-  go("home"); connect();
+  go((CFG && CFG.startPage) || "home"); connect();
   setInterval(() => { if (S.profiles.some(p => p.running)) refresh(); }, 15000);
 })();
 </script>

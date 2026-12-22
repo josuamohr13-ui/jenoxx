@@ -358,9 +358,7 @@ public final class Streamer {
 		boolean shadow = h.shadow.bool();
 
 		HudRenderer.begin(g, h, w, hgt);
-		if (h.background.bool()) {
-			Draw.roundedFill(g, 0, 0, w, hgt, h.cornerRadius(), h.backgroundColor());
-		}
+		HudRenderer.background(g, h, w, hgt);
 		// Kopfzeile: LIVE-Punkt + Plattform + Zeit
 		boolean live = obsRunning;
 		boolean pulse = (System.currentTimeMillis() / 600) % 2 == 0;

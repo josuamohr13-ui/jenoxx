@@ -160,6 +160,16 @@ public final class ChatFeatures {
 		return Component.literal(s).withStyle(Style.EMPTY.withColor(rgb));
 	}
 
+	/** Uhrzeit vor die Nachricht setzen (wenn eingeschaltet). */
+	private static Component stamp(Component c) {
+		int mode = Settings.CHAT_TIME.get();
+		if (mode == 0) {
+			return c;
+		}
+		String t = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern(mode == 2 ? "HH:mm:ss" : "HH:mm"));
+		return Component.empty().append(Component.literal(t + " ").withStyle(Style.EMPTY.withColor(Settings.CHAT_TIME_COLOR.argb() & 0xFFFFFF))).append(c);
+	}
+
 	// =============== ChatComponent.addMessage ===============
 
 	/** Wird vor dem Hinzufuegen jeder Nachricht aufgerufen; gibt die (evtl. geaenderte) Nachricht zurueck. */
@@ -168,8 +178,9 @@ public final class ChatFeatures {
 		if (ChatHistory.restoring || !active()) {
 			return original;
 		}
-		Component result = original;
 		Info info = analyze(original.getString());
+		original = stamp(original);
+		Component result = original;
 		if (Settings.CHAT_STACK.bool() && !info.text.isBlank()) {
 			int look = Math.min(Settings.CHAT_STACK_LOOK.get(), all.size());
 			for (int i = 0; i < look; i++) {

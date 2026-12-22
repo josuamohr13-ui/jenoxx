@@ -119,15 +119,17 @@ public final class SkinSync {
 
 	/** Vom Mixin (AbstractClientPlayer.getSkin): ersetzter Skin oder null. */
 	public static PlayerSkin apply(String name, PlayerSkin orig) {
-		if (orig == null || SKINS.isEmpty()) {
+		if (orig == null) {
 			return null;
 		}
-		Loaded l = SKINS.get(name.toLowerCase(Locale.ROOT));
-		if (l == null) {
+		Loaded l = SKINS.isEmpty() ? null : SKINS.get(name.toLowerCase(Locale.ROOT));
+		Identifier cape = CommunityCapes.of(name);
+		if (l == null && cape == null) {
 			return null;
 		}
-		return new PlayerSkin(new net.minecraft.core.ClientAsset.ResourceTexture(l.tex(), l.tex()), orig.cape(), orig.elytra(),
-				l.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE, orig.secure());
+		var tex = l == null ? orig.body() : new net.minecraft.core.ClientAsset.ResourceTexture(l.tex(), l.tex());
+		return new PlayerSkin(tex, cape == null ? orig.cape() : new net.minecraft.core.ClientAsset.ResourceTexture(cape, cape),
+				cape == null ? orig.elytra() : null, l == null ? orig.model() : l.slim() ? PlayerModelType.SLIM : PlayerModelType.WIDE, orig.secure());
 	}
 
 	/** Beim Verlassen einer Welt: fremde Skins vergessen (eigener bleibt). */

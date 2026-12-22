@@ -31,6 +31,11 @@ class_name = "CloudStore"
 name = "STORY"
 class_name = "StoryHub"
 
+# Community-Capes: hochgeladene Umhaenge und wer sie traegt, siehe src/capes.js
+[[durable_objects.bindings]]
+name = "CAPES"
+class_name = "CapeHub"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Relay"]
@@ -43,3 +48,7 @@ new_sqlite_classes = ["CloudStore"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["StoryHub"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["CapeHub"]

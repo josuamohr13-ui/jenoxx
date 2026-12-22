@@ -27,6 +27,9 @@ public final class ServerIpHud {
 			return;
 		}
 
+		if (!Settings.SERVER_PORT.bool()) {
+			address = address.replaceFirst(":\\d+$", "");
+		}
 		List<HudRenderer.Line> lines = new ArrayList<>();
 		lines.add(new HudRenderer.Line((Settings.SERVER_LABEL.bool() ? "Server: " : "") + address));
 		if (Settings.SERVER_PING.bool() && mc.player != null && mc.getConnection() != null) {
@@ -36,6 +39,10 @@ public final class ServerIpHud {
 				int color = ping < 80 ? 0x55FF55 : ping < 200 ? 0xFFAA00 : 0xFF5555;
 				lines.add(new HudRenderer.Line("Ping: " + ping + " ms", color));
 			}
+		}
+		if (Settings.SERVER_PLAYERS.bool() && mc.getConnection() != null) {
+			int n = mc.getConnection().getOnlinePlayers().size();
+			lines.add(new HudRenderer.Line(n + (n == 1 ? " player" : " players")));
 		}
 		HudRenderer.drawLines(g, mc, Settings.SERVER_HUD, lines);
 	}

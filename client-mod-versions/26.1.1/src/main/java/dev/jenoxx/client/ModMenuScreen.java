@@ -11,8 +11,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * JenoXx Mod-Menue: zwei breite Glas-Karten pro Reihe. Links das Symbol, daneben Name und Beschreibung, rechts
- * Zahnrad und Schalter. Eingeschaltete Mods leuchten heller. Klick auf die Karte oeffnet die Einstellungen.
+ * JenoXx Mod-Menue: drei runde Glas-Kacheln pro Reihe. Oben Stern und Zahnrad, in der Mitte Symbol, Name und
+ * Beschreibung, unten der breite Schalter. Eingeschaltete Mods leuchten heller. Klick auf die Kachel oeffnet
+ * die Einstellungen.
  */
 public class ModMenuScreen extends Screen {
 	/** Menue wird auf eine feste Groesse skaliert (wirkt wie GUI-Groesse 2). */
@@ -22,8 +23,7 @@ public class ModMenuScreen extends Screen {
 	public static final int TAB_MODS = 0;
 	public static final int TAB_WAYPOINTS = 1;
 	public static final int TAB_TODO = 2;
-	private static final int TILE_H = 50;
-	private static final int GAP = 7;
+	private static final int GAP = 8;
 	private static final int HEAD = 48;
 
 	/** Zuletzt geoeffnete Seite / Kategorie (bleibt beim Wiederoeffnen erhalten). */
@@ -71,7 +71,16 @@ public class ModMenuScreen extends Screen {
 	public ModMenuScreen(Screen parent) {
 		super(Component.literal("JenoXx Client"));
 		this.parent = parent;
+		int start = Settings.CL_START.get();
+		if (start > 0 && !opened) {
+			tab = TAB_MODS;
+			category = start == 1 ? ModIcons.CAT_ALL : start == 2 ? CAT_ON : CAT_FAV;
+		}
+		opened = false;
 	}
+
+	/** Seite wurde beim Oeffnen gezielt gewaehlt (dann gilt "Menu opens with" nicht). */
+	private static boolean opened;
 
 	/** Oeffnet das Menue direkt auf einer Seite / Kategorie. */
 	public static void open(Screen parent, int page, int cat) {
@@ -79,6 +88,7 @@ public class ModMenuScreen extends Screen {
 		if (cat >= 0) {
 			category = cat;
 		}
+		opened = true;
 		net.minecraft.client.Minecraft.getInstance().setScreen(new ModMenuScreen(parent));
 	}
 
@@ -116,17 +126,31 @@ public class ModMenuScreen extends Screen {
 				out.add(m);
 			}
 		}
+		switch (Settings.CL_SORT.get()) {
+			case 1 -> out.sort(java.util.Comparator.comparing(m -> m.name.toLowerCase(Locale.ROOT)));
+			case 2 -> out.sort(java.util.Comparator.comparing(m -> !m.enabled));
+			case 3 -> {
+				java.util.Set<String> fav = favs();
+				out.sort(java.util.Comparator.comparing(m -> !fav.contains(m.id)));
+			}
+			default -> { }
+		}
 		return out;
 	}
 
 	// ---- Raster ----
 
 	private int columns() {
-		return listW < 400 ? 1 : 2;
+		return Settings.CL_TILES.get() == 1 && listW > 440 ? 4 : 3;
 	}
 
 	private int tileW() {
 		return (listW - 8 - GAP * (columns() - 1)) / columns();
+	}
+
+	/** Fast quadratisch, bei kleinen Fenstern etwas flacher. */
+	private int tileH() {
+		return Mth.clamp(Math.round(tileW() * 0.64f), 104, 130);
 	}
 
 	private int tileX(int i) {
@@ -134,12 +158,12 @@ public class ModMenuScreen extends Screen {
 	}
 
 	private int tileY(int i) {
-		return listY + (i / columns()) * (TILE_H + GAP) - scroll;
+		return listY + (i / columns()) * (tileH() + GAP) - scroll;
 	}
 
 	private int contentH(int count) {
 		int rows = (count + columns() - 1) / columns();
-		return Math.max(0, rows * (TILE_H + GAP) - GAP);
+		return Math.max(0, rows * (tileH() + GAP) - GAP);
 	}
 
 	private int maxScroll(int count) {
@@ -158,12 +182,14 @@ public class ModMenuScreen extends Screen {
 		return f.px + f.pw - 12;
 	}
 
-	// Elemente in einer Karte: oben rechts Stern, Zahnrad und Schalter
-	private static final int SW_W = 26, SW_H = 15;
-	private int switchX(int x) { return x + tileW() - SW_W - 11; }
-	private int gearX(int x) { return switchX(x) - 22; }
-	private int starX(int x) { return gearX(x) - 17; }
-	private static final int BTN_Y = 17;
+	// Elemente in einer Kachel: oben links der Stern, oben rechts das Zahnrad, unten der breite Schalter
+	private static final int SW_H = 19, PAD = 8, MINI = 17;
+	private int switchY(int y) { return y + tileH() - SW_H - PAD; }
+	private int gearX(int x) { return x + tileW() - MINI - PAD; }
+	private int starX(int x) { return x + PAD; }
+	private boolean onSwitch(double mx, double my, int x, int y) {
+		return in(mx, my, x + PAD, switchY(y) - 1, tileW() - 2 * PAD, SW_H + 2);
+	}
 
 	private int searchW() { return Math.max(70, Math.min(170, listX + listW - f.pagesEnd(font) - 10)); }
 	private int searchX() { return listX + listW - searchW(); }
@@ -230,7 +256,7 @@ public class ModMenuScreen extends Screen {
 		for (int i = 0; i < mods.size(); i++) {
 			int x = tileX(i);
 			int y = tileY(i);
-			if (y + TILE_H < listY || y > listY + listH) {
+			if (y + tileH() < listY || y > listY + listH) {
 				continue;
 			}
 			renderTile(g, mods.get(i), x, y, w, inList(mouseX, mouseY) && !dragBar ? mouseX : -1, mouseY);
@@ -267,62 +293,64 @@ public class ModMenuScreen extends Screen {
 	private static final java.util.Map<String, float[]> ANIM = new java.util.HashMap<>();
 
 	private void renderTile(GuiGraphicsExtractor g, ClientModule m, int x, int y, int w, int mouseX, int mouseY) {
-		boolean hover = in(mouseX, mouseY, x, y, w, TILE_H);
+		int h = tileH();
+		boolean hover = in(mouseX, mouseY, x, y, w, h);
 		float[] an = ANIM.computeIfAbsent(m.id, k -> new float[] {0, m.enabled ? 1 : 0});
 		boolean smooth = Settings.TH_ANIM.bool();
 		an[0] = smooth ? MenuFrame.approach(an[0], hover ? 1 : 0, 16) : hover ? 1 : 0;
 		an[1] = smooth ? MenuFrame.approach(an[1], m.enabled ? 1 : 0, 16) : m.enabled ? 1 : 0;
 		float on = an[1];
-		Ui.iosTile(g, x, y, w, TILE_H, 16, an[0], on);
+		Ui.iosTile(g, x, y, w, h, 20, an[0], on);
 
-		// links: Symbol in einem runden Feld
-		int is = 32;
-		Ui.fill(g, x + 9, y + 9, is, is, 11, Ui.argbMix(Ui.TILE_HOVER, Ui.BLUE, on));
-		ModIcons.draw(g, m.id, x + 17, y + 17, 16, Ui.argbMix(Ui.DIM, Ui.ON_ACCENT, on));
-
-		// rechts: Schalter und Zahnrad
-		int sy = y + BTN_Y;
-		boolean swHover = in(mouseX, mouseY, switchX(x) - 3, sy - 4, SW_W + 8, SW_H + 8);
-		if (m.action != null) {
-			Ui.box(g, switchX(x), sy, SW_W, SW_H, SW_H / 2, swHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
-			Ui.icon(g, "play", switchX(x) + SW_W / 2 - 4, sy + SW_H / 2 - 4, 8, Ui.TEXT);
-		} else {
-			Ui.toggle(g, switchX(x), sy, SW_W, SW_H, on, swHover);
-		}
-		boolean gearHover = in(mouseX, mouseY, gearX(x), sy, 16, 16);
-		if (gearHover) {
-			Ui.fill(g, gearX(x), sy, 16, 16, 8, Ui.TILE_HOVER);
-		}
-		Ui.icon(g, "gear", gearX(x) + 3, sy + 3, 10, gearHover ? Ui.TEXT : Ui.argbMix(Ui.MUTE, Ui.DIM, an[0]));
+		// oben: Stern und Zahnrad
 		boolean fav = isFav(m);
 		if (fav || an[0] > 0.02f) {
-			boolean starHover = in(mouseX, mouseY, starX(x), sy, 16, 16);
-			Ui.icon(g, "star", starX(x) + 3, sy + 3, 10, fav ? Ui.pick(0xFFFFC24D, 0xFFB47A00) : Ui.fade(starHover ? Ui.TEXT : Ui.MUTE, an[0]));
+			boolean starHover = in(mouseX, mouseY, starX(x), y + PAD, MINI, MINI);
+			if (starHover) {
+				Ui.fill(g, starX(x), y + PAD, MINI, MINI, MINI / 2, Ui.TILE_HOVER);
+			}
+			Ui.icon(g, "star", starX(x) + 3, y + PAD + 3, 11, fav ? Ui.pick(0xFFFFC24D, 0xFFB47A00) : Ui.fade(starHover ? Ui.TEXT : Ui.MUTE, an[0]));
 		}
+		boolean gearHover = in(mouseX, mouseY, gearX(x), y + PAD, MINI, MINI);
+		if (gearHover) {
+			Ui.fill(g, gearX(x), y + PAD, MINI, MINI, MINI / 2, Ui.TILE_HOVER);
+		}
+		Ui.icon(g, "gear", gearX(x) + 3, y + PAD + 3, 11, gearHover ? Ui.TEXT : Ui.argbMix(Ui.MUTE, Ui.DIM, an[0]));
 
-		// Mitte: Name, Taste und bis zu zwei Zeilen Beschreibung
-		int tx = x + 50;
-		int textW = starX(x) - 4 - tx;
-		int keyW = 0;
-		String key = m.isBound() ? Ui.fit(font, m.keyName(), 40) : "";
-		if (!key.isEmpty()) {
-			keyW = (int) (Ui.width(font, key) * 0.7f) + 14;
-		}
-		int nw = Ui.width(font, m.name, Ui.BOLD);
-		float sc = Mth.clamp((textW - keyW) / (float) Math.max(1, nw), 0.72f, 1f);
-		String n = nw * sc <= textW - keyW + 1 ? m.name : Ui.fit(font, m.name, (int) ((textW - keyW) / sc));
+		// Mitte: Symbol, Name und bis zu zwei Zeilen Beschreibung
+		int mid = x + w / 2;
+		int is = h < 116 ? 28 : 34;
 		float ds = 0.72f;
-		String[] d = lines(m, (int) (textW / ds));
-		int ty = d.length > 1 ? y + 9 : y + 14;
-		Ui.textScaled(g, font, n, Ui.BOLD, tx, ty + (1 - sc) * 4, Ui.TEXT, sc);
-		if (keyW > 0) {
-			int kx = tx + Math.round(Ui.width(font, n, Ui.BOLD) * sc) + 5;
-			Ui.box(g, kx, ty - 1, keyW - 5, 10, 5, Ui.FIELD, Ui.LINE);
-			Ui.textScaled(g, font, key, Ui.REG, kx + 4.5f, ty + 1.2f, Ui.DIM, 0.7f);
-		}
+		String[] d = Settings.CL_TILE_TEXT.bool() ? lines(m, (int) ((w - 18) / ds)) : new String[0];
+		int block = is + 6 + 9 + (d.length == 0 ? 0 : 3 + d.length * 8);
+		int by = y + 6 + Math.max(2, (switchY(y) - y - 6 - block) / 2);
+		Ui.fill(g, mid - is / 2, by, is, is, is / 3, Ui.argbMix(Ui.TILE_HOVER, Ui.BLUE, on));
+		int gs = is / 2;
+		ModIcons.draw(g, m.id, mid - gs / 2, by + (is - gs) / 2, gs, Ui.argbMix(Ui.DIM, Ui.ON_ACCENT, on));
+
+		int ty = by + is + 6;
+		int textW = w - 16;
+		int nw = Ui.width(font, m.name, Ui.BOLD);
+		float sc = Mth.clamp(textW / (float) Math.max(1, nw), 0.75f, 1f);
+		String n = nw * sc <= textW + 1 ? m.name : Ui.fit(font, m.name, (int) (textW / sc));
+		Ui.textScaled(g, font, n, Ui.BOLD, mid - Ui.width(font, n, Ui.BOLD) * sc / 2, ty + (1 - sc) * 4, Ui.TEXT, sc);
 		int dc = Ui.argbMix(Ui.MUTE, Ui.DIM, 0.5 + 0.5 * on);
 		for (int i = 0; i < d.length; i++) {
-			Ui.textScaled(g, font, d[i], Ui.REG, tx, ty + 13 + i * 9, dc, ds);
+			Ui.textScaled(g, font, d[i], Ui.REG, mid - Ui.width(font, d[i]) * ds / 2, ty + 13 + i * 8, dc, ds);
+		}
+
+		// unten: breiter Schalter
+		int sx = x + PAD, sy = switchY(y), sw = w - 2 * PAD;
+		boolean swHover = onSwitch(mouseX, mouseY, x, y);
+		String label = m.action != null ? "Open" : m.enabled ? "Enabled" : "Disabled";
+		int fill = m.action != null ? (swHover ? Ui.TILE_HOVER : Ui.FIELD) : Ui.argbMix(swHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.BLUE, on);
+		Ui.box(g, sx, sy, sw, SW_H, SW_H / 2, fill, Ui.argbMix(Ui.LINE, Ui.BLUE, m.action != null ? 0 : on));
+		String key = m.isBound() ? Ui.fit(font, m.keyName(), 34) : "";
+		int tc = m.action != null ? Ui.TEXT : Ui.argbMix(swHover ? Ui.TEXT : Ui.DIM, Ui.ON_ACCENT, on);
+		float ls = 0.85f;
+		Ui.textScaled(g, font, label, Ui.BOLD, mid - Ui.width(font, label, Ui.BOLD) * ls / 2, sy + 6.2f, tc, ls);
+		if (!key.isEmpty()) {
+			Ui.textScaled(g, font, key, Ui.REG, sx + sw - 8 - Ui.width(font, key) * 0.7f, sy + 6.8f, Ui.fade(tc, 0.7f), 0.7f);
 		}
 	}
 
@@ -373,7 +401,7 @@ public class ModMenuScreen extends Screen {
 		if (button == 2 && tab == TAB_MODS && inList(mouseX, mouseY)) {
 			List<ClientModule> ms = filtered();
 			for (int i = 0; i < ms.size(); i++) {
-				if (in(mouseX, mouseY, tileX(i), tileY(i), tileW(), TILE_H)) {
+				if (in(mouseX, mouseY, tileX(i), tileY(i), tileW(), tileH())) {
 					toggleFav(ms.get(i));
 					MenuFrame.click();
 					return true;
@@ -436,18 +464,18 @@ public class ModMenuScreen extends Screen {
 				ClientModule m = mods.get(i);
 				int x = tileX(i);
 				int y = tileY(i);
-				if (in(mouseX, mouseY, starX(x), y + BTN_Y, 16, 16)) {
+				if (in(mouseX, mouseY, starX(x), y + PAD, MINI, MINI)) {
 					toggleFav(m);
 					MenuFrame.click();
 					return true;
 				}
-				if (in(mouseX, mouseY, switchX(x) - 3, y + BTN_Y - 4, SW_W + 8, SW_H + 8)) {
+				if (onSwitch(mouseX, mouseY, x, y)) {
 					m.toggle();
 					Settings.save();
 					MenuFrame.click();
 					return true;
 				}
-				if (in(mouseX, mouseY, x, y, w, TILE_H)) {
+				if (in(mouseX, mouseY, x, y, w, tileH())) {
 					// Zahnrad oder Karte selbst: Einstellungen oeffnen
 					MenuFrame.click();
 					minecraft.setScreen(new ModSettingsScreen(this, m));

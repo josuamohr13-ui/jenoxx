@@ -30,7 +30,9 @@ public class ScreenEffectRendererMixin {
 		if (!Settings.LOW_FIRE.enabled) {
 			return;
 		}
-		int percent = Settings.LOW_FIRE_HEIGHT.get();
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		int percent = p != null && (Settings.LOW_FIRE_RESIST.bool() && p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)
+				|| Settings.LOW_FIRE_CREATIVE.bool() && p.isCreative()) ? 0 : Settings.LOW_FIRE_HEIGHT.get();
 		if (percent <= 0) {
 			ci.cancel(); // gar kein Feuer
 			return;

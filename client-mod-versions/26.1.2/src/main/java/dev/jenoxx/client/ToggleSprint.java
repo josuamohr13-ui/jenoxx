@@ -30,6 +30,21 @@ public final class ToggleSprint {
 			reset();
 			return;
 		}
+		// Fliegen: Schleichen heisst "nach unten" - eingerastet wuerde man immer weiter sinken
+		if (Settings.TS_FLY.bool() && mc.player.getAbilities().flying) {
+			if (sneakOn && !sneakHeld) {
+				mc.options.keyShift.setDown(false);
+			}
+			sneakOn = false;
+			sneakMute = false;
+			sneakWas = true;
+			sneakHeld = mc.screen == null && ClientModule.isDown(mc.getWindow().handle(), net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper.getBoundKeyOf(mc.options.keyShift));
+			return;
+		}
+		if (Settings.TS_CONTAINER.bool() && mc.screen != null && sneakOn) {
+			sneakOn = false;
+			mc.options.keyShift.setDown(false);
+		}
 		boolean free = mc.screen == null;
 		long window = mc.getWindow().handle();
 		KeyMapping shift = mc.options.keyShift;
@@ -102,14 +117,14 @@ public final class ToggleSprint {
 				case 1 -> "[Sneaking]";
 				case 2 -> "S";
 				default -> "Sneaking (" + sneakHow + ")";
-			}));
+			}, sneakOn ? Settings.TS_COLOR.argb() & 0xFFFFFF : -1));
 		}
 		if (sprint) {
 			lines.add(new HudRenderer.Line(switch (style) {
 				case 1 -> "[Sprinting]";
 				case 2 -> "R";
 				default -> "Sprinting (" + sprintHow + ")";
-			}));
+			}, sprintOn ? Settings.TS_COLOR.argb() & 0xFFFFFF : -1));
 		}
 		HudRenderer.drawLines(g, mc, Settings.TS_HUD, lines);
 	}

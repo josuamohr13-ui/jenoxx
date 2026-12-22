@@ -111,6 +111,7 @@ public final class BetterF3 {
 	/** Mixin: Rueckgabe von getGameInformation / getSystemInformation. */
 	public static List<String> filter(List<String> lines, boolean left) {
 		Hooks.f3 = true;
+		Hooks.f3At = System.currentTimeMillis();
 		if (left) {
 			lastGame = List.copyOf(lines);
 		} else {

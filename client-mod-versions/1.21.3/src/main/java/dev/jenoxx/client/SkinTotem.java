@@ -57,10 +57,11 @@ public final class SkinTotem {
 		if (n.isEmpty()) {
 			n = mc.getUser().getName();
 		}
-		return n.matches("[A-Za-z0-9_]{1,16}") ? n : "";
+		return n.matches("[A-Za-z0-9_]{1,16}") ? n + (Settings.TT_OUTER.bool() ? "" : "|flat") + (Settings.TT_OUTLINE.bool() ? "|line" : "") : "";
 	}
 
-	private static void apply(Minecraft mc, String name) {
+	private static void apply(Minecraft mc, String key) {
+		String name = key.split("\\|", 2)[0];
 		if (name.isEmpty()) {
 			applied = "";
 			setPack(mc, false);
@@ -71,7 +72,7 @@ public final class SkinTotem {
 		status = "Loading the skin of " + name + "...";
 		SkinTools.lookup(name).whenComplete((skin, err) -> mc.execute(() -> {
 			busy = false;
-			applied = name;
+			applied = key;
 			if (err != null) {
 				Throwable t = err.getCause() != null ? err.getCause() : err;
 				status = "Could not load " + name + ": " + t.getMessage();
@@ -128,7 +129,10 @@ public final class SkinTotem {
 		int aw = skin.slim() ? 3 : 4;
 		// Kopf: Gesicht (8,8) + Hut (40,8), 2x
 		part(skin, out, 8, 8, 8, 8, 8, 0, 2, 1, false);
-		part(skin, out, 40, 8, 8, 8, 8, 0, 2, 1, false);
+		boolean outer = Settings.TT_OUTER.bool();
+		if (outer) {
+			part(skin, out, 40, 8, 8, 8, 8, 0, 2, 1, false);
+		}
 		// Koerper (20,20) + Jacke (20,36)
 		part(skin, out, 20, 20, 8, 12, 12, 16, 1, 8, false);
 		// rechter Arm (Spieler-rechts = Bild-links) + Aermel
@@ -146,12 +150,21 @@ public final class SkinTotem {
 		} else {
 			part(skin, out, 20, 52, 4, 12, 16, 24, 1, 8, false);
 		}
-		if (!legacy) {
+		if (!legacy && outer) {
 			part(skin, out, 20, 36, 8, 12, 12, 16, 1, 8, false);
 			part(skin, out, 44, 36, aw, 12, 12 - aw, 16, 1, 8, false);
 			part(skin, out, 52, 52, aw, 12, 20, 16, 1, 8, false);
 			part(skin, out, 4, 36, 4, 12, 12, 24, 1, 8, false);
 			part(skin, out, 4, 52, 4, 12, 16, 24, 1, 8, false);
+		}
+		if (Settings.TT_OUTLINE.bool()) {
+			int[] src = out.clone();
+			for (int i = 0; i < src.length; i++) {
+				int x = i % S, y = i / S;
+				if (src[i] == 0 && (x > 0 && src[i - 1] != 0 || x < S - 1 && src[i + 1] != 0 || y > 0 && src[i - S] != 0 || y < S - 1 && src[i + S] != 0)) {
+					out[i] = 0xFF14141A;
+				}
+			}
 		}
 		return out;
 	}

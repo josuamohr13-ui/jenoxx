@@ -68,7 +68,12 @@ public final class TimerHud {
 			mc.player.sendOverlayMessage(Component.literal("Timer finished!"));
 		}
 		if (mode == 0) {
-			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.2F));
+			mc.getSoundManager().play(switch (Settings.TIMER_SOUND.get()) {
+				case 1 -> SimpleSoundInstance.forUI(SoundEvents.BELL_BLOCK, 1F);
+				case 2 -> SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1F);
+				case 3 -> SimpleSoundInstance.forUI(SoundEvents.ANVIL_LAND, 1F);
+				default -> SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING, 1.2F);
+			});
 		}
 		if (Settings.TIMER_REPEAT.bool()) {
 			endAt = System.currentTimeMillis() + duration();
@@ -95,7 +100,7 @@ public final class TimerHud {
 			color = ((System.currentTimeMillis() / 300) % 2 == 0) ? 0xFF5555 : 0xFFFFFF;
 		} else if (finished) {
 			color = 0xFF5555;
-		} else if (running && rem <= 10_000) {
+		} else if (running && rem <= Settings.TIMER_WARN.get() * 1000L) {
 			color = 0xFFAA00;
 		}
 		lines.add(new HudRenderer.Line((Settings.TIMER_LABEL.bool() ? "Timer " : "") + time, color));

@@ -29,12 +29,27 @@ public final class ArmorStatusHud {
 				items.add(s);
 			}
 		}
+		if (Settings.AS_REVERSE.bool()) {
+			java.util.Collections.reverse(items);
+		}
+		if (Settings.AS_OFFHAND.bool() && (!mc.player.getOffhandItem().isEmpty() || showEmpty)) {
+			items.add(mc.player.getOffhandItem());
+		}
 		if (Settings.ARMOR_STATUS_HELD.bool()) {
 			ItemStack held = mc.player.getMainHandItem();
 			if (!held.isEmpty() || showEmpty) {
 				items.add(held);
 			}
 		}
+		int below = Settings.AS_ONLY_LOW.get();
+		if (below > 0 && !HudEditorScreen.active) {
+			items.removeIf(s -> s.isEmpty() || !s.isDamageableItem() || percent(s) >= below);
+			if (items.isEmpty()) {
+				return;
+			}
+		}
+		int gap = Settings.AS_GAP.get();
+		boolean blinkOff = System.currentTimeMillis() / 350 % 2 == 0;
 		boolean allEmpty = items.stream().allMatch(ItemStack::isEmpty);
 		if (allEmpty) {
 			if (!HudEditorScreen.active) {
@@ -67,10 +82,10 @@ public final class ArmorStatusHud {
 		int h;
 		if (vertical) {
 			w = PAD * 2 + ICON + (textW > 0 ? 4 + textW : 0);
-			h = PAD * 2 + items.size() * (ICON + 2) - 2;
+			h = PAD * 2 + items.size() * (ICON + gap) - gap;
 		} else {
-			int cell = Math.max(ICON, textW) + 4;
-			w = PAD * 2 + items.size() * cell - 4;
+			int cell = Math.max(ICON, textW) + 2 + gap;
+			w = PAD * 2 + items.size() * cell - 2 - gap;
 			h = PAD * 2 + ICON + (textW > 0 ? 11 : 0);
 		}
 
@@ -81,10 +96,11 @@ public final class ArmorStatusHud {
 		boolean shadow = hud.shadow.bool();
 		int x = PAD;
 		int y = PAD;
-		int cell = Math.max(ICON, textW) + 4;
+		int cell = Math.max(ICON, textW) + 2 + gap;
 		for (ItemStack s : items) {
-			int ix = vertical ? x : x + (cell - 4 - ICON) / 2;
-			if (!s.isEmpty()) {
+			int ix = vertical ? x : x + (cell - 2 - gap - ICON) / 2;
+			boolean blink = blinkOff && !s.isEmpty() && s.isDamageableItem() && percent(s) < Settings.AS_BLINK.get();
+			if (!s.isEmpty() && !blink) {
 				g.renderItem(s, ix, y);
 				if (mode == 1 || s.getCount() > 1) {
 					g.renderItemDecorations(font, s, ix, y);
@@ -96,16 +112,20 @@ public final class ArmorStatusHud {
 				if (vertical) {
 					g.drawString(font, t, x + ICON + 4, y + 4, color, shadow);
 				} else {
-					g.drawString(font, t, x + (cell - 4 - font.width(t)) / 2, y + ICON + 2, color, shadow);
+					g.drawString(font, t, x + (cell - 2 - gap - font.width(t)) / 2, y + ICON + 2, color, shadow);
 				}
 			}
 			if (vertical) {
-				y += ICON + 2;
+				y += ICON + gap;
 			} else {
 				x += cell;
 			}
 		}
 		HudRenderer.end(g);
+	}
+
+	private static int percent(ItemStack s) {
+		return (s.getMaxDamage() - s.getDamageValue()) * 100 / Math.max(1, s.getMaxDamage());
 	}
 
 	private static String durabilityText(ItemStack s, int mode) {

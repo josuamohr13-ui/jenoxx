@@ -32,7 +32,7 @@ public final class SkyBoxRender {
 	private SkyBoxRender() {}
 
 	private static boolean ready() {
-		if (vertices != null) {
+		if (vertices != null && SkyBox.current()) {
 			return true;
 		}
 		SkyBox.prepare();
@@ -50,6 +50,9 @@ public final class SkyBoxRender {
 		texture.setFilter(true, false);
 		Minecraft.getInstance().getTextureManager().register(TEX, texture);
 		SkyBox.release();
+		if (vertices != null) {
+			return true; // Wuerfel gibt es schon, nur das Bild ist neu
+		}
 		float[] q = SkyBox.quads(100f);
 		int verts = q.length / 5;
 		try (ByteBufferBuilder bytes = ByteBufferBuilder.exactlySized(verts * DefaultVertexFormat.POSITION_TEX.getVertexSize())) {
@@ -78,7 +81,7 @@ public final class SkyBoxRender {
 		Matrix4fStack mv = RenderSystem.getModelViewStack();
 		mv.pushMatrix();
 		try {
-			mv.mul(pose.last().pose());
+			mv.mul(SkyBox.matrix(pose.last().pose()));
 			GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(mv, new Vector4f(c[0], c[1], c[2], c[3]), new Vector3f(), new Matrix4f(), 0f);
 			RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
 			GpuBuffer ib = indices.getBuffer(indexCount);

@@ -18,6 +18,11 @@ public final class HdScreenshot {
 		if (!Settings.HD_SHOTS.enabled || mc.level == null || mc.player == null) {
 			return false;
 		}
+		long id = mc.getWindow().getWindow();
+		if (Settings.HD_SHIFT.bool() && !ClientModule.isDown(id, ClientModule.keyboard(org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT))
+				&& !ClientModule.isDown(id, ClientModule.keyboard(org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT))) {
+			return false;
+		}
 		var win = mc.getWindow();
 		int w0 = win.getWidth(), h0 = win.getHeight();
 		int k = Settings.HD_SCALE.get();
@@ -37,6 +42,9 @@ public final class HdScreenshot {
 			rt.bindWrite(true); // BIND
 			mc.gameRenderer.renderLevel(DeltaTracker.ONE);
 			shoot.run();
+			if (Settings.HD_SOUND.bool()) {
+				mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.SPYGLASS_USE, 1.4F));
+			}
 			return true;
 		} catch (Throwable t) {
 			JenoXxClient.LOGGER.warn("HD screenshot failed, taking a normal one", t);

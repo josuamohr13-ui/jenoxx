@@ -23,12 +23,18 @@ public final class Borderless {
 		return active;
 	}
 
+	private static boolean onTop;
 	private static int checkTimer;
 	/** Wie oft Borderless von selbst erneut angewendet wurde - begrenzt, damit es nie dauernd mit Windows/Treiber um die Fenstergroesse kaempft. */
 	private static int reapplied;
 
 	public static void tick(Minecraft mc) {
 		boolean want = Settings.BORDERLESS.enabled && !windowed;
+		boolean top = want && active && Settings.BL_TOP.bool();
+		if (top != onTop) {
+			onTop = top;
+			GLFW.glfwSetWindowAttrib(mc.getWindow().handle(), GLFW.GLFW_FLOATING, top ? GLFW.GLFW_TRUE : GLFW.GLFW_FALSE);
+		}
 		if (want != active) {
 			apply(mc, want);
 			return;

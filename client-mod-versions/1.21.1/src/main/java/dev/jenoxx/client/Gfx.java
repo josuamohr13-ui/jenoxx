@@ -126,7 +126,7 @@ public final class Gfx {
 		img.setPixelRGBA(x, y, (argb & 0xFF00FF00) | (argb >> 16 & 0xFF) | (argb & 0xFF) << 16);
 	}
 
-	/** Blickrichtung der Kamera (auch bei Freelook/Freecam). */
+	/** Blickrichtung der Kamera (auch bei Freelook). */
 	public static float camYaw(Minecraft mc) {
 		return mc.gameRenderer.getMainCamera().getYRot();
 	}

@@ -66,14 +66,18 @@ public final class StopwatchHud {
 	}
 
 	public static void render(GuiGraphicsExtractor g, Minecraft mc) {
+		if (Settings.SW_HIDE.bool() && !running && accumulated == 0 && !HudEditorScreen.active) {
+			return;
+		}
 		int precision = Settings.SW_PRECISION.get();
+		long best = LAPS.size() > 1 && Settings.SW_BEST.bool() ? java.util.Collections.min(LAPS) : -1;
 		List<HudRenderer.Line> lines = new ArrayList<>();
 		int color = running ? -1 : (accumulated > 0 ? 0xAAAAAA : -1);
 		lines.add(new HudRenderer.Line((Settings.SW_LABEL.bool() ? "Stopwatch " : "") + format(elapsed(), precision), color));
 		int shown = Math.min(Settings.SW_LAPS.get(), LAPS.size());
 		for (int i = 0; i < shown; i++) {
 			int number = LAPS.size() - i;
-			lines.add(new HudRenderer.Line("Lap " + number + "  " + format(LAPS.get(i), precision), 0x9FB3D1));
+			lines.add(new HudRenderer.Line("Lap " + number + "  " + format(LAPS.get(i), precision), LAPS.get(i) == best ? 0x5DE37A : 0x9FB3D1));
 		}
 		HudRenderer.drawLines(g, mc, Settings.SW_HUD, lines);
 	}

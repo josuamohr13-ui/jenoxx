@@ -18,14 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ItemInHandRendererMixin {
 	private static final String ARM = "renderArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
 
-	/** Freecam: keine Hand/Items vor der freien Kamera. */
-	@Inject(method = ARM, at = @At("HEAD"), cancellable = true, require = 0)
-	private void jenoxx$freecamHand(CallbackInfo ci) {
-		if (dev.jenoxx.client.Freecam.on) {
-			ci.cancel();
-		}
-	}
-
 	@Inject(method = ARM, at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"),
 			require = 0)

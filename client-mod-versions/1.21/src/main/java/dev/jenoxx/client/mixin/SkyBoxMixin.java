@@ -37,6 +37,9 @@ public abstract class SkyBoxMixin {
 		Matrix4f m = new Matrix4f(jenoxx$frustum)
 				.rotate(Axis.YP.rotationDegrees(-90f))
 				.rotate(Axis.XP.rotationDegrees(level.getTimeOfDay(partialTick) * 360f));
+		if (dev.jenoxx.client.Settings.SKY_SCENE.get() > 0) {
+			m = new Matrix4f(jenoxx$frustum).rotateY(SkyBox.turn());
+		}
 		SkyBoxRender.render(m, b * (1f - level.getRainLevel(partialTick)));
 		if (jenoxx$fog != null) {
 			jenoxx$fog.run();

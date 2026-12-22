@@ -84,4 +84,16 @@ public final class Draw {
 		}
 		Ui.fillRaw(g, x, y, w, h, r, color);
 	}
+
+	/** Duenner Rahmen mit denselben runden Ecken wie {@link #roundedFill}. */
+	public static void roundedOutline(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+		if (w <= 1 || h <= 1) {
+			return;
+		}
+		if (r <= 0) {
+			outline(g, x, y, x + w, y + h, color);
+			return;
+		}
+		Ui.ringRaw(g, x, y, w, h, r, color);
+	}
 }

@@ -25,12 +25,12 @@ public final class ShulkerPreview {
 	public record Data(List<ItemStack> items, int color, int columns) implements TooltipComponent {}
 
 	public static boolean active() {
-		return Settings.SHULKER.enabled && (Settings.SH_MODE.get() == 0 || Screen.hasShiftDown());
+		return !PartnerMods.SHULKERBOX && Settings.SHULKER.enabled && (Settings.SH_MODE.get() == 0 || Screen.hasShiftDown());
 	}
 
 	/** Vanilla-Textliste ausblenden: immer, wenn der Mod an ist (und "Hide the text list" an). */
 	public static boolean hideVanillaList() {
-		return Settings.SHULKER.enabled && Settings.SH_HIDE_TEXT.bool();
+		return !PartnerMods.SHULKERBOX && Settings.SHULKER.enabled && Settings.SH_HIDE_TEXT.bool();
 	}
 
 	/**
@@ -38,7 +38,7 @@ public final class ShulkerPreview {
 	 * und zeigt im Shift-Modus einen Hinweis.
 	 */
 	public static void tooltip(ItemStack stack, List<net.minecraft.network.chat.Component> lines) {
-		if (!Settings.SHULKER.enabled) {
+		if (PartnerMods.SHULKERBOX || !Settings.SHULKER.enabled) {
 			return;
 		}
 		ItemContainerContents contents = stack.get(DataComponents.CONTAINER);

@@ -38,10 +38,16 @@ public final class WorldLabels {
 			if (e instanceof PrimedTnt t) {
 				Vec3 pos = t.getPosition(partialTick).add(0, t.getBbHeight() + 0.4, 0);
 				int fuse = t.getFuse();
+				if (Settings.TNT_LAST.get() > 0 && fuse > Settings.TNT_LAST.get() * 20) {
+					continue;
+				}
 				String text = Settings.TNT_DECIMALS.bool()
 						? String.format(Locale.ROOT, "%.1fs", fuse / 20.0)
 						: (int) Math.ceil(fuse / 20.0) + "s";
-				int color = 0xFFFFFFFF;
+				if (Settings.TNT_DISTANCE.bool()) {
+					text += "  " + Math.round(Math.sqrt(t.distanceToSqr(mc.player))) + "m";
+				}
+				int color = 0xFF000000 | Settings.TNT_COLOR.argb();
 				if (Settings.TNT_COLOR_MODE.get() == 0) {
 					color = fuse <= 20 ? 0xFFFF5555 : fuse <= 50 ? 0xFFFFAA00 : 0xFFFFFF55;
 				}
@@ -78,6 +84,22 @@ public final class WorldLabels {
 	 * hinter der Kamera oder weit ausserhalb des Bildes liegt.
 	 */
 	public static float[] project(Minecraft mc, Camera cam, double wx, double wy, double wz, int w, int h) {
+		return project(mc, cam, wx, wy, wz, w, h, 60);
+	}
+
+	/** Projektion des zuletzt gezeichneten Bildes: enthaelt auch den Zoom anderer Mods und das Wackeln beim Laufen. */
+	private static final org.joml.Matrix4f PROJECTION = new org.joml.Matrix4f();
+	private static boolean hasProjection;
+
+	public static void projection(org.joml.Matrix4fc m) {
+		if (m != null && m.m11() > 0.01f && Math.abs(m.m33()) < 0.5f) { // nur perspektivisch
+			PROJECTION.set(m);
+			hasProjection = true;
+		}
+	}
+
+	/** Wie oben mit eigenem Rand; [3] = Bildschirm-Pixel pro Block an dieser Stelle. */
+	public static float[] project(Minecraft mc, Camera cam, double wx, double wy, double wz, int w, int h, int margin) {
 		Vec3 c = cam.position();
 		double dx = wx - c.x;
 		double dy = wy - c.y;
@@ -92,13 +114,24 @@ public final class WorldLabels {
 		}
 		double l = dx * left.x + dy * left.y + dz * left.z;
 		double u = dx * up.x + dy * up.y + dz * up.z;
-		double fov = Math.toRadians(Features.currentFov(mc));
-		double scale = (h / 2.0) / Math.tan(fov / 2.0);
-		float sx = (float) (w / 2.0 - (l / depth) * scale);
-		float sy = (float) (h / 2.0 - (u / depth) * scale);
-		if (sx < -60 || sx > w + 60 || sy < -40 || sy > h + 40) {
+		float sx, sy, perBlock;
+		if (hasProjection) {
+			org.joml.Vector4f v = PROJECTION.transform(new org.joml.Vector4f((float) -l, (float) u, (float) -depth, 1f));
+			if (v.w < 0.05f) {
+				return null;
+			}
+			sx = (v.x / v.w * 0.5f + 0.5f) * w;
+			sy = (0.5f - v.y / v.w * 0.5f) * h;
+			perBlock = PROJECTION.m11() * h / 2f / v.w;
+		} else {
+			double scale = (h / 2.0) / Math.tan(Math.toRadians(Features.currentFov(mc)) / 2.0);
+			sx = (float) (w / 2.0 - (l / depth) * scale);
+			sy = (float) (h / 2.0 - (u / depth) * scale);
+			perBlock = (float) (scale / depth);
+		}
+		if (sx < -margin || sx > w + margin || sy < -margin || sy > h + margin) {
 			return null;
 		}
-		return new float[]{sx, sy, (float) dist};
+		return new float[]{sx, sy, (float) dist, perBlock};
 	}
 }

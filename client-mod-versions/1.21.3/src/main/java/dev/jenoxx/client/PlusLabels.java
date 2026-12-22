@@ -92,17 +92,16 @@ public final class PlusLabels {
 				continue;
 			}
 			Vec3 pos = p.getPosition(partialTick);
-			float[] at = WorldLabels.project(mc, cam, pos.x, pos.y + p.getBbHeight() + 0.5, pos.z, g.guiWidth(), g.guiHeight());
-			if (at == null || at[2] > 32) {
+			float[] at = WorldLabels.project(mc, cam, pos.x, pos.y + p.getBbHeight() + 0.5, pos.z, g.guiWidth(), g.guiHeight(), 400);
+			if (at == null || at[2] > Settings.PLUS_MUSIC_RANGE.get()) {
 				continue;
 			}
-			// gleiche Groesse wie das Namensschild: 0,025 Bloecke pro Text-Pixel, perspektivisch verkleinert
-			double fov = Math.toRadians(Features.currentFov(mc));
-			float k = (float) ((g.guiHeight() / 2.0) / Math.tan(fov / 2.0) * 0.025 / Math.max(0.5, at[2]));
+			// gleiche Groesse wie das Namensschild: 0,025 Bloecke pro Text-Pixel, waechst beim Zoomen genauso mit
+			float k = at[3] * 0.025f;
 			if (Settings.NAMETAGS.enabled) {
 				k *= Settings.NAME_SIZE.get() / 100f;
 			}
-			k = Math.min(k, 2.5f) * 0.85f;
+			k = Math.min(k, 60f) * 0.85f * Settings.PLUS_MUSIC_SIZE.get() / 100f;
 			Gfx.push(g);
 			Gfx.translate(g, at[0], at[1] - 5 * k / 0.85f - (H + 1) * k);
 			Gfx.scale(g, k);

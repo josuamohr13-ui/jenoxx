@@ -99,6 +99,9 @@ public final class ActionBarHud {
 		Gfx.translate(g, 0, slide);
 		if (h.background.bool()) {
 			Draw.roundedFill(g, 0, 0, w, hgt, h.cornerRadius(), Draw.withAlpha(h.backgroundColor(), alpha * (h.backgroundColor() >>> 24) / 255f));
+			if (h.border.bool()) {
+				Draw.roundedOutline(g, 0, 0, w, hgt, h.cornerRadius(), Draw.withAlpha(h.borderColor.argb(), alpha));
+			}
 		}
 		int col = rainbow && live ? Mth.hsvToRgb(f / 50f % 1f, 0.7f, 0.95f) : Settings.AB_COLORS.bool() ? 0xFFFFFF : h.color.rgb();
 		Component shown = Settings.AB_COLORS.bool() || rainbow ? msg : Component.literal(msg.getString());

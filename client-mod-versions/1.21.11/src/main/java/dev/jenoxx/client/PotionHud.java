@@ -35,6 +35,9 @@ public final class PotionHud {
 			return;
 		}
 		List<MobEffectInstance> effects = new ArrayList<>(mc.player.getActiveEffects());
+		int which = Settings.POTION_WHICH.get();
+		effects.removeIf(e -> which != 0 && e.getEffect().value().isBeneficial() != (which == 1)
+				|| Settings.POTION_ENDLESS.bool() && e.isInfiniteDuration() || Settings.POTION_BEACON.bool() && e.isAmbient());
 		if (effects.isEmpty()) {
 			if (!HudEditorScreen.active) {
 				return;
@@ -47,6 +50,9 @@ public final class PotionHud {
 			case 1 -> effects.sort(Comparator.comparingLong(PotionHud::remaining).reversed());
 			case 2 -> effects.sort(Comparator.comparingLong(PotionHud::remaining));
 			default -> { }
+		}
+		if (effects.size() > Settings.POTION_MAX.get()) {
+			effects = new ArrayList<>(effects.subList(0, Settings.POTION_MAX.get()));
 		}
 
 		Font font = mc.font;

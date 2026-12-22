@@ -15,7 +15,18 @@ public abstract class LivingEntityRendererMixin {
 	@Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z",
 			at = @At("RETURN"), cancellable = true, require = 0)
 	private void jenoxx$ownNametag(LivingEntity entity, double distanceSq, CallbackInfoReturnable<Boolean> cir) {
-		if (cir.getReturnValue() || !Settings.NAMETAGS.enabled || !Settings.NAME_OWN.bool()) {
+		if (!Settings.NAMETAGS.enabled) {
+			return;
+		}
+		int hide = Settings.NAME_HIDE.get(), range = Settings.NAME_RANGE.get();
+		boolean player = entity instanceof net.minecraft.world.entity.player.Player;
+		if (hide == 3 || hide == 1 && !player || hide == 2 && player || range > 0 && distanceSq > (double) range * range) {
+			if (cir.getReturnValue()) {
+				cir.setReturnValue(false);
+			}
+			return;
+		}
+		if (cir.getReturnValue() || !Settings.NAME_OWN.bool()) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();

@@ -380,7 +380,7 @@ public final class Clips {
 	}
 
 	private static void say(Minecraft mc, String text) {
-		if (mc.player != null) {
+		if (mc.player != null && Settings.CLIP_MESSAGE.bool()) {
 			mc.player.sendOverlayMessage(Component.literal(text));
 		}
 	}

@@ -51,7 +51,7 @@ public final class Features {
 			zoomPrev = target;
 		}
 
-		if (!active && zoomCur <= 0.001f) {
+		if (!active && zoomCur <= 0.001f && !Settings.ZOOM_KEEP.bool()) {
 			scrollFactor = -1f; // beim naechsten Zoom wieder mit dem eingestellten Faktor starten
 		}
 
@@ -74,6 +74,16 @@ public final class Features {
 		double factor = 1.0 + (zoomFactor() - 1.0) * amount;
 		double half = Math.toRadians(fovDegrees) / 2.0;
 		return (float) Math.toDegrees(2.0 * Math.atan(Math.tan(half) / factor));
+	}
+
+	/** Wird gerade gezoomt? */
+	public static boolean zooming() {
+		return Settings.ZOOM.enabled && zoomCur > 0.01f;
+	}
+
+	/** Mausgeschwindigkeit beim Zoomen (1 = normal). */
+	public static double mouseFactor() {
+		return zooming() ? Mth.lerp(zoomCur, 1.0, Settings.ZOOM_SENS.get() / 100.0) : 1.0;
 	}
 
 	/** Aktueller Ziel-Zoomfaktor (1.0 = kein Zoom). */
@@ -116,7 +126,7 @@ public final class Features {
 			savedCamera = null;
 			if (Settings.FREELOOK_THIRD.bool() && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
 				savedCamera = CameraType.FIRST_PERSON;
-				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+				mc.options.setCameraType(Settings.FREELOOK_VIEW.get() == 1 ? CameraType.THIRD_PERSON_FRONT : CameraType.THIRD_PERSON_BACK);
 			}
 		} else if (!want && freelookOn) {
 			freelookOn = false;
@@ -130,7 +140,7 @@ public final class Features {
 	/** Mausbewegung: dreht nur die Kamera (Entity.turn des Spielers wird dafuer abgefangen). */
 	public static void freelookTurn(double yaw, double pitch) {
 		float speed = Settings.FREELOOK_SPEED.get() / 100f;
-		freelookYaw += (float) (yaw * 0.15 * speed);
+		freelookYaw += (float) (yaw * 0.15 * speed) * (Settings.FREELOOK_INVERT_X.bool() ? -1 : 1);
 		float dp = (float) (pitch * 0.15 * speed);
 		freelookPitch = Mth.clamp(freelookPitch + (Settings.FREELOOK_INVERT.bool() ? -dp : dp), -90f, 90f);
 	}
@@ -161,11 +171,34 @@ public final class Features {
 	 * statt des eingestellten - die gespeicherte Helligkeits-Option bleibt unveraendert (OptionInstanceMixin).
 	 */
 	public static Double fullbrightGamma() {
-		return Settings.FULLBRIGHT.enabled ? Settings.FB_STRENGTH.get() / 100.0 : null;
+		double v = Settings.FB_STRENGTH.get() / 100.0 * brightCur;
+		return v > 1.0 ? v : null;
+	}
+
+	/** Fullbright 0..1 (weich ein- und ausgeblendet). */
+	private static float brightCur;
+
+	/** Soll es hier gerade hell sein? (immer / nur im Dunkeln / nur unter der Erde) */
+	private static boolean brightHere(Minecraft mc) {
+		int where = Settings.FB_WHERE.get();
+		if (where == 0) {
+			return true;
+		}
+		var pos = net.minecraft.core.BlockPos.containing(mc.player.getEyePosition());
+		int sky = mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos);
+		if (where == 2) {
+			return sky == 0 || (sky < 5 && mc.player.getY() < mc.level.getSeaLevel());
+		}
+		long t = Math.floorMod(mc.level.getDayTime(), 24000L);
+		int sun = t > 12800 && t < 23200 ? Math.min(sky, 4) : sky;
+		// etwas Spielraum, damit es an der Grenze nicht flackert
+		return Math.max(sun, mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos)) < (brightCur > 0.5f ? 10 : 7);
 	}
 
 	/** Entfernt den Nachtsicht-Effekt aelterer Versionen (Fullbright lief frueher darueber). */
 	public static void updateFullbright(Minecraft mc, boolean enabled) {
+		float want = enabled && mc.player != null && mc.level != null && brightHere(mc) ? 1f : 0f;
+		brightCur = Settings.FB_FADE.bool() && mc.player != null ? Mth.clamp(want, brightCur - 0.1f, brightCur + 0.1f) : want;
 		if (mc.player == null) {
 			nightVisionApplied = false;
 			return;
@@ -201,6 +234,30 @@ public final class Features {
 		timeRunning = true;
 	}
 
+	/** Tasten: Uhrzeit um eine Stunde weiter oder zurueck. */
+	public static void shiftTime(int ticks) {
+		int t = Math.floorMod(Settings.TIME_FREEZE.bool() ? Settings.selectedDayTime() + ticks : (int) (timeClock + ticks), 24000);
+		if (Settings.TIME_FREEZE.bool()) {
+			Settings.TIME_PRESET.set(0);
+			Settings.TIME_VALUE.set(Math.min(23900, t));
+			Settings.save();
+		} else {
+			timeClock = t;
+		}
+		tell("Time: " + Settings.formatDayTime(t));
+	}
+
+	/** Taste: naechstes Wetter. */
+	public static void nextWeather() {
+		Settings.WEATHER_TYPE.set((Settings.WEATHER_TYPE.get() + 1) % 3);
+		Settings.save();
+		tell("Weather: " + new String[] {"Clear", "Rain", "Thunderstorm"}[Settings.WEATHER_TYPE.get()]);
+	}
+
+	private static void tell(String s) {
+		Minecraft.getInstance().gui.setOverlayMessage(net.minecraft.network.chat.Component.literal(s), false);
+	}
+
 	/** Wird vom Mixin aufgerufen: liefert die angezeigte Tageszeit. */
 	public static long visualDayTime(long real) {
 		if (!Settings.TIME.enabled || !timeRunning) {
@@ -211,17 +268,39 @@ public final class Features {
 
 	// =================== Wetter ===================
 
+	private static float rainCur = -1, thunderCur;
+	private static long weatherAt;
+
+	/** Wetter weich angleichen (etwa 3 Sekunden fuer den ganzen Weg). */
+	private static void moveWeather(float rain, float thunder) {
+		long now = System.nanoTime();
+		float step = weatherAt == 0 ? 1f : Math.min(1f, (now - weatherAt) / 3e9f);
+		weatherAt = now;
+		float wantRain = Settings.WEATHER_TYPE.get() == 0 ? 0f : Settings.WEATHER_INTENSITY.get() / 100f;
+		float wantThunder = Settings.WEATHER_TYPE.get() == 2 ? Settings.WEATHER_THUNDER.get() / 100f : 0f;
+		if (rainCur < 0) {
+			rainCur = rain;
+			thunderCur = thunder;
+		}
+		boolean smooth = Settings.WEATHER_SMOOTH.bool();
+		rainCur = smooth ? Mth.clamp(wantRain, rainCur - step, rainCur + step) : wantRain;
+		thunderCur = smooth ? Mth.clamp(wantThunder, thunderCur - step, thunderCur + step) : wantThunder;
+	}
+
 	public static float visualRain(float real) {
 		if (!Settings.WEATHER.enabled) {
+			rainCur = -1;
+			weatherAt = System.nanoTime();
 			return real;
 		}
-		return Settings.WEATHER_TYPE.get() == 0 ? 0f : Settings.WEATHER_INTENSITY.get() / 100f;
+		moveWeather(real, 0f);
+		return rainCur;
 	}
 
 	public static float visualThunder(float real) {
 		if (!Settings.WEATHER.enabled) {
 			return real;
 		}
-		return Settings.WEATHER_TYPE.get() == 2 ? 1f : 0f;
+		return rainCur < 0 ? (Settings.WEATHER_TYPE.get() == 2 ? 1f : 0f) : thunderCur;
 	}
 }

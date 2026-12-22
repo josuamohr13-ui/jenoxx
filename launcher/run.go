@@ -228,7 +228,9 @@ func launchGame(p Profile, account string) error {
 	}}
 	cmd.Stdout, cmd.Stderr = w, w
 	hideWindow(cmd)
-	gamePriority(cmd)
+	if !settings.get().NormalPriority {
+		gamePriority(cmd)
+	}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("Java konnte nicht gestartet werden: %w", err)
 	}

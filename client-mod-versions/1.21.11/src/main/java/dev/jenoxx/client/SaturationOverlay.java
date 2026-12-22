@@ -33,6 +33,12 @@ public final class SaturationOverlay {
 		}
 		FoodData fd = player.getFoodData();
 		float sat = fd.getSaturationLevel();
+		if (PartnerMods.APPLESKIN) { // AppleSkin zeichnet, von uns kommt nur die Zahl daneben
+			if (Settings.SAT_VALUE.bool()) {
+				value(g, sat, right, y, 0xFFFFC433);
+			}
+			return;
+		}
 		int food = fd.getFoodLevel();
 		int color = Settings.SAT_COLOR.argb();
 		float opacity = Settings.SAT_OPACITY.get() / 100f;
@@ -81,10 +87,12 @@ public final class SaturationOverlay {
 		}
 
 		if (Settings.SAT_VALUE.bool()) {
-			String v = String.format(Locale.ROOT, "%.1f", sat);
-			var font = Minecraft.getInstance().font;
-			Txt.drawString(g, font, v, right + 3, y + 1, Draw.withAlpha(color, Math.max(0.6f, opacity)), true);
+			value(g, sat, right, y, Draw.withAlpha(color, Math.max(0.6f, opacity)));
 		}
+	}
+
+	private static void value(GuiGraphics g, float sat, int right, int y, int argb) {
+		g.drawString(Minecraft.getInstance().font, String.format(Locale.ROOT, "%.1f", sat), right + 3, y + 1, argb, true);
 	}
 
 	private static FoodProperties foodOf(ItemStack stack) {

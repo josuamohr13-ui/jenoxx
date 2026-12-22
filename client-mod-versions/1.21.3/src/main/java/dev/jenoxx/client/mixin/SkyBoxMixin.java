@@ -17,7 +17,7 @@ public abstract class SkyBoxMixin {
 	@Inject(method = "renderStars", at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$skybox(FogParameters fog, float brightness, PoseStack pose, CallbackInfo ci) {
 		if (SkyBox.active()) {
-			SkyBoxRender.render(pose.last().pose(), brightness);
+			SkyBoxRender.render(SkyBox.matrix(pose.last().pose()), brightness);
 			RenderSystem.setShaderFog(fog);
 			ci.cancel();
 		}

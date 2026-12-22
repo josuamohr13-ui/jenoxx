@@ -19,11 +19,31 @@ public final class HudSettings {
 	public Setting offX;
 	public Setting offY;
 	public Setting scale;
+	public Setting border;
+	public Setting borderColor;
+	public Setting when;
+	public Setting textOpacity; // ab hier nur bei Text-HUDs
+	public Setting padding;
+	public Setting spacing;
+	public Setting align;
+	public Setting before;
+	public Setting after;
+	/** Zeilen beim letzten Zeichnen (Text davor/danach gibt es nur bei einzeiligen HUDs). */
+	int lines = 1;
 
 	/** Zuletzt gezeichnete Position/Groesse in Bildschirm-Pixeln (fuer HUD-Editor und Klicks). */
 	public int bx, by, bw, bh;
 	public float bs = 1f;
 	public long boundsFrame = -100;
+
+	/** false = das HUD ordnet seinen Text selbst an (dann gibt es Ausrichtung, Abstaende und Zusatztext nicht). */
+	boolean plain = true;
+
+	/** Fuer HUDs, die nicht ueber HudRenderer.drawLines zeichnen. */
+	HudSettings own() {
+		plain = false;
+		return this;
+	}
 
 	private HudSettings() {}
 
@@ -46,16 +66,31 @@ public final class HudSettings {
 				.visibleIf(() -> h.background.bool());
 		h.radius = m.slider("radius", "Corner radius", 1, 8, 1, 3, Setting.PX)
 				.visibleIf(() -> h.background.bool() && h.shape.get() == 1);
+		h.border = m.toggle("border", "Border", false).visibleIf(() -> h.background.bool());
+		h.borderColor = m.color("border_color", "Border colour", 0xFFFFFF).visibleIf(() -> h.background.bool() && h.border.bool());
 		if (text) {
 			h.color = m.color("text_color", "Text colour", 0xFFFFFF);
+			h.textOpacity = m.slider("text_opacity", "Text opacity", 20, 100, 5, 100, Setting.PCT).visibleIf(() -> h.plain);
 			h.shadow = m.toggle("shadow", "Text shadow", true);
+			h.align = m.choice("align", "Text alignment", 0, "Left", "Centre", "Right").visibleIf(() -> h.plain && h.lines > 1);
+			h.padding = m.slider("padding", "Space around the text", 0, 10, 1, 3, Setting.PX).visibleIf(() -> h.plain);
+			h.spacing = m.slider("spacing", "Space between lines", 0, 8, 1, 2, Setting.PX).visibleIf(() -> h.plain && h.lines > 1);
+			h.before = m.text("before", "Text in front", "").maxLength(24).visibleIf(() -> h.plain && h.lines <= 1);
+			h.after = m.text("after", "Text behind", "").maxLength(24).visibleIf(() -> h.plain && h.lines <= 1);
 		}
 		m.header("Position");
+		h.when = m.choice("when_shown", "Show it", 0, "Always", "Only while playing (no menu or chat)", "Only while the player list (Tab) is open");
 		h.anchor = m.choice("anchor", "Anchor", defAnchor, ANCHORS);
 		h.offX = m.slider("off_x", "Offset X", -400, 600, 1, defX, Setting.PX);
 		h.offY = m.slider("off_y", "Offset Y", -300, 400, 1, defY, Setting.PX);
 		h.scale = m.slider("scale", "Scale", 50, 250, 5, 100, Setting.PCT);
 		return h;
+	}
+
+	/** Soll dieses HUD gerade zu sehen sein? (im HUD-Editor immer) */
+	boolean shown() {
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		return HudEditorScreen.active || when.get() == 0 || (when.get() == 1 ? mc.screen == null : mc.options.keyPlayerList.isDown());
 	}
 
 	/** Ecken-Radius in Pixeln (0 = eckig). */

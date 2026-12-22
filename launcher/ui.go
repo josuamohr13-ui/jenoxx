@@ -221,6 +221,9 @@ func (s *server) handler() http.Handler {
 		"api/skin/texture":      s.skinTexture,
 		"api/skin/home":         s.skinHome,
 		"api/cosmetics/preview": s.cosmeticsPreview,
+		"api/capes/list":        s.capesList,
+		"api/capes/img":         s.capesImage,
+		"api/capes/me":          s.capesMe,
 		"api/background/list":   s.backgroundList,
 		"api/background/image":  s.backgroundImage,
 		"api/servers/recent":    s.serversRecent,
@@ -283,6 +286,11 @@ func (s *server) handler() http.Handler {
 		"api/background/upload": s.backgroundUpload,
 		"api/background/delete": s.backgroundDelete,
 		"api/skin/cape":         s.skinCape,
+		"api/capes/use":         s.capesAction("use"),
+		"api/capes/report":      s.capesAction("report"),
+		"api/capes/delete":      s.capesAction("delete"),
+		"api/capes/allow":       s.capesAction("allow"),
+		"api/capes/upload":      s.capesUpload,
 		"api/skin/reset":        s.skinReset,
 		"api/wardrobe/add":      s.wardrobeAdd,
 		"api/wardrobe/edit":     s.wardrobeEdit,
@@ -527,7 +535,7 @@ func (s *server) profileCreate(w http.ResponseWriter, r *http.Request) {
 		ram = 4096
 	}
 	p := Profile{ID: newProfileID(name), Name: name, MC: b.MC, RAM: ram, Kind: kind, Icon: icon, Created: time.Now().Format(time.RFC3339),
-		Fullscreen: settings.get().DefaultFullscreen}
+		Fullscreen: settings.get().DefaultFullscreen, Width: settings.get().DefaultWidth, Height: settings.get().DefaultHeight}
 	if err := profiles.add(p); err != nil {
 		fail(w, 500, err)
 		return

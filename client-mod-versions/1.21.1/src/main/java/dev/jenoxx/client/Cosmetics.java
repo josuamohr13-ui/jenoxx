@@ -502,6 +502,10 @@ public final class Cosmetics {
 		if (!(e instanceof Player)) {
 			return Map.of();
 		}
+		int range = Settings.CO_RANGE.get();
+		if (range < 128 && mc.player != null && e.distanceToSqr(mc.player) > (double) range * range) {
+			return Map.of();
+		}
 		Map<Slot, String> m = REMOTE.get(e.getName().getString().toLowerCase(Locale.ROOT));
 		return m != null ? m : Map.of();
 	}

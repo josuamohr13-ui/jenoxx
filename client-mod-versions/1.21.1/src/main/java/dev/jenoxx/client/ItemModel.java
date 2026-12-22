@@ -48,7 +48,9 @@ public final class ItemModel {
 			return;
 		}
 		Hooks.shield = true;
-		if (!Settings.LOW_SHIELD.enabled) {
+		int only = Settings.SHIELD_HAND.get();
+		if (!Settings.LOW_SHIELD.enabled || only == 1 && hand == InteractionHand.MAIN_HAND || only == 2 && hand == InteractionHand.OFF_HAND
+				|| Settings.SHIELD_BLOCK.bool() && player.isUsingItem() && player.getUsedItemHand() == hand) {
 			return;
 		}
 		boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == (hand == InteractionHand.MAIN_HAND);

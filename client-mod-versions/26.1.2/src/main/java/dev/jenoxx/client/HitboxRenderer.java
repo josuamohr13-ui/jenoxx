@@ -115,7 +115,6 @@ public final class HitboxRenderer {
 
 		pose.pushPose();
 		pose.translate(-cam.x, -cam.y, -cam.z);
-		VertexConsumer lines = src.getBuffer(RenderTypes.lines());
 		boolean any = false;
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e == mc.player && (first || !Settings.HB_SELF.bool())) {
@@ -141,11 +140,13 @@ public final class HitboxRenderer {
 				int tc = Settings.HB_TARGET_COLOR.argb();
 				c = new float[]{((tc >> 16) & 255) / 255f, ((tc >> 8) & 255) / 255f, (tc & 255) / 255f};
 			}
-			if (style != 1) {
-				Shapes.renderLineBox(pose.last(), lines, box, c[0], c[1], c[2], alpha);
-			}
 			if (style != 0) {
 				Shapes.renderFilledBox(pose, src, box, c[0], c[1], c[2], fill);
+			}
+			// erst nach der Flaeche holen: die Flaeche beendet den Linien-Puffer (sonst Absturz ab dem 2. Wesen)
+			VertexConsumer lines = src.getBuffer(RenderTypes.lines());
+			if (style != 1) {
+				Shapes.renderLineBox(pose.last(), lines, box, c[0], c[1], c[2], alpha);
 			}
 			if (Settings.HB_EYE.bool() && e instanceof LivingEntity) {
 				double eye = box.minY + e.getEyeHeight();

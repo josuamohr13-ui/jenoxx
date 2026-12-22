@@ -21,7 +21,7 @@ public final class ClearBackground {
 		}
 		int dim = Settings.CB_DIM.get();
 		if (dim > 0) {
-			g.fill(0, 0, s.width, s.height, Math.round(dim * 2.2f) << 24);
+			g.fill(0, 0, s.width, s.height, Math.round(dim * 2.2f) << 24 | Settings.CB_COLOR.argb() & 0xFFFFFF);
 		}
 		return true;
 	}
@@ -37,7 +37,7 @@ public final class ClearBackground {
 		}
 		int dim = Settings.CB_MENU_DIM.get();
 		if (dim > 0) {
-			g.fill(0, 0, s.width, s.height, Math.round(dim * 2.2f) << 24);
+			g.fill(0, 0, s.width, s.height, Math.round(dim * 2.2f) << 24 | Settings.CB_COLOR.argb() & 0xFFFFFF);
 		}
 		return true;
 	}

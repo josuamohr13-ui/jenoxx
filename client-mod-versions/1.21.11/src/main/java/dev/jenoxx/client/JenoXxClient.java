@@ -74,7 +74,10 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Plus.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(AccountSwitch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(McStory::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SkinSync.clearOthers());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> { // kommt vom Netzwerk-Thread, Texturen gehoeren dem Render-Thread
+			SkinSync.clearOthers();
+			CommunityCapes.clearOthers();
+		}));
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide()) {
 				KillSound.attacked(entity);

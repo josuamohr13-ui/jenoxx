@@ -16,6 +16,8 @@
 import { verifyKeyAuth } from "./auth.js";
 import { cloudRoute } from "./cloud.js";
 export { CloudStore } from "./cloud.js";
+import { capesRoute } from "./capes.js";
+export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
 
@@ -114,6 +116,8 @@ export default {
 		}
 		const cloud = await cloudRoute(request, env, url, path);
 		if (cloud) return cloud;
+		const capes = await capesRoute(request, env, url, path);
+		if (capes) return capes;
 		const shop = await shopRoute(request, env, url, path);
 		if (shop) return shop;
 		return text("Nicht gefunden", 404);

@@ -302,6 +302,12 @@ final class Liquid {
 
 	// ---- Fertige Teile ----
 
+	/** Farbe der Scheibe durchsichtiger (k > 1) oder dichter (k < 1) machen. */
+	private static int clear(int argb, float k) {
+		int al = argb >>> 24;
+		return Look.alpha(argb, Math.round(k <= 1 ? 245 - (245 - al) * k : al * (1 - (k - 1) * 0.75f)));
+	}
+
 	/** Grosse Scheibe aus dickem Milchglas. */
 	static void pane(GuiGraphicsExtractor g, int ax, int ay, int aw, int ah, int ar, int top, int bottom) {
 		boolean dark = Look.dark();
@@ -309,7 +315,8 @@ final class Liquid {
 		float rim = Math.min(Math.min(aw, ah) * 0.28f, 15f);
 		shade(g, 16, dark ? 0.34f : 0.17f);
 		body(g, Glass.SOFT, rim, rim * 1.5f, 1f);
-		tint(g, top, bottom);
+		float k = Settings.TH_GLASS.get() / 50f; // 1 = normal, kleiner = dichter, groesser = klarer
+		tint(g, clear(top, k), clear(bottom, k));
 		draw(g, Glass.NONE);
 		refraction(g, Glass.CLEAR, rim, rim * 2.1f, dark ? 0.8f : 0.72f);
 		light(g, dark ? 0.12f : 0.5f, dark ? 0.86f : 0.5f, dark ? 0.15f : 0.34f, rim);

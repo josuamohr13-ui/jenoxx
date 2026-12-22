@@ -11,38 +11,59 @@ public final class HudRenderer {
 	/** Zaehlt gezeichnete HUD-Frames (zum Erkennen, ob ein HUD in diesem Frame sichtbar war). */
 	public static long frame = 0;
 
-	private static final int PAD = 3;
-	private static final int LINE = 10;
-
 	private HudRenderer() {}
 
-	/** Eine Textzeile; color = -1 nimmt die Textfarbe des Moduls. */
-	public record Line(String text, int color) {
+	/** Eine Textzeile; color = -1 nimmt die Textfarbe des Moduls; icon = Bild davor (oder null). */
+	public record Line(String text, int color, net.minecraft.resources.Identifier icon) {
 		public Line(String text) {
-			this(text, -1);
+			this(text, -1, null);
+		}
+
+		public Line(String text, int color) {
+			this(text, color, null);
 		}
 	}
 
 	public static void drawLines(GuiGraphicsExtractor g, Minecraft mc, HudSettings h, List<Line> lines) {
+		drawLines(g, mc, h, lines, 0);
+	}
+
+	/** icons = Groesse der Bilder vor den Zeilen (0 = keine). */
+	public static void drawLines(GuiGraphicsExtractor g, Minecraft mc, HudSettings h, List<Line> lines, int icons) {
 		if (lines.isEmpty()) {
 			return;
 		}
-		Font font = mc.font;
-		int maxW = 0;
-		for (Line l : lines) {
-			maxW = Math.max(maxW, font.width(l.text()));
+		h.lines = lines.size();
+		if (lines.size() == 1 && !(h.before.getText().isEmpty() && h.after.getText().isEmpty())) {
+			Line l = lines.get(0);
+			lines = List.of(new Line(h.before.getText() + l.text() + h.after.getText(), l.color(), l.icon()));
 		}
-		int w = maxW + PAD * 2 + 1;
-		int hgt = lines.size() * LINE - (LINE - 8) + PAD * 2;
+		Font font = mc.font;
+		int pad = h.padding.get(), gap = h.spacing.get();
+		int maxW = 0, hgt = pad * 2 - gap;
+		for (Line l : lines) {
+			boolean pic = icons > 0 && l.icon() != null;
+			maxW = Math.max(maxW, font.width(l.text()) + (pic ? icons + 4 : 0));
+			hgt += (pic ? Math.max(8, icons) : 8) + gap;
+		}
+		int w = maxW + pad * 2 + 1;
 
 		begin(g, h, w, hgt);
 		background(g, h, w, hgt);
-		int base = h.color.argb();
+		int alpha = Math.round(h.textOpacity.get() * 2.55f) << 24;
+		int base = h.color.argb() & 0xFFFFFF;
 		boolean shadow = h.shadow.bool();
-		int y = PAD;
+		int y = pad;
 		for (Line l : lines) {
-			Txt.drawString(g, font, l.text(), PAD + 1, y, l.color() >= 0 ? (0xFF000000 | l.color()) : base, shadow);
-			y += LINE;
+			boolean pic = icons > 0 && l.icon() != null;
+			int lh = pic ? Math.max(8, icons) : 8, lw = font.width(l.text()) + (pic ? icons + 4 : 0);
+			int x = pad + 1 + (h.align.get() == 1 ? (maxW - lw) / 2 : h.align.get() == 2 ? maxW - lw : 0);
+			if (pic) {
+				Gfx.blit(g, l.icon(), x, y, icons, icons);
+				x += icons + 4;
+			}
+			Txt.drawString(g, font, l.text(), x, y + (lh - 8) / 2, alpha | (l.color() >= 0 ? l.color() & 0xFFFFFF : base), shadow);
+			y += lh + gap;
 		}
 		end(g);
 	}
@@ -66,13 +87,6 @@ public final class HudRenderer {
 			case HudSettings.BOTTOM_RIGHT -> { x = gw - sw - ox; y = gh - sh - oy; }
 			default -> { x = ox; y = oy; }
 		}
-		// Mini Map oben rechts: andere HUDs dort rutschen darunter statt sie zu verdecken (nicht im HUD-Editor)
-		HudSettings mm = Settings.MM_HUD;
-		if (h != mm && Settings.MINIMAP.enabled && wasDrawn(mm) && mm.anchor.get() == HudSettings.TOP_RIGHT
-				&& h.anchor.get() == HudSettings.TOP_RIGHT && !(net.minecraft.client.Minecraft.getInstance().screen instanceof HudEditorScreen)
-				&& x < mm.bx + mm.bw && x + sw > mm.bx && y < mm.by + mm.bh + 2) {
-			y = mm.by + mm.bh + 4 + oy;
-		}
 		h.bx = x;
 		h.by = y;
 		h.bw = sw;
@@ -81,7 +95,7 @@ public final class HudRenderer {
 		h.boundsFrame = frame;
 		var pose = g.pose();
 		pose.pushMatrix();
-		pose.translate(x, y);
+		pose.translate(h.shown() ? x : x - 20000, y); // ausgeblendet: ausserhalb des Bildes
 		pose.scale(s, s);
 	}
 
@@ -121,8 +135,16 @@ public final class HudRenderer {
 	}
 
 	public static void background(GuiGraphicsExtractor g, HudSettings h, int w, int hgt) {
+		box(g, h, 0, 0, w, hgt);
+	}
+
+	/** Hintergrund (und Rahmen) an einer beliebigen Stelle im HUD. */
+	public static void box(GuiGraphicsExtractor g, HudSettings h, int x, int y, int w, int hgt) {
 		if (h.background.bool()) {
-			Draw.roundedFill(g, 0, 0, w, hgt, h.cornerRadius(), h.backgroundColor());
+			Draw.roundedFill(g, x, y, w, hgt, h.cornerRadius(), h.backgroundColor());
+			if (h.border.bool()) {
+				Draw.roundedOutline(g, x, y, w, hgt, h.cornerRadius(), h.borderColor.argb());
+			}
 		}
 	}
 }

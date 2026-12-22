@@ -8,6 +8,25 @@ import net.minecraft.world.inventory.Slot;
 public final class DropStack {
 	private DropStack() {}
 
+	private static int askedSlot = -2;
+	private static long askedAt;
+
+	/** Werkzeug, Waffen und Ruestung erst beim zweiten Druck (innerhalb von 1,5 s) wegwerfen. */
+	private static boolean sure(net.minecraft.world.item.ItemStack s, int slot) {
+		if (!Settings.DS_SAFE.bool() || !s.isDamageableItem()) {
+			return true;
+		}
+		long now = System.currentTimeMillis();
+		if (askedSlot == slot && now - askedAt < 1500) {
+			askedSlot = -2;
+			return true;
+		}
+		askedSlot = slot;
+		askedAt = now;
+		Minecraft.getInstance().gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("Press again to drop " + s.getHoverName().getString()), false);
+		return false;
+	}
+
 	/** Hotkey im Spiel (kein Menue offen). */
 	public static void inGame() {
 		Minecraft mc = Minecraft.getInstance();
@@ -17,7 +36,10 @@ public final class DropStack {
 		if (InventoryTools.blockDrop(mc.player)) {
 			return; // gesperrter Slot
 		}
-		if (mc.player.drop(true)) {
+		if (!sure(mc.player.getMainHandItem(), -1)) {
+			return;
+		}
+		if (mc.player.drop(true) && Settings.DS_SWING.bool()) {
 			mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
 		}
 	}
@@ -28,6 +50,9 @@ public final class DropStack {
 		if (!Settings.DROP_STACK.enabled || !Settings.DS_INV.bool() || slot == null || !slot.hasItem()
 				|| mc.player == null || mc.gameMode == null || InventoryTools.isLocked(slot)) {
 			return false;
+		}
+		if (!sure(slot.getItem(), slot.index)) {
+			return true;
 		}
 		mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, slot.index, 1, ClickType.THROW, mc.player);
 		return true;

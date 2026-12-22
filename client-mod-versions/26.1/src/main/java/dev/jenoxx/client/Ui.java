@@ -520,6 +520,10 @@ public final class Ui {
 	/** Hintergrund hinter dem Mod-Menue: dezenter Verlauf ueber der unscharfen Welt (schwarz/weiss). */
 	public static void iosBackdrop(GuiGraphicsExtractor g, int w, int h) {
 		boolean lightMode = !Look.dark();
+		int dim = Settings.TH_DIM.get();
+		if (dim > 0) {
+			g.fill(0, 0, w, h, Math.round(dim * 2.55f) << 24);
+		}
 		if (Liquid.on()) { // die Welt bleibt klar, weich ist sie nur im Glas
 			g.fillGradient(0, 0, w, h, lightMode ? 0x2CFFFFFF : 0x36000000, lightMode ? 0x40F2F2F6 : 0x62000000);
 			return;

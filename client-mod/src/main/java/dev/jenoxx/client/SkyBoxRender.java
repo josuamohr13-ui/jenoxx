@@ -20,7 +20,7 @@ public final class SkyBoxRender {
 
 	/** Textur hochladen, sobald die Pixel fertig sind (einmal). */
 	private static boolean ready() {
-		if (quads != null) {
+		if (quads != null && SkyBox.current()) {
 			return true;
 		}
 		SkyBox.prepare();
@@ -59,7 +59,7 @@ public final class SkyBoxRender {
 		MultiBufferSource.BufferSource bs = Minecraft.getInstance().renderBuffers().bufferSource();
 		RenderType rt = RenderType.celestial(TEX);
 		VertexConsumer vc = bs.getBuffer(rt);
-		Matrix4f m = pose.last().pose();
+		Matrix4f m = SkyBox.matrix(pose.last().pose());
 		int col = ARGB.colorFromFloat(c[3], c[0], c[1], c[2]);
 		for (int i = 0; i < quads.length; i += 5) {
 			vc.addVertex(m, quads[i], quads[i + 1], quads[i + 2]).setUv(quads[i + 3], quads[i + 4]).setColor(col);

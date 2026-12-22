@@ -13,7 +13,11 @@ public final class FriendToasts {
 	private record Toast(String title, String text, String letter, int color, long start) {}
 
 	private static final List<Toast> TOASTS = new ArrayList<>();
-	private static final long SHOW = 5000, SLIDE = 260;
+	private static final long SLIDE = 260;
+
+	private static long show() {
+		return Settings.FR_TIME.get() * 1000L;
+	}
 	private static final int BASE_W = 170, H = 33, GAP = 4;
 	private static final float TS = 0.85f;
 
@@ -38,6 +42,7 @@ public final class FriendToasts {
 	public static void render(GuiGraphicsExtractor g) {
 		List<Toast> list;
 		long now = System.currentTimeMillis();
+		long SHOW = show();
 		synchronized (TOASTS) {
 			TOASTS.removeIf(t -> now - t.start() > SHOW + SLIDE);
 			if (TOASTS.isEmpty()) {

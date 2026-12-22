@@ -468,6 +468,7 @@ func cloudCall(method, path string, body []byte, ctype string) ([]byte, error) {
 	req.Header.Set("X-JX-Challenge", challenge)
 	if off := os.Getenv("JENOXX_CLOUD_OFFLINE"); off != "" { // nur Test-Server mit ALLOW_OFFLINE nehmen das an
 		req.Header.Set("X-JX-Offline", off)
+		req.Header.Set("X-JX-Offline-Name", os.Getenv("JENOXX_CLOUD_OFFLINE_NAME"))
 	} else {
 		fields, _, err := authFields(challenge)
 		if err != nil {

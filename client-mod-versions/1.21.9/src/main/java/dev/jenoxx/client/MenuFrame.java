@@ -484,6 +484,6 @@ public final class MenuFrame {
 		if (!Settings.CL_SOUNDS.bool()) {
 			return;
 		}
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 0.25F * Settings.CL_VOLUME.get() / 100F));
 	}
 }

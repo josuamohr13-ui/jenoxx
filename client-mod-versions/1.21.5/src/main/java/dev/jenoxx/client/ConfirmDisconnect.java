@@ -20,6 +20,10 @@ public final class ConfirmDisconnect {
 		if (!Settings.CONFIRM_DC.enabled || !(screen instanceof PauseScreen ps)) {
 			return;
 		}
+		boolean own = net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer();
+		if (Settings.CD_WHERE.get() == 1 && own || Settings.CD_WHERE.get() == 2 && !own) {
+			return;
+		}
 		Button b = ((PauseScreenAccessor) ps).jenoxx$disconnectButton();
 		if (b == null) {
 			return;
@@ -27,13 +31,15 @@ public final class ConfirmDisconnect {
 		ButtonAccessor acc = (ButtonAccessor) b;
 		Button.OnPress original = acc.jenoxx$getOnPress();
 		Component label = b.getMessage();
-		boolean[] armed = {false};
+		long[] armed = {0}; // Zeit des ersten Klicks
 		acc.jenoxx$setOnPress(btn -> {
-			if (armed[0]) {
+			long now0 = System.currentTimeMillis();
+			int secs = Settings.CD_TIME.get();
+			if (armed[0] > 0 && (secs == 0 || now0 - armed[0] < secs * 1000L)) {
 				original.onPress(btn);
 				return;
 			}
-			armed[0] = true;
+			armed[0] = now0;
 			Component now = Settings.CD_RED.bool()
 					? Component.literal("Now ").withStyle(ChatFormatting.RED)
 					: Component.literal("Now ");

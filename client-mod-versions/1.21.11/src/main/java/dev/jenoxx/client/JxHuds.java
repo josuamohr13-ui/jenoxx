@@ -144,7 +144,7 @@ public final class JxHuds {
 		List<Change> list = new ArrayList<>();
 		int mode = Settings.IT_SHOW.get();
 		for (Change c : CHANGES.values()) {
-			if ((mode == 1 && c.delta < 0) || (mode == 2 && c.delta > 0)) {
+			if ((mode == 1 && c.delta < 0) || (mode == 2 && c.delta > 0) || Math.abs(c.delta) < Settings.IT_MIN.get()) {
 				continue;
 			}
 			list.add(c);
@@ -185,7 +185,7 @@ public final class JxHuds {
 			int alpha = Math.max(24, Math.min(255, Math.round(255 * Math.min(1f, left))));
 			int y = 2 + i * row;
 			g.renderItem(c.icon, 3, y + 1);
-			int col = c.delta > 0 ? 0x5DE37A : 0xFF6B6B;
+			int col = (c.delta > 0 ? Settings.IT_NEW_COLOR : Settings.IT_GONE_COLOR).argb() & 0xFFFFFF;
 			Txt.drawString(g, font, texts.get(i), 3 + 16 + 4, y + 5, (alpha << 24) | col, shadow);
 		}
 		HudRenderer.end(g);
@@ -193,6 +193,8 @@ public final class JxHuds {
 
 	// ---------------- Reach Display ----------------
 
+	private static final double[] REACHES = new double[10];
+	private static int reachN;
 	private static double lastReach = -1;
 	private static long reachAt;
 
@@ -203,18 +205,29 @@ public final class JxHuds {
 		}
 		Vec3 eye = mc.player.getEyePosition();
 		lastReach = eye.distanceTo(hit.getLocation());
+		REACHES[reachN++ % REACHES.length] = lastReach;
 		reachAt = System.currentTimeMillis();
 	}
 
 	private static void renderReach(GuiGraphics g, Minecraft mc) {
 		boolean fresh = lastReach >= 0 && System.currentTimeMillis() - reachAt < Settings.RD_RESET.get() * 1000L;
 		double r = fresh ? lastReach : HudEditorScreen.active ? 2.87 : -1;
-		String v = r < 0 ? "-" : String.format(Locale.ROOT, "%." + Settings.RD_DECIMALS.get() + "f blocks", r);
+		String v = r < 0 ? "-" : String.format(Locale.ROOT, "%." + Settings.RD_DECIMALS.get() + (Settings.RD_UNIT.bool() ? "f blocks" : "f"), r);
 		int col = -1;
 		if (Settings.RD_COLOR.bool() && r >= 0) {
 			col = r < 2.5 ? 0x5DE37A : r < 2.9 ? 0xFFD166 : 0xFF6B6B;
 		}
-		HudRenderer.drawLines(g, mc, Settings.RD_HUD, List.of(new HudRenderer.Line((Settings.RD_LABEL.bool() ? "Reach: " : "") + v, col)));
+		List<HudRenderer.Line> lines = new ArrayList<>();
+		lines.add(new HudRenderer.Line((Settings.RD_LABEL.bool() ? "Reach: " : "") + v, col));
+		int n = Math.min(reachN, REACHES.length);
+		if (Settings.RD_AVERAGE.bool() && n > 0) {
+			double sum = 0;
+			for (int i = 0; i < n; i++) {
+				sum += REACHES[i];
+			}
+			lines.add(new HudRenderer.Line(String.format(Locale.ROOT, "Average: %." + Settings.RD_DECIMALS.get() + "f", sum / n), 0xAAAAAA));
+		}
+		HudRenderer.drawLines(g, mc, Settings.RD_HUD, lines);
 	}
 
 	// ---------------- Shader ----------------
@@ -294,11 +307,13 @@ public final class JxHuds {
 		List<Pack> sel = new ArrayList<>(mc.getResourcePackRepository().getSelectedPacks());
 		java.util.Collections.reverse(sel); // oberstes Paket zuerst
 		List<String> names = new ArrayList<>();
+		List<net.minecraft.resources.Identifier> pics = new ArrayList<>();
 		for (Pack p : sel) {
 			if (!Settings.PK_BUILTIN.bool() && builtIn(p)) {
 				continue;
 			}
 			names.add(cleanName(p.getTitle().getString()));
+			pics.add(PackIcons.get(p));
 		}
 		if (names.isEmpty()) {
 			if (!HudEditorScreen.active) {
@@ -306,18 +321,21 @@ public final class JxHuds {
 			}
 			names.add("Faithful 32x");
 			names.add("Fresh Animations");
+			pics.add(PackIcons.none());
+			pics.add(PackIcons.none());
 		}
 		if (Settings.PK_TITLE.bool()) {
-			lines.add(new HudRenderer.Line("Resource Packs", 0xAAAAAA));
+			lines.add(new HudRenderer.Line("Resource Packs", Settings.PK_TITLE_COLOR.rgb()));
 		}
 		int max = Settings.PK_MAX.get();
 		for (int i = 0; i < names.size() && i < max; i++) {
-			lines.add(new HudRenderer.Line(names.get(i)));
+			lines.add(new HudRenderer.Line(mc.font.width(names.get(i)) <= Settings.PK_WIDTH.get() ? names.get(i)
+					: mc.font.plainSubstrByWidth(names.get(i), Settings.PK_WIDTH.get() - 6).trim() + "...", -1, pics.get(i)));
 		}
-		if (names.size() > max) {
+		if (names.size() > max && Settings.PK_MORE.bool()) {
 			lines.add(new HudRenderer.Line("+" + (names.size() - max) + " more", 0xAAAAAA));
 		}
-		HudRenderer.drawLines(g, mc, Settings.PK_HUD, lines);
+		HudRenderer.drawLines(g, mc, Settings.PK_HUD, lines, Settings.PK_ICONS.bool() ? Settings.PK_ICON_SIZE.get() : 0);
 	}
 
 	// ---------------- No Clouds ----------------
@@ -328,9 +346,12 @@ public final class JxHuds {
 		}
 		var opt = mc.options.cloudStatus();
 		if (Settings.NO_CLOUDS.enabled) {
-			if (opt.get() != CloudStatus.OFF) {
-				Settings.NC_PREV.setText(opt.get().name());
-				opt.set(CloudStatus.OFF);
+			CloudStatus want = Settings.NCL_MODE.get() == 1 ? CloudStatus.FAST : CloudStatus.OFF;
+			if (opt.get() != want) {
+				if (Settings.NC_PREV.getText().isEmpty()) {
+					Settings.NC_PREV.setText(opt.get().name());
+				}
+				opt.set(want);
 				Settings.save();
 			}
 		} else if (!Settings.NC_PREV.getText().isEmpty()) {

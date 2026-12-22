@@ -11,6 +11,8 @@ public final class Clicks {
 	private static final ArrayDeque<Long> LEFT = new ArrayDeque<>();
 	private static final ArrayDeque<Long> RIGHT = new ArrayDeque<>();
 
+	private static int best;
+
 	private Clicks() {}
 
 	/** Vom MouseHandler-Mixin: Taste gedrueckt (nur im Spiel, nicht in Menues). */
@@ -57,7 +59,15 @@ public final class Clicks {
 			case 3 -> String.valueOf(l + r);
 			default -> l + " | " + r;
 		};
+		int now = Settings.CPS_MODE.get() == 2 ? r : Settings.CPS_MODE.get() == 3 ? l + r : Math.max(l, Settings.CPS_MODE.get() == 1 ? 0 : r);
+		best = Math.max(best, now);
 		String text = Settings.CPS_LABEL.bool() ? v + " CPS" : v;
-		HudRenderer.drawLines(g, mc, Settings.CPS_HUD, List.of(new HudRenderer.Line(text)));
+		boolean fast = Settings.CPS_FAST.get() > 0 && now >= Settings.CPS_FAST.get();
+		List<HudRenderer.Line> lines = new java.util.ArrayList<>();
+		lines.add(new HudRenderer.Line(text, fast ? Settings.CPS_FAST_COLOR.argb() & 0xFFFFFF : -1));
+		if (Settings.CPS_BEST.bool()) {
+			lines.add(new HudRenderer.Line("Record " + best, 0xAAAAAA));
+		}
+		HudRenderer.drawLines(g, mc, Settings.CPS_HUD, lines);
 	}
 }

@@ -37,6 +37,16 @@ public final class DayCounterHud {
 			}
 			lines.add(new HudRenderer.Line(extra, 0xAAAAAA));
 		}
+		if (Settings.DC_NEXT.bool()) {
+			boolean night = tod >= 13000 && tod < 23000;
+			int left = night ? 23000 - tod : Math.floorMod(13000 - tod, 24000);
+			int sec = left / 20;
+			lines.add(new HudRenderer.Line((night ? "Light in " : "Dark in ") + sec / 60 + ":" + (sec % 60 < 10 ? "0" : "") + sec % 60, 0xAAAAAA));
+		}
+		if (Settings.DC_MOON.bool()) {
+			String[] moon = {"Full moon", "Waning gibbous", "Last quarter", "Waning crescent", "New moon", "Waxing crescent", "First quarter", "Waxing gibbous"};
+			lines.add(new HudRenderer.Line(moon[(int) Math.floorMod(level.getOverworldClockTime() / 24000L, 8L)], 0xAAAAAA));
+		}
 		HudRenderer.drawLines(g, mc, Settings.DC_HUD, lines);
 	}
 }
