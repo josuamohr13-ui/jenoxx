@@ -36,6 +36,7 @@ public final class CosmeticsScreen extends Screen {
 
 	private final Screen parent;
 	private int px, py, pw, ph;
+	private MenuFrame frame;
 
 	// Skins
 	private FlatEditBox nameBox;
@@ -89,10 +90,15 @@ public final class CosmeticsScreen extends Screen {
 		return emotes ? 1 : (i == 1 ? 2 : 0);
 	}
 
+	/** Farbe fuer Shop-Preise und Favoriten (im hellen Modus dunkler, damit man sie lesen kann). */
+	private static int GOLD() {
+		return Ui.pick(0xFFFFC24D, 0xFFB47A00);
+	}
+
 	// ---------- Layout ----------
 
 	private int previewW() {
-		return pw < 470 ? 104 : 140;
+		return pw < 470 ? 104 : 136;
 	}
 
 	private int contentX() {
@@ -201,7 +207,7 @@ public final class CosmeticsScreen extends Screen {
 				break;
 			}
 			int px = x + i * step;
-			Ui.fill(g, px, y, size, size, 6, 0x1CFFFFFF);
+			Ui.fill(g, px, y, size, size, 6, Ui.TILE);
 			CosmeticThumbs.draw(g, id, px + 1, y + 1, size - 2);
 			if (!CosmeticThumbs.has(id)) {
 				Cosmetics.Item it = Cosmetics.item(id);
@@ -212,7 +218,7 @@ public final class CosmeticsScreen extends Screen {
 		}
 		if (shown < n) {
 			int px = x + shown * step;
-			Ui.fill(g, px, y, size, size, 6, 0x1CFFFFFF);
+			Ui.fill(g, px, y, size, size, 6, Ui.TILE);
 			Ui.center(g, f, "+" + (n - shown), px + size / 2, y + 10, Ui.DIM);
 		}
 	}
@@ -245,11 +251,11 @@ public final class CosmeticsScreen extends Screen {
 	protected void init() {
 		// beta.70: feste Menue-Groesse wie die anderen JenoXx-Seiten (nicht riesig bei grosser GUI)
 		uiScale = MenuFrame.scale();
-		int vw = (int) (width / uiScale), vh = (int) (height / uiScale);
-		pw = Math.min(Math.max(600, (int) (vw * 0.78)), vw - 16);
-		ph = Math.min(Math.max(340, (int) (vh * 0.8)), vh - 16);
-		px = (vw - pw) / 2;
-		py = (vh - ph) / 2;
+		frame = MenuFrame.layout((int) (width / uiScale), (int) (height / uiScale));
+		px = frame.px;
+		py = frame.py;
+		pw = frame.pw;
+		ph = frame.ph;
 		clampScroll();
 		if (tab == 2) {
 			int y = contentY();
@@ -402,7 +408,7 @@ public final class CosmeticsScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		// Neuere Versionen zeichnen den Hintergrund ausserhalb von render(): dann hier selbst skalieren
 		if (!inScaled) {
-			super.renderBackground(g, mouseX, mouseY, partialTick);
+			backdrop(g, mouseX, mouseY, partialTick);
 			g.pose().pushMatrix();
 			g.pose().scale(uiScale, uiScale);
 			drawFrame(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale));
@@ -411,7 +417,7 @@ public final class CosmeticsScreen extends Screen {
 		}
 		g.pose().pushMatrix();
 		g.pose().scale(1f / uiScale, 1f / uiScale);
-		super.renderBackground(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
+		backdrop(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
 		g.pose().popMatrix();
 		drawFrame(g, mouseX, mouseY);
 	}
@@ -423,14 +429,23 @@ public final class CosmeticsScreen extends Screen {
 		return Math.round(v * uiScale);
 	}
 
+	/** Weltbild unscharf (wie auf allen JenoXx-Seiten), im Hauptmenue das normale Panorama. */
+	private void backdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (minecraft.level != null) {
+			renderBlurredBackground(g);
+			Ui.iosBackdrop(g, width, height);
+		} else {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+		}
+	}
+
 	/** Panel (und Seitenleiste) in Menue-Koordinaten. */
 	private void drawFrame(GuiGraphics g, int mouseX, int mouseY) {
-		Ui.shadow(g, px, py, pw, ph, 18);
-		Ui.box(g, px, py, pw, ph, 6, Ui.PANEL, Ui.PANEL_RING);
-		g.enableScissor(px, py, px + pw, py + ph);
-		Ui.glow(g, px + 8 + previewW() / 2, py + ph / 2, previewW(), Ui.blue(0x14));
-		g.disableScissor();
-		Ui.box(g, px + 8, py + 8, previewW(), ph - 16, 4, Ui.FIELD, Ui.CARD_RING);
+		frame.drawPanel(g);
+		frame.drawSidebar(g, font, emotes ? MenuFrame.NAV_EMOTES : MenuFrame.NAV_COSMETICS, -1, mouseX, mouseY);
+		// Buehne fuer die Vorschau: dunkles Glas mit weichem Licht hinter dem Spieler
+		Ui.iosTile(g, px + 8, py + 8, previewW(), ph - 16, 14, 0f, 0.1f);
+		Ui.glow(g, px + 8 + previewW() / 2, py + ph / 2, previewW() / 2, Look.dark() ? 0x24FFFFFF : 0x90FFFFFF);
 	}
 
 	private float uiScale = 1f;
@@ -449,7 +464,7 @@ public final class CosmeticsScreen extends Screen {
 		super.render(g, mouseX, mouseY, partialTick);
 		var f = font;
 		int pcx = px + 8 + previewW() / 2;
-		Ui.center(g, f, Ui.fit(f, emotes ? "JenoXx Emotes" : "JenoXx Cosmetics", previewW() - 8), pcx, py + 16, Ui.TEXT);
+		Ui.center(g, f, Ui.fit(f, minecraft.getUser().getName(), previewW() - 12), pcx, py + 16, Ui.TEXT);
 		if (minecraft.player != null) {
 			int x1 = px + 12, y1 = py + 30, x2 = px + 4 + previewW(), y2 = py + ph - 26;
 			// Maus in der Vorschau: Spieler folgt ihr, sonst dreht er sich langsam hin und her (Fluegel, Umhang ... von allen Seiten)
@@ -459,8 +474,9 @@ public final class CosmeticsScreen extends Screen {
 			int lookY = inPreview ? mouseY : y1 + (y2 - y1) / 3 + Math.round((float) Math.sin(t * 0.45f) * 12f);
 			// Emotes-Reiter: Maus auf einer Kachel = gross vorfuehren (solange du selbst kein Emote spielst)
 			Emotes.Emote show = tab == 1 && Emotes.current() == null ? hoverEmote : null;
-			if (show == null || !EmotePreview.draw(g, 60, show, s(x1), s(y1), s(x2), s(y2), s(Math.max(24, Math.min(60, (y2 - y1) / 3))), (float) Math.sin(t * 0.7f) * 0.5f)) {
-				InventoryScreen.renderEntityInInventoryFollowsMouse(g, s(x1), s(y1), s(x2), s(y2), s(Math.max(24, Math.min(60, (y2 - y1) / 3))),
+			int ps = s(previewScale(y2 - y1));
+			if (show == null || !EmotePreview.draw(g, 60, show, s(x1), s(y1), s(x2), s(y2), ps, (float) Math.sin(t * 0.7f) * 0.5f)) {
+				InventoryScreen.renderEntityInInventoryFollowsMouse(g, s(x1), s(y1), s(x2), s(y2), ps,
 						0.0625f, s(lookX), s(lookY), minecraft.player);
 			}
 			Ui.center(g, f, Ui.fit(f, "Hover here to turn", previewW() - 8), pcx, py + ph - 22, Ui.MUTE);
@@ -469,15 +485,26 @@ public final class CosmeticsScreen extends Screen {
 			Ui.center(g, f, "for the preview", pcx, py + ph / 2 + 2, Ui.DIM);
 		}
 
-		int tw = Ui.segmentedWidth(f, tabs());
-		Ui.segmented(g, f, contentX(), py + 12, tw, 20, tabs(), tabIdx(), mouseX, mouseY);
-		Ui.iconButton(g, "close", px + pw - 28, py + 12, 20, Ui.in(mouseX, mouseY, px + pw - 28, py + 12, 20, 20), 0x40FFFFFF, Ui.DIM);
+		Ui.textScaled(g, f, emotes ? "Emotes" : tab == 2 ? "Skins" : "Cosmetics", Ui.BOLD, contentX(), py + 15, Ui.TEXT, 1.5f);
+		if (!emotes) {
+			int tw = Ui.segmentedWidth(f, tabs());
+			Ui.segmented(g, f, tabsX(tw), py + 12, tw, 18, tabs(), tabIdx(), mouseX, mouseY);
+		}
 
 		switch (tab) {
 			case 0 -> renderCosmetics(g, mouseX, mouseY);
 			case 1 -> renderEmotes(g, mouseX, mouseY);
 			default -> renderSkins(g, mouseX, mouseY);
 		}
+	}
+
+	/** Groesse der Figur in der Vorschau. */
+	private int previewScale(int h) {
+		return Math.max(24, Math.min(previewW() < 120 ? 56 : 76, h / 3));
+	}
+
+	private int tabsX(int tw) {
+		return contentX() + contentW() - tw;
 	}
 
 	private boolean inList(double mx, double my) {
@@ -500,8 +527,8 @@ public final class CosmeticsScreen extends Screen {
 			int[] c = chips.get(i);
 			boolean sel = slotAt(i) == slot;
 			boolean hov = Ui.in(mx, my, c[0], c[1], c[2], 16);
-			Ui.box(g, c[0], c[1], c[2], 16, 3, sel ? 0x2CFFFFFF : (hov ? Ui.CARD_HOVER : Ui.CARD), 0);
-			Ui.center(g, f, cats[i], c[0] + c[2] / 2, c[1] + 4, 0xFFFFFFFF);
+			Ui.fill(g, c[0], c[1], c[2], 16, 8, sel ? Ui.BLUE : (hov ? Ui.CARD_HOVER : Ui.CARD));
+			Ui.center(g, f, cats[i], c[0] + c[2] / 2, c[1] + 4, sel ? Ui.ON_ACCENT : hov ? Ui.TEXT : Ui.DIM);
 		}
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
 		if (slot == null) {
@@ -513,16 +540,15 @@ public final class CosmeticsScreen extends Screen {
 				boolean on = Cosmetics.wearing(set);
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 				int accent = set.color();
-				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? (accent & 0xFFFFFF) | 0x55000000 : (hov ? Ui.CARD_HOVER : Ui.CARD),
-						on ? (accent & 0xFFFFFF) | 0xC0000000 : Ui.CARD_RING);
-				Ui.fill(g, r[0] + 4, cy + 5, 3, r[3] - 10, 1, accent);
+				Ui.iosTile(g, r[0], cy, r[2], r[3], 14, hoverAnim("set:" + set.id(), hov), on ? 1f : 0f);
+				Ui.fill(g, r[0] + r[2] - 14, cy + 8, 6, 6, 3, 0xFF000000 | accent);
 				Ui.text(g, f, Ui.fit(f, set.name(), r[2] - 18), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, set.desc(), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
 				pieceStrip(g, f, set.pieces(), r[0] + 11, cy + 30, r[2] - 18);
 				boolean locked = !Cosmetics.owns(set);
 				String state = locked ? "★ " + Plus.euro(Plus.myPrice("set:" + set.id())) + " - click to buy"
 						: on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
-				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 63, locked ? 0xFFFFD27A : on ? 0xFF000000 | (accent & 0xFFFFFF) : Ui.MUTE);
+				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 63, locked ? GOLD() : on ? Ui.TEXT : Ui.MUTE);
 			}
 			// Eigene Outfits
 			List<Cosmetics.Outfit> outfits = Cosmetics.outfits();
@@ -533,7 +559,7 @@ public final class CosmeticsScreen extends Screen {
 				int cy = r[1] - scroll;
 				boolean on = Cosmetics.wearing(o);
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
-				Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
+				Ui.iosTile(g, r[0], cy, r[2], r[3], 14, hoverAnim("out:" + i, hov), on ? 1f : 0f);
 				Ui.text(g, f, Ui.fit(f, o.name(), r[2] - 34), r[0] + 11, cy + 5, Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, pieceNames(o.pieces()), r[2] - 18), r[0] + 11, cy + 17, Ui.DIM);
 				pieceStrip(g, f, o.pieces(), r[0] + 11, cy + 30, r[2] - 18);
@@ -541,14 +567,14 @@ public final class CosmeticsScreen extends Screen {
 				Ui.text(g, f, Ui.fit(f, state, r[2] - 18), r[0] + 11, cy + 63, on ? Ui.BLUE_TEXT : Ui.MUTE);
 				// Loeschen (x oben rechts)
 				boolean xh = inList(mx, my) && Ui.in(mx, my, r[0] + r[2] - 18, cy + 3, 14, 14);
-				Ui.center(g, f, "x", r[0] + r[2] - 11, cy + 5, xh ? 0xFFFF6B6B : Ui.MUTE);
+				Ui.icon(g, "close", r[0] + r[2] - 15, cy + 6, 8, xh ? Ui.RED : Ui.MUTE);
 			}
 			if (outfits.size() < Cosmetics.maxOutfits()) {
 				int[] r = card(base + outfits.size(), SET_MIN_W, SET_H);
 				int cy = r[1] - scroll;
 				boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
 				boolean empty = Cosmetics.local().isEmpty();
-				Ui.box(g, r[0], cy, r[2], r[3], 9, hov && !empty ? Ui.CARD_HOVER : 0x18FFFFFF, Ui.CARD_RING);
+				Ui.iosTile(g, r[0], cy, r[2], r[3], 14, hoverAnim("out:new", hov && !empty), 0f);
 				Ui.text(g, f, "+ Save current outfit", r[0] + 11, cy + 25, empty ? Ui.MUTE : Ui.TEXT);
 				Ui.text(g, f, Ui.fit(f, empty ? "Pick some cosmetics in the other tabs first" : "Saves everything you wear right now", r[2] - 18),
 						r[0] + 11, cy + 39, Ui.DIM);
@@ -565,19 +591,22 @@ public final class CosmeticsScreen extends Screen {
 			int cy = r[1] - scroll;
 			boolean on = Cosmetics.equipped(it);
 			boolean hov = inList(mx, my) && Ui.in(mx, my, r[0], cy, r[2], r[3]);
-			Ui.box(g, r[0], cy, r[2], r[3], 9, on ? Ui.blue(0x55) : (hov ? Ui.CARD_HOVER : Ui.CARD), on ? Ui.blue(0xC0) : Ui.CARD_RING);
+			float grow = hoverAnim(it.id(), hov);
+			Ui.iosTile(g, r[0], cy, r[2], r[3], 14, grow, on ? 1f : 0f);
 			// Bild des Cosmetics (vorgerendert, wie im Shop auf der Webseite), darunter Name und Zustand
 			int pic = Math.min(r[2] - 12, COS_H - 34);
 			int picX = r[0] + (r[2] - pic) / 2;
-			Ui.fill(g, r[0] + 4, cy + 4, r[2] - 8, pic + 4, 7, on ? Ui.blue(0x30) : 0x16FFFFFF);
+			Ui.glow(g, r[0] + r[2] / 2, cy + 6 + pic / 2, pic / 2, Look.dark() ? 0x12FFFFFF : 0x60FFFFFF);
 			// schwebt leicht; beim Drueberfahren sanft groesser
-			float grow = hoverAnim(it.id(), hov);
 			int g2 = Math.round(grow * 8f) & ~1;
 			int bob = Math.round((float) Math.sin(animTime() * 2.1f + i * 0.85f) * 1.6f * (1f - grow));
 			CosmeticThumbs.draw(g, it.id(), picX - g2 / 2, cy + 6 - g2 / 2 + bob, pic + g2);
 			boolean locked = !Plus.owns(it.id());
 			if (locked) {
-				Ui.text(g, f, "★", r[0] + r[2] - 14, cy + 7, 0xFFFFD27A);
+				Ui.icon(g, "star", r[0] + r[2] - 16, cy + 7, 9, GOLD());
+			} else if (on) {
+				Ui.fill(g, r[0] + r[2] - 18, cy + 5, 13, 13, 6, Ui.BLUE);
+				Ui.icon(g, "check", r[0] + r[2] - 15, cy + 8, 7, Ui.ON_ACCENT);
 			}
 			Ui.center(g, f, Ui.fit(f, it.name(), r[2] - 8), r[0] + r[2] / 2, cy + pic + 12, Ui.TEXT);
 			String desc = locked ? Plus.euro(Plus.myPrice("item:" + it.id())) : on ? "Equipped" : hov ? "Click to wear" : it.desc();
@@ -585,7 +614,7 @@ public final class CosmeticsScreen extends Screen {
 				desc = "Right-click: skin";
 			}
 			Ui.center(g, f, Ui.fit(f, desc, r[2] - 8), r[0] + r[2] / 2, cy + pic + 23,
-					locked ? 0xFFFFD27A : on ? Ui.BLUE_TEXT : Ui.DIM);
+					locked ? GOLD() : on ? Ui.BLUE_TEXT : Ui.MUTE);
 		}
 		g.disableScissor();
 		scrollbar(g);
@@ -614,18 +643,16 @@ public final class CosmeticsScreen extends Screen {
 			if (cy + r[3] < listY() || cy > listBottom()) {
 				continue;
 			}
-			Ui.box(g, r[0], cy, r[2], r[3], 4, playing ? Ui.blue(0x40) : (hov ? Ui.CARD_HOVER : Ui.CARD),
-					playing ? Ui.blue(0xC0) : (hov ? 0x40FFFFFF : Ui.CARD_RING));
+			Ui.iosTile(g, r[0], cy, r[2], r[3], 14, hoverAnim("emo:" + e.id(), hov), playing ? 1f : 0f);
 			// kleine Figur fuehrt das Emote in Schleife vor
 			if (!EmotePreview.draw(g, i, e, s(r[0] + 2), s(cy + 2), s(r[0] + r[2] - 2), s(cy + r[3] - 16), s((r[3] - 18) * 2 / 5), 0.3f)) {
 				Ui.center(g, f, "?", r[0] + r[2] / 2, cy + r[3] / 2 - 10, Ui.MUTE);
 			}
-			Ui.fill(g, r[0] + 1, cy + r[3] - 17, r[2] - 2, 16, 3, 0x40000000);
 			Ui.center(g, f, Ui.fit(f, e.name(), r[2] - 8), r[0] + r[2] / 2, cy + r[3] - 13, playing ? Ui.BLUE_TEXT : (hov ? Ui.TEXT : Ui.DIM));
 			boolean star = Emotes.onWheel(e);
 			boolean starHov = hov && Ui.in(mx, my, r[0] + r[2] - 20, cy + 2, 18, 18);
 			if (star || hov) {
-				Ui.center(g, f, star ? "★" : "☆", r[0] + r[2] - 11, cy + 6, star ? 0xFFFFD54A : (starHov ? Ui.TEXT : Ui.MUTE));
+				Ui.icon(g, "star", r[0] + r[2] - 16, cy + 6, 9, star ? GOLD() : (starHov ? Ui.TEXT : Ui.MUTE));
 			}
 		}
 		g.disableScissor();
@@ -638,8 +665,8 @@ public final class CosmeticsScreen extends Screen {
 	private void renderSkins(GuiGraphics g, int mx, int my) {
 		var f = font;
 		int dy = contentY() + 26;
-		Ui.fill(g, contentX(), dy, contentW(), 34, 4, 0x22FFFFFF);
-		int statusColor = statusError ? 0xFFFF7A7A : 0xFF8CE0A8;
+		Ui.iosTile(g, contentX(), dy, contentW(), 34, 12, 0f, 0.1f);
+		int statusColor = statusError ? Ui.RED : Ui.GREEN;
 		if (found != null) {
 			drawSkinFront(g, found, contentX() + 8, dy + 1, 1);
 			Ui.text(g, f, Ui.fit(f, found.owner(), 86), contentX() + 30, dy + 7, Ui.TEXT);
@@ -672,7 +699,7 @@ public final class CosmeticsScreen extends Screen {
 			String n = names.get(i);
 			boolean sel = found != null && found.owner().equalsIgnoreCase(n);
 			boolean hov = Ui.in(mx, my, r[0], r[1], r[2], r[3]) && my >= galleryY() && my < galleryBottom();
-			Ui.box(g, r[0], r[1], r[2], r[3], 8, sel ? Ui.blue(0x55) : hov ? Ui.CARD_HOVER : Ui.CARD, sel ? Ui.blue(0xC0) : Ui.CARD_RING);
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 12, hoverAnim("skin:" + n, hov), sel ? 1f : 0f);
 			SkinTools.Skin sk = SkinGallery.get(n);
 			if (sk != null) {
 				int sc = skinScale();
@@ -682,7 +709,7 @@ public final class CosmeticsScreen extends Screen {
 			}
 			Ui.center(g, f, Ui.fit(f, n, r[2] - 6), r[0] + r[2] / 2, r[1] + r[3] - 12, Ui.TEXT);
 			if (SkinGallery.isFavourite(n)) {
-				Ui.text(g, f, "★", r[0] + r[2] - 11, r[1] + 3, 0xFFFFD27A);
+				Ui.icon(g, "star", r[0] + r[2] - 12, r[1] + 4, 8, GOLD());
 			}
 		}
 		g.disableScissor();
@@ -764,12 +791,15 @@ public final class CosmeticsScreen extends Screen {
 		if (super.mouseClicked(In.mb(mx, my, button), In.dbl)) {
 			return true;
 		}
-		if (Ui.in(mx, my, px + pw - 28, py + 12, 20, 20)) {
-			onClose();
+		int nav = button == 0 ? frame.sidebarHit(mx, my) : 0;
+		if (nav != 0) {
+			if (nav != (emotes ? MenuFrame.NAV_EMOTES : MenuFrame.NAV_COSMETICS)) {
+				MenuFrame.navigate(nav, parent);
+			}
 			return true;
 		}
 		int tw = Ui.segmentedWidth(font, tabs());
-		int t = Ui.segmentAt(font, contentX(), py + 12, tw, 20, tabs(), mx, my);
+		int t = emotes ? -1 : Ui.segmentAt(font, tabsX(tw), py + 12, tw, 18, tabs(), mx, my);
 		if (t >= 0 && tabFrom(t) != tab) {
 			tab = tabFrom(t);
 			scroll = 0;

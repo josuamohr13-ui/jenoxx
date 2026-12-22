@@ -146,4 +146,12 @@ public final class Gfx {
 		net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, info.getSkin(), x, y, size);
 		return true;
 	}
+
+	/** 3D-Figur nach vorn heben, damit der Hintergrund sie beim Zuruecklehnen nicht abschneidet (nur bis 1.21.5 noetig). */
+	public static void lift(GuiGraphics g, int scale, Runnable draw) {
+		g.pose().pushPose();
+		g.pose().translate(0, 0, Math.min(250, scale * 1.4f));
+		draw.run();
+		g.pose().popPose();
+	}
 }

@@ -65,9 +65,9 @@ public final class UpdateCheck {
 				return;
 			}
 			notified = latest;
-			FriendToasts.show("Update " + latest + " ist da",
-					(ExtraMods.standalone() ? "Lade die neue JenoXx Mod und ersetze die alte Datei. Du spielst noch "
-							: "Starte Minecraft neu - der Launcher laedt es beim Start. Du spielst noch ") + own + ".", "J", 0xFF3D8BFF);
+			FriendToasts.show("Update " + latest + " is here",
+					(ExtraMods.standalone() ? "Download the new JenoXx Mod and replace the old file. You are still on "
+							: "Restart Minecraft - the launcher installs it. You are still on ") + own + ".", "J", 0xFF3D8BFF);
 		} catch (Exception ignored) {
 			// offline oder Server nicht erreichbar: spaeter nochmal
 		}

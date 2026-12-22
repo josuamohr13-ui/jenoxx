@@ -172,7 +172,6 @@ public final class Ui {
 		final int c = SIZES[idx];
 		final int src = 3 * c;
 		int mw = w - 2 * d;
-		int mh = h - 2 * d;
 		if (top) Gfx.blit(g, tex, x, y, 0, 0, d, d, c, c, src, src, argb);
 		if (top) Gfx.blit(g, tex, x + w - d, y, src - c, 0, d, d, c, c, src, src, argb);
 		if (!top) Gfx.blit(g, tex, x, y + h - d, 0, src - c, d, d, c, c, src, src, argb);
@@ -180,10 +179,6 @@ public final class Ui {
 		if (mw > 0) {
 			if (top) Gfx.blit(g, tex, x + d, y, c, 0, mw, d, c, c, src, src, argb);
 			if (!top) Gfx.blit(g, tex, x + d, y + h - d, c, src - c, mw, d, c, c, src, src, argb);
-		}
-		if (mh > 0) {
-		}
-		if (mw > 0 && mh > 0) {
 		}
 	}
 
@@ -250,6 +245,16 @@ public final class Ui {
 		int kx = on ? x + w - d - 2 : x + 2;
 		fill(g, kx, y + 3, d, d, d / 2, 0x30000000);
 		fill(g, kx, y + 2, d, d, d / 2, on ? ON_ACCENT : 0xFFFFFFFF);
+	}
+
+	/** Schalter mit Zwischenstellung (k = 0 aus .. 1 an), fuer weiche Uebergaenge. */
+	public static void toggle(GuiGraphics g, int x, int y, int w, int h, float k, boolean hover) {
+		int off = hover ? Look.alpha(TRACK, (TRACK >>> 24) + 24) : TRACK;
+		fill(g, x, y, w, h, h / 2, argbMix(off, hover ? BLUE_HI : BLUE, k));
+		int d = h - 4;
+		int kx = Math.round(x + 2 + (w - d - 4) * k);
+		fill(g, kx, y + 3, d, d, d / 2, 0x30000000);
+		fill(g, kx, y + 2, d, d, d / 2, argbMix(0xFFFFFFFF, ON_ACCENT, k));
 	}
 
 	/** Weisses UI-Symbol (textures/gui/ui/NAME.png, 128x128), eingefaerbt mit tint. */
@@ -453,30 +458,46 @@ public final class Ui {
 		}
 	}
 
-	/** Grosse Milchglas-Flaeche wie bei Apple: neutral, stark durchscheinend, feiner Glanz und heller Lichtrand. */
+	/** Grosse Milchglas-Flaeche: neutral, durchscheinend, mit Lichtkante, die nach unten auslaeuft. */
 	public static void iosGlass(GuiGraphics g, int x, int y, int w, int h, int r) {
 		boolean lightMode = !Look.dark();
 		shadow(g, x, y, w, h, r);
-		gradient(g, x, y, w, h, r, lightMode ? 0xB4FFFFFF : 0x7426262A, lightMode ? 0x96F2F2F6 : 0x8C0E0E10);
-		gradient(g, x, y, w, Math.min(h, 70), r, lightMode ? 0x50FFFFFF : 0x1CFFFFFF, 0x00FFFFFF);
-		ring(g, x, y, w, h, r, lightMode ? 0x66FFFFFF : 0x30FFFFFF);
-		ring(g, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), lightMode ? 0x10000000 : 0x0CFFFFFF);
+		gradient(g, x, y, w, h, r, lightMode ? 0xCCFFFFFF : 0x9A1C1C20, lightMode ? 0xB4F1F1F5 : 0xB40A0A0C);
+		edge(g, x, y, w, h, r, lightMode ? 0xE0FFFFFF : 0x58FFFFFF, lightMode ? 0x1E000000 : 0x1AFFFFFF);
 	}
 
-	/** Glas-Kachel wie im Apple-Kontrollzentrum: helleres Glas auf dem Glas, weicher Lichtrand. */
-	public static void iosTile(GuiGraphics g, int x, int y, int w, int h, int r, boolean hover, boolean on) {
+	/** Rahmen wie eine Glaskante: oben hell, unten zart. */
+	public static void edge(GuiGraphics g, int x, int y, int w, int h, int r, int top, int bottom) {
+		int rr = Look.r(r);
+		ring(g, x, y, w, h, r, bottom);
+		if (w > 2 * rr && h > 2 * rr) {
+			nineCap(g, RING, x, y, w, h, rr, top, true);
+			// Licht laeuft an den Seiten weich nach unten aus
+			int end = Math.min(y + h - rr, y + rr + 40);
+			g.fillGradient(x, y + rr, x + 1, end, top, top & 0xFFFFFF);
+			g.fillGradient(x + w - 1, y + rr, x + w, end, top, top & 0xFFFFFF);
+		}
+	}
+
+	/** Glas-Kachel auf dem Glas. on = eingeschaltet: helleres Glas mit klarer Kante; hover 0..1 weich. */
+	public static void iosTile(GuiGraphics g, int x, int y, int w, int h, int r, float hover, float on) {
 		boolean lightMode = !Look.dark();
-		int top = lightMode ? (hover ? 0xC8FFFFFF : 0xA8FFFFFF) : (hover ? 0x34FFFFFF : 0x24FFFFFF);
-		int bottom = lightMode ? (hover ? 0x90FFFFFF : 0x70FFFFFF) : (hover ? 0x1CFFFFFF : 0x10FFFFFF);
-		gradient(g, x, y, w, h, r, top, bottom);
-		ring(g, x, y, w, h, r, on ? (lightMode ? 0x50000000 : 0x5CFFFFFF) : (lightMode ? 0x1A000000 : 0x22FFFFFF));
+		int off = lightMode ? 0x70FFFFFF : 0x0EFFFFFF;
+		int lit = lightMode ? 0xE6FFFFFF : 0x2AFFFFFF;
+		int c = argbMix(off, lit, on);
+		int add = Math.round(hover * (lightMode ? 24 : 14));
+		c = Look.alpha(c, (c >>> 24) + add);
+		fill(g, x, y, w, h, r, c);
+		int hi = lightMode ? argbMix(0x14000000, 0x30000000, on) : argbMix(0x16FFFFFF, 0x4CFFFFFF, on);
+		int lo = lightMode ? argbMix(0x10000000, 0x24000000, on) : argbMix(0x0EFFFFFF, 0x20FFFFFF, on);
+		edge(g, x, y, w, h, r, Look.alpha(hi, (hi >>> 24) + add), lo);
 	}
 
 	/** Hintergrund hinter dem Mod-Menue: dezenter Verlauf ueber der unscharfen Welt (schwarz/weiss). */
 	public static void iosBackdrop(GuiGraphics g, int w, int h) {
 		boolean lightMode = !Look.dark();
-		int top = lightMode ? 0x30FFFFFF : 0x20000000;
-		int bottom = lightMode ? 0x50EEEEF2 : 0x66000000;
+		int top = lightMode ? 0x38FFFFFF : 0x4C000000;
+		int bottom = lightMode ? 0x60EEEEF2 : 0x80000000;
 		for (int i = 0; i < h; i += 2) {
 			g.fill(0, i, w, Math.min(h, i + 2), argbMix(top, bottom, i / (double) Math.max(1, h)));
 		}

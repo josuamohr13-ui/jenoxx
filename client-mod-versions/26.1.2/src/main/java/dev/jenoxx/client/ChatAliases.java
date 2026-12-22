@@ -51,7 +51,7 @@ public final class ChatAliases {
 			}
 		}
 		try {
-			Files.writeString(file(), sb.toString(), StandardCharsets.UTF_8);
+			SafeFile.write(file(), sb.toString());
 		} catch (IOException e) {
 			JenoXxClient.LOGGER.warn("Aliase konnten nicht gespeichert werden", e);
 		}

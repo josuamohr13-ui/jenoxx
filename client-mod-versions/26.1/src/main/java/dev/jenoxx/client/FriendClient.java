@@ -27,6 +27,8 @@ import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -96,6 +98,17 @@ public final class FriendClient {
 	private static volatile PrintWriter out;
 	private static volatile Socket socket;
 	private static volatile WebSocket webSocket;
+	/** Wird fertig, sobald die WebSocket-Verbindung weg ist. */
+	private static volatile CompletableFuture<Void> wsClosed;
+	/** Letzte Nachricht vom Server (die Verbindung kann still sterben, z. B. nach Standby oder WLAN-Wechsel). */
+	private static volatile long lastReceived;
+	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+	/** Sendet der Reihe nach im Hintergrund - das Spiel wartet nie auf das Internet. */
+	private static final ExecutorService SENDER = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "JenoXx-Friends-Send");
+		t.setDaemon(true);
+		return t;
+	});
 	private static final String BUILT_IN = readBuiltIn();
 	private static String lastStatus = "";
 	private static volatile String lastError = "";
@@ -214,19 +227,34 @@ public final class FriendClient {
 	public static void send(String... parts) {
 		WebSocket ws = webSocket;
 		if (ws != null) {
-			synchronized (FriendClient.class) {
-				try {
-					ws.sendText(String.join("\t", parts), true).get(10, TimeUnit.SECONDS);
-				} catch (Exception ignored) {
-					// Verbindung weg - der Lese-Thread verbindet neu
+			String msg = String.join("\t", parts);
+			SENDER.execute(() -> {
+				if (ws != webSocket) {
+					return; // inzwischen neu verbunden
 				}
-			}
+				try {
+					ws.sendText(msg, true).get(10, TimeUnit.SECONDS);
+				} catch (Exception e) {
+					dropWs(ws); // Verbindung weg - der Lese-Thread verbindet neu
+				}
+			});
 			return;
 		}
 		PrintWriter w = out;
 		if (w != null) {
 			synchronized (FriendClient.class) {
 				w.println(String.join("\t", parts));
+			}
+		}
+	}
+
+	/** Tote Verbindung beenden, damit neu verbunden wird. */
+	private static void dropWs(WebSocket ws) {
+		if (ws != null && ws == webSocket) {
+			CompletableFuture<Void> c = wsClosed;
+			ws.abort();
+			if (c != null) {
+				c.complete(null);
 			}
 		}
 	}
@@ -293,6 +321,10 @@ public final class FriendClient {
 		if (!st.equals(lastStatus)) {
 			lastStatus = st;
 			send("STATUS", b64(where), b64(host), String.valueOf(mode));
+		}
+		if (webSocket != null && System.currentTimeMillis() - lastReceived > 95_000) {
+			dropWs(webSocket); // drei Pings ohne Antwort
+			return;
 		}
 		if (System.currentTimeMillis() - lastPing > 30_000) {
 			lastPing = System.currentTimeMillis();
@@ -470,7 +502,9 @@ public final class FriendClient {
 	private static void runWs(String addr, String base) throws Exception {
 		status = "Connecting to the friend server...";
 		CompletableFuture<Void> closed = new CompletableFuture<>();
-		WebSocket ws = HttpClient.newHttpClient().newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8))
+		wsClosed = closed;
+		lastReceived = System.currentTimeMillis();
+		WebSocket ws = HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(8))
 				.buildAsync(URI.create(base + "/friends"), new WebSocket.Listener() {
 					private final StringBuilder buf = new StringBuilder();
 
@@ -481,6 +515,7 @@ public final class FriendClient {
 
 					@Override
 					public CompletionStage<?> onText(WebSocket w, CharSequence data, boolean last) {
+						lastReceived = System.currentTimeMillis();
 						buf.append(data);
 						if (last) {
 							String msg = buf.toString();
@@ -567,7 +602,7 @@ public final class FriendClient {
 				return null;
 			}
 			String uuid = mc.getUser().getProfileId().toString().replace("-", "");
-			HttpResponse<String> r = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build().send(
+			HttpResponse<String> r = HTTP.send(
 					HttpRequest.newBuilder(URI.create("https://sessionserver.mojang.com/session/minecraft/profile/" + uuid + "?unsigned=false"))
 							.timeout(Duration.ofSeconds(10)).build(),
 					HttpResponse.BodyHandlers.ofString());
@@ -700,23 +735,24 @@ public final class FriendClient {
 				notify("World invite", from + " invited you - open Friends to join", from, FriendToasts.GOLD,
 						Component.literal(from + " invited you to their world.").append(join), true);
 			}
-			case "JXCOS" -> Cosmetics.setRemote(p.length > 1 ? p[1] : "");
-			case "JXEXTRA" -> Plus.onExtra(p.length > 1 ? p[1] : "{}");
-			case "PERKS" -> Plus.onPerks(p.length > 1 ? p[1] : "{}");
+			// Alles, was Spiel-Zustand, Texturen oder den Chat anfasst, gehoert in den Haupt-Thread
+			case "JXCOS" -> mc.execute(() -> Cosmetics.setRemote(p.length > 1 ? p[1] : ""));
+			case "JXEXTRA" -> mc.execute(() -> Plus.onExtra(p.length > 1 ? p[1] : "{}"));
+			case "PERKS" -> mc.execute(() -> Plus.onPerks(p.length > 1 ? p[1] : "{}"));
 			case "TOKEN" -> Plus.onToken(p.length > 1 ? p[1] : "", p.length > 2 ? p[2] : "");
 			case "MARK" -> {
 				if (p.length > 1) {
-					Pings.onRemote(p[1], p);
+					mc.execute(() -> Pings.onRemote(p[1], p));
 				}
 			}
 			case "DUO" -> {
 				if (p.length > 3) {
-					DuoEmotes.onRemote(p[1], p[2], p[3]);
+					mc.execute(() -> DuoEmotes.onRemote(p[1], p[2], p[3]));
 				}
 			}
 			case "EMOTE" -> {
 				if (p.length > 1) {
-					Emotes.onRemote(p[1], p.length > 2 ? p[2] : "");
+					mc.execute(() -> Emotes.onRemote(p[1], p.length > 2 ? p[2] : ""));
 				}
 			}
 			case "JXUSERS" -> {

@@ -47,15 +47,15 @@ public class BuyScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
-		Ui.icon(g, "star", px + 16, py + 14, 12, 0xFFFFD27A);
-		Ui.text(g, font, Ui.fit(font, name, pw - 60), Ui.BOLD, px + 34, py + 15, 0xFFFFFFFF);
+		Ui.icon(g, "star", px + 16, py + 14, 12, Ui.pick(0xFFFFC24D, 0xFFB47A00));
+		Ui.text(g, font, Ui.fit(font, name, pw - 60), Ui.BOLD, px + 34, py + 15, Ui.TEXT);
 		Ui.text(g, font, Ui.fit(font, desc, pw - 32), px + 16, py + 32, Ui.DIM);
 		Ui.text(g, font, Plus.euro(Plus.myPrice(key)) + (key.startsWith("set:") ? " - the whole set" : " - yours forever")
 				+ (Plus.discount() > 0 ? "  (-" + Plus.discount() + "% JenoXx+)" : ""), Ui.BOLD,
-				px + 16, py + 50, 0xFFFFD27A);
+				px + 16, py + 50, Ui.pick(0xFFFFC24D, 0xFFB47A00));
 		String note = !FriendClient.connected() ? "Connect to the JenoXx friends server first."
 				: !Plus.shopReady() ? "Buying opens soon - payments are being set up." : "Opens the payment page in your browser.";
-		Ui.text(g, font, Ui.fit(font, note, pw - 32), px + 16, py + 66, Plus.shopReady() ? Ui.MUTE : 0xFFFFB84D);
+		Ui.text(g, font, Ui.fit(font, note, pw - 32), px + 16, py + 66, Plus.shopReady() ? Ui.MUTE : Ui.pick(0xFFFFB84D, 0xFFA86400));
 	}
 
 	@Override

@@ -308,7 +308,7 @@ public final class Clips {
 			return;
 		}
 		if (saving) {
-			say(mc, "Clip wird noch gespeichert ...");
+			say(mc, "Still saving the last clip ...");
 			return;
 		}
 		long end = System.nanoTime();
@@ -316,7 +316,7 @@ public final class Clips {
 		int fps = fps();
 		File dir = new File(mc.gameDirectory, "clips");
 		saving = true;
-		say(mc, "● Clip wird gespeichert (" + fmtLength(len) + ") ...");
+		say(mc, "● Saving clip (" + fmtLength(len) + ") ...");
 		SAVE.execute(() -> {
 			String msg;
 			try {
@@ -325,7 +325,7 @@ public final class Clips {
 				msg = write(dir, end, len, fps);
 			} catch (Throwable t) {
 				JenoXxClient.LOGGER.error("Clips: Speichern fehlgeschlagen", t);
-				msg = "Clip konnte nicht gespeichert werden: " + t.getMessage();
+				msg = "The clip could not be saved: " + t.getMessage();
 			} finally {
 				saving = false;
 			}
@@ -349,7 +349,7 @@ public final class Clips {
 			h = frameH;
 		}
 		if (src.size() < 2) {
-			return "Noch nichts aufgenommen - gleich nochmal versuchen.";
+			return "Nothing recorded yet - try again in a moment.";
 		}
 		long start = Math.max(src.get(0).t, end - len * 1_000_000_000L);
 		long interval = 1_000_000_000L / fps;
@@ -376,7 +376,7 @@ public final class Clips {
 		File file = new File(dir, name);
 		ClipAvi.write(file, out, fps, w, h, audio);
 		float secs = n / (float) fps;
-		return "✔ Clip gespeichert (" + fmtLength(Math.max(1, Math.round(secs))) + ") - im JenoXx Launcher unter \"Clips\"";
+		return "✔ Clip saved (" + fmtLength(Math.max(1, Math.round(secs))) + ") - find it in the JenoXx Launcher under \"Clips\"";
 	}
 
 	private static void say(Minecraft mc, String text) {

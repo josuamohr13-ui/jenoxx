@@ -6,7 +6,6 @@ import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -978,6 +977,7 @@ public final class Settings {
 	public static final Setting CO_KEEP_CAPES = CLIENT.toggle("keep_other_capes", "Keep capes from other clients (NoRisk, OptiFine, Minecraft)", true);
 	public static final Setting CO_ELYTRA = CLIENT.toggle("hide_with_elytra", "Hide wings and cape while wearing an Elytra", true);
 	public static final Setting CO_EMOTES_OTHERS = CLIENT.toggle("emotes_others", "Show emotes of other players", true);
+	public static final Setting CO_EMOTE_FX = CLIENT.toggle("emote_fx", "Emote effects (hearts, confetti, props)", true);
 	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
@@ -1414,6 +1414,7 @@ public final class Settings {
 	public static final Setting TH_H_SHAPE = DESIGN.header("Shape");
 	public static final Setting TH_CORNERS = DESIGN.choice("corners", "Corners", 0, "Rounded", "Square");
 	public static final Setting TH_H_MENUS = DESIGN.header("Menus");
+	public static final Setting TH_ANIM = DESIGN.toggle("animations", "Smooth menu animations", true);
 	public static final Setting TH_MENUS = DESIGN.toggle("custom_menus", "JenoXx title screen and pause menu", false);
 	public static final Setting TH_BUTTONS = DESIGN.toggle("restyle_buttons", "All Minecraft buttons in the JenoXx style", false);
 
@@ -1427,7 +1428,7 @@ public final class Settings {
 			props.load(in);
 		} catch (NoSuchFileException e) {
 			return; // erster Start: Standardwerte
-		} catch (IOException e) {
+		} catch (IOException | IllegalArgumentException e) { // IllegalArgument = kaputte Datei, darf den Start nicht verhindern
 			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
 			return;
 		}
@@ -1481,8 +1482,10 @@ public final class Settings {
 
 	public static void save() {
 		Properties props = collect(m -> true);
-		try (OutputStream out = Files.newOutputStream(file())) {
+		try {
+			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
 			props.store(out, "JenoXx Client");
+			SafeFile.write(file(), out.toByteArray());
 		} catch (IOException e) {
 			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht gespeichert werden", e);
 		}

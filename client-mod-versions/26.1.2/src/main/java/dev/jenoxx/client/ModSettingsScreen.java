@@ -240,7 +240,7 @@ public class ModSettingsScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			extractBlurredBackground(g);
-			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
+			Ui.iosBackdrop(g, width, height);
 		} else {
 			super.extractBackground(g, mouseX, mouseY, partialTick);
 		}
@@ -325,10 +325,7 @@ public class ModSettingsScreen extends Screen {
 			if (gStart != null) {
 				int gy = rowScreenY(gStart);
 				int gh = rowScreenY(gEnd) + gEnd.height() - gy;
-				Ui.fill(g, listX, gy + 1, listW, gh - 2, 12, 0x30000000);
-				Ui.fill(g, listX, gy + 1, listW, gh - 2, 12, 0x0AFFFFFF);
-				Ui.sheen(g, listX, gy + 1, listW, gh - 2, 12, 0x08);
-				Ui.ring(g, listX, gy + 1, listW, gh - 2, 12, 0x18FFFFFF);
+				Ui.iosTile(g, listX, gy + 1, listW, gh - 2, 14, 0f, 0.15f);
 				gStart = null;
 			}
 		}
@@ -339,8 +336,7 @@ public class ModSettingsScreen extends Screen {
 			}
 			if (r.header) {
 				String hl = r.label.toUpperCase(java.util.Locale.ROOT);
-				Ui.fill(g, listX + 4, y + 11, 3, 6, 1, Ui.BLUE);
-				Ui.spaced(g, font, hl, Ui.BOLD, listX + 11, y + 11, 0xFFC8C8CE, 0.8f, 0.7f);
+				Ui.spaced(g, font, hl, Ui.BOLD, listX + 12, y + 11, Ui.MUTE, 0.8f, 0.7f);
 				continue;
 			}
 			if (r.special == SPECIAL_STATUS) {
@@ -353,10 +349,12 @@ public class ModSettingsScreen extends Screen {
 				drawHookStatus(g, y);
 				continue;
 			}
-			Ui.box(g, listX, y + 1, listW, r.height() - 2, 8, Ui.TILE, Ui.LINE);
+			if (!firstInGroup.contains(r)) {
+				g.fill(listX + 12, y, listX + listW - 12, y + 1, Ui.LINE); // feine Trennlinie
+			}
 			int[] cr = controlRect(r);
 			int labelRoom = cr[0] - listX - 22 - (r.setting != null && r.setting.type == Setting.Type.INT ? 50 : 0);
-			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, 0xFFFFFFFF);
+			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, Ui.TEXT);
 			drawControl(g, r, mx, my);
 		}
 		g.disableScissor();
@@ -424,7 +422,7 @@ public class ModSettingsScreen extends Screen {
 			case TEXT -> {
 				if (s.itemPicker != 0) {
 					// Item-Auswahl: wie ein Auswahlfeld, Klick oeffnet die Item-Liste
-					Ui.box(g, c[0], c[1], c[2], c[3], 8, hover ? 0x5C000000 : 0x48000000, hover ? 0x36FFFFFF : 0x1EFFFFFF);
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, hover ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
 					String v = ItemPickerScreen.summary(s);
 					Ui.text(g, font, Ui.fit(font, v, c[2] - 26), c[0] + 9, c[1] + 4, s.getText().isBlank() ? Ui.MUTE : Ui.TEXT);
 					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
@@ -449,7 +447,7 @@ public class ModSettingsScreen extends Screen {
 				// Wert in einem kleinen Feld links, Regler rechts (duenne Spur, runder Knopf)
 				String value = s.display();
 				int vw = Math.max(36, Ui.width(font, value) + 10);
-				Ui.box(g, c[0] - vw - 10, c[1], vw, c[3], 7, 0x48000000, 0x1EFFFFFF);
+				Ui.box(g, c[0] - vw - 10, c[1], vw, c[3], 7, Ui.FIELD, Ui.LINE);
 				Ui.center(g, font, value, c[0] - 10 - vw / 2, c[1] + 3, Ui.TEXT);
 				int trackY = c[1] + c[3] / 2 - 2;
 				Ui.fill(g, c[0], trackY, c[2], 4, 2, Ui.TRACK);
@@ -529,13 +527,13 @@ public class ModSettingsScreen extends Screen {
 			boolean sel = dropFor.get() == i;
 			boolean hov = Ui.in(mouseX, mouseY, dropX + 3, iy, dropW - 6, DROP_ROW);
 			if (sel) {
-				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 7, Ui.WHITE);
+				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 7, Ui.BLUE);
 			} else if (hov) {
 				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 6, Ui.TILE_HOVER);
 			}
-			Ui.text(g, font, Ui.fit(font, dropFor.choices[i], dropW - 30), dropX + 10, iy + 4, sel || hov ? Ui.TEXT : Ui.DIM);
+			Ui.text(g, font, Ui.fit(font, dropFor.choices[i], dropW - 30), dropX + 10, iy + 4, sel ? Ui.ON_ACCENT : hov ? Ui.TEXT : Ui.DIM);
 			if (sel) {
-				Ui.icon(g, "check", dropX + dropW - 17, iy + 4, 8, Ui.BLUE_TEXT);
+				Ui.icon(g, "check", dropX + dropW - 17, iy + 4, 8, Ui.ON_ACCENT);
 			}
 		}
 		g.pose().popMatrix();

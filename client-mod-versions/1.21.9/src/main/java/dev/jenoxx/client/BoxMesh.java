@@ -21,6 +21,9 @@ public final class BoxMesh {
 			{4, 5, 6, 7}  // SOUTH (maxZ)
 	};
 
+	/** Gespiegelte Matrix: Ecken andersherum ausgeben, damit Vorder- und Rueckseite stimmen (nur im Render-Thread). */
+	static boolean mirror;
+
 	private BoxMesh() {}
 
 	/** Die 8 Ecken: v0=(minX,minY,minZ) ... wie in ModelPart.Cube. */
@@ -60,7 +63,7 @@ public final class BoxMesh {
 		float[] n = NORMALS[side];
 		float span = yBottom - yTop;
 		for (int i = 0; i < 4; i++) {
-			float[] p = c[f[i]];
+			float[] p = c[f[mirror ? 3 - i : i]];
 			float k = kTop + (kBottom - kTop) * (span <= 0 ? 0 : (p[1] - yTop) / span);
 			int r = Math.min(255, Math.round(((color >> 16) & 255) * k)), g = Math.min(255, Math.round(((color >> 8) & 255) * k));
 			int b = Math.min(255, Math.round((color & 255) * k));
@@ -79,7 +82,7 @@ public final class BoxMesh {
 		int[] f = FACE[side];
 		float[] n = NORMALS[side];
 		for (int i = 0; i < 4; i++) {
-			float[] p = c[f[i]];
+			float[] p = c[f[mirror ? 3 - i : i]];
 			vc.addVertex(pose, p[0] / 16f, p[1] / 16f, p[2] / 16f)
 					.setColor(color)
 					.setUv(u, v)

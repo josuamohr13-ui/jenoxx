@@ -102,7 +102,7 @@ public class McStoryScreen extends Screen {
 		py = f.cy - 12;
 		pw = f.cw + 28;
 		ph = f.py + f.ph - py;
-		int bx = px + pw - 28;
+		int bx = px + pw - 8;
 		if (view == 0) {
 			addRenderableWidget(new GlassButton(bx - 196, py + 12, 104, 20, "+ Post screenshot", 1, b -> openUpload()));
 			addRenderableWidget(new GlassButton(bx - 86, py + 12, 80, 20, "Refresh", 0, b -> refresh()));
@@ -375,7 +375,7 @@ public class McStoryScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		// Neuere Versionen zeichnen den Hintergrund ausserhalb von render(): dann hier selbst skalieren
 		if (!inScaled) {
-			super.renderBackground(g, mouseX, mouseY, partialTick);
+			backdrop(g, mouseX, mouseY, partialTick);
 			g.pose().pushPose();
 			g.pose().scale(uiScale, uiScale, 1f);
 			drawFrame(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale));
@@ -384,12 +384,22 @@ public class McStoryScreen extends Screen {
 		}
 		g.pose().pushPose();
 		g.pose().scale(1f / uiScale, 1f / uiScale, 1f);
-		super.renderBackground(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
+		backdrop(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
 		g.pose().popPose();
 		drawFrame(g, mouseX, mouseY);
 	}
 
 	private boolean inScaled;
+
+	/** Weltbild unscharf (wie auf allen JenoXx-Seiten), im Hauptmenue das normale Panorama. */
+	private void backdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (minecraft.level != null) {
+			renderBlurredBackground();
+			Ui.iosBackdrop(g, width, height);
+		} else {
+			super.renderBackground(g, mouseX, mouseY, partialTick);
+		}
+	}
 
 	/** Panel (und Seitenleiste) in Menue-Koordinaten. */
 	private void drawFrame(GuiGraphics g, int mouseX, int mouseY) {
@@ -410,9 +420,6 @@ public class McStoryScreen extends Screen {
 
 	private void renderScaled(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
-		boolean ch = Ui.in(mouseX, mouseY, px + pw - 28, py + 12, 20, 20);
-		Ui.fill(g, px + pw - 28, py + 12, 20, 20, 10, ch ? 0xC0D2494F : 0x0CFFFFFF);
-		Ui.icon(g, "close", px + pw - 23, py + 17, 10, ch ? 0xFFFFFFFF : Ui.DIM);
 		switch (view) {
 			case 1 -> renderStory(g, mouseX, mouseY);
 			case 2 -> renderUpload(g, mouseX, mouseY);
@@ -420,7 +427,7 @@ public class McStoryScreen extends Screen {
 		}
 		if (!status.isEmpty()) {
 			int sx = view == 0 ? cx() + (int) (Ui.width(font, "MCStory", Ui.BOLD) * 1.5f) + 12 : view == 2 ? cx() + 180 : cx() + 70;
-			Ui.text(g, font, Ui.fit(font, status, px + pw - 230 - sx), sx, py + 18, statusError ? 0xFFFF8A8A : Ui.MUTE);
+			Ui.text(g, font, Ui.fit(font, status, px + pw - 230 - sx), sx, py + 18, statusError ? Ui.RED : Ui.MUTE);
 		}
 	}
 
@@ -430,7 +437,7 @@ public class McStoryScreen extends Screen {
 	}
 
 	private void renderFeed(GuiGraphics g, int mx, int my) {
-		Ui.textScaled(g, font, "MCStory", Ui.BOLD, cx(), py + 15, 0xFFFFFFFF, 1.5f);
+		Ui.textScaled(g, font, "MCStory", Ui.BOLD, cx(), py + 14, Ui.TEXT, 1.6f);
 		int listH = bottom() - top();
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, contentHeight() - listH)));
 		g.enableScissor(cx() - 2, top(), cx() + cw() + 2, bottom());
@@ -443,7 +450,7 @@ public class McStoryScreen extends Screen {
 				continue;
 			}
 			boolean hov = my >= top() && my < bottom() && Ui.in(mx, my, x, y, cardW(), cardH());
-			Ui.box(g, x, y, cardW(), cardH(), 11, hov ? 0x12FFFFFF : 0x09FFFFFF, s.mine() ? Ui.blue(0xA0) : hov ? 0x34FFFFFF : 0x1AFFFFFF);
+			Ui.iosTile(g, x, y, cardW(), cardH(), 12, hov ? 1f : 0f, s.mine() ? 0.6f : 0f);
 			int ih = cardW() * 9 / 16;
 			drawImage(g, storyImage(s.id(), 480), x + 3, y + 3, cardW() - 6, ih - 4);
 			int cwid = counts(g, 0, 0, s, false);
@@ -554,9 +561,9 @@ public class McStoryScreen extends Screen {
 			}
 			drawImage(g, fileImage(f), x, y, w, h);
 			if (f.equals(picked)) {
-				Ui.ring(g, x - 2, y - 2, w + 4, h + 4, 7, 0xFF3D8BFF);
+				Ui.ring(g, x - 2, y - 2, w + 4, h + 4, 7, Ui.BLUE);
 			} else if (my >= listTop && my < listBottom && Ui.in(mx, my, x, y, w, h)) {
-				Ui.ring(g, x - 1, y - 1, w + 2, h + 2, 7, 0x80FFFFFF);
+				Ui.ring(g, x - 1, y - 1, w + 2, h + 2, 7, Ui.DIM);
 			}
 		}
 		g.disableScissor();
@@ -571,10 +578,6 @@ public class McStoryScreen extends Screen {
 		int nav = button == 0 ? f.sidebarHit(mx, my) : 0;
 		if (nav != 0 && nav != MenuFrame.NAV_STORY) {
 			MenuFrame.navigate(nav, parent);
-			return true;
-		}
-		if (Ui.in(mx, my, px + pw - 28, py + 12, 20, 20)) {
-			onClose();
 			return true;
 		}
 		if (super.mouseClicked(mx, my, button)) {

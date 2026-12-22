@@ -65,12 +65,15 @@ public final class EmotePreview {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		p.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+		p.xo = p.getX(); // steht still (sonst haelt die Fluegel-Physik das fuer eine rasende Bewegung)
+		p.yo = p.getY();
+		p.zo = p.getZ();
 		int cx = (x1 + x2) / 2;
 		int lookX = cx + Math.round(turn * 60);
 		int lookY = (y1 + y2) / 2 - (y2 - y1) / 5;
 		// tief liegende Emotes (Sitzen, Liegen) etwas hoeher ins Bild
 		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") ? -0.3f : 0.0625f;
-		InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, y, lookX, lookY, p);
+		Gfx.lift(g, scale, () -> InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, y, lookX, lookY, p));
 		return true;
 	}
 

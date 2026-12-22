@@ -733,7 +733,7 @@ export class FriendHub {
 			}
 			case "COS": {
 				// eigene Cosmetics (z. B. "wings:angel,cape:galaxy"), gilt fuer alle Verbindungen des Spielers
-				const code = this.filterCos(me, (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,@]/g, "").slice(0, 240));
+				const code = this.filterCos(me, (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,@]/g, "").slice(0, 400));
 				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), cos: code });
 				return;
 			}

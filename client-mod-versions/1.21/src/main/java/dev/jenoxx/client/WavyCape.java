@@ -2,74 +2,33 @@ package dev.jenoxx.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
-import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.util.Mth;
 
-/** Wavy Capes: der Umhang besteht aus vielen Streifen, die sich wellenfoermig gegeneinander drehen. */
+/** Wavy Capes: normale Umhaenge (Minecraft, NoRisk, OptiFine) als echter Stoff mit Physik. */
 public final class WavyCape {
-	/** Vorlehnen des Umhangs (0..150, vom CapeLayer berechnet) und Alter in Ticks des gerade gezeichneten Spielers. */
-	public static float lean;
-	public static float age;
+	/** Vom CapeLayer-Mixin gesetzt: gerade gezeichneter Spieler und Lage der Figur, bevor Minecraft den Umhang dreht. */
 	public static boolean active;
 	public static int entityId;
+	public static PoseStack.Pose base;
 
 	private WavyCape() {}
 
 	/** @return true = gezeichnet (Vanilla-Umhang entfaellt). */
-	public static boolean render(ModelPart cape, PoseStack pose, VertexConsumer vc, int light, int overlay) {
+	public static boolean render(PlayerModel<?> model, VertexConsumer vc, int light, int overlay) {
 		Hooks.cape = true;
-		if (!Settings.WAVY_CAPES.enabled || !active || cape == null) {
+		if (!Settings.WAVY_CAPES.enabled || !active || base == null) {
 			return false;
 		}
-		int n = Mth.clamp(Settings.WC_PARTS.get(), 4, 16);
-		float segH = 16f / n;
+		int gy = Mth.clamp(Settings.WC_PARTS.get(), 4, 16) * 2;
 		float strength = Settings.WC_STRENGTH.get() / 100f;
-		float speed = Settings.WC_SPEED.get() / 100f;
-		// Federn: Aufwehen mit Traegheit, seitliches Nachschwingen beim Drehen, schnellere Wellen beim Rennen
-		CapePhysics.State ph = CapePhysics.update(entityId, age, Mth.clamp(lean / 60f, 0f, 1.2f), speed);
-		float move = Mth.clamp(ph.lean, 0f, 1.3f);
-		float base = (Settings.WC_WIND.bool() ? 0.35f : 0f) + move;
-		float t = ph.phase;
-		float sway = ph.sway * strength;
-
-		pose.pushPose();
-		cape.translateAndRotate(pose);
-		float[][] uv = BoxMesh.uvs(0, 0, 10, 16, 1);
-		float cum = 0f;
-		for (int i = 0; i < n; i++) {
-			float f = n == 1 ? 0 : i / (float) (n - 1);
-			// Welle + leichtes Aufwehen beim Laufen; negativ = vom Koerper weg (lokale Achse ist gedreht)
-			float wave = (float) Math.sin(t - i * 0.6f) * 7f * strength * base * (0.3f + f);
-			float curl = move * 5f * strength * f;
-			if (i > 0) {
-				float d = (wave + curl) / n * 4f;
-				if (cum + d < 0f) {
-					d = -cum; // nie in den Koerper hinein knicken
-				}
-				cum += d;
-				// lokale X-Achse ist durch die 180-Grad-Drehung des Umhangs gespiegelt: negativ = nach hinten
-				pose.mulPose(Axis.XP.rotationDegrees(-d));
-				// seitlich nachschwingen, unten mehr als oben
-				pose.mulPose(Axis.ZP.rotationDegrees(sway / n * (0.6f + f)));
-			}
-			float[][] c = BoxMesh.corners(-5, 0, -1, 5, segH, 0);
-			float v1 = 1 + i * segH;
-			float v2 = 1 + (i + 1) * segH;
-			PoseStack.Pose p = pose.last();
-			if (i == 0) {
-				BoxMesh.face(vc, p, c, BoxMesh.DOWN, uv[0][0], uv[0][1], uv[0][2], uv[0][3], 64, 32, -1, light, overlay);
-			}
-			if (i == n - 1) {
-				BoxMesh.face(vc, p, c, BoxMesh.UP, uv[1][0], uv[1][1], uv[1][2], uv[1][3], 64, 32, -1, light, overlay);
-			}
-			for (int side = BoxMesh.WEST; side <= BoxMesh.SOUTH; side++) {
-				float[] r = uv[side];
-				BoxMesh.face(vc, p, c, side, r[0], v1, r[2], v2, 64, 32, -1, light, overlay);
-			}
-			pose.translate(0, segH / 16f, 0);
-		}
-		pose.popPose();
+		float[] s = CapeCloth.surface(Motion.of(entityId, light), null, model.body, model.rightLeg, model.leftLeg, 5, gy,
+				strength, Settings.WC_WIND.bool() ? strength : 0.25f * strength, Settings.WC_SPEED.get() / 100f);
+		PoseStack pose = new PoseStack();
+		pose.last().pose().set(base.pose());
+		pose.last().normal().set(base.normal());
+		model.body.translateAndRotate(pose);
+		CapeCloth.textured(pose.last(), vc, s, 5, gy, light, overlay);
 		return true;
 	}
 }

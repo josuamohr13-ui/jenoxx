@@ -74,6 +74,7 @@ public final class PreviewExport {
 			for (int f = 0; f < FRAMES; f++) {
 				// render() rechnet t = age + entityId * 7.3 - so beginnt die Animation bei 0
 				float t = f * FRAME_TICKS - id * 7.3f;
+				Motion.exportTime = 40 + f * FRAME_TICKS;
 				Capture cap = new Capture();
 				head.yRot = head.xRot = 0;
 				Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), null, head, body,
@@ -102,6 +103,7 @@ public final class PreviewExport {
 			return;
 		} finally {
 			exporting = false;
+			Motion.endExport();
 		}
 		Path dir = Path.of(base, "JenoXxClient", "cosmetics");
 		Thread t = new Thread(() -> write(dir, uuid, frames, heads), "JenoXx-Preview");

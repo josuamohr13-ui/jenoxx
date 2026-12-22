@@ -44,7 +44,8 @@ final class WingPhysics {
 	static State update(int entityId, float t, boolean butterfly, boolean membrane, boolean hover, boolean fairy) {
 		State s = STATES.computeIfAbsent(entityId, k -> new State());
 		if (STATES.size() > 256) {
-			STATES.keySet().removeIf(k -> k != entityId);
+			Minecraft client = Minecraft.getInstance();
+			STATES.keySet().removeIf(k -> k != entityId && (client.level == null || client.level.getEntity(k) == null));
 		}
 		float dt = Float.isNaN(s.lastT) ? 0 : Math.max(0, Math.min(3, t - s.lastT));
 		s.lastT = t;

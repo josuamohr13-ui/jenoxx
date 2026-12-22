@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Cosmetics {
 	public enum Slot {
-		WINGS("Wings"), CAPE("Capes"), BACK("Back"), HAT("Hats"), HEADBAND("Head"), SHOES("Shoes"), ARMBAND("Armbands"), AURA("Auras"), PET("Pets"), MINIME("Mini Me");
+		WINGS("Wings"), CAPE("Capes"), BACK("Back"), HAT("Hats"), NECK("Neck"), HEADBAND("Head"), SHOES("Shoes"), ARMBAND("Armbands"), AURA("Auras"), PET("Pets"), MINIME("Mini Me");
 
 		public final String title;
 
@@ -36,6 +36,21 @@ public final class Cosmetics {
 	public record Item(String id, Slot slot, String name, String desc) {}
 
 	public static final List<Item> ITEMS = List.of(
+			// ---- Mono Set: Glas, Seide und Tusche ----
+			new Item("glass_wings", Slot.WINGS, "Glass Wings", "Cut glass feathers that catch the light"),
+			new Item("glass_cape", Slot.CAPE, "Glass Cape", "Flowing glass with a bright edge"),
+			new Item("kitsune_mask", Slot.HAT, "Kitsune Mask", "Worn on the side, like at a festival"),
+			new Item("glass_medallion", Slot.NECK, "Glass Medallion", "Swings when you move"),
+			new Item("glass_sneakers", Slot.SHOES, "Glass Sneakers", "White with a glowing glass sole"),
+			new Item("koi", Slot.AURA, "Koi Duo", "A white and a black koi circle you"),
+			new Item("paper_crane", Slot.PET, "Paper Crane", "Folded paper that really flies"),
+			new Item("obsidian_wings", Slot.WINGS, "Obsidian Wings", "Black glass with silver edges"),
+			new Item("silk_cape", Slot.CAPE, "Silk Cape", "Pearl silk with real folds"),
+			new Item("ink_cape", Slot.CAPE, "Ink Cape", "Black ink flows through white"),
+			new Item("scarf", Slot.NECK, "Long Scarf", "Two long ends that fly behind you"),
+			new Item("crimson_scarf", Slot.NECK, "Crimson Scarf", "Deep red, flies in the wind"),
+			new Item("kitsune_tails", Slot.BACK, "Kitsune Tails", "Five fluffy tails with black tips"),
+			new Item("astro_helmet", Slot.HAT, "Astro Helmet", "Glass bubble with an antenna"),
 			// ---- Sets ----
 			new Item("blue_morpho", Slot.WINGS, "Blue Morpho Wings", "Shimmering butterfly blue"),
 			new Item("butterfly_cape", Slot.CAPE, "Blue Butterfly Cape", "Butterflies in the night"),
@@ -85,7 +100,6 @@ public final class Cosmetics {
 			new Item("jenoxx", Slot.CAPE, "JenoXx Cape", "Blue with a shine"),
 			new Item("sunset", Slot.CAPE, "Sunset Cape", "Orange to purple"),
 			new Item("matrix", Slot.CAPE, "Matrix Cape", "Falling green code"),
-			new Item("sakura", Slot.CAPE, "Sakura Cape", "Drifting petals"),
 			new Item("lava", Slot.CAPE, "Lava Cape", "Glowing cracks"),
 			new Item("checker", Slot.CAPE, "Checker Cape", "Racing flag shimmer"),
 			new Item("crown", Slot.HAT, "Crown", "Gold with glowing gems"),
@@ -140,6 +154,9 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
+			new Set("mono", "Mono Set", "Glass wings and cape, mask, medallion, koi and crane", 0xFFE8EDF6,
+					Map.of(Slot.WINGS, "glass_wings", Slot.CAPE, "glass_cape", Slot.HAT, "kitsune_mask", Slot.NECK, "glass_medallion",
+							Slot.SHOES, "glass_sneakers", Slot.AURA, "koi", Slot.PET, "paper_crane")),
 			new Set("frost", "Frost Set", "Crown, cape, snowfall and boots", 0xFF8FD0FF,
 					Map.of(Slot.HAT, "frost_crown", Slot.CAPE, "frost_cape", Slot.AURA, "frost_aura", Slot.SHOES, "frost_boots")),
 			new Set("celestial", "Celestial Set", "Wings, cape, orbit halo, starfall and a little moon", 0xFF9FB4FF,
@@ -499,7 +516,9 @@ public final class Cosmetics {
 				return;
 			}
 			List<Cube> list = cubes;
+			boolean mirror = mirrored(pose);
 			sink.submit(pose, (p, vc) -> {
+				BoxMesh.mirror = mirror;
 				for (Cube c : list) {
 					float[][] corners = BoxMesh.corners(c.x0(), c.y0(), c.z0(), c.x1(), c.y1(), c.z1());
 					// Verlauf: oben etwas heller, unten dunkler (wirkt wie gemalt statt einfarbig); Leuchtteile bleiben gleich
@@ -515,6 +534,7 @@ public final class Cosmetics {
 						}
 					}
 				}
+				BoxMesh.mirror = false;
 			});
 		}
 	}
@@ -524,6 +544,18 @@ public final class Cosmetics {
 		public static final CapeMotion NONE = new CapeMotion(0, 0, 0);
 	}
 
+	/** War die Matrix der Figur selbst schon gespiegelt (Menue-Vorschau)? */
+	private static boolean baseMirror;
+
+	/** Ist diese Matrix gegenueber der Figur gespiegelt (linker Fluegel, linker Schuh)? */
+	static boolean mirrored(PoseStack pose) {
+		return pose.last().pose().determinant3x3() < 0 != baseMirror;
+	}
+
+	/** Spieler, der gerade gezeichnet wird (nur waehrend render, immer im Render-Thread). */
+	static Motion motion;
+	private static ModelPart partRoot, partHead, partBody, partLegR, partLegL;
+
 	/**
 	 * Einstieg aus CosmeticsLayer: Koerperteile in Modell-Lage (root darf null sein, bei 1.21/1.21.1 gibt es keinen).
 	 * @param age   Alter in Ticks (fuer Animationen)
@@ -532,11 +564,19 @@ public final class Cosmetics {
 	public static void render(int entityId, PoseStack pose, Sink sink, ModelPart root, ModelPart head, ModelPart body,
 							  ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg,
 							  float age, float walk, CapeMotion cape, int light) {
+		baseMirror = pose.last().pose().determinant3x3() < 0;
+		EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
 		Map<Slot, String> lo = loadoutFor(entityId);
 		if (lo.isEmpty()) {
 			return;
 		}
 		Hooks.cosmetics = true;
+		motion = Motion.of(entityId, light);
+		partRoot = root;
+		partHead = head;
+		partBody = body;
+		partLegR = rightLeg;
+		partLegL = leftLeg;
 		float t = age + entityId * 7.3f; // jeder Spieler etwas versetzt
 		boolean elytra = Settings.CO_ELYTRA.bool() && wearsElytra(entityId);
 		boolean hasBack = lo.containsKey(Slot.BACK) && !elytra;
@@ -587,8 +627,15 @@ public final class Cosmetics {
 			String id = e.getValue();
 			switch (e.getKey()) {
 				case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
-				case CAPE -> cape(id, pose, sink, t, walk, cape == null ? CapeMotion.NONE : cape, light);
-				case BACK -> CosmeticsPlus.back(id, pose, sink, t, walk, light);
+				case CAPE -> cape(id, pose, sink, t, light);
+				case NECK -> CosmeticsGlass.neck(id, motion, root, body, pose, sink, t, light);
+				case BACK -> {
+					if (id.equals("kitsune_tails")) {
+						CosmeticsGlass.tails(motion, root, body, pose, sink, t, light);
+					} else {
+						CosmeticsPlus.back(id, pose, sink, t, walk, light);
+					}
+				}
 				case HAT -> {
 					// ueber der Hut-Ebene des Skins (die steht 0,5 px ueber dem Kopf)
 					pose.translate(0, -0.5f * PX, 0);
@@ -710,6 +757,10 @@ public final class Cosmetics {
 	 * schwingen nach, Haut schlaegt langsam und kraeftig, Schmetterlinge flattern schnell, Kristall/Metall schweben.
 	 */
 	private static void wings(int entityId, String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
+		if (id.equals("glass_wings") || id.equals("obsidian_wings")) {
+			CosmeticsGlass.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
+			return;
+		}
 		WingShapes.Sprite sp = WingShapes.get(id);
 		if (sp == null) {
 			return;
@@ -918,57 +969,77 @@ public final class Cosmetics {
 	// ---- Umhaenge (feine Pixelbilder, 20 x 32) ----
 
 	private static final int CW = 20, CH = 32;      // Aufloesung des Umhang-Bildes (doppelt so fein wie Vanilla)
-	private static final int ROWS = 8;               // Streifen, die gegeneinander schwingen
 	private static final String[] J_BIG = {
 			"..XXXXXX..", "......XX..", "......XX..", "......XX..", "......XX..", "......XX..", "XX....XX..", ".XXXXXX...", "..XXXX...."};
 
-	/**
-	 * Umhang wie der normale Minecraft-Umhang (gleiche Physik: Neigung beim Laufen, Flattern), in 8 Streifen,
-	 * die wellenfoermig nachschwingen. Aussen ein animiertes Pixelbild (20 x 32), innen eine dunkle Seite.
-	 */
-	private static void cape(String id, PoseStack pose, Sink sink, float t, float walk, CapeMotion cm, int light) {
-		pose.translate(0, 0, 2.05f * PX);
-		pose.mulPose(Axis.XP.rotationDegrees(6 + cm.lean() / 2f + cm.flap()));
-		pose.mulPose(Axis.ZP.rotationDegrees(cm.lean2() / 2f));
-		pose.mulPose(Axis.YP.rotationDegrees(-cm.lean2() / 2f));
-		float amp = 1.2f + Math.min(1f, cm.lean() / 60f + walk) * 3.5f;
-		int rowsPerSeg = CH / ROWS;
-		float px = 10f / CW, py = 16f / CH;
-		int inner = capeInner(id);
-		for (int seg = 0; seg < ROWS; seg++) {
-			if (seg > 0) {
-				pose.mulPose(Axis.XP.rotationDegrees(amp * wave(t * 0.22f - seg * 0.7f, 1f) * seg / ROWS));
-			}
-			Mesh m = new Mesh(light);
-			m.add(-5, 0, 0, 5, 2, 0.9f, inner); // Stoff (Innenseite + Kanten)
-			for (int ry = 0; ry < rowsPerSeg; ry++) {
-				int cy = seg * rowsPerSeg + ry;
-				// gleiche Farben in einer Zeile zusammenfassen (weniger Flaechen)
-				int runStart = 0;
-				int runColor = 0;
-				boolean runGlow = false;
-				for (int cx = 0; cx <= CW; cx++) {
-					int col = 0;
-					boolean glow = false;
-					if (cx < CW) {
-						col = capePixel(id, cx, cy, t);
-						glow = lastGlow;
-					}
-					if (cx == CW || col != runColor || glow != runGlow) {
-						if (cx > runStart && (runColor >>> 24) > 8) {
-							// Spalte 0 links, von hinten gesehen (Modell-x zeigt nach links)
-							float x1 = 5 - runStart * px, x0 = 5 - cx * px;
-							m.pixel(x0, ry * py, x1, (ry + 1) * py, 0.92f, runColor, runGlow, SIDE_SOUTH);
-						}
-						runStart = cx;
-						runColor = col;
-						runGlow = glow;
-					}
-				}
-			}
-			m.submit(sink, pose);
-			pose.translate(0, 2 * PX, 0);
+	/** Bild eines Umhangs, 20 mal pro Sekunde neu berechnet und von allen Spielern geteilt. */
+	private static final class CapeImage {
+		long at = -1;
+		final int[] argb = new int[CW * CH];
+		final boolean[] glow = new boolean[CW * CH];
+	}
+
+	private static final Map<String, CapeImage> IMAGES = new ConcurrentHashMap<>();
+
+	private static CapeImage image(String id, float t) {
+		CapeImage img = IMAGES.computeIfAbsent(id, k -> new CapeImage());
+		long now = System.currentTimeMillis() / 50;
+		if (img.at == now && !PreviewExport.exporting) {
+			return img;
 		}
+		img.at = now;
+		float time = PreviewExport.exporting ? t : now % 1_728_000L;
+		for (int i = 0; i < CW * CH; i++) {
+			img.argb[i] = capePixel(id, i % CW, i / CW, time);
+			img.glow[i] = lastGlow;
+		}
+		return img;
+	}
+
+	/** Umhang als Stoff ({@link CapeCloth}): aussen das animierte Pixelbild (20 x 32), innen eine dunkle Seite. */
+	private static void cape(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (CosmeticsGlass.isCape(id)) {
+			motion.mesh(id, () -> CosmeticsGlass.cape(id, CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, 10, 22, 1, 1, 1), 10, 22, t))
+					.submit(sink, pose, light);
+			return;
+		}
+		motion.mesh(id, () -> pixelCape(id, t)).submit(sink, pose, light);
+	}
+
+	/** Umhang mit bewegtem Pixel-Bild auf dem Stoff. */
+	private static Soft pixelCape(String id, float t) {
+		float[] s = CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, CW, CH, 1, 1, 1);
+		CapeImage img = image(id, t);
+		Soft m = new Soft(0);
+		int w = CW + 1;
+		float th = 0.38f;
+		for (int cy = 0; cy < CH; cy++) {
+			for (int cx = 0; cx < CW; ) {
+				int col = img.argb[cy * CW + cx];
+				boolean glow = img.glow[cy * CW + cx];
+				int end = cx + 1;
+				// gleiche Farben zusammenfassen, aber nie ueber eine Falte (4 Pixel je Stoff-Feld)
+				while (end < CW && end % 4 != 0 && img.argb[cy * CW + end] == col && img.glow[cy * CW + end] == glow) {
+					end++;
+				}
+				if ((col >>> 24) > 8) {
+					// Spalte 0 links, von hinten gesehen (Modell-x zeigt nach links)
+					int i0 = CW - cx, i1 = CW - end, k = cy * w;
+					m.at(s, k + i0, th, false, col, glow).at(s, k + i1, th, false, col, glow)
+							.at(s, k + w + i1, th, false, col, glow).at(s, k + w + i0, th, false, col, glow);
+				}
+				cx = end;
+			}
+		}
+		int inner = capeInner(id);
+		for (int j = 0; j < CH; j += 2) {
+			for (int i = 0; i < CW; i += 4) {
+				int k = j * w + i, d = k + 2 * w;
+				m.at(s, k, -th, true, inner, false).at(s, k + 4, -th, true, inner, false).at(s, d + 4, -th, true, inner, false).at(s, d, -th, true, inner, false);
+			}
+		}
+		CosmeticsGlass.borders(m, s, CW, CH, th, inner, false);
+		return m;
 	}
 
 	private static int capeInner(String id) {
@@ -1265,7 +1336,7 @@ public final class Cosmetics {
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (CosmeticsPlus.hat(id, pose, sink, t, light)) {
+		if (CosmeticsGlass.hat(id, motion, pose, sink, t, light) || CosmeticsPlus.hat(id, pose, sink, t, light)) {
 			return;
 		}
 		Mesh m = new Mesh(light);
@@ -1294,7 +1365,8 @@ public final class Cosmetics {
 					pose.translate(s * 1.6f * PX, -8f * PX, -1.5f * PX);
 					for (int i = 0; i < 4; i++) {
 						pose.mulPose(Axis.ZP.rotationDegrees(s * (6 + 5 * wave(t * 0.18f - i * 0.6f + s, 1f))));
-						pose.mulPose(Axis.XP.rotationDegrees(-8));
+						pose.mulPose(Axis.XP.rotationDegrees(-8 + motion.tipX * 0.4f));
+						pose.mulPose(Axis.ZP.rotationDegrees(motion.tipZ * 0.4f));
 						new Mesh(light).add(-0.25f, -1.3f, -0.25f, 0.25f, 0, 0.25f, 0xFF101626).submit(sink, pose);
 						pose.translate(0, -1.25f * PX, 0);
 					}
@@ -1360,8 +1432,7 @@ public final class Cosmetics {
 					m.add(-w, -9 - (i + 1) * 1.1f, -w, w, -9 - i * 1.1f, w, c);
 				}
 				m.add(-3.6f, -9f, -3.6f, 3.6f, -8f, 3.6f, 0xFFFF5A8C);
-				float bob = wave(t, 0.3f) * 0.3f;
-				m.dot(0, -16.4f + bob, 0, 0.9f, 0xFFFFFFFF, false);
+				m.dot(motion.tipZ * 0.03f, -16.3f + Math.abs(motion.tipX) * 0.01f, -motion.tipX * 0.03f, 0.9f, 0xFFFFFFFF, false);
 			}
 			case "witch_hat" -> {
 				int purple = 0xFF4A2A6E;
@@ -1375,8 +1446,8 @@ public final class Cosmetics {
 				// biegsame Spitze
 				pose.pushPose();
 				pose.translate(0, -15.2f * PX, 0);
-				pose.mulPose(Axis.XP.rotationDegrees(25 + 8 * wave(t, 0.12f)));
-				pose.mulPose(Axis.ZP.rotationDegrees(6 * wave(t, 0.09f)));
+				pose.mulPose(Axis.XP.rotationDegrees(-22 + 3 * wave(t, 0.12f) + motion.tipX * 1.2f));
+				pose.mulPose(Axis.ZP.rotationDegrees(3 * wave(t, 0.09f) + motion.tipZ * 1.3f));
 				Mesh tip = new Mesh(light);
 				tip.add(-0.8f, -2.2f, -0.8f, 0.8f, 0, 0.8f, purple);
 				tip.add(-0.5f, -3.8f, -0.5f, 0.5f, -2.2f, 0.5f, purple);
@@ -1398,7 +1469,8 @@ public final class Cosmetics {
 					pose.translate(s * 2.4f * PX, -8f * PX, 0);
 					// Zucken: kurz und nur ab und zu, beide Ohren leicht versetzt
 					float tw = Math.max(0, wave(t * 0.045f + s * 0.4f, 1f) - 0.93f) * 14;
-					pose.mulPose(Axis.ZP.rotationDegrees(s * (8 + 25 * tw)));
+					pose.mulPose(Axis.ZP.rotationDegrees(s * (8 + 25 * tw) + motion.headZ * 0.4f));
+					pose.mulPose(Axis.XP.rotationDegrees(motion.headX * 0.55f)); // Ohren legen sich im Fahrtwind an
 					Mesh m = new Mesh(light);
 					int fur = 0xFF2A2A30, inner = 0xFFF2A0B8;
 					m.add(-1.6f, -1f, -0.5f, 1.6f, 0, 0.5f, fur);
@@ -1409,15 +1481,16 @@ public final class Cosmetics {
 				}
 				case "bunny_ears" -> {
 					pose.translate(s * 1.8f * PX, -8f * PX, 0.5f * PX);
-					pose.mulPose(Axis.XP.rotationDegrees(-12 - 6 * wave(t * 0.08f + s, 1f)));
-					pose.mulPose(Axis.ZP.rotationDegrees(s * 10));
+					pose.mulPose(Axis.XP.rotationDegrees(-10 - 3 * wave(t * 0.08f + s, 1f) + motion.headX));
+					pose.mulPose(Axis.ZP.rotationDegrees(s * 10 + motion.headZ * 0.8f));
 					Mesh lower = new Mesh(light);
 					lower.add(-0.9f, -4f, -0.5f, 0.9f, 0, 0.5f, 0xFFF4F4F8);
 					lower.add(-0.5f, -3.6f, -0.6f, 0.5f, -0.4f, -0.5f, 0xFFF2A0B8);
 					lower.submit(sink, pose);
 					pose.translate(0, -4f * PX, 0);
 					// ein Ohr knickt weich nach hinten um
-					pose.mulPose(Axis.XP.rotationDegrees(s > 0 ? 55 + 10 * wave(t, 0.1f) : 8 * wave(t, 0.13f)));
+					pose.mulPose(Axis.XP.rotationDegrees((s > 0 ? -52 : 4 * wave(t, 0.13f)) + motion.tipX * 1.1f));
+					pose.mulPose(Axis.ZP.rotationDegrees(motion.tipZ * 0.9f));
 					Mesh upper = new Mesh(light);
 					upper.add(-0.9f, -3.4f, -0.5f, 0.9f, 0, 0.5f, 0xFFF4F4F8);
 					upper.add(-0.5f, -3f, -0.6f, 0.5f, 0, -0.5f, 0xFFF2A0B8);
@@ -1459,6 +1532,7 @@ public final class Cosmetics {
 				m.add(-0.5f, 9.4f, -3.5f, 0.5f, 11.6f, -3.3f, 0xFFF28AB4);
 				m.add(-0.35f, 10.2f, -3.55f, 0.35f, 10.8f, -3.45f, 0xFFFFD54A);
 			}
+			case "glass_sneakers" -> CosmeticsGlass.shoe(id, m, t, side);
 			case "frost_boots" -> frostBoots(m, t, side);
 			default -> { // dark_boots
 				m.add(-2.2f, 6.8f, -2.4f, 2.2f, 12.1f, 2.2f, 0xFF15111C);
@@ -1510,17 +1584,24 @@ public final class Cosmetics {
 		m.submit(sink, pose);
 		if (id.equals("ninja")) {
 			new Mesh(light).add(-0.8f, -6.3f, 4.75f, 0.8f, -4.7f, 5.65f, 0xFF8E1820).submit(sink, pose); // Knoten
-			for (int tail = -1; tail <= 1; tail += 2) {
-				pose.pushPose();
-				pose.translate(tail * 0.4f * PX, -5.5f * PX, 5.55f * PX);
-				for (int i = 0; i < 5; i++) {
-					// jedes Glied dreht sich ein wenig weiter - wirkt wie ein flatterndes Band
-					pose.mulPose(Axis.XP.rotationDegrees(14 + 10 * wave(t * 0.35f - i * 0.8f + tail, 1f)));
-					pose.mulPose(Axis.YP.rotationDegrees(tail * (8 + 6 * wave(t * 0.27f - i * 0.6f, 1f))));
-					new Mesh(light).add(-0.5f, 0, 0, 0.5f, 0.6f, 1.6f, i % 2 == 0 ? 0xFFB3202A : 0xFFA21C25).submit(sink, pose);
-					pose.translate(0, 0, 1.5f * PX);
+			// zwei Baender aus Stoff, die am Hinterkopf im Wind flattern
+			org.joml.Quaternionf q = Motion.rotation(partRoot, partHead);
+			for (int tail = 0; tail < 2; tail++) {
+				float x = tail == 0 ? 0.7f : -0.7f, len = tail == 0 ? 10 : 8;
+				Cloth c2 = motion.cloth("ninja" + tail, () -> Cloth.sheet(2, 9, x, -5.5f, 5.5f, 1.3f, len, Cloth.Body.HEAD));
+				c2.gravity = 0.42f;
+				c2.windScale = 2;
+				c2.flutter = 2;
+				c2.flutterSpeed = 1.2f + 0.25f * tail;
+				c2.update(motion, q, partHead.x, partHead.y, partHead.z);
+				float[] srf = c2.surface(1, 16);
+				Soft band = new Soft(light);
+				for (int j = 0; j < 16; j++) {
+					int col = mix(0xFFB3202A, 0xFF7E141D, j / 20f);
+					band.at(srf, j * 2, 0.1f, false, col, false).at(srf, j * 2 + 2, 0.1f, false, col, false)
+							.at(srf, j * 2 + 3, 0.1f, false, col, false).at(srf, j * 2 + 1, 0.1f, false, col, false);
 				}
-				pose.popPose();
+				band.submit(sink, pose);
 			}
 		}
 	}
@@ -1584,6 +1665,10 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
+		if (id.equals("koi")) {
+			CosmeticsGlass.koi(motion, pose, sink, t);
+			return;
+		}
 		Mesh m = new Mesh(FULL_BRIGHT);
 		switch (id) {
 			case "hearts" -> {
@@ -2042,10 +2127,12 @@ public final class Cosmetics {
 			return;
 		}
 		float bob = wave(t, 0.12f) * 1.2f;
-		// beim Laufen etwas zurueckbleiben und nach vorn neigen
-		pose.translate(-11 * PX, (-5 + bob) * PX, (2 + walk * 4) * PX);
-		pose.mulPose(Axis.XP.rotationDegrees(-walk * 15));
-		pose.mulPose(Axis.YP.rotationDegrees(wave(t, 0.05f) * 15));
+		// fliegt mit Traegheit hinterher, schaut in die Flugrichtung und legt sich in die Kurve
+		pose.translate((-11 + motion.petX) * PX, (-5 + bob + motion.petY) * PX, (2 + motion.petZ) * PX);
+		float calm = 1 - Math.min(1, Math.abs(motion.windZ) * 0.3f);
+		pose.mulPose(Axis.YP.rotationDegrees(Math.max(-50, Math.min(50, motion.windX * 12)) + wave(t, 0.05f) * 15 * calm));
+		pose.mulPose(Axis.ZP.rotationDegrees(Math.max(-28, Math.min(28, motion.petX * 2.2f))));
+		pose.mulPose(Axis.XP.rotationDegrees(Math.max(-22, Math.min(22, motion.windZ * 3 + motion.windY * 2))));
 		switch (id) {
 			case "ghost" -> ghost(pose, sink, t, light);
 			case "dragonling" -> dragonling(pose, sink, t, light);
@@ -2059,6 +2146,7 @@ public final class Cosmetics {
 			case "sakura_fox" -> fox(pose, sink, t, light);
 			case "void_cat" -> voidCat(pose, sink, t, light);
 			case "panda" -> panda(pose, sink, t, light);
+			case "paper_crane" -> CosmeticsGlass.crane(pose, sink, t, light);
 			case "slime_pet" -> slimePet(pose, sink, t, light);
 			case "ember_dragon" -> emberDragon(pose, sink, t, light);
 			case "moon_pet" -> moonPet(pose, sink, t);

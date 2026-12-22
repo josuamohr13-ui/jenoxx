@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * JenoXx Mod-Menue: Milchglas, drei Mods pro Reihe. Jede Karte zeigt Symbol, Name und Kurzbeschreibung,
- * unten ein Zahnrad (Einstellungen) und eine Pille zum Ein-/Ausschalten. Klick auf die Karte oeffnet die Einstellungen.
+ * JenoXx Mod-Menue: drei Glas-Kacheln pro Reihe. Oben Symbol und Schalter, darunter Name und Kurzbeschreibung.
+ * Eingeschaltete Mods leuchten heller. Klick auf die Kachel oeffnet die Einstellungen.
  */
 public class ModMenuScreen extends Screen {
 	/** Menue wird auf eine feste Groesse skaliert (wirkt wie GUI-Groesse 2). */
@@ -22,9 +22,9 @@ public class ModMenuScreen extends Screen {
 	public static final int TAB_MODS = 0;
 	public static final int TAB_WAYPOINTS = 1;
 	public static final int TAB_TODO = 2;
-	private static final int TILE_H = 96;
+	private static final int TILE_H = 64;
 	private static final int GAP = 8;
-	private static final int HEAD = 52;
+	private static final int HEAD = 50;
 
 	/** Zuletzt geoeffnete Seite / Kategorie (bleibt beim Wiederoeffnen erhalten). */
 	static int tab = TAB_MODS;
@@ -157,15 +157,15 @@ public class ModMenuScreen extends Screen {
 		return f.px + f.pw - 10;
 	}
 
-	// Elemente in einer Karte: unten Zahnrad + AN/AUS-Pille
-	private int actY(int y) { return y + TILE_H - 26; }
-	private int gearX(int x) { return x + 8; }
-	private int switchX(int x) { return x + 32; }
-	private int switchW() { return tileW() - 40; }
+	// Elemente in einer Karte: oben rechts Stern, Zahnrad und Schalter
+	private static final int SW_W = 26, SW_H = 15;
+	private int switchX(int x) { return x + tileW() - SW_W - 9; }
+	private int gearX(int x) { return switchX(x) - 21; }
+	private int starX(int x) { return gearX(x) - 18; }
 
 	private int searchW() { return listW < 420 ? 120 : 170; }
 	private int searchX() { return listX + listW - searchW(); }
-	private int searchY() { return f.cy + 4; }
+	private int searchY() { return f.cy + 2; }
 	/** Profil-Knopf links neben der Suche: zeigt das aktive Profil, Klick oeffnet die Profile. */
 	private String profName() { return Ui.fit(font, Profiles.current(), 70); }
 	private int profW() { return Ui.width(font, profName()) + 30; }
@@ -272,62 +272,63 @@ public class ModMenuScreen extends Screen {
 		}
 	}
 
+	/** Weiche Uebergaenge je Mod: {hover, an} (0..1). */
+	private static final java.util.Map<String, float[]> ANIM = new java.util.HashMap<>();
+
 	private void renderTile(GuiGraphics g, ClientModule m, int x, int y, int w, int mouseX, int mouseY) {
 		boolean hover = in(mouseX, mouseY, x, y, w, TILE_H);
-		Ui.iosTile(g, x, y, w, TILE_H, 20, hover, m.enabled);
+		float[] an = ANIM.computeIfAbsent(m.id, k -> new float[] {0, m.enabled ? 1 : 0});
+		boolean smooth = Settings.TH_ANIM.bool();
+		an[0] = smooth ? MenuFrame.approach(an[0], hover ? 1 : 0, 16) : hover ? 1 : 0;
+		an[1] = smooth ? MenuFrame.approach(an[1], m.enabled ? 1 : 0, 16) : m.enabled ? 1 : 0;
+		float on = an[1];
+		Ui.iosTile(g, x, y, w, TILE_H, 14, an[0], on);
 
-		// Symbol in einer kleinen Glas-Kachel
-		int is = 30;
-		int ix = x + (w - is) / 2;
-		Ui.box(g, ix, y + 10, is, is, 9, m.enabled ? Ui.SURFACE : Ui.TILE, Ui.LINE);
-		ModIcons.draw(g, m.id, ix + 7, y + 17, 16, m.enabled ? Ui.TEXT : Ui.DIM);
+		// oben: Symbol links, Schalter rechts
+		int is = 24;
+		Ui.fill(g, x + 9, y + 9, is, is, 8, Ui.argbMix(Ui.TILE_HOVER, Ui.BLUE, on));
+		ModIcons.draw(g, m.id, x + 14, y + 14, 14, Ui.argbMix(Ui.DIM, Ui.ON_ACCENT, on));
+		boolean swHover = in(mouseX, mouseY, switchX(x) - 3, y + 8, SW_W + 8, SW_H + 8);
+		if (m.action != null) {
+			Ui.box(g, switchX(x), y + 12, SW_W, SW_H, SW_H / 2, swHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
+			Ui.icon(g, "play", switchX(x) + SW_W / 2 - 4, y + 12 + SW_H / 2 - 4, 8, Ui.TEXT);
+		} else {
+			Ui.toggle(g, switchX(x), y + 12, SW_W, SW_H, on, swHover);
+		}
+
+		// Zahnrad und Stern: dezent, beim Drueberfahren deutlich
+		boolean gearHover = in(mouseX, mouseY, gearX(x), y + 11, 16, 16);
+		if (an[0] > 0.02f) {
+			Ui.fill(g, gearX(x), y + 11, 16, 16, 8, Ui.fade(gearHover ? Ui.TILE_HOVER : Ui.TILE, an[0]));
+			Ui.icon(g, "gear", gearX(x) + 3, y + 14, 10, Ui.fade(gearHover ? Ui.TEXT : Ui.DIM, an[0]));
+		}
+		boolean fav = isFav(m);
+		if (fav || an[0] > 0.02f) {
+			boolean starHover = in(mouseX, mouseY, starX(x), y + 11, 16, 16);
+			int sc = fav ? 0xFFFFC24D : Ui.fade(starHover ? Ui.TEXT : Ui.MUTE, an[0]);
+			// ohne Hover rueckt der Stern an den Platz des Zahnrads
+			int sx = Math.round(fav ? Mth.lerp(an[0], gearX(x), starX(x)) : starX(x));
+			Ui.icon(g, "star", sx + 3, y + 14, 10, sc);
+		}
+
+		// unten: Name (immer ganz ausgeschrieben, wenn noetig etwas kleiner), Beschreibung, Taste
+		int textW = w - 20;
+		int keyW = 0;
 		if (m.isBound()) {
 			String key = Ui.fit(font, m.keyName(), 40);
-			int kw = (int) (Ui.width(font, key) * 0.72f) + 8;
-			Ui.box(g, x + w - kw - 6, y + 6, kw, 10, 5, Ui.FIELD, Ui.LINE);
-			Ui.textScaled(g, font, key, Ui.REG, x + w - kw - 2, y + 8f, Ui.DIM, 0.72f);
+			keyW = (int) (Ui.width(font, key) * 0.7f) + 9;
+			Ui.box(g, x + w - keyW - 8, y + 38, keyW, 10, 5, Ui.FIELD, Ui.LINE);
+			Ui.textScaled(g, font, key, Ui.REG, x + w - keyW - 3.5f, y + 40.2f, Ui.DIM, 0.7f);
+			keyW += 4;
 		}
-
-		// Favoriten-Stern oben links (sichtbar, wenn gemerkt oder beim Hover)
-		boolean fav = isFav(m);
-		if (fav || hover) {
-			boolean starHover = in(mouseX, mouseY, x + 6, y + 6, 14, 14);
-			Ui.icon(g, "star", x + 8, y + 8, 10, fav ? 0xFFFFC24D : (starHover ? Ui.TEXT : Ui.MUTE));
-		}
-
-		// Name (immer ganz ausschreiben, wenn noetig etwas kleiner) + Kurzbeschreibung
-		int textW = w - 14;
 		int nw = Ui.width(font, m.name, Ui.BOLD);
-		if (nw <= textW) {
-			Ui.text(g, font, m.name, Ui.BOLD, x + (w - nw) / 2, y + 46, Ui.TEXT);
-		} else {
-			float sc = Math.max(0.72f, textW / (float) nw);
-			String n = nw * sc <= textW ? m.name : Ui.fit(font, m.name, (int) (textW / sc));
-			int sw = (int) (Ui.width(font, n, Ui.BOLD) * sc);
-			Ui.textScaled(g, font, n, Ui.BOLD, x + (w - sw) / 2f, y + 46 + (1 - sc) * 4, Ui.TEXT, sc);
-		}
+		float sc = Mth.clamp((textW - keyW) / (float) Math.max(1, nw), 0.75f, 1f);
+		String n = nw * sc <= textW - keyW + 1 ? m.name : Ui.fit(font, m.name, (int) ((textW - keyW) / sc));
+		Ui.textScaled(g, font, n, Ui.BOLD, x + 10, y + 39 + (1 - sc) * 4, Ui.TEXT, sc);
 		if (m.description != null && !m.description.isEmpty()) {
-			float ds = 0.72f;
-			String d = Ui.fit(font, m.description, (int) (textW / ds));
-			int dw = (int) (Ui.width(font, d) * ds);
-			Ui.textScaled(g, font, d, Ui.REG, x + (w - dw) / 2f, y + 58, Ui.MUTE, ds);
+			float ds = 0.74f;
+			Ui.textScaled(g, font, Ui.fit(font, m.description, (int) (textW / ds)), Ui.REG, x + 10, y + 51, Ui.argbMix(Ui.argbMix(Ui.MUTE, Ui.DIM, 0.5f), Ui.DIM, on), ds);
 		}
-
-		// Zahnrad + AN/AUS-Pille
-		int ay = actY(y);
-		boolean gearHover = in(mouseX, mouseY, gearX(x), ay, 18, 18);
-		Ui.box(g, gearX(x), ay, 18, 18, 9, gearHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
-		Ui.icon(g, "gear", gearX(x) + 4, ay + 4, 10, gearHover ? Ui.TEXT : Ui.DIM);
-		boolean swHover = in(mouseX, mouseY, switchX(x), ay, switchW(), 18);
-		if (m.enabled) {
-			Ui.fill(g, switchX(x), ay + 1, switchW(), 18, 9, 0x22000000);
-			Ui.fill(g, switchX(x), ay, switchW(), 18, 9, swHover ? Ui.BLUE_HI : Ui.BLUE);
-		} else {
-			Ui.box(g, switchX(x), ay, switchW(), 18, 9, swHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
-		}
-		String st = m.enabled ? "ENABLED" : "DISABLED";
-		Ui.textScaled(g, font, st, Ui.BOLD, switchX(x) + (switchW() - Ui.width(font, st, Ui.BOLD) * 0.78f) / 2f, ay + 6f,
-				m.enabled ? Ui.ON_ACCENT : (swHover ? Ui.TEXT : Ui.DIM), 0.78f);
 	}
 
 	// ---- Eingaben ----
@@ -418,12 +419,12 @@ public class ModMenuScreen extends Screen {
 				ClientModule m = mods.get(i);
 				int x = tileX(i);
 				int y = tileY(i);
-				if (in(mouseX, mouseY, x + 6, y + 6, 14, 14)) {
+				if (in(mouseX, mouseY, starX(x), y + 11, 16, 16)) {
 					toggleFav(m);
 					MenuFrame.click();
 					return true;
 				}
-				if (in(mouseX, mouseY, switchX(x), actY(y), switchW(), 18)) {
+				if (in(mouseX, mouseY, switchX(x) - 3, y + 8, SW_W + 8, SW_H + 8)) {
 					m.toggle();
 					Settings.save();
 					MenuFrame.click();

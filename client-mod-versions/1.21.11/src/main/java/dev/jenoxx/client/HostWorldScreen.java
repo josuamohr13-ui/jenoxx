@@ -214,7 +214,7 @@ public class HostWorldScreen extends Screen {
 				continue;
 			}
 			int ry = y + shown * 20;
-			Ui.box(g, labelX(), ry, pw - 36, 18, 8, Ui.TILE, 0x14FFFFFF);
+			Ui.box(g, labelX(), ry, pw - 36, 18, 8, Ui.TILE, Ui.LINE);
 			Ui.fill(g, labelX() + 7, ry + 7, 4, 4, 2, 0xFF34CC7A);
 			Ui.text(g, font, f.name, labelX() + 16, ry + 5, Ui.TEXT);
 			boolean done = HostWorld.invited(f.name);

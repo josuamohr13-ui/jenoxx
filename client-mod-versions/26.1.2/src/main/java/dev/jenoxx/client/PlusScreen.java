@@ -478,8 +478,8 @@ public class PlusScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
-		Ui.icon(g, "star", px + 16, py + 12, 16, 0xFFFFFFFF);
-		Ui.text(g, font, "JenoXx+", Ui.BOLD, px + 38, py + 13, 0xFFFFFFFF);
+		Ui.icon(g, "star", px + 16, py + 12, 16, Ui.TEXT);
+		Ui.text(g, font, "JenoXx+", Ui.BOLD, px + 38, py + 13, Ui.TEXT);
 		String state;
 		if (!FriendClient.connected()) {
 			state = "Connect to the JenoXx friends server to use JenoXx+.";
@@ -640,7 +640,7 @@ public class PlusScreen extends Screen {
 		for (int i = 0; i < PRESETS.length; i++) {
 			Ui.fill(g, x0 + i * 19, y0, 16, 16, 4, 0xFF000000 | PRESETS[i]);
 			if ((PRESETS[i] & 0xFFFFFF) == (cur & 0xFFFFFF)) {
-				Ui.ring(g, x0 + i * 19 - 1, y0 - 1, 18, 18, 5, 0xFFFFFFFF);
+				Ui.ring(g, x0 + i * 19 - 1, y0 - 1, 18, 18, 5, Ui.TEXT);
 			}
 		}
 		preview(g, mx + 90, my + mh() - 28, 1f);
@@ -651,9 +651,9 @@ public class PlusScreen extends Screen {
 	}
 
 	private void card(GuiGraphicsExtractor g, int x, int y, int w, int h, String title, String price, String sub) {
-		Ui.box(g, x, y, w, h, 10, 0x22FFFFFF, 0x30FFFFFF);
+		Ui.box(g, x, y, w, h, 10, Ui.TILE_HOVER, Ui.LINE);
 		Ui.text(g, font, title, Ui.BOLD, x + 10, y + 8, Ui.DIM);
-		Ui.text(g, font, price, Ui.BOLD, x + 10, y + 20, 0xFFFFFFFF);
+		Ui.text(g, font, price, Ui.BOLD, x + 10, y + 20, Ui.TEXT);
 		Ui.text(g, font, Ui.fit(font, sub, w - 20), x + 10, y + 32, Ui.MUTE);
 	}
 

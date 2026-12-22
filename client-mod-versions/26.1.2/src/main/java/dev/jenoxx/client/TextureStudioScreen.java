@@ -470,11 +470,11 @@ public class TextureStudioScreen extends Screen {
 			super.extractBackground(g, mouseX, mouseY, partialTick);
 		}
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		Ui.box(g, px, py, pw, ph, 18, Ui.BG, Ui.LINE);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
 		Ui.glow(g, px + 60, py, 140, Ui.blue(0x28));
 		g.disableScissor();
-		Ui.textScaled(g, font, "Texture Studio", Ui.BOLD, px + 16, py + 13, 0xFFFFFFFF, 1.25f);
+		Ui.textScaled(g, font, "Texture Studio", Ui.BOLD, px + 16, py + 13, Ui.TEXT, 1.25f);
 		Ui.textScaled(g, font, "Repaint any item - saved as the \"JenoXx Textures\" pack", Ui.REG, px + 16, py + 27, Ui.MUTE, 0.8f);
 		g.fill(px + 12, py + 37, px + pw - 12, py + 38, Ui.LINE);
 	}
@@ -482,7 +482,7 @@ public class TextureStudioScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
-		Ui.iconButton(g, "close", px + pw - 30, py + 10, 20, Ui.in(mouseX, mouseY, px + pw - 30, py + 10, 20, 20), 0x40FFFFFF, Ui.DIM);
+		Ui.iconButton(g, "close", px + pw - 30, py + 10, 20, Ui.in(mouseX, mouseY, px + pw - 30, py + 10, 20, 20), Ui.TILE_HOVER, Ui.DIM);
 		renderList(g, mouseX, mouseY);
 		renderCanvas(g, mouseX, mouseY);
 		renderTools(g, mouseX, mouseY);
@@ -505,7 +505,7 @@ public class TextureStudioScreen extends Screen {
 			boolean on = e.id.equals(item);
 			boolean hov = Ui.in(mx, my, x, y, CELL, CELL) && my >= gridTop() && my < bottom();
 			if (on || hov) {
-				Ui.box(g, x, y, CELL - 1, CELL - 1, 5, on ? Ui.blue(0x55) : 0x26FFFFFF, on ? Ui.blue(0xD0) : 0x30FFFFFF);
+				Ui.box(g, x, y, CELL - 1, CELL - 1, 5, on ? Ui.blue(0x55) : Ui.TILE_HOVER, on ? Ui.blue(0xD0) : Ui.LINE);
 			}
 			if (hov) {
 				hoverName = e.name;
@@ -570,7 +570,7 @@ public class TextureStudioScreen extends Screen {
 		String info = (p != null ? p[0] + ", " + p[1] + "   " : "Left click paints, right click erases - keys B E G I M   ") + w + "x" + h + "   " + id
 				+ (id.contains(":block/") ? "  (block texture - the block changes too)" : "");
 		Ui.textScaled(g, font, Ui.fit(font, status.isEmpty() ? info : status, (int) ((cr() - cl()) / 0.8f)), Ui.REG, cl(), bottom() - 8,
-				status.isEmpty() ? Ui.MUTE : 0xFF8FD3A8, 0.8f);
+				status.isEmpty() ? Ui.MUTE : Ui.GREEN, 0.8f);
 	}
 
 	private static String nameOf(String itemId) {

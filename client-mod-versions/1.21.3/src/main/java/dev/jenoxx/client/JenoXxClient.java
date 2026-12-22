@@ -235,7 +235,7 @@ public class JenoXxClient implements ClientModInitializer {
 				dirty = true;
 				if (m.notify.bool()) {
 					mc.player.displayClientMessage(Component.literal(
-							m.name + ": " + (m.enabled ? "an" : "aus")), true);
+							m.name + ": " + (m.enabled ? "on" : "off")), true);
 				}
 			}
 			m.wasDown = down;
@@ -257,7 +257,7 @@ public class JenoXxClient implements ClientModInitializer {
 			Settings.save();
 		}
 
-		if (!Settings.MUSIC.enabled) {
+		if (!Settings.MUSIC.enabled && !MediaBridge.wanted()) { // Lyrics und JenoXx+ brauchen sie auch ohne Musik-HUD
 			MediaBridge.shutdown();
 		}
 

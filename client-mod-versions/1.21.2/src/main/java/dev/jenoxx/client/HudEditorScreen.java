@@ -156,7 +156,7 @@ public class HudEditorScreen extends Screen {
 		int r = CHIP / 2;
 		Ui.shadow(g, cx - r, cy - r, CHIP, CHIP, r);
 		Ui.box(g, cx - r, cy - r, CHIP, CHIP, r, hover ? hoverColor : Ui.PANEL, Ui.PANEL_RING);
-		Ui.icon(g, icon, cx - 3, cy - 3, 7, hover ? 0xFFFFFFFF : Ui.TEXT);
+		Ui.icon(g, icon, cx - 3, cy - 3, 7, Ui.TEXT);
 	}
 
 	@Override

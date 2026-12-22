@@ -84,4 +84,9 @@ public final class Gfx {
 		net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x, y, size);
 		return true;
 	}
+
+	/** Ab 1.21.6 landen 3D-Figuren in einer eigenen Textur - hier ist nichts zu heben. */
+	public static void lift(GuiGraphicsExtractor g, int scale, Runnable draw) {
+		draw.run();
+	}
 }

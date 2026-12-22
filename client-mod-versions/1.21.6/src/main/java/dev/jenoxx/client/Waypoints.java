@@ -131,9 +131,15 @@ public final class Waypoints {
 		}
 		IntegratedServer is = mc.getSingleplayerServer();
 		if (is != null) {
-			return "sp_" + sanitize(is.getWorldData().getLevelName());
+			return "sp_" + sanitize(folder(is));
 		}
 		return "unknown";
+	}
+
+	/** Ordner der Welt: zwei Welten koennen gleich heissen, ihr Ordner ist immer verschieden. */
+	private static String folder(IntegratedServer is) {
+		Path p = is.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
+		return p == null ? is.getWorldData().getLevelName() : p.toString();
 	}
 
 	private static Path file(String key) {
@@ -153,6 +159,10 @@ public final class Waypoints {
 		loadedKey = key;
 		LIST.clear();
 		Path f = file(key);
+		if (!Files.exists(f) && mc.getSingleplayerServer() != null && mc.getCurrentServer() == null) {
+			// bis beta.89 hiess die Datei nach dem Weltnamen
+			f = file("sp_" + sanitize(mc.getSingleplayerServer().getWorldData().getLevelName()));
+		}
 		if (!Files.exists(f)) {
 			return;
 		}
@@ -186,13 +196,12 @@ public final class Waypoints {
 		}
 		try {
 			Path f = file(loadedKey);
-			Files.createDirectories(f.getParent());
 			List<String> lines = new ArrayList<>();
 			for (Waypoint w : LIST) {
 				lines.add("2|" + w.dim + "|" + w.color + "|" + (w.visible ? 1 : 0) + "|" + w.x + "|" + w.y + "|" + w.z
 						+ "|" + encodeName(w.name) + "|" + encodeName(w.abbr == null ? "" : w.abbr));
 			}
-			Files.write(f, lines, StandardCharsets.UTF_8);
+			SafeFile.write(f, lines.isEmpty() ? "" : String.join("\n", lines) + "\n");
 		} catch (IOException e) {
 			JenoXxClient.LOGGER.warn("Waypoints konnten nicht gespeichert werden", e);
 		}

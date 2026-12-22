@@ -56,6 +56,11 @@ public final class MediaBridge {
 		ensureRunning();
 	}
 
+	/** Hat in den letzten Sekunden jemand die Musik-Daten gebraucht? */
+	public static boolean wanted() {
+		return System.currentTimeMillis() < wantedUntil;
+	}
+
 	public static void ensureRunning() {
 		if (!supported()) {
 			error = "Music overlay needs Windows";

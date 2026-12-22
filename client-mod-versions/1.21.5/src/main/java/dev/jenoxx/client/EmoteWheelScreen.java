@@ -55,7 +55,7 @@ public final class EmoteWheelScreen extends Screen {
 
 	@Override
 	protected void init() {
-		R = Math.max(50, Math.min(108, Math.round((height / 2f - 38) / 1.36f))); // passt auch in kleine Fenster
+		R = Math.max(50, Math.min(108, Math.round((height / 2f - 46) / 1.36f))); // passt auch in kleine Fenster
 	}
 
 	@Override
@@ -116,7 +116,8 @@ public final class EmoteWheelScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		g.fillGradient(0, 0, width, height, 0xA0060810, 0xC0060810);
+		Look.update();
+		g.fillGradient(0, 0, width, height, Look.dark() ? 0x70000000 : 0x40FFFFFF, Look.dark() ? 0x98000000 : 0x66F2F2F6);
 	}
 
 	@Override
@@ -143,9 +144,7 @@ public final class EmoteWheelScreen extends Screen {
 		lastFrame = now;
 		// Teller hinter dem Rad
 		int plate = R + ch / 2 + 12;
-		Ui.fill(g, cx - plate, cy - plate, plate * 2, plate * 2, plate, 0x8C080A10);
-		Ui.ring(g, cx - plate, cy - plate, plate * 2, plate * 2, plate, 0x1EFFFFFF);
-		Ui.ring(g, cx - R, cy - R, R * 2, R * 2, R, 0x10FFFFFF);
+		Ui.iosGlass(g, cx - plate, cy - plate, plate * 2, plate * 2, plate);
 		// Plaetze: kleine Figur, die das Emote vorfuehrt, Name darunter
 		Emotes.Emote playing = Emotes.current();
 		for (int i = 0; i < w.size() && i < lift.length; i++) {
@@ -160,62 +159,49 @@ public final class EmoteWheelScreen extends Screen {
 			int x0 = x - bw / 2, y0 = y - bh / 2;
 			Emotes.Emote e = w.get(i);
 			boolean on = e == playing;
-			int fill = lerp(0xD0121722, 0xF01A2436, l);
-			int ring = on ? Ui.blue(0xC0) : lerp(0x26FFFFFF, Ui.blue(0xFF), l);
-			Ui.box(g, x0, y0, bw, bh, 10, fill, ring);
-			if (l > 0.02f) {
-				Ui.fill(g, x0 + 6, y0 + bh - 3, bw - 12, 2, 1, Ui.blue(Math.round(0xFF * l)));
-			}
+			Ui.iosTile(g, x0, y0, bw, bh, 14, l, Math.max(l, on ? 0.7f : 0f));
 			EmotePreview.draw(g, i, e, x0 + 1, y0 + 1, x0 + bw - 1, y0 + bh - 12, Math.max(9, Math.round((bh - 14) / 2.5f)), 0.35f);
-			Ui.center(g, font, Ui.fit(font, e.name(), bw - 6), x, y0 + bh - 11, l > 0.5f || on ? 0xFFFFFFFF : Ui.DIM);
+			Ui.center(g, font, Ui.fit(font, e.name(), bw - 6), x, y0 + bh - 12, l > 0.5f || on ? Ui.TEXT : Ui.DIM);
 		}
 		// Mitte: grosse Vorschau des markierten Emotes, sonst Stop / Schliessen
 		boolean big = hovered >= 0 && hovered < w.size();
 		centerAnim += ((big ? 1 : 0) - centerAnim) * Math.min(1, k * 1.6f);
-		Ui.fill(g, cx - ir, cy - ir, ir * 2, ir * 2, ir, stopHovered ? 0xE0B3383E : 0xE00D1119);
-		Ui.ring(g, cx - ir, cy - ir, ir * 2, ir * 2, ir, stopHovered ? 0x80FFFFFF : 0x30FFFFFF);
+		Ui.fill(g, cx - ir, cy - ir, ir * 2, ir * 2, ir, stopHovered ? Look.alpha(Ui.BLUE, 0xE6) : Look.alpha(Ui.PANEL, 0xC0));
+		Ui.edge(g, cx - ir, cy - ir, ir * 2, ir * 2, ir, Look.dark() ? 0x48FFFFFF : 0xE0FFFFFF, Ui.LINE);
 		if (big) {
 			int sc = Math.max(12, Math.round(ir * 2 / 3.0f * (0.85f + 0.15f * centerAnim)));
 			EmotePreview.draw(g, 15, w.get(hovered), cx - ir, cy - ir + 2, cx + ir, cy + ir - 2, sc, 0.2f);
 		} else {
-			Ui.center(g, font, Emotes.current() != null ? "Stop" : "Close", cx, cy - 4, stopHovered ? 0xFFFFFFFF : Ui.DIM);
+			Ui.center(g, font, Emotes.current() != null ? "Stop" : "Close", cx, cy - 4, stopHovered ? Ui.ON_ACCENT : Ui.DIM);
 		}
 
 		// Seiten
 		int pages = Emotes.wheelPages().size();
 		if (pages > 1) {
-			Ui.box(g, cx - plateR() - 30, cy - 12, 24, 24, 12, arrowHovered == -1 ? Ui.blue(0xE0) : 0xC0101420, 0x50FFFFFF);
-			Ui.center(g, font, "<", cx - plateR() - 18, cy - 4, 0xFFFFFFFF);
-			Ui.box(g, cx + plateR() + 6, cy - 12, 24, 24, 12, arrowHovered == 1 ? Ui.blue(0xE0) : 0xC0101420, 0x50FFFFFF);
-			Ui.center(g, font, ">", cx + plateR() + 18, cy - 4, 0xFFFFFFFF);
+			Ui.box(g, cx - plateR() - 30, cy - 12, 24, 24, 12, arrowHovered == -1 ? Ui.BLUE : Look.alpha(Ui.PANEL, 0xC0), Ui.LINE);
+			Ui.icon(g, "chevron_left", cx - plateR() - 23, cy - 5, 10, arrowHovered == -1 ? Ui.ON_ACCENT : Ui.TEXT);
+			Ui.box(g, cx + plateR() + 6, cy - 12, 24, 24, 12, arrowHovered == 1 ? Ui.BLUE : Look.alpha(Ui.PANEL, 0xC0), Ui.LINE);
+			Ui.icon(g, "chevron_right", cx + plateR() + 13, cy - 5, 10, arrowHovered == 1 ? Ui.ON_ACCENT : Ui.TEXT);
 		}
 		boolean fav = Emotes.hasFavourites() && page == 0;
 		int allPage = Emotes.hasFavourites() ? page : page + 1;
 		String title = fav ? "Favourites" : "All emotes " + allPage + "/" + (Emotes.hasFavourites() ? pages - 1 : pages);
-		String hovName = hovered >= 0 && hovered < w.size() ? w.get(hovered).name() : "";
-		Ui.center(g, font, hovName.isEmpty() ? title : hovName, cx, cy - plateR() - 22, Ui.TEXT);
-		if (!hovName.isEmpty()) {
-			Ui.center(g, font, title, cx, cy - plateR() - 11, Ui.MUTE);
-		}
+		int tw = font.width(title) + 20;
+		Ui.box(g, cx - tw / 2, cy - plateR() - 21, tw, 16, 8, Look.alpha(Ui.PANEL, 0xC0), Ui.LINE);
+		Ui.center(g, font, title, cx, cy - plateR() - 17, Ui.TEXT);
+		String hint = "Release to play  -  scroll or Q/E: next page";
+		int hw = font.width(hint) + 20;
+		Ui.box(g, cx - hw / 2, cy + plateR() + 4, hw, 27, 10, Look.alpha(Ui.PANEL, 0xC0), Ui.LINE);
 		// Punkte fuer die Seiten
 		int dotsW = pages * 8;
 		for (int i = 0; i < pages; i++) {
-			Ui.fill(g, cx - dotsW / 2 + i * 8 + 1, cy + plateR() + 8, 5, 5, 2, i == page ? 0xFFFFFFFF : 0x60FFFFFF);
+			Ui.fill(g, cx - dotsW / 2 + i * 8 + 1, cy + plateR() + 8, 5, 5, 2, i == page ? Ui.TEXT : Ui.fade(Ui.TEXT, 0.35f));
 		}
-		Ui.center(g, font, "Release the key to play  -  scroll, arrows or Q/E: next page", cx, cy + plateR() + 18, Ui.MUTE);
+		Ui.center(g, font, hint, cx, cy + plateR() + 19, Ui.MUTE);
 	}
 
 	private int plateR() {
 		return R + cardH() / 2 + 12;
-	}
-
-	private static int lerp(int a, int b, float t) {
-		int out = 0;
-		for (int sh = 0; sh < 32; sh += 8) {
-			int x = (a >>> sh) & 0xFF, y = (b >>> sh) & 0xFF;
-			out |= (Math.round(x + (y - x) * t) & 0xFF) << sh;
-		}
-		return out;
 	}
 
 	@Override

@@ -168,20 +168,20 @@ public class ItemPickerScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 14, Ui.BG, 0x22FFFFFF);
+		Ui.box(g, px, py, pw, ph, 18, Ui.BG, Ui.LINE);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
 		Ui.glow(g, px + 60, py, 140, Ui.blue(0x28));
 		g.disableScissor();
 
 		boolean back = Ui.in(mouseX, mouseY, px + 14, py + 14, 20, 20);
-		Ui.iconButton(g, "chevron_left", px + 14, py + 14, 20, back, 0x40FFFFFF, Ui.TEXT);
-		Ui.textScaled(g, font, multi ? "Choose items" : "Choose an item", Ui.BOLD, px + 42, py + 15, 0xFFFFFFFF, 1.35f);
+		Ui.iconButton(g, "chevron_left", px + 14, py + 14, 20, back, Ui.TILE_HOVER, Ui.TEXT);
+		Ui.textScaled(g, font, multi ? "Choose items" : "Choose an item", Ui.BOLD, px + 42, py + 15, Ui.TEXT, 1.35f);
 		Ui.textScaled(g, font, Ui.fit(font, setting.label, 200), Ui.REG, px + 42, py + 29, Ui.MUTE, 0.8f);
 
 		// Suche
 		int sw = Math.min(170, pw - 260);
 		int sx = px + pw - 16 - sw;
-		Ui.box(g, sx, py + 15, sw, 18, 9, 0x40000000, searchFocus ? Ui.blue(0xA0) : 0x1EFFFFFF);
+		Ui.box(g, sx, py + 15, sw, 18, 9, Ui.FIELD, searchFocus ? Ui.blue(0xA0) : Ui.LINE);
 		Ui.icon(g, "search", sx + 7, py + 19, 9, Ui.MUTE);
 		String shown = search.isEmpty() && !searchFocus ? "Search" : search + (searchFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
 		Ui.text(g, font, Ui.fit(font, shown, sw - 28), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
@@ -201,7 +201,7 @@ public class ItemPickerScreen extends Screen {
 			boolean on = picked.contains(e.id);
 			boolean hov = Ui.in(mouseX, mouseY, x, y, CELL, CELL) && mouseY >= gridY && mouseY < gridY + gridH;
 			if (on || hov) {
-				Ui.box(g, x + 1, y + 1, CELL - 2, CELL - 2, 5, on ? Ui.blue(0x55) : 0x26FFFFFF, on ? Ui.blue(0xD0) : 0x30FFFFFF);
+				Ui.box(g, x + 1, y + 1, CELL - 2, CELL - 2, 5, on ? Ui.blue(0x55) : Ui.TILE_HOVER, on ? Ui.blue(0xD0) : Ui.LINE);
 			}
 			if (hov) {
 				hoverName = e.name + "  (" + e.id + ")";
@@ -222,11 +222,11 @@ public class ItemPickerScreen extends Screen {
 				: picked.isEmpty() ? "Nothing chosen" : (multi ? picked.size() + " chosen" : nameOf(picked.iterator().next()));
 		Ui.text(g, font, Ui.fit(font, info, clearX() - px - 30), px + 18, footY() + 5, hoverName.isEmpty() ? Ui.MUTE : Ui.TEXT);
 		boolean ch = Ui.in(mouseX, mouseY, clearX(), footY(), 60, 18);
-		Ui.box(g, clearX(), footY(), 60, 18, 9, ch ? 0x34FFFFFF : 0x1CFFFFFF, 0x18FFFFFF);
-		Ui.center(g, font, "Clear", clearX() + 30, footY() + 5, 0xFFFFFFFF);
+		Ui.box(g, clearX(), footY(), 60, 18, 9, ch ? Ui.TILE_HOVER : Ui.TILE, Ui.LINE);
+		Ui.center(g, font, "Clear", clearX() + 30, footY() + 5, Ui.TEXT);
 		boolean dh = Ui.in(mouseX, mouseY, doneX(), footY(), 70, 18);
 		Ui.fill(g, doneX(), footY(), 70, 18, 9, dh ? Ui.BLUE_HI : Ui.BLUE);
-		Ui.center(g, font, "Done", doneX() + 35, footY() + 5, 0xFFFFFFFF);
+		Ui.center(g, font, "Done", doneX() + 35, footY() + 5, Ui.ON_ACCENT);
 	}
 
 	// ---------- Eingabe ----------

@@ -86,9 +86,9 @@ public class ProfilesScreen extends Screen {
 			String n = names.get(i);
 			int y = py + 52 + i * ROW;
 			boolean active = n.equalsIgnoreCase(cur);
-			Ui.box(g, px + 10, y - 3, pw - 20, ROW - 0, 6, active ? Ui.blue(0x26) : 0x0AFFFFFF, active ? Ui.blue(0x50) : 0x12FFFFFF);
+			Ui.box(g, px + 10, y - 3, pw - 20, ROW - 0, 6, active ? Ui.blue(0x26) : Ui.TILE, active ? Ui.blue(0x50) : Ui.LINE);
 			Ui.icon(g, active ? "check" : "layout", px + 18, y + 4, 9, active ? Ui.BLUE_TEXT : 0xFF8A919D);
-			Gfx.text(g, font, n, px + 33, y + 5, active ? 0xFFFFFFFF : 0xFFC8CDD5, false);
+			Gfx.text(g, font, n, px + 33, y + 5, active ? Ui.TEXT : Ui.DIM, false);
 			if (active) {
 				Gfx.text(g, font, "active", px + 37 + font.width(n), y + 5, Ui.BLUE_TEXT, false);
 			}

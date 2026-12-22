@@ -52,7 +52,7 @@ public final class HudOverlay {
 			MotionBlur.reset();
 		}
 		Pings.frame(mc);
-		if (mc.options.hideGui || mc.player == null) {
+		if (mc.options.hideGui || mc.player == null || mc.screen instanceof EmoteWheelScreen) {
 			return;
 		}
 		LocalPlayer p = mc.player;

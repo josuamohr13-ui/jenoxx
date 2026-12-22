@@ -35,7 +35,7 @@ public final class Emotes {
 
 	private static final float PI = (float) Math.PI;
 	/** Ein-/Ausblenden in Ticks. */
-	private static final float BLEND = 7f;
+	private static final float BLEND = 6f;
 
 	private static float s(float x) {
 		return (float) Math.sin(x);
@@ -49,6 +49,9 @@ public final class Emotes {
 	private static float bell(float t, float len) {
 		return s(PI * Math.max(0, Math.min(1, t / len)));
 	}
+
+	/** Drehtempo des Springseils (Radiant je Tick), gemeinsam fuer Pose und Seil. */
+	static final float ROPE = 0.52f;
 
 	private static final List<Emote> SOLO = List.of(
 			new Emote("wave", "Wave", 60, (p, t) -> {
@@ -73,29 +76,52 @@ public final class Emotes {
 				p.root()[2] = 0.3f * hit;
 			}),
 			new Emote("dab", "Dab", 40, (p, t) -> {
-				p.rightArm().zRot = 2.3f;
-				p.rightArm().xRot = -0.4f;
-				p.leftArm().xRot = -1.7f;
-				p.leftArm().yRot = 1.0f;
-				p.head().xRot = 0.6f;
-				p.head().yRot = 0.5f;
+				float in = snap(t, 3, 9), hold = 0.05f * s(t * 0.5f);
+				p.rightArm().zRot = 2.25f * in + hold;
+				p.rightArm().xRot = -0.35f * in;
+				p.leftArm().xRot = -1.75f * in;
+				p.leftArm().yRot = 1.05f * in;
+				p.head().xRot = 0.65f * in;
+				p.head().yRot = 0.55f * in;
+				p.body().zRot = 0.12f * in;
+				p.body().yRot = 0.15f * in;
+				p.rightLeg().zRot = 0.1f * in;
+				p.leftLeg().zRot = -0.22f * in;
+				p.root()[2] = -0.7f * in + 1.2f * bellIn(t, 0, 7);
 			}),
 			new Emote("salute", "Salute", 50, (p, t) -> {
-				p.rightArm().xRot = -2.3f;
-				p.rightArm().yRot = -0.55f;
-				p.rightArm().zRot = 0.25f;
+				float up = snap(t, 2, 8), chest = snap(t, 0, 6);
+				p.rightArm().xRot = -2.35f * up;
+				p.rightArm().yRot = -0.55f * up;
+				p.rightArm().zRot = 0.25f * up;
+				p.leftArm().zRot = -0.02f;
+				p.body().xRot = -0.05f * chest;
+				p.head().xRot = -0.08f * chest + 0.12f * bellIn(t, 30, 42);
+				p.root()[2] = 0.5f * bellIn(t, 0, 8);
 			}),
 			new Emote("facepalm", "Facepalm", 50, (p, t) -> {
-				p.rightArm().xRot = -2.05f;
-				p.rightArm().yRot = -0.45f;
-				p.head().xRot = 0.45f + 0.04f * s(t * 0.5f);
+				float up = snap(t, 4, 11), shake = up * 0.12f * s(t * 0.42f);
+				p.rightArm().xRot = -2.1f * up;
+				p.rightArm().yRot = -0.48f * up;
+				p.leftArm().zRot = -0.12f * up;
+				p.head().xRot = -0.2f * bellIn(t, 0, 8) + 0.5f * up;
+				p.head().yRot = shake;
+				p.body().xRot = 0.12f * up;
+				p.body().yRot = shake * 0.4f;
+				p.root()[2] = -0.4f * up;
 			}),
 			new Emote("shrug", "Shrug", 40, (p, t) -> {
-				p.rightArm().zRot = 0.55f;
-				p.leftArm().zRot = -0.55f;
-				p.rightArm().xRot = -0.5f;
-				p.leftArm().xRot = -0.5f;
-				p.head().zRot = 0.18f * s(t * 0.3f);
+				float up = snap(t, 3, 10) * (1 - snap(t, 28, 35));
+				p.rightArm().zRot = 0.75f * up;
+				p.leftArm().zRot = -0.75f * up;
+				p.rightArm().xRot = -0.65f * up;
+				p.leftArm().xRot = -0.65f * up;
+				p.rightArm().yRot = -0.5f * up;
+				p.leftArm().yRot = 0.5f * up;
+				p.head().zRot = 0.24f * up + 0.05f * s(t * 0.4f);
+				p.head().xRot = -0.12f * up;
+				p.body().xRot = -0.04f * up;
+				p.root()[2] = 0.7f * up;
 			}),
 			new Emote("cheer", "Cheer", 0, (p, t) -> {
 				float hop = Math.max(0, s(t * 0.38f));
@@ -110,9 +136,15 @@ public final class Emotes {
 				p.root()[2] = 3.2f * air;
 			}),
 			new Emote("point", "Point", 50, (p, t) -> {
-				p.rightArm().xRot = -1.57f;
-				p.rightArm().yRot = -0.1f;
-				p.head().yRot = -0.1f;
+				float wind = bellIn(t, 0, 9), out = snap(t, 6, 11);
+				p.rightArm().xRot = 0.5f * wind - 1.57f * out + 0.03f * s(t * 0.6f);
+				p.rightArm().yRot = -0.1f * out;
+				p.leftArm().xRot = 0.25f * out;
+				p.leftArm().zRot = -0.12f * out;
+				p.body().yRot = 0.22f * wind - 0.28f * out;
+				p.head().yRot = 0.28f * out;
+				p.rightLeg().xRot = 0.18f * out;
+				p.leftLeg().xRot = -0.22f * out;
 			}),
 			new Emote("bow", "Bow", 50, (p, t) -> {
 				float e = bell(t, 50);
@@ -124,15 +156,29 @@ public final class Emotes {
 				p.leftArm().zRot = -0.08f * e;
 			}),
 			new Emote("tpose", "T-Pose", 0, (p, t) -> {
-				p.rightArm().zRot = PI / 2;
-				p.leftArm().zRot = -PI / 2;
+				float in = snap(t, 0, 7), hover = in * s(t * 0.09f);
+				p.rightArm().zRot = PI / 2 * in + 0.03f * hover;
+				p.leftArm().zRot = -PI / 2 * in - 0.03f * hover;
+				p.head().xRot = -0.05f * in;
+				p.rightLeg().zRot = 0.02f;
+				p.leftLeg().zRot = -0.02f;
+				p.root()[2] = 2.4f * in + 0.8f * hover; // schwebt
+				p.root()[3] = 0.25f * s(t * 0.045f) * in;
 			}),
 			new Emote("zombie", "Zombie", 0, (p, t) -> {
-				p.rightArm().xRot = -1.5f + s(t * 0.1f) * 0.06f;
-				p.leftArm().xRot = -1.5f - s(t * 0.1f) * 0.06f;
-				p.rightLeg().xRot = 0.5f * s(t * 0.33f);
-				p.leftLeg().xRot = -0.5f * s(t * 0.33f);
-				p.head().zRot = 0.15f;
+				float st = s(t * 0.22f), sway = s(t * 0.11f);
+				p.rightArm().xRot = -1.55f + 0.12f * st;
+				p.leftArm().xRot = -1.35f - 0.12f * st;
+				p.rightArm().yRot = -0.08f + 0.1f * sway;
+				p.leftArm().yRot = 0.12f + 0.1f * sway;
+				p.rightLeg().xRot = 0.42f * st;
+				p.leftLeg().xRot = -0.3f * st;
+				p.head().zRot = 0.32f + 0.1f * sway;
+				p.head().xRot = 0.1f * s(t * 0.22f + 1);
+				p.body().xRot = 0.16f;
+				p.body().zRot = 0.07f * sway;
+				p.root()[1] = 0.05f * sway;
+				p.root()[2] = 0.5f * Math.abs(st);
 			}),
 			new Emote("floss", "Floss", 0, (p, t) -> {
 				float a = s(t * 0.55f);
@@ -163,19 +209,33 @@ public final class Emotes {
 				p.root()[1] = 0.03f * a;
 			}),
 			new Emote("disco", "Disco", 0, (p, t) -> {
-				float k = 0.5f + 0.5f * s(t * 0.26f); // weich zwischen oben und unten
-				p.rightArm().zRot = -0.5f + 3.1f * k;
-				p.rightArm().xRot = -0.4f + 0.2f * k;
-				p.leftArm().zRot = -0.3f;
-				p.head().xRot = 0.3f - 0.6f * k;
-				p.rightLeg().zRot = 0.12f * k;
+				float k = 0.5f + 0.5f * s(t * 0.4f), side = s(t * 0.2f), beat = Math.abs(s(t * 0.4f));
+				p.rightArm().zRot = -0.55f + 3.1f * k;
+				p.rightArm().xRot = -0.5f + 0.25f * k;
+				p.leftArm().xRot = -0.5f;
+				p.leftArm().yRot = 0.6f;
+				p.head().xRot = 0.25f - 0.55f * k;
+				p.head().yRot = 0.3f - 0.6f * k;
+				p.body().yRot = 0.2f - 0.4f * k;
+				p.body().zRot = 0.08f * side;
+				p.rightLeg().zRot = 0.1f + 0.14f * k;
+				p.leftLeg().zRot = -0.1f;
+				p.leftLeg().xRot = -0.18f * beat;
+				p.root()[1] = 0.05f * (1 - 2 * k);
+				p.root()[2] = 0.8f * beat;
 			}),
 			new Emote("headbang", "Headbang", 0, (p, t) -> {
-				p.head().xRot = 0.45f + 0.45f * s(t * 0.9f);
-				p.rightArm().xRot = -0.8f;
-				p.rightArm().yRot = -0.5f + 0.15f * s(t * 1.8f);
-				p.leftArm().xRot = -1.1f;
-				p.leftArm().yRot = 0.6f;
+				float b = s(t * 0.75f), d = 0.5f - 0.5f * b;
+				p.head().xRot = -0.35f + 1.05f * d;
+				p.head().zRot = 0.12f * s(t * 0.375f);
+				p.body().xRot = 0.05f + 0.22f * d;
+				p.rightArm().xRot = -0.55f - 0.25f * d;
+				p.leftArm().xRot = -0.55f - 0.25f * d;
+				p.rightArm().zRot = 0.3f;
+				p.leftArm().zRot = -0.3f;
+				p.rightLeg().zRot = 0.16f;
+				p.leftLeg().zRot = -0.16f;
+				p.root()[2] = -0.6f - 0.7f * d;
 			}),
 			new Emote("jacks", "Jumping Jacks", 0, (p, t) -> {
 				float k = 0.5f + 0.5f * s(t * 0.45f - PI / 2);
@@ -187,38 +247,59 @@ public final class Emotes {
 				p.head().xRot = -0.05f * k;
 			}),
 			new Emote("think", "Think", 60, (p, t) -> {
-				p.rightArm().xRot = -2.0f;
-				p.rightArm().yRot = -0.75f;
-				p.rightArm().zRot = 0.2f;
-				p.leftArm().xRot = -0.9f;
-				p.leftArm().yRot = 0.75f;
-				p.head().xRot = -0.15f;
-				p.head().zRot = 0.1f + 0.05f * s(t * 0.15f);
+				float in = snap(t, 2, 11), idea = snap(t, 42, 46);
+				p.rightArm().xRot = -2.0f * in - 0.55f * idea;
+				p.rightArm().yRot = -0.75f * in * (1 - idea);
+				p.rightArm().zRot = 0.2f * in;
+				p.leftArm().xRot = -0.95f * in * (1 - 0.6f * idea);
+				p.leftArm().yRot = 0.75f * in * (1 - 0.6f * idea);
+				p.head().xRot = 0.12f * in - 0.4f * idea;
+				p.head().zRot = (0.14f + 0.07f * s(t * 0.16f)) * in * (1 - idea);
+				p.head().yRot = 0.3f * s(t * 0.09f) * in * (1 - idea);
+				p.body().zRot = 0.04f * s(t * 0.12f);
+				p.root()[2] = 1.6f * bellIn(t, 42, 50); // Idee!
 			}),
 			new Emote("heart", "Heart", 60, (p, t) -> {
-				p.rightArm().zRot = 2.55f;
-				p.rightArm().xRot = -0.35f;
-				p.leftArm().zRot = -2.55f;
-				p.leftArm().xRot = -0.35f;
-				p.head().zRot = 0.1f * s(t * 0.2f);
+				float in = snap(t, 2, 11), beat = (float) Math.pow(Math.max(0, s(t * 0.42f)), 3);
+				p.rightArm().zRot = 2.55f * in + 0.12f * beat;
+				p.rightArm().xRot = -0.35f * in;
+				p.leftArm().zRot = -2.55f * in - 0.12f * beat;
+				p.leftArm().xRot = -0.35f * in;
+				p.head().zRot = 0.14f * s(t * 0.21f);
+				p.body().zRot = -0.05f * s(t * 0.21f);
+				p.root()[1] = 0.03f * s(t * 0.21f);
+				p.root()[2] = 0.9f * beat;
 			}),
 			new Emote("robot", "Robot", 0, (p, t) -> {
 				float[] r = {-1.57f, -1.57f, 0f, -0.8f};
 				float[] l = {0f, -1.57f, -1.57f, -0.8f};
 				float[] h = {0.5f, 0f, -0.5f, 0f};
+				float[] b = {0.2f, 0f, -0.2f, 0f};
 				int step = ((int) (t / 8)) % 4, prev = (step + 3) % 4;
-				float k = smooth((t % 8) / 2.5f); // ruckartig, aber nicht springend
+				float k = smooth((t % 8) / 2.2f); // ruckartig, federt am Ende kurz nach
 				p.rightArm().xRot = r[prev] + (r[step] - r[prev]) * k;
 				p.leftArm().xRot = l[prev] + (l[step] - l[prev]) * k;
 				p.head().yRot = h[prev] + (h[step] - h[prev]) * k;
+				p.body().yRot = b[prev] + (b[step] - b[prev]) * k;
+				p.body().xRot = 0.12f * (step % 2 == 0 ? k : 1 - k);
+				p.root()[2] = -0.5f * (step % 2 == 0 ? k : 1 - k);
 			}),
 			new Emote("yes", "Yes", 40, (p, t) -> p.head().xRot = 0.35f * s(t * 0.5f)),
 			new Emote("no", "No", 40, (p, t) -> p.head().yRot = 0.6f * s(t * 0.4f)),
 			new Emote("swim", "Swim", 0, (p, t) -> {
-				p.rightArm().xRot = -((t * 0.25f) % (2 * PI));
-				p.leftArm().xRot = -((t * 0.25f + PI) % (2 * PI));
-				p.rightLeg().xRot = 0.4f * s(t);
-				p.leftLeg().xRot = -0.4f * s(t);
+				float a = t * 0.25f;
+				p.rightArm().xRot = -a;
+				p.leftArm().xRot = -a - PI;
+				p.rightArm().zRot = 0.18f;
+				p.leftArm().zRot = -0.18f;
+				p.rightLeg().xRot = 0.35f * s(t * 0.8f);
+				p.leftLeg().xRot = -0.35f * s(t * 0.8f);
+				p.head().xRot = -1.0f;
+				p.body().yRot = 0.16f * s(a);
+				p.root()[0] = 1.3f; // liegt im Wasser
+				p.root()[1] = 0.12f * s(a);
+				p.root()[2] = 9 + 1.2f * s(t * 0.125f);
+				p.root()[4] = 12;
 			}),
 			// ---- neu ----
 			new Emote("flex", "Flex", 60, (p, t) -> {
@@ -230,19 +311,31 @@ public final class Emotes {
 				p.head().xRot = -0.15f;
 			}),
 			new Emote("victory", "Victory", 50, (p, t) -> {
-				p.rightArm().zRot = 2.9f;
-				p.rightArm().xRot = -0.2f - 0.3f * Math.abs(s(t * 0.4f));
-				p.leftArm().zRot = -0.25f;
-				p.head().xRot = -0.25f;
+				float up = snap(t, 4, 9), pump = Math.max(0, s((t - 8) * 0.42f)) * up;
+				p.rightArm().zRot = 2.9f * up;
+				p.rightArm().xRot = 0.35f * bellIn(t, 0, 7) - 0.45f * pump;
+				p.leftArm().zRot = -0.35f * up;
+				p.leftArm().xRot = -0.5f * up;
+				p.leftArm().yRot = 0.5f * up;
+				p.head().xRot = -0.35f * up + 0.12f * pump;
+				p.body().yRot = -0.15f * up;
+				p.rightLeg().xRot = -0.25f * pump;
+				p.root()[2] = -1.2f * bellIn(t, 0, 7) + 2.6f * pump;
 			}),
 			new Emote("air_guitar", "Air Guitar", 0, (p, t) -> {
-				p.rightArm().xRot = -0.6f + 0.35f * s(t * 0.9f);
-				p.rightArm().yRot = -0.3f;
-				p.leftArm().xRot = -1.2f;
-				p.leftArm().yRot = 0.7f;
-				p.leftArm().zRot = -0.3f;
-				p.head().xRot = 0.25f + 0.2f * s(t * 0.45f);
-				p.rightLeg().xRot = 0.15f * s(t * 0.45f);
+				float st = s(t * 0.9f), gr = s(t * 0.45f);
+				p.rightArm().xRot = -0.75f + 0.3f * st;
+				p.rightArm().yRot = -0.45f;
+				p.leftArm().xRot = -1.2f + 0.05f * s(t * 0.3f);
+				p.leftArm().yRot = 0.55f + 0.12f * s(t * 0.17f);
+				p.leftArm().zRot = -0.35f;
+				p.head().xRot = 0.2f + 0.3f * gr;
+				p.head().zRot = 0.1f * s(t * 0.225f);
+				p.body().xRot = -0.12f + 0.08f * gr;
+				p.rightLeg().zRot = 0.2f;
+				p.leftLeg().zRot = -0.2f;
+				p.rightLeg().xRot = -0.12f * Math.max(0, gr);
+				p.root()[2] = -0.5f + 0.7f * Math.max(0, gr);
 			}),
 			new Emote("drums", "Drums", 0, (p, t) -> {
 				p.rightArm().xRot = -0.9f - 0.45f * s(t * 0.8f);
@@ -258,33 +351,50 @@ public final class Emotes {
 				p.head().yRot = 0.15f * s(t * 0.15f);
 			}),
 			new Emote("laugh", "Laugh", 50, (p, t) -> {
-				p.head().xRot = -0.35f + 0.1f * s(t * 1.2f);
-				p.body().xRot = -0.06f + 0.05f * s(t * 1.2f);
-				p.rightArm().xRot = -0.6f;
-				p.rightArm().yRot = -0.6f;
-				p.leftArm().xRot = -0.6f;
-				p.leftArm().yRot = 0.6f;
+				float in = snap(t, 0, 6), ha = Math.abs(s(t * 0.75f)), lean = s(t * 0.12f);
+				p.head().xRot = (-0.45f + 0.75f * smooth((t - 22) / 10f)) * in + 0.12f * ha;
+				p.body().xRot = (-0.14f + 0.42f * smooth((t - 22) / 10f)) * in + 0.06f * ha;
+				p.rightArm().xRot = -0.75f * in - 0.05f * ha;
+				p.rightArm().yRot = -0.65f * in;
+				p.leftArm().xRot = -0.6f * in - 0.05f * ha;
+				p.leftArm().yRot = 0.65f * in;
+				p.body().zRot = 0.05f * lean;
+				p.root()[2] = 0.6f * ha;
 			}),
 			new Emote("cry", "Cry", 60, (p, t) -> {
-				p.rightArm().xRot = -2.2f;
-				p.rightArm().yRot = -0.5f;
-				p.leftArm().xRot = -2.2f;
-				p.leftArm().yRot = 0.5f;
-				p.head().xRot = 0.4f + 0.05f * s(t * 1.5f);
+				float in = snap(t, 0, 9), sob = Math.max(0, s(t * 0.5f));
+				p.rightArm().xRot = -2.2f * in - 0.05f * sob;
+				p.rightArm().yRot = -0.5f * in;
+				p.leftArm().xRot = -2.2f * in - 0.05f * sob;
+				p.leftArm().yRot = 0.5f * in;
+				p.head().xRot = 0.5f * in - 0.14f * sob;
+				p.head().yRot = 0.1f * s(t * 0.25f);
+				p.body().xRot = 0.22f * in - 0.06f * sob;
+				p.root()[2] = -0.8f * in + 0.7f * sob;
 			}),
 			new Emote("hug", "Hug", 50, (p, t) -> {
-				float close = 0.5f + 0.5f * s(PI * Math.min(1, t / 30f) - PI / 2);
-				p.rightArm().xRot = -1.4f;
-				p.leftArm().xRot = -1.4f;
-				p.rightArm().yRot = 0.5f - 0.8f * close;
-				p.leftArm().yRot = -0.5f + 0.8f * close;
+				float open = snap(t, 0, 10), close = snap(t, 13, 22), sq = close * s(t * 0.3f);
+				p.rightArm().xRot = -1.35f * open;
+				p.leftArm().xRot = -1.35f * open;
+				p.rightArm().yRot = 0.75f * open - 1.25f * close;
+				p.leftArm().yRot = -0.75f * open + 1.25f * close;
+				p.head().zRot = 0.25f * close;
+				p.head().xRot = 0.12f * close;
+				p.body().zRot = 0.06f * sq;
+				p.body().xRot = 0.1f * close;
+				p.root()[1] = 0.04f * sq;
 			}),
 			new Emote("crossed", "Arms Crossed", 0, (p, t) -> {
-				p.rightArm().xRot = -1.05f;
-				p.rightArm().yRot = -0.62f;
-				p.leftArm().xRot = -0.85f;
-				p.leftArm().yRot = 0.62f;
-				p.head().yRot = 0.3f * s(t * 0.05f);
+				float in = snap(t, 0, 8), tap = Math.max(0, s(t * 0.38f));
+				p.rightArm().xRot = -1.05f * in;
+				p.rightArm().yRot = -0.62f * in;
+				p.leftArm().xRot = -0.85f * in;
+				p.leftArm().yRot = 0.62f * in;
+				p.body().xRot = -0.05f * in + 0.012f * s(t * 0.13f);
+				p.head().yRot = 0.32f * s(t * 0.05f);
+				p.head().zRot = 0.06f * s(t * 0.05f + 1);
+				p.rightLeg().xRot = -0.2f * tap * in; // Fuss tippt ungeduldig
+				p.rightLeg().zRot = 0.06f;
 			}),
 			new Emote("yawn", "Yawn", 60, (p, t) -> {
 				float e = bell(t, 60);
@@ -301,23 +411,35 @@ public final class Emotes {
 				p.leftLeg().xRot = 0.2f;
 			}),
 			new Emote("boxing", "Boxing", 0, (p, t) -> {
-				float jab = Math.max(0, s(t * 0.5f));
-				float jab2 = Math.max(0, -s(t * 0.5f));
-				p.rightArm().xRot = -1.1f - 0.5f * jab;
-				p.leftArm().xRot = -1.1f - 0.5f * jab2;
-				p.rightArm().yRot = -0.35f;
-				p.leftArm().yRot = 0.35f;
-				p.head().xRot = 0.15f + 0.05f * s(t);
-				p.head().yRot = 0.1f * s(t * 0.5f);
+				float a = s(t * 0.55f), jab = (float) Math.pow(Math.max(0, a), 2), jab2 = (float) Math.pow(Math.max(0, -a), 2);
+				p.rightArm().xRot = -1.35f - 0.35f * jab;
+				p.leftArm().xRot = -1.35f - 0.35f * jab2;
+				p.rightArm().yRot = -0.5f + 0.42f * jab;
+				p.leftArm().yRot = 0.5f - 0.42f * jab2;
+				p.body().yRot = 0.35f * (jab2 - jab);
+				p.body().xRot = 0.14f;
+				p.head().yRot = -0.3f * (jab2 - jab);
+				p.head().zRot = 0.08f * s(t * 0.275f);
+				p.rightLeg().xRot = 0.22f;
+				p.leftLeg().xRot = -0.22f;
+				p.root()[2] = 0.8f * Math.abs(s(t * 0.55f));
+				p.root()[1] = 0.05f * s(t * 0.275f);
 			}),
 			new Emote("wave_both", "Wave Both", 50, (p, t) -> {
 				p.rightArm().zRot = 2.6f + 0.35f * s(t * 0.5f);
 				p.leftArm().zRot = -2.6f - 0.35f * s(t * 0.5f + 1);
 			}),
 			new Emote("surrender", "Hands Up", 0, (p, t) -> {
-				p.rightArm().zRot = 2.9f;
-				p.leftArm().zRot = -2.9f;
-				p.head().xRot = -0.1f;
+				float up = snap(t, 0, 6), shiver = up * 0.035f * s(t * 1.9f);
+				p.rightArm().zRot = 2.75f * up + shiver;
+				p.leftArm().zRot = -2.75f * up + shiver;
+				p.rightArm().xRot = -0.2f * up;
+				p.leftArm().xRot = -0.2f * up;
+				p.head().yRot = 0.35f * s(t * 0.09f);
+				p.head().xRot = 0.08f;
+				p.body().xRot = -0.07f * up;
+				p.root()[1] = shiver * 0.25f;
+				p.root()[2] = -0.4f * up;
 			}),
 			new Emote("look_around", "Look Around", 80, (p, t) -> {
 				p.head().yRot = 0.9f * s(t * 0.08f);
@@ -326,9 +448,15 @@ public final class Emotes {
 				p.leftArm().zRot = -0.1f;
 			}),
 			new Emote("shush", "Shush", 50, (p, t) -> {
-				p.rightArm().xRot = -2.2f;
-				p.rightArm().yRot = -0.15f;
-				p.head().yRot = 0.1f * s(t * 0.2f);
+				float in = snap(t, 3, 11);
+				p.rightArm().xRot = -2.15f * in;
+				p.rightArm().yRot = -0.28f * in;
+				p.leftArm().xRot = -0.3f * in;
+				p.leftArm().zRot = -0.2f * in;
+				p.body().xRot = 0.2f * in; // beugt sich verschwoererisch vor
+				p.head().xRot = -0.08f * in;
+				p.head().yRot = 0.35f * s(t * 0.16f) * in;
+				p.root()[2] = -0.6f * in;
 			}),
 			new Emote("chicken", "Chicken", 0, (p, t) -> {
 				float f = Math.abs(s(t * 0.9f));
@@ -373,11 +501,17 @@ public final class Emotes {
 				p.leftLeg().zRot = 0.2f * a;
 			}),
 			new Emote("kick", "Kick", 30, (p, t) -> {
-				float e = bell(t, 30);
-				p.rightLeg().xRot = -1.4f * e;
-				p.rightArm().zRot = 0.6f * e;
-				p.leftArm().zRot = -0.6f * e;
-				p.rightArm().xRot = 0.5f * e;
+				float wind = bellIn(t, 0, 10), k = bellIn(t, 7, 25);
+				p.rightLeg().xRot = 0.55f * wind - 1.65f * k;
+				p.leftLeg().xRot = 0.12f * k;
+				p.rightArm().zRot = 0.75f * k;
+				p.leftArm().zRot = -0.75f * k;
+				p.rightArm().xRot = 0.6f * k;
+				p.leftArm().xRot = -0.8f * k;
+				p.body().xRot = 0.1f * wind - 0.28f * k;
+				p.body().yRot = -0.25f * wind + 0.35f * k;
+				p.head().xRot = 0.15f * k;
+				p.root()[2] = 1.4f * k;
 			}),
 			new Emote("stretch", "Stretch", 80, (p, t) -> {
 				float k = 0.5f + 0.5f * s(t * 0.08f - PI / 2);
@@ -387,11 +521,16 @@ public final class Emotes {
 				p.body().zRot = 0.08f * s(t * 0.08f);
 			}),
 			new Emote("pray", "Pray", 60, (p, t) -> {
-				p.rightArm().xRot = -1.3f;
-				p.leftArm().xRot = -1.3f;
-				p.rightArm().yRot = -0.3f;
-				p.leftArm().yRot = 0.3f;
-				p.head().xRot = 0.35f + 0.03f * s(t * 0.2f);
+				float in = snap(t, 0, 11), br = s(t * 0.11f);
+				p.rightArm().xRot = -1.35f * in + 0.02f * br;
+				p.leftArm().xRot = -1.35f * in + 0.02f * br;
+				p.rightArm().yRot = -0.42f * in;
+				p.leftArm().yRot = 0.42f * in;
+				p.head().xRot = 0.45f * in + 0.03f * br;
+				p.body().xRot = 0.1f * in + 0.012f * br;
+				p.rightLeg().xRot = 0.95f * in; // kniet
+				p.leftLeg().xRot = -0.55f * in;
+				p.root()[2] = -4.4f * in;
 			}),
 			// ---- neu (beta.63): ganzer Koerper dreht/kippt um die Huefte ----
 			new Emote("backflip", "Backflip", 42, (p, t) -> {
@@ -492,7 +631,212 @@ public final class Emotes {
 			new Emote("groove", "Groove", 0, BlockbenchAnim.GROOVE::apply),
 			new Emote("shuffle", "Shuffle", 0, BlockbenchAnim.SHUFFLE::apply),
 			new Emote("moonwalk", "Moonwalk", 0, BlockbenchAnim.MOONWALK::apply),
-			new Emote("celebrate", "Celebrate", 52, BlockbenchAnim.CELEBRATE::apply));
+			new Emote("celebrate", "Celebrate", 52, BlockbenchAnim.CELEBRATE::apply),
+			// ---- neu: Akrobatik und Emotes mit Requisiten (Effekte in EmoteFx) ----
+			new Emote("frontflip", "Frontflip", 42, (p, t) -> {
+				float crouch = bellIn(t, 0, 10), air = bellIn(t, 8, 31), land = bellIn(t, 28, 42);
+				p.rightArm().xRot = 0.8f * crouch - 1.5f * air;
+				p.leftArm().xRot = 0.8f * crouch - 1.5f * air;
+				p.rightArm().zRot = 0.9f * land;
+				p.leftArm().zRot = -0.9f * land;
+				p.body().xRot = 0.3f * crouch + 0.35f * air + 0.15f * land;
+				p.head().xRot = 0.5f * air;
+				p.rightLeg().xRot = -1.3f * air - 0.2f * land;
+				p.leftLeg().xRot = -1.3f * air + 0.2f * land;
+				p.root()[0] = 2 * PI * smooth((t - 8) / 21f);
+				p.root()[2] = 14f * air - 1.4f * crouch - 1.2f * land;
+				p.root()[4] = 12;
+			}),
+			new Emote("cartwheel", "Cartwheel", 84, (p, t) -> {
+				// ein Rad nach links und eins zurueck
+				float k = smooth((t - 6) / 28f) - smooth((t - 46) / 28f);
+				float on = snap(t, 0, 7) * (1 - snap(t, 74, 82));
+				p.rightArm().zRot = 2.75f * on;
+				p.leftArm().zRot = -2.75f * on;
+				p.rightLeg().zRot = 0.75f * on;
+				p.leftLeg().zRot = -0.75f * on;
+				p.root()[1] = 2 * PI * k;
+				p.root()[2] = 4f * (1 - c(2 * PI * k)) - 1.2f * on;
+				p.root()[4] = 14;
+				p.root()[5] = 27 * k;
+			}),
+			new Emote("handstand", "Handstand", 0, (p, t) -> {
+				float k = smooth((t - 3) / 15f), b = k * s(t * 0.13f), b2 = k * s(t * 0.21f + 1);
+				p.rightArm().xRot = -2.95f * k;
+				p.leftArm().xRot = -2.95f * k;
+				p.rightArm().zRot = 0.14f * k;
+				p.leftArm().zRot = -0.14f * k;
+				p.head().xRot = -0.55f * k;
+				p.rightLeg().xRot = 0.22f * k + 0.12f * b2;
+				p.leftLeg().xRot = -0.3f * k - 0.12f * b2;
+				p.rightLeg().zRot = 0.1f * k;
+				p.leftLeg().zRot = -0.1f * k;
+				p.root()[0] = PI * k + 0.05f * b;
+				p.root()[1] = 0.05f * b2;
+				p.root()[2] = 7.6f * k;
+				p.root()[4] = 14;
+			}),
+			new Emote("windmill", "Windmill", 0, (p, t) -> {
+				float in = smooth(t / 12f), a = t * 0.42f;
+				p.rightLeg().zRot = (0.85f + 0.2f * s(a)) * in;
+				p.leftLeg().zRot = -(0.85f + 0.2f * c(a)) * in;
+				p.rightLeg().xRot = (-0.5f + 0.35f * s(a)) * in;
+				p.leftLeg().xRot = (-0.5f - 0.35f * s(a)) * in;
+				p.rightArm().zRot = 1.35f * in;
+				p.leftArm().zRot = -1.35f * in;
+				p.rightArm().xRot = 0.35f * in;
+				p.leftArm().xRot = 0.35f * in;
+				p.head().xRot = 0.35f * in;
+				p.root()[0] = -1.3f * in;
+				p.root()[1] = 0.22f * s(a) * in;
+				p.root()[2] = -8.4f * in + 1.1f * Math.abs(s(a)) * in;
+				p.root()[3] = a * in;
+				p.root()[4] = 12;
+			}),
+			new Emote("pushups", "Push-ups", 0, (p, t) -> {
+				float in = smooth(t / 12f), k = 0.5f + 0.5f * c(Math.max(0, t - 12) * 0.26f); // 1 = oben
+				float pitch = 1.42f - 0.3f * k;
+				p.root()[0] = pitch * in;
+				p.root()[2] = 1.4f * in;
+				p.rightArm().xRot = (-1.15f - 0.28f * k) * in;
+				p.leftArm().xRot = (-1.15f - 0.28f * k) * in;
+				p.rightArm().zRot = (0.2f + 0.95f * (1 - k)) * in;
+				p.leftArm().zRot = -(0.2f + 0.95f * (1 - k)) * in;
+				p.head().xRot = -0.55f * in + 0.12f * k;
+				p.rightLeg().zRot = 0.05f * in;
+				p.leftLeg().zRot = -0.05f * in;
+			}),
+			new Emote("meditate", "Meditate", 0, (p, t) -> {
+				float in = smooth(t / 12f), up = smooth((t - 10) / 30f), br = s(t * 0.08f);
+				p.rightLeg().xRot = -1.42f * in;
+				p.leftLeg().xRot = -1.42f * in;
+				p.rightLeg().yRot = 0.78f * in;
+				p.leftLeg().yRot = -0.78f * in;
+				p.rightArm().xRot = -0.7f * in + 0.03f * br;
+				p.leftArm().xRot = -0.7f * in + 0.03f * br;
+				p.rightArm().zRot = 0.32f * in;
+				p.leftArm().zRot = -0.32f * in;
+				p.head().xRot = 0.16f * in + 0.03f * br;
+				p.body().xRot = -0.02f * br;
+				p.root()[2] = -10f * in + (9f + 1.6f * br) * up; // hebt langsam ab
+				p.root()[1] = 0.03f * s(t * 0.05f) * up;
+			}),
+			new Emote("superhero", "Superhero Landing", 58, (p, t) -> {
+				float air = bellIn(t, 0, 17), hit = snap(t, 15, 19) * (1 - snap(t, 44, 52));
+				p.rightArm().xRot = -2.9f * air - 0.75f * hit;
+				p.leftArm().xRot = 0.5f * air + 0.7f * hit;
+				p.leftArm().zRot = -0.3f * air - 1.0f * hit;
+				p.rightArm().zRot = 0.12f * hit;
+				p.body().xRot = 0.62f * hit;
+				p.head().xRot = -0.25f * air + 0.25f * hit - 0.75f * smooth((t - 28) / 8f) * hit; // schaut langsam hoch
+				p.rightLeg().xRot = 0.35f * air + 0.9f * hit;
+				p.leftLeg().xRot = -0.5f * air - 1.15f * hit;
+				p.root()[2] = 17f * air - 4.8f * hit;
+			}),
+			new Emote("dodge", "Slow-Mo Dodge", 72, (p, t) -> {
+				float k = smooth((t - 4) / 16f) * (1 - smooth((t - 52) / 14f)), a = t * 0.22f;
+				p.root()[0] = -0.62f * k;
+				p.body().xRot = -0.62f * k;
+				p.head().xRot = 0.3f * k;
+				p.rightLeg().xRot = 0.16f * k;
+				p.leftLeg().xRot = -0.24f * k;
+				p.rightLeg().zRot = 0.16f * k;
+				p.leftLeg().zRot = -0.16f * k;
+				p.rightArm().zRot = (1.5f + 0.75f * s(a)) * k;
+				p.leftArm().zRot = -(1.5f + 0.75f * s(a + 2)) * k;
+				p.rightArm().xRot = 0.75f * c(a) * k;
+				p.leftArm().xRot = 0.75f * c(a + 2) * k;
+				p.root()[1] = 0.08f * s(t * 0.12f) * k;
+				p.root()[2] = -0.6f * k;
+			}),
+			new Emote("pirouette", "Pirouette", 66, (p, t) -> {
+				float on = snap(t, 2, 12) * (1 - snap(t, 54, 62)), wind = bellIn(t, 0, 12);
+				p.rightArm().zRot = 2.65f * on + 0.5f * wind;
+				p.leftArm().zRot = -2.65f * on - 0.5f * wind;
+				p.rightArm().xRot = -0.25f * on;
+				p.leftArm().xRot = -0.25f * on;
+				p.rightLeg().zRot = 0.55f * on;
+				p.rightLeg().xRot = -0.55f * on;
+				p.head().xRot = -0.12f * on;
+				p.root()[3] = -0.4f * wind + 6 * PI * smooth((t - 9) / 44f);
+				p.root()[2] = -1f * wind + 1.5f * on;
+				p.root()[1] = 0.03f * s(t * 0.4f) * on;
+			}),
+			new Emote("jump_rope", "Jump Rope", 0, (p, t) -> {
+				float turn = t * ROPE, hop = (float) Math.pow(Math.max(0, c(turn)), 1.5);
+				p.rightArm().zRot = 0.62f + 0.05f * s(turn);
+				p.leftArm().zRot = -0.62f - 0.05f * s(turn);
+				p.rightArm().xRot = -0.35f + 0.14f * c(turn);
+				p.leftArm().xRot = -0.35f + 0.14f * c(turn);
+				p.head().xRot = -0.05f + 0.08f * (1 - hop);
+				p.body().xRot = 0.05f * (1 - hop);
+				p.rightLeg().xRot = 0.35f * hop;
+				p.leftLeg().xRot = 0.35f * hop;
+				p.root()[2] = 4.6f * hop; // genau dann, wenn das Seil unten ist
+			}),
+			new Emote("guitar_solo", "Guitar Solo", 0, (p, t) -> {
+				float in = snap(t, 0, 10), st = s(t * 1.3f), b = s(t * 0.33f), wail = smooth(s(t * 0.05f) * 2);
+				p.rightArm().xRot = (-0.75f + 0.28f * st) * in;
+				p.rightArm().yRot = -0.45f * in;
+				p.leftArm().xRot = (-1.25f - 0.2f * wail) * in;
+				p.leftArm().yRot = (0.5f + 0.15f * s(t * 0.21f)) * in;
+				p.leftArm().zRot = -0.35f * in;
+				p.body().xRot = (-0.12f - 0.3f * wail) * in + 0.06f * b;
+				p.head().xRot = (0.25f - 0.65f * wail) * in + 0.18f * b * (1 - wail);
+				p.head().zRot = 0.14f * s(t * 0.165f);
+				p.rightLeg().xRot = (0.3f + 0.6f * wail) * in; // geht beim Solo auf die Knie
+				p.leftLeg().xRot = (-0.3f - 0.5f * wail) * in;
+				p.rightLeg().zRot = 0.12f * in;
+				p.leftLeg().zRot = -0.12f * in;
+				p.root()[2] = (-0.8f - 3.4f * wail) * in + 0.5f * Math.abs(b) * (1 - wail);
+				p.root()[1] = 0.05f * b;
+			}),
+			new Emote("rocket", "Rocket", 92, (p, t) -> {
+				float charge = snap(t, 0, 8) * (1 - snap(t, 16, 20)), fly = bellIn(t, 17, 73), land = bellIn(t, 71, 88);
+				float up = smooth((t - 17) / 30f) * (1 - smooth((t - 48) / 25f));
+				float shake = (charge + 0.25f * fly) * s(t * 2.6f);
+				p.rightArm().zRot = 0.4f * charge + 0.14f * fly + 1.0f * land;
+				p.leftArm().zRot = -0.4f * charge - 0.14f * fly - 1.0f * land;
+				p.rightArm().xRot = 0.5f * charge;
+				p.leftArm().xRot = 0.5f * charge;
+				p.body().xRot = 0.35f * charge + 0.2f * land;
+				p.head().xRot = 0.25f * charge - 0.5f * fly;
+				p.rightLeg().xRot = -0.25f * charge - 0.2f * land;
+				p.leftLeg().xRot = 0.15f * charge + 0.2f * land;
+				p.root()[1] = 0.035f * shake;
+				p.root()[2] = -2.2f * charge + 58f * up - 1.6f * land;
+				p.root()[3] = 2 * PI * smooth((t - 22) / 44f);
+			}),
+			new Emote("dj", "DJ", 0, (p, t) -> {
+				float in = snap(t, 0, 10), beat = Math.abs(s(t * 0.3f)), sc = s(t * 0.4f), up = smooth(s(t * 0.04f) * 3 - 1.4f);
+				p.rightArm().xRot = (-0.95f + 0.07f * s(t * 0.3f)) * in * (1 - up) - 2.7f * up - 0.2f * beat * up;
+				p.rightArm().yRot = -0.05f * in * (1 - up);
+				p.leftArm().xRot = -0.95f * in;
+				p.leftArm().yRot = (0.02f + 0.2f * sc) * in;
+				p.head().xRot = 0.12f + 0.28f * beat;
+				p.head().zRot = 0.12f * in;
+				p.body().xRot = 0.1f * in + 0.05f * beat;
+				p.body().yRot = 0.08f * s(t * 0.15f);
+				p.leftLeg().xRot = -0.14f * beat;
+				p.root()[2] = 0.7f * beat;
+			}),
+			new Emote("confetti", "Confetti", 74, (p, t) -> {
+				float wind = bellIn(t, 0, 14), up = snap(t, 10, 15), sway = up * s(t * 0.25f);
+				p.rightArm().xRot = 0.55f * wind - 0.2f * up;
+				p.leftArm().xRot = 0.55f * wind - 0.2f * up;
+				p.rightArm().zRot = 2.5f * up + 0.12f * sway;
+				p.leftArm().zRot = -2.5f * up + 0.12f * sway;
+				p.body().xRot = 0.3f * wind - 0.08f * up;
+				p.head().xRot = 0.2f * wind - 0.4f * up;
+				p.head().yRot = 0.2f * sway;
+				p.body().zRot = 0.05f * sway;
+				p.root()[2] = -2.4f * wind + 5f * bellIn(t, 11, 24);
+			}));
+
+	/** Zuegige Bewegung von 0 auf 1 zwischen a und b. */
+	private static float snap(float t, float a, float b) {
+		return smooth((t - a) / (b - a));
+	}
 
 	/** Emotes, die immer in die 3. Person wechseln (man soll sie sehen). */
 	private static boolean forceThird(Emote e) {
@@ -574,6 +918,18 @@ public final class Emotes {
 		return null;
 	}
 
+	/** Laufendes Emote eines Spielers fuer die Effekte. */
+	record View(String id, float ticks, float weight) {}
+
+	static View view(int entityId) {
+		Active a = activeFor(entityId);
+		if (a == null) {
+			return null;
+		}
+		float w = a.weight();
+		return w <= 0 ? null : new View(a.emote().id(), a.ticks(), w);
+	}
+
 	/** Ticks des laufenden Emotes eines Spielers, wenn seine ID mit prefix beginnt (sonst -1). */
 	public static float ticksOf(int entityId, String prefix) {
 		Active a = activeFor(entityId);
@@ -631,6 +987,7 @@ public final class Emotes {
 
 	/** Jeden Tick: eigenes Emote beenden (Bewegung / Ende), alte fremde Emotes aufraeumen. */
 	public static void tick(Minecraft mc) {
+		Motion.tick(mc);
 		PreviewExport.tick(mc); // Cosmetics-Vorschau fuer den Launcher (gemeinsamer Tick aller Versionen)
 		if (local != null) {
 			if (mc.player == null) {
@@ -730,8 +1087,9 @@ public final class Emotes {
 			parts[i].yRot = 0;
 			parts[i].zRot = 0;
 		}
-		float[] root = new float[5]; // Kippen, seitlich, Anheben, Drehen, Drehpunkt-Hoehe
+		float[] root = new float[7]; // Kippen, seitlich, Anheben, Drehen, Drehpunkt-Hoehe, Versatz zur Seite, nach hinten
 		a.emote().anim().apply(new Parts(head, body, rightArm, leftArm, rightLeg, leftLeg, root), a.ticks());
+		follow(entityId, a, parts, root);
 		if (w < 1) {
 			for (int i = 0; i < 6; i++) {
 				parts[i].xRot = base[i * 3] + (parts[i].xRot - base[i * 3]) * w;
@@ -740,10 +1098,76 @@ public final class Emotes {
 			}
 		}
 		followBody(head, body, rightArm, leftArm);
-		if (root[0] != 0 || root[1] != 0 || root[2] != 0 || root[3] != 0) {
+		if (root[0] != 0 || root[1] != 0 || root[2] != 0 || root[3] != 0 || root[5] != 0) {
 			applyRoot(parts, wrap(root[0]) * w, wrap(root[1]) * w, root[2] * w, wrap(root[3]) * w, root[4]);
+			for (ModelPart m : parts) {
+				m.x += root[5] * w;
+				m.z += root[6] * w;
+			}
 		}
 		return true;
+	}
+
+	/** Traegheit eines Spielers im Emote: Lage und Tempo jeder Achse (6 Teile mal 3, dazu die Wurzel). */
+	private static final class Follow {
+		long start = -1, last;
+		final float[] x = new float[24], v = new float[24];
+	}
+
+	private static final Map<Integer, Follow> FOLLOW = new ConcurrentHashMap<>();
+
+	/**
+	 * Laesst die Pose ueber Federn laufen: Bewegungen schwingen kurz nach, Arme und Kopf ziehen bei Spruengen hinterher.
+	 * Der Kopf ist traeger als Arme und Beine, dadurch wirkt es weniger wie eine Maschine.
+	 */
+	private static void follow(int entityId, Active a, ModelPart[] parts, float[] root) {
+		if (FOLLOW.size() > 128) {
+			long now = System.nanoTime();
+			FOLLOW.values().removeIf(f -> now - f.last > 2_000_000_000L);
+		}
+		Follow f = FOLLOW.computeIfAbsent(entityId, k -> new Follow());
+		long now = System.nanoTime();
+		float[] goal = new float[24];
+		for (int i = 0; i < 6; i++) {
+			goal[i * 3] = parts[i].xRot;
+			goal[i * 3 + 1] = parts[i].yRot;
+			goal[i * 3 + 2] = parts[i].zRot;
+		}
+		System.arraycopy(root, 0, goal, 18, 4);
+		goal[22] = root[5];
+		goal[23] = root[6];
+		if (f.start != a.start() || now - f.last > 500_000_000L) {
+			f.start = a.start();
+			System.arraycopy(goal, 0, f.x, 0, 24);
+			java.util.Arrays.fill(f.v, 0);
+		} else {
+			float dt = Math.min(4, (now - f.last) / 5e7f);
+			int steps = Math.max(1, (int) Math.ceil(dt / 0.12f));
+			float h = dt / steps;
+			for (int n = 0; n < steps; n++) {
+				for (int i = 0; i < 24; i++) {
+					// Kopf weicher, Wurzel straffer (sonst rutschen die Fuesse)
+					float k = i < 3 ? 1.5f : i < 18 ? 2.4f : 5.5f;
+					float d = i < 18 ? 1.05f * (float) Math.sqrt(k) : 1.7f * (float) Math.sqrt(k);
+					f.v[i] += ((goal[i] - f.x[i]) * k - f.v[i] * d) * h;
+					f.x[i] += f.v[i] * h;
+				}
+			}
+		}
+		f.last = now;
+		for (int i = 0; i < 6; i++) {
+			parts[i].xRot = f.x[i * 3];
+			parts[i].yRot = f.x[i * 3 + 1];
+			parts[i].zRot = f.x[i * 3 + 2];
+		}
+		System.arraycopy(f.x, 18, root, 0, 4);
+		root[5] = f.x[22];
+		root[6] = f.x[23];
+		// Springen: beim Fallen heben sich die Arme, beim Steigen drueckt es sie an
+		float drop = Math.max(-0.12f, Math.min(0.4f, -f.v[20] * 0.09f));
+		parts[2].zRot += drop;
+		parts[3].zRot -= drop;
+		parts[0].xRot += Math.max(-0.12f, Math.min(0.12f, f.v[20] * 0.03f));
 	}
 
 	/** Winkel auf -PI..PI (ganze Drehungen blenden sonst rueckwaerts aus). */

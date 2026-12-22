@@ -331,10 +331,10 @@ final class CosmeticsPlus {
 		m.add(-4.75f, -6.4f, -4.75f, 4.75f, -4.6f, 4.75f, c2);
 		m.add(-4.8f, -5.8f, -4.8f, 4.8f, -5.3f, 4.8f, white);
 		// Bommel wippt
-		float b = (float) Math.sin(t * 0.25f) * 0.35f;
+		float bx = Cosmetics.motion.tipZ * 0.045f, bz = -Cosmetics.motion.tipX * 0.045f, b = Math.abs(Cosmetics.motion.tipX) * 0.015f;
 		for (int i = 0; i < 7; i++) {
 			float dx = (rnd(i) - 0.5f) * 1.6f, dz = (rnd(i + 9) - 0.5f) * 1.6f, dy = (rnd(i + 20) - 0.5f) * 1.2f;
-			m.dot(dx, -11.2f + dy + b, dz, 0.9f, i % 2 == 0 ? white : 0xFFDCE0E8, false);
+			m.dot(dx + bx, -11.2f + dy + b, dz + bz, 0.9f, i % 2 == 0 ? white : 0xFFDCE0E8, false);
 		}
 		m.submit(sink, pose);
 	}
