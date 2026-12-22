@@ -186,7 +186,7 @@ public final class MenuFrame {
 			navAnim = navAnim < 0 || !Settings.TH_ANIM.bool() ? target : approach(navAnim, target, 20);
 			int y = Math.round(navAnim) + (rh - ph2) / 2;
 			Ui.fill(g, nx, y + 1, nw, ph2, ph2 / 2, 0x26000000);
-			Ui.fill(g, nx, y, nw, ph2, ph2 / 2, Ui.BLUE);
+			Ui.gem(g, nx, y, nw, ph2, ph2 / 2, Ui.BLUE);
 		}
 		String tip = null;
 		int tipY = 0;
@@ -311,7 +311,7 @@ public final class MenuFrame {
 			boolean jump = chipAnimX < 0 || !Settings.TH_ANIM.bool();
 			chipAnimX = jump ? tx : approach(chipAnimX, tx, 20);
 			chipAnimW = jump ? tw : approach(chipAnimW, tw, 20);
-			Ui.fill(g, Math.round(chipAnimX), y + 2, Math.round(chipAnimW), CHIP_H - 4, (CHIP_H - 4) / 2, Ui.BLUE);
+			Ui.gem(g, Math.round(chipAnimX), y + 2, Math.round(chipAnimW), CHIP_H - 4, (CHIP_H - 4) / 2, Ui.BLUE);
 		}
 		for (int i = 0; i < n; i++) {
 			boolean sel = category == i;

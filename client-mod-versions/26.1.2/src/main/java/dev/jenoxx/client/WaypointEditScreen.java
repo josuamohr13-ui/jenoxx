@@ -120,7 +120,9 @@ public class WaypointEditScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
-			extractBlurredBackground(g);
+			if (!Liquid.on()) {
+				extractBlurredBackground(g);
+			}
 			g.fill(0, 0, width, height, Look.dark() ? 0x48000000 : 0x30FFFFFF);
 		} else {
 			super.extractBackground(g, mouseX, mouseY, partialTick);

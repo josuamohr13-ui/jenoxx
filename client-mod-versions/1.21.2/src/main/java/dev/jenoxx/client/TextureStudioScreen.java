@@ -464,13 +464,15 @@ public class TextureStudioScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
-			renderBlurredBackground();
+			if (!Liquid.on()) {
+				renderBlurredBackground();
+			}
 			g.fill(0, 0, width, height, 0x40000000);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
 		}
 		Ui.shadow(g, px, py, pw, ph, 14);
-		Ui.box(g, px, py, pw, ph, 18, Ui.BG, Ui.LINE);
+		Ui.glass(g, px, py, pw, ph, 18, Ui.BG);
 		g.enableScissor(px + 2, py + 2, px + pw - 2, py + ph - 2);
 		Ui.glow(g, px + 60, py, 140, Ui.blue(0x28));
 		g.disableScissor();

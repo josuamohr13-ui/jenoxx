@@ -948,6 +948,9 @@ public final class Emotes {
 			DuoEmotes.request(kind);
 			return;
 		}
+		if (!Plus.ownsEmote(id)) {
+			return;
+		}
 		playDirect(id);
 	}
 

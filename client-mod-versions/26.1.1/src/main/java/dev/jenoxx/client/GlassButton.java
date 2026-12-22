@@ -45,8 +45,14 @@ public final class GlassButton extends Button {
 		}
 		int r = kind == 4 || kind == 6 ? 12 : Math.min(10, h / 2);
 		if (kind == 1 || kind == 2 || kind == 6) { // Hauptknopf in der Akzentfarbe
-			Ui.shadow(g, x, y, w, h, r);
-			Ui.fill(g, x, y, w, h, r, hov ? Ui.BLUE_HI : Ui.BLUE);
+			if (Liquid.on() && Minecraft.getInstance().screen instanceof HudEditorScreen) { // direkt ueber der Welt: klare Linse
+				Liquid.lens(g, x, y, w, h, h / 2, Look.alpha(Ui.BLUE, hov ? 0xD8 : 0xB4), Look.alpha(Ui.BLUE, hov ? 0xB8 : 0x8C));
+			} else {
+				if (!Liquid.on()) {
+					Ui.shadow(g, x, y, w, h, r);
+				}
+				Ui.gem(g, x, y, w, h, r, hov ? Ui.BLUE_HI : Ui.BLUE);
+			}
 			Ui.center(g, font, Ui.fit(font, label, w - 10), x + w / 2, y + (h - 8) / 2, Ui.ON_ACCENT);
 			return;
 		}
@@ -56,6 +62,11 @@ public final class GlassButton extends Button {
 			return;
 		}
 		// Glas (kind 0 klein, kind 4 gross)
+		if (Liquid.on()) {
+			Liquid.tile(g, x, y, w, h, r, hov ? Ui.TILE_HOVER : kind == 4 ? Look.alpha(Ui.PANEL, 0x90) : Ui.TILE, hov ? 1f : 0f, active ? 0.35f : 0f);
+			Ui.center(g, font, Ui.fit(font, label, w - 10), x + w / 2, y + (h - 8) / 2, active ? Ui.TEXT : Ui.MUTE);
+			return;
+		}
 		if (kind == 4) {
 			Ui.shadow(g, x, y, w, h, r);
 		}

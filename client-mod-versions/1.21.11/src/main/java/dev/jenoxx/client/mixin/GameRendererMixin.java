@@ -54,6 +54,15 @@ public abstract class GameRendererMixin {
 		dev.jenoxx.client.MotionBlur.afterWorld(net.minecraft.client.Minecraft.getInstance());
 	}
 
+	/** Glas-Menues: Bild der Welt merken, bevor das GUI dazukommt. */
+	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+			shift = At.Shift.AFTER), require = 0)
+	private void jenoxx$glass(net.minecraft.client.DeltaTracker delta, boolean tick,
+							  org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		dev.jenoxx.client.Glass.afterWorld(net.minecraft.client.Minecraft.getInstance());
+	}
+
 	private static final String BOB_HURT = "bobHurt(Lcom/mojang/blaze3d/vertex/PoseStack;F)V";
 
 	/** No Hurtcam: skaliert die Staerke des Schadens-Wackelns. */

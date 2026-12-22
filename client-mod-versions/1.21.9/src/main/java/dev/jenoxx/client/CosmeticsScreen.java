@@ -432,7 +432,9 @@ public final class CosmeticsScreen extends Screen {
 	/** Weltbild unscharf (wie auf allen JenoXx-Seiten), im Hauptmenue das normale Panorama. */
 	private void backdrop(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
-			renderBlurredBackground(g);
+			if (!Liquid.on()) {
+				renderBlurredBackground(g);
+			}
 			Ui.iosBackdrop(g, width, height);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
@@ -649,6 +651,12 @@ public final class CosmeticsScreen extends Screen {
 				Ui.center(g, f, "?", r[0] + r[2] / 2, cy + r[3] / 2 - 10, Ui.MUTE);
 			}
 			Ui.center(g, f, Ui.fit(f, e.name(), r[2] - 8), r[0] + r[2] / 2, cy + r[3] - 13, playing ? Ui.BLUE_TEXT : (hov ? Ui.TEXT : Ui.DIM));
+			if (!Plus.ownsEmote(e.id())) {
+				String price = Plus.euro(Plus.myPrice("emote:" + e.id()));
+				int pw = f.width(price) + 10;
+				Ui.fill(g, r[0] + 5, cy + 5, pw, 13, 6, Ui.pick(0xB0141417, 0xD0FFFFFF));
+				Ui.text(g, f, price, r[0] + 10, cy + 8, GOLD());
+			}
 			boolean star = Emotes.onWheel(e);
 			boolean starHov = hov && Ui.in(mx, my, r[0] + r[2] - 20, cy + 2, 18, 18);
 			if (star || hov) {
@@ -926,6 +934,8 @@ public final class CosmeticsScreen extends Screen {
 					Emotes.toggleWheel(e);
 				} else if (Emotes.current() == e) {
 					Emotes.stop();
+				} else if (!Plus.ownsEmote(e.id())) {
+					minecraft.setScreen(new BuyScreen(this, "emote:" + e.id(), e.name(), "Emote with its own effects - other JenoXx players see it too"));
 				} else {
 					Emotes.play(e.id());
 				}

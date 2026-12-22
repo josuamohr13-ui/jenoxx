@@ -204,11 +204,25 @@ public final class Ui {
 
 	/** Milchglas: Schatten, Flaeche, heller Lichtrand oben und feiner Rahmen. */
 	public static void glass(GuiGraphics g, int x, int y, int w, int h, int r, int fill) {
+		if (Liquid.on()) {
+			int a = Look.dark() ? 0xA0 : 0xA8;
+			Liquid.pane(g, x, y, w, h, r, Look.alpha(fill, a - 0x10), Look.alpha(fill, a + 0x10));
+			return;
+		}
 		shadow(g, x, y, w, h, r);
 		fill(g, x, y, w, h, r, fill);
 		int rr = Look.r(r);
 		g.fill(x + Math.max(2, rr), y + 1, x + w - Math.max(2, rr), y + 2, HILITE);
 		ring(g, x, y, w, h, r, PANEL_RING);
+	}
+
+	/** Auswahl oder Hauptknopf in einer kraeftigen Farbe: Glas-Pille mit Glanz (ohne Glas-Effekt eine einfache Flaeche). */
+	public static void gem(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+		if (Liquid.on()) {
+			Liquid.gem(g, x, y, w, h, r, color);
+		} else {
+			fill(g, x, y, w, h, r, color);
+		}
 	}
 
 	public static void box(GuiGraphics g, int x, int y, int w, int h, int r, int fill, int ring) {
@@ -462,6 +476,10 @@ public final class Ui {
 	/** Grosse Milchglas-Flaeche: neutral, durchscheinend, mit Lichtkante, die nach unten auslaeuft. */
 	public static void iosGlass(GuiGraphics g, int x, int y, int w, int h, int r) {
 		boolean lightMode = !Look.dark();
+		if (Liquid.on()) {
+			Liquid.pane(g, x, y, w, h, r, lightMode ? 0xA4FFFFFF : 0x86161619, lightMode ? 0x92F1F1F5 : 0xA008080A);
+			return;
+		}
 		shadow(g, x, y, w, h, r);
 		gradient(g, x, y, w, h, r, lightMode ? 0xCCFFFFFF : 0x9A1C1C20, lightMode ? 0xB4F1F1F5 : 0xB40A0A0C);
 		edge(g, x, y, w, h, r, lightMode ? 0xE0FFFFFF : 0x58FFFFFF, lightMode ? 0x1E000000 : 0x1AFFFFFF);
@@ -488,6 +506,10 @@ public final class Ui {
 		int c = argbMix(off, lit, on);
 		int add = Math.round(hover * (lightMode ? 24 : 14));
 		c = Look.alpha(c, (c >>> 24) + add);
+		if (Liquid.on()) {
+			Liquid.tile(g, x, y, w, h, r, c, hover, on);
+			return;
+		}
 		fill(g, x, y, w, h, r, c);
 		int hi = lightMode ? argbMix(0x14000000, 0x30000000, on) : argbMix(0x16FFFFFF, 0x4CFFFFFF, on);
 		int lo = lightMode ? argbMix(0x10000000, 0x24000000, on) : argbMix(0x0EFFFFFF, 0x20FFFFFF, on);
@@ -497,6 +519,10 @@ public final class Ui {
 	/** Hintergrund hinter dem Mod-Menue: dezenter Verlauf ueber der unscharfen Welt (schwarz/weiss). */
 	public static void iosBackdrop(GuiGraphics g, int w, int h) {
 		boolean lightMode = !Look.dark();
+		if (Liquid.on()) { // die Welt bleibt klar, weich ist sie nur im Glas
+			g.fillGradient(0, 0, w, h, lightMode ? 0x2CFFFFFF : 0x36000000, lightMode ? 0x40F2F2F6 : 0x62000000);
+			return;
+		}
 		int top = lightMode ? 0x38FFFFFF : 0x4C000000;
 		int bottom = lightMode ? 0x60EEEEF2 : 0x80000000;
 		for (int i = 0; i < h; i += 2) {

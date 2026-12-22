@@ -29,20 +29,56 @@ export const CATALOG = {
 	"item:celestial_halo": { name: "Orbit Halo", price: 600 },
 	"item:celestial_aura": { name: "Starfall", price: 600 },
 	"item:moon_pet": { name: "Little Moon", price: 600 },
+	"item:glass_wings": { name: "Glass Wings", price: 600 },
+	"item:glass_cape": { name: "Glass Cape", price: 600 },
+	"item:koi": { name: "Koi Duo", price: 600 },
+	"item:obsidian_wings": { name: "Obsidian Wings", price: 600 },
+	"item:kitsune_tails": { name: "Kitsune Tails", price: 600 },
+	"item:fir_wings": { name: "Fir Wings", price: 600 },
+	"item:santa_cape": { name: "Santa Cape", price: 600 },
+	"item:christmas_lights": { name: "Christmas Lights", price: 600 },
+	"item:reindeer": { name: "Rudi the Reindeer", price: 600 },
+	"item:kitsune_mask": { name: "Kitsune Mask", price: 200 },
+	"item:glass_medallion": { name: "Glass Medallion", price: 200 },
+	"item:glass_sneakers": { name: "Glass Sneakers", price: 200 },
+	"item:paper_crane": { name: "Paper Crane", price: 200 },
+	"item:ink_cape": { name: "Ink Cape", price: 200 },
+	"item:astro_helmet": { name: "Astro Helmet", price: 200 },
+	"item:santa_hat": { name: "Santa Hat", price: 200 },
+	"item:jingle_bell": { name: "Jingle Bell", price: 200 },
+	"item:candy_cane": { name: "Candy Cane", price: 200 },
+	"item:santa_boots": { name: "Santa Boots", price: 200 },
+	// besondere Emotes (Gitarre, DJ-Pult, Rakete ...): je 2,99 EUR, alle anderen sind gratis
+	"emote:guitar_solo": { name: "Guitar Solo (Emote)", price: 299 },
+	"emote:air_guitar": { name: "Air Guitar (Emote)", price: 299 },
+	"emote:dj": { name: "DJ (Emote)", price: 299 },
+	"emote:rocket": { name: "Rocket (Emote)", price: 299 },
+	"emote:disco": { name: "Disco (Emote)", price: 299 },
+	"emote:confetti": { name: "Confetti (Emote)", price: 299 },
+	"emote:jump_rope": { name: "Jump Rope (Emote)", price: 299 },
+	"emote:meditate": { name: "Meditate (Emote)", price: 299 },
+	"emote:superhero": { name: "Superhero Landing (Emote)", price: 299 },
+	"emote:dodge": { name: "Slow-Mo Dodge (Emote)", price: 299 },
+	"emote:windmill": { name: "Windmill (Emote)", price: 299 },
 	// Sets: normal 4,50 EUR, besondere 9,50 EUR
+	"set:christmas": { name: "Christmas Set", price: 950, items: ["santa_hat", "santa_cape", "fir_wings", "candy_cane", "jingle_bell", "santa_boots", "christmas_lights", "reindeer"] },
+	"set:mono": { name: "Mono Set", price: 950, items: ["glass_wings", "glass_cape", "kitsune_mask", "glass_medallion", "glass_sneakers", "koi", "paper_crane"] },
 	"set:frost": { name: "Frost Set", price: 450, items: ["frost_crown", "frost_cape", "frost_aura", "frost_boots"] },
 	"set:celestial": { name: "Celestial Set", price: 950, items: ["celestial_wings", "celestial_cape", "celestial_halo", "celestial_aura", "moon_pet"] },
 };
 
-/** Cosmetics, die etwas kosten (alle anderen sind gratis). */
-export const PAID_ITEMS = new Set(Object.keys(CATALOG).filter((k) => k.startsWith("item:")).map((k) => k.slice(5)));
+/** Name in der Besitz-Liste: Cosmetics wie sie heissen, Emotes mit "emote_" davor (sonst waeren gleiche Namen moeglich). */
+const owned = (key) => (key.startsWith("item:") ? key.slice(5) : key.startsWith("emote:") ? "emote_" + key.slice(6) : "");
+
+/** Cosmetics und Emotes, die etwas kosten (alle anderen sind gratis). */
+export const PAID_ITEMS = new Set(Object.keys(CATALOG).map(owned).filter(Boolean));
 
 /** Gegenstaende, die ein Kauf freischaltet. */
 export function itemsOf(key) {
 	const c = CATALOG[key];
 	if (!c) return [];
 	if (c.items) return c.items;
-	return key.startsWith("item:") ? [key.slice(5)] : [];
+	return owned(key) ? [owned(key)] : [];
 }
 
 export function plusDays(key) {

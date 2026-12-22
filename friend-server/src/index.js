@@ -766,6 +766,7 @@ export class FriendHub {
 			case "EMOTE": {
 				// Emote an alle JenoXx-Spieler schicken, die mich gerade in der Naehe haben ("" = beendet)
 				const id = (p[1] || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24);
+				if (id && !this.owns(me, "emote_" + id)) return; // nicht gekauft
 				const name = this.display(me);
 				for (const w of this.ctx.getWebSockets("conn")) {
 					if (w === ws || !this.info(w).authed) continue;
@@ -989,6 +990,7 @@ export class FriendHub {
 		const done = (msg) => this.notice(me, msg);
 		const keyOf = (raw) => {
 			const id = lc(raw || "").replace(/[^a-z0-9_]/g, "");
+			if (id.startsWith("emote_")) return "emote:" + id.slice(6);
 			return CATALOG["set:" + id] ? "set:" + id : "item:" + id;
 		};
 		if (op === "PLUS") {

@@ -1413,6 +1413,7 @@ public final class Settings {
 			.visibleIf(() -> Settings.TH_PRESET.get() == Look.CUSTOM);
 	public static final Setting TH_H_SHAPE = DESIGN.header("Shape");
 	public static final Setting TH_CORNERS = DESIGN.choice("corners", "Corners", 0, "Rounded", "Square");
+	public static final Setting TH_LIQUID = DESIGN.toggle("liquid", "Liquid glass (light bends at the edges)", true);
 	public static final Setting TH_H_MENUS = DESIGN.header("Menus");
 	public static final Setting TH_ANIM = DESIGN.toggle("animations", "Smooth menu animations", true);
 	public static final Setting TH_MENUS = DESIGN.toggle("custom_menus", "JenoXx title screen and pause menu", false);

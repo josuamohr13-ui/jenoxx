@@ -77,9 +77,28 @@ public class PlusScreen extends Screen {
 		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1], TABS[2]};
 	}
 
-	private static final String[] CATALOG = {"set:frost", "set:celestial", "item:fairy_wings", "item:slime_pet", "item:bubble_aura",
-			"item:comet_cape", "item:ember_dragon", "item:frost_crown", "item:frost_cape", "item:frost_aura", "item:frost_boots",
-			"item:celestial_wings", "item:celestial_cape", "item:celestial_halo", "item:celestial_aura", "item:moon_pet"};
+	private static final String[] CATALOG = catalog();
+
+	/** Alles, was der Besitzer verschenken oder freigeben kann: Sets, einzelne Cosmetics, Emotes. */
+	private static String[] catalog() {
+		List<String> out = new ArrayList<>();
+		for (Cosmetics.Set s : Cosmetics.SETS) {
+			if (s.pieces().values().stream().anyMatch(Plus.PAID::contains)) {
+				out.add("set:" + s.id());
+			}
+		}
+		for (Cosmetics.Item it : Cosmetics.ITEMS) {
+			if (Plus.PAID.contains(it.id())) {
+				out.add("item:" + it.id());
+			}
+		}
+		for (Emotes.Emote e : Emotes.ALL) {
+			if (Plus.PAID_EMOTES.contains(e.id())) {
+				out.add("emote:" + e.id());
+			}
+		}
+		return out.toArray(new String[0]);
+	}
 
 	private static Plus.Style draft() {
 		if (draft == null) {
@@ -302,11 +321,12 @@ public class PlusScreen extends Screen {
 			rebuildWidgets();
 		}));
 		String id = CATALOG[adminItem].substring(CATALOG[adminItem].indexOf(':') + 1);
+		String send = CATALOG[adminItem].startsWith("emote:") ? "emote_" + id : id;
 		y += 26;
-		addRenderableWidget(new GlassButton(cx, y, bw, 20, "Give", 2, b -> Plus.admin("ITEM", adminName, id)));
-		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "Take away", 3, b -> Plus.admin("UNITEM", adminName, id)));
-		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "Free for all", 1, b -> Plus.admin("FREE", id)));
-		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Paid again", 0, b -> Plus.admin("UNFREE", id)));
+		addRenderableWidget(new GlassButton(cx, y, bw, 20, "Give", 2, b -> Plus.admin("ITEM", adminName, send)));
+		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "Take away", 3, b -> Plus.admin("UNITEM", adminName, send)));
+		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "Free for all", 1, b -> Plus.admin("FREE", send)));
+		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Paid again", 0, b -> Plus.admin("UNFREE", send)));
 		addRenderableWidget(new GlassButton(cx + 230, top + 3, 110, 20, "Show info", 0, b -> Plus.admin("INFO", adminName)));
 	}
 
@@ -606,7 +626,7 @@ public class PlusScreen extends Screen {
 		Ui.text(g, font, "Player:", cx, top + 9, Ui.DIM);
 		String key = CATALOG[adminItem];
 		Ui.text(g, font, "Custom time:", cx, top + 60, Ui.DIM);
-		Ui.text(g, font, "Cosmetic / set:", cx, top + 92, Ui.DIM);
+		Ui.text(g, font, "Cosmetic / set / emote:", cx, top + 92, Ui.DIM);
 		Ui.center(g, font, key.substring(key.indexOf(':') + 1) + "  (" + Plus.euro(Plus.price(key)) + ")", cx + 105, top + 110, Ui.TEXT);
 		Ui.text(g, font, Ui.fit(font, "Gifts and changes are saved on the server and show up for the player right away.", cw), cx, top + 160, Ui.MUTE);
 		Ui.text(g, font, Ui.fit(font, "\"Free for all\" unlocks a paid cosmetic or set for every player.", cw), cx, top + 174, Ui.MUTE);

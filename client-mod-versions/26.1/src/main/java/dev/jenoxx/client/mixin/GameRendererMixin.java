@@ -25,6 +25,15 @@ public abstract class GameRendererMixin {
 		return dev.jenoxx.client.GlintColorizer.glintAlpha(strength);
 	}
 
+	/** Glas-Menues: Bild der Welt merken, bevor das GUI dazukommt. */
+	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",
+			shift = At.Shift.AFTER), require = 0)
+	private void jenoxx$glass(net.minecraft.client.DeltaTracker delta, boolean tick,
+							  org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		dev.jenoxx.client.Glass.afterWorld(net.minecraft.client.Minecraft.getInstance());
+	}
+
 	/** Motion Blur: direkt nach dem Zeichnen der Welt (inkl. Hand), bevor das GUI dazukommt. */
 	@Inject(method = "render(Lnet/minecraft/client/DeltaTracker;Z)V", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V",

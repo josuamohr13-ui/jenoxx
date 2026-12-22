@@ -107,7 +107,12 @@ public final class EmoteWheelScreen extends Screen {
 	private void select() {
 		List<Emotes.Emote> w = current();
 		if (hovered >= 0 && hovered < w.size()) {
-			Emotes.play(w.get(hovered).id());
+			Emotes.Emote e = w.get(hovered);
+			if (!Plus.ownsEmote(e.id())) {
+				minecraft.setScreen(new BuyScreen(null, "emote:" + e.id(), e.name(), "Emote with its own effects - other JenoXx players see it too"));
+				return;
+			}
+			Emotes.play(e.id());
 		} else if (stopHovered) {
 			Emotes.stop();
 		}
@@ -162,6 +167,9 @@ public final class EmoteWheelScreen extends Screen {
 			Ui.iosTile(g, x0, y0, bw, bh, 14, l, Math.max(l, on ? 0.7f : 0f));
 			EmotePreview.draw(g, i, e, x0 + 1, y0 + 1, x0 + bw - 1, y0 + bh - 12, Math.max(9, Math.round((bh - 14) / 2.5f)), 0.35f);
 			Ui.center(g, font, Ui.fit(font, e.name(), bw - 6), x, y0 + bh - 12, l > 0.5f || on ? Ui.TEXT : Ui.DIM);
+			if (!Plus.ownsEmote(e.id())) {
+				Ui.icon(g, "star", x0 + bw - 13, y0 + 5, 8, Ui.pick(0xFFFFC24D, 0xFFB47A00)); // im Shop
+			}
 		}
 		// Mitte: grosse Vorschau des markierten Emotes, sonst Stop / Schliessen
 		boolean big = hovered >= 0 && hovered < w.size();
@@ -189,7 +197,8 @@ public final class EmoteWheelScreen extends Screen {
 		int tw = font.width(title) + 20;
 		Ui.box(g, cx - tw / 2, cy - plateR() - 21, tw, 16, 8, Look.alpha(Ui.PANEL, 0xC0), Ui.LINE);
 		Ui.center(g, font, title, cx, cy - plateR() - 17, Ui.TEXT);
-		String hint = "Release to play  -  scroll or Q/E: next page";
+		boolean locked = big && !Plus.ownsEmote(w.get(hovered).id());
+		String hint = locked ? "Release to buy  -  " + Plus.euro(Plus.myPrice("emote:" + w.get(hovered).id())) : "Release to play  -  scroll or Q/E: next page";
 		int hw = font.width(hint) + 20;
 		Ui.box(g, cx - hw / 2, cy + plateR() + 4, hw, 27, 10, Look.alpha(Ui.PANEL, 0xC0), Ui.LINE);
 		// Punkte fuer die Seiten

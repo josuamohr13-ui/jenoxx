@@ -239,7 +239,9 @@ public class ModSettingsScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
-			renderBlurredBackground(g);
+			if (!Liquid.on()) {
+				renderBlurredBackground(g);
+			}
 			Ui.iosBackdrop(g, width, height);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);

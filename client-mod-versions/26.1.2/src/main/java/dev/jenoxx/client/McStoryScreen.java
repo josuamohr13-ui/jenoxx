@@ -394,7 +394,9 @@ public class McStoryScreen extends Screen {
 	/** Weltbild unscharf (wie auf allen JenoXx-Seiten), im Hauptmenue das normale Panorama. */
 	private void backdrop(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
-			extractBlurredBackground(g);
+			if (!Liquid.on()) {
+				extractBlurredBackground(g);
+			}
 			Ui.iosBackdrop(g, width, height);
 		} else {
 			super.extractBackground(g, mouseX, mouseY, partialTick);

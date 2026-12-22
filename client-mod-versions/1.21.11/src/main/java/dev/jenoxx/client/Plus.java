@@ -41,10 +41,18 @@ public final class Plus {
 	/** Cosmetics, die etwas kosten (gleiche Liste wie auf dem Server). */
 	public static final Set<String> PAID = Set.of("fairy_wings", "slime_pet", "bubble_aura", "frost_crown", "frost_cape",
 			"frost_aura", "frost_boots", "comet_cape", "ember_dragon", "celestial_wings", "celestial_cape", "celestial_halo",
-			"celestial_aura", "moon_pet");
+			"celestial_aura", "moon_pet",
+			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
+			"christmas_lights", "reindeer", "kitsune_mask", "glass_medallion", "glass_sneakers", "paper_crane", "ink_cape",
+			"astro_helmet", "santa_hat", "jingle_bell", "candy_cane", "santa_boots");
+	/** Emotes, die etwas kosten (2,99 EUR); alle anderen sind gratis. */
+	public static final Set<String> PAID_EMOTES = Set.of("guitar_solo", "air_guitar", "dj", "rocket", "disco", "confetti", "jump_rope", "meditate", "superhero", "dodge",
+			"windmill");
 	/** Besondere Cosmetics (6 EUR statt 2 EUR). */
 	public static final Set<String> PREMIUM = Set.of("comet_cape", "ember_dragon", "celestial_wings", "celestial_cape",
-			"celestial_halo", "celestial_aura", "moon_pet");
+			"celestial_halo", "celestial_aura", "moon_pet",
+			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
+			"christmas_lights", "reindeer");
 
 	/**
 	 * Namens- und Stern-Stil.
@@ -146,7 +154,12 @@ public final class Plus {
 		return !PAID.contains(id) || owner || items.contains(id) || free.contains(id);
 	}
 
-	/** Preis in Cent ("item:x", "set:x", "plus_month" ...). */
+	/** Darf ich dieses Emote abspielen? (in der Besitz-Liste steht "emote_" davor) */
+	public static boolean ownsEmote(String id) {
+		return !PAID_EMOTES.contains(id) || owner || items.contains("emote_" + id) || free.contains("emote_" + id);
+	}
+
+	/** Preis in Cent ("item:x", "emote:x", "set:x", "plus_month" ...). */
 	public static int price(String key) {
 		Integer p = prices.get(key);
 		if (p != null) {
@@ -156,8 +169,8 @@ public final class Plus {
 			case "plus_month" -> 599;
 			case "plus_year" -> 4499;
 			case "set:frost" -> 450;
-			case "set:celestial" -> 950;
-			default -> key.startsWith("item:") && PREMIUM.contains(key.substring(5)) ? 600 : 200;
+			case "set:celestial", "set:mono", "set:christmas" -> 950;
+			default -> key.startsWith("emote:") ? 299 : key.startsWith("item:") && PREMIUM.contains(key.substring(5)) ? 600 : 200;
 		};
 	}
 

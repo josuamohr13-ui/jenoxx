@@ -73,6 +73,22 @@ const pf = await u.wait((p) => p[0] === "PERKS" && JSON.parse(p[1]).free.include
 ok(!!pf, "FREE: fuer alle freigegeben");
 o.send("ADMIN", "UNFREE", "fairy_wings");
 await sleep(200);
+// Bezahlte Emotes: ohne Kauf sieht sie niemand, nach dem Verschenken schon
+v.send("WHO", u.name); await sleep(150); v.inbox = [];
+u.send("EMOTE", "guitar_solo");
+ok(!(await v.wait((p) => p[0] === "EMOTE", 500)), "bezahltes Emote ohne Kauf wird nicht gezeigt");
+u.send("EMOTE", "wave");
+ok(((await v.wait((p) => p[0] === "EMOTE")) || [])[2] === "wave", "Gratis-Emote geht weiter");
+o.send("ADMIN", "ITEM", u.name, "emote_guitar_solo");
+const pe = await u.wait((p) => p[0] === "PERKS" && JSON.parse(p[1]).items.includes("emote_guitar_solo"));
+ok(pe && JSON.parse(pe[1]).prices["emote:guitar_solo"] === 299, "Emote verschenkt, Preis 2,99");
+u.send("EMOTE", "guitar_solo");
+ok(((await v.wait((p) => p[0] === "EMOTE")) || [])[2] === "guitar_solo", "gekauftes Emote ist sichtbar");
+// Weihnachts-Set: einzeln gesperrt, nach dem Set alles frei
+u.send("COS", "hat:santa_hat,neck:scarf"); await sleep(150); v.inbox = []; v.send("WHO", u.name);
+ok(((await v.wait((p) => p[0] === "JXCOS")) || [])[1] === u.name + "=neck:scarf", "Santa Hat ohne Kauf entfernt, Schal gratis");
+o.send("ADMIN", "ITEM", u.name, "christmas");
+ok(!!(await u.wait((p) => p[0] === "PERKS" && ["santa_hat", "santa_cape", "fir_wings", "candy_cane", "jingle_bell", "santa_boots", "christmas_lights", "reindeer"].every((i) => JSON.parse(p[1]).items.includes(i)))), "Christmas Set schaltet alle 8 Teile frei");
 // JXC+ entfernen
 o.send("ADMIN", "PLUS", u.name, "0");
 await o.wait((p) => p[0] === "NOTICE");

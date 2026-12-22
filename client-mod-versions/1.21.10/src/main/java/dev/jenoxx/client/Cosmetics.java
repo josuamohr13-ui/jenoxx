@@ -36,6 +36,15 @@ public final class Cosmetics {
 	public record Item(String id, Slot slot, String name, String desc) {}
 
 	public static final List<Item> ITEMS = List.of(
+			// ---- Christmas Set ----
+			new Item("fir_wings", Slot.WINGS, "Fir Wings", "Snowy pine branches with blinking lights"),
+			new Item("santa_cape", Slot.CAPE, "Santa Cape", "Red velvet, thick fur, golden snowflake"),
+			new Item("santa_hat", Slot.HAT, "Santa Hat", "The tip and pom-pom really swing"),
+			new Item("jingle_bell", Slot.NECK, "Jingle Bell", "Golden bell on a red bow"),
+			new Item("candy_cane", Slot.ARMBAND, "Candy Cane", "In your hand, or on your arm when you hold something"),
+			new Item("santa_boots", Slot.SHOES, "Santa Boots", "Black leather, fur and a gold buckle"),
+			new Item("christmas_lights", Slot.AURA, "Christmas Lights", "Fairy lights, snow and flying gifts"),
+			new Item("reindeer", Slot.PET, "Rudi the Reindeer", "Gallops beside you, his nose glows"),
 			// ---- Mono Set: Glas, Seide und Tusche ----
 			new Item("glass_wings", Slot.WINGS, "Glass Wings", "Cut glass feathers that catch the light"),
 			new Item("glass_cape", Slot.CAPE, "Glass Cape", "Flowing glass with a bright edge"),
@@ -154,6 +163,9 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
+			new Set("christmas", "Christmas Set", "Santa hat, cape, fir wings, candy cane, bell, boots, lights and Rudi", 0xFFE5394A,
+					Map.of(Slot.WINGS, "fir_wings", Slot.CAPE, "santa_cape", Slot.HAT, "santa_hat", Slot.NECK, "jingle_bell",
+							Slot.ARMBAND, "candy_cane", Slot.SHOES, "santa_boots", Slot.AURA, "christmas_lights", Slot.PET, "reindeer")),
 			new Set("mono", "Mono Set", "Glass wings and cape, mask, medallion, koi and crane", 0xFFE8EDF6,
 					Map.of(Slot.WINGS, "glass_wings", Slot.CAPE, "glass_cape", Slot.HAT, "kitsune_mask", Slot.NECK, "glass_medallion",
 							Slot.SHOES, "glass_sneakers", Slot.AURA, "koi", Slot.PET, "paper_crane")),
@@ -628,7 +640,11 @@ public final class Cosmetics {
 			switch (e.getKey()) {
 				case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
 				case CAPE -> cape(id, pose, sink, t, light);
-				case NECK -> CosmeticsGlass.neck(id, motion, root, body, pose, sink, t, light);
+				case NECK -> {
+					if (!CosmeticsXmas.neck(id, motion, pose, sink, t, light)) {
+						CosmeticsGlass.neck(id, motion, root, body, pose, sink, t, light);
+					}
+				}
 				case BACK -> {
 					if (id.equals("kitsune_tails")) {
 						CosmeticsGlass.tails(motion, root, body, pose, sink, t, light);
@@ -643,7 +659,11 @@ public final class Cosmetics {
 					hat(id, pose, sink, t, light);
 				}
 				case HEADBAND -> headband(id, pose, sink, t, light);
-				case ARMBAND -> armband(id, pose, sink, t, light);
+				case ARMBAND -> {
+					if (!CosmeticsXmas.armband(id, entityId, pose, sink, light)) {
+						armband(id, pose, sink, t, light);
+					}
+				}
 				case AURA -> aura(id, pose, sink, t);
 				case PET -> pet(id, pose, sink, t, walk, light);
 				case MINIME -> MiniMe.render(entityId, id, pose, sink, t, walk, light);
@@ -672,7 +692,9 @@ public final class Cosmetics {
 		pose.pushPose();
 		arm.translateAndRotate(pose);
 		// Zeit klein halten: als float waere currentTimeMillis()/50 so gross, dass sich die Animation kaum bewegt
-		armband(id, pose, sink, (System.currentTimeMillis() % 86_400_000L) / 50f, light);
+		if (!CosmeticsXmas.armband(id, -1, pose, sink, light)) {
+			armband(id, pose, sink, (System.currentTimeMillis() % 86_400_000L) / 50f, light);
+		}
 		pose.popPose();
 	}
 
@@ -759,6 +781,10 @@ public final class Cosmetics {
 	private static void wings(int entityId, String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
 		if (id.equals("glass_wings") || id.equals("obsidian_wings")) {
 			CosmeticsGlass.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
+			return;
+		}
+		if (id.equals("fir_wings")) {
+			CosmeticsXmas.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
 			return;
 		}
 		WingShapes.Sprite sp = WingShapes.get(id);
@@ -1000,6 +1026,11 @@ public final class Cosmetics {
 	private static void cape(String id, PoseStack pose, Sink sink, float t, int light) {
 		if (CosmeticsGlass.isCape(id)) {
 			motion.mesh(id, () -> CosmeticsGlass.cape(id, CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, 10, 22, 1, 1, 1), 10, 22, t))
+					.submit(sink, pose, light);
+			return;
+		}
+		if (CosmeticsXmas.isCape(id)) {
+			motion.mesh(id, () -> CosmeticsXmas.cape(CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, 10, 22, 1, 1, 1), 10, 22, t))
 					.submit(sink, pose, light);
 			return;
 		}
@@ -1336,7 +1367,7 @@ public final class Cosmetics {
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (CosmeticsGlass.hat(id, motion, pose, sink, t, light) || CosmeticsPlus.hat(id, pose, sink, t, light)) {
+		if (CosmeticsXmas.hat(id, motion, pose, sink, light) || CosmeticsGlass.hat(id, motion, pose, sink, t, light) || CosmeticsPlus.hat(id, pose, sink, t, light)) {
 			return;
 		}
 		Mesh m = new Mesh(light);
@@ -1513,6 +1544,9 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
+		if (CosmeticsXmas.shoe(id, pose, sink, light)) {
+			return;
+		}
 		Mesh m = new Mesh(light);
 		switch (id) {
 			case "butterfly_sneakers" -> {
@@ -1665,6 +1699,9 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
+		if (CosmeticsXmas.aura(id, motion, pose, sink, t)) {
+			return;
+		}
 		if (id.equals("koi")) {
 			CosmeticsGlass.koi(motion, pose, sink, t);
 			return;
@@ -2146,6 +2183,7 @@ public final class Cosmetics {
 			case "sakura_fox" -> fox(pose, sink, t, light);
 			case "void_cat" -> voidCat(pose, sink, t, light);
 			case "panda" -> panda(pose, sink, t, light);
+			case "reindeer" -> CosmeticsXmas.reindeer(pose, sink, t, light);
 			case "paper_crane" -> CosmeticsGlass.crane(pose, sink, t, light);
 			case "slime_pet" -> slimePet(pose, sink, t, light);
 			case "ember_dragon" -> emberDragon(pose, sink, t, light);

@@ -56,6 +56,12 @@ final class Soft {
 		}
 	}
 
+	/** Einzelne Ecke mit eigener Normale (immer vier hintereinander). */
+	Soft corner(float x, float y, float z, float nx, float ny, float nz, int argb, boolean glow) {
+		vert(x, y, z, nx, ny, nz, argb, glow);
+		return this;
+	}
+
 	/** Ecke aus einem Gitter von {@link Cloth#surface}, um off entlang der Normale verschoben; flip = Rueckseite. */
 	Soft at(float[] s, int index, float off, boolean flip, int argb, boolean glow) {
 		int o = index * 6;

@@ -176,7 +176,9 @@ public class ModMenuScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
-			renderBlurredBackground(0f);
+			if (!Liquid.on()) {
+				renderBlurredBackground(0f);
+			}
 			Ui.iosBackdrop(g, width, height);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);

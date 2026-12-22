@@ -127,6 +127,11 @@ input.txt:focus { border-color: var(--accent); }
 .modal .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 .small { font-size: 12.5px; color: var(--mute); }
 footer { margin: 40px 0; color: var(--mute); font-size: 13px; display: flex; gap: 20px; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 22px; }
+/* Emotes: 24 Bilder nebeneinander, als kleine Animation */
+.pic.emo { overflow: hidden; background: #16181d; }
+.item .pic.emo img, .item:hover .pic.emo img { position: absolute; left: 0; top: 0; width: 2400%; max-width: none; height: 100%; padding: 0; object-fit: fill; filter: none; transition: none; animation: emo 2.6s steps(24) infinite; }
+@keyframes emo { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .item .pic.emo img, .item:hover .pic.emo img { animation: none; } }
 @media (max-width: 980px) { .top { grid-template-columns: 1fr; } .stage { min-height: 440px; } nav .links { display: none; } .perks { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -170,7 +175,7 @@ footer { margin: 40px 0; color: var(--mute); font-size: 13px; display: flex; gap
     <div class="side">
       <div class="card">
         <h1>Der <span class="hl">JenoXx Shop</span></h1>
-        <p class="sub">Klick auf ein Cosmetic, um es in 3D anzuprobieren. Gratis-Cosmetics wählst du einfach im Spiel aus, die anderen kannst du hier kaufen.</p>
+        <p class="sub">Klick auf ein Cosmetic, um es in 3D anzuprobieren. Gratis-Cosmetics und normale Emotes wählst du einfach im Spiel aus, die besonderen kannst du hier kaufen.</p>
         <div class="namebox">
           <input class="txt" id="name" maxlength="16" placeholder="Dein Minecraft-Name (für Skin, Rabatt und Kauf)" autocomplete="off" spellcheck="false">
           <button class="btn" id="nameBtn">Laden</button>
@@ -199,8 +204,8 @@ footer { margin: 40px 0; color: var(--mute); font-size: 13px; display: flex; gap
 
   <section class="cat">
     <div class="cathead">
-      <h2>Cosmetics</h2>
-      <div class="filter"><label><input type="checkbox" id="onlyPaid"> nur Shop-Cosmetics</label></div>
+      <h2>Cosmetics und Emotes</h2>
+      <div class="filter"><label><input type="checkbox" id="onlyPaid"> nur aus dem Shop</label></div>
     </div>
     <div class="tabs" id="tabs"></div>
     <div class="grid" id="grid" style="margin-top:14px"></div>
@@ -226,9 +231,9 @@ footer { margin: 40px 0; color: var(--mute); font-size: 13px; display: flex; gap
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const SLOTS = [["ALL", "Alle"], ["SET", "Sets"], ["WINGS", "Flügel"], ["CAPE", "Umhänge"], ["HAT", "Hüte"], ["HEADBAND", "Kopf"], ["SHOES", "Schuhe"], ["ARMBAND", "Armbänder"], ["AURA", "Auren"], ["PET", "Begleiter"]];
+const SLOTS = [["ALL", "Alle"], ["SET", "Sets"], ["WINGS", "Flügel"], ["CAPE", "Umhänge"], ["BACK", "Rücken"], ["HAT", "Hüte"], ["NECK", "Hals"], ["HEADBAND", "Kopf"], ["SHOES", "Schuhe"], ["ARMBAND", "Armbänder"], ["AURA", "Auren"], ["PET", "Begleiter"], ["EMOTE", "Emotes"]];
 const HEAD_SLOTS = new Set(["HAT", "HEADBAND"]);
-let CAT = { items: [], sets: [] }, SHOP = { prices: {}, names: {}, discount: 15, shop: true }, ME = null, tab = "ALL";
+let CAT = { items: [], sets: [], emotes: [] }, SHOP = { prices: {}, names: {}, discount: 15, shop: true }, ME = null, tab = "ALL";
 const worn = new Map(); // Platz -> {id, frames, ms, head}
 const euro = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
 
@@ -450,7 +455,15 @@ function renderGrid() {
       g.append(el);
     }
   }
-  if (tab !== "SET") {
+  if (tab === "ALL" || tab === "EMOTE") {
+    for (const e of CAT.emotes || []) {
+      const key = "emote:" + e.id, has = owned("emote_" + e.id);
+      g.append(card('<div class="pic emo"><img src="cosmetics/emotes/' + encodeURIComponent(e.id) + '.jpg" alt="" loading="lazy"><span class="slot">Emote</span></div><span class="badge">EMOTE</span>'
+        + '<div class="n">' + esc(e.name) + '</div><div class="d">' + esc(e.desc) + '</div><div class="row">'
+        + (has ? '<span class="owned">Gehört dir</span>' : '<span class="price">' + priceHtml(key) + '</span><button class="btn sm primary" data-k="' + key + '">Kaufen</button>') + "</div>", "premium", () => has || openBuy(key)));
+    }
+  }
+  if (tab !== "SET" && tab !== "EMOTE") {
     for (const it of CAT.items) {
       if (tab !== "ALL" && it.slot !== tab) continue;
       if (onlyPaid && !it.paid) continue;
@@ -521,7 +534,7 @@ function plusPrices() {
 let buyKey = "";
 function openBuy(key) {
   buyKey = key;
-  const id = key.slice(key.indexOf(":") + 1), it = CAT.items.find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id);
+  const id = key.slice(key.indexOf(":") + 1), it = (key.startsWith("emote:") ? CAT.emotes || [] : CAT.items).find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id);
   $("bTitle").textContent = key === "plus_month" ? "JenoXx+ · 1 Monat" : key === "plus_year" ? "JenoXx+ · 1 Jahr" : SHOP.names[key] || (it ? it.name : s ? s.name : key);
   $("bDesc").textContent = key.startsWith("plus_") ? "Alle JenoXx+ Vorteile, sofort nach dem Bezahlen." : it ? it.desc : s ? s.desc : "";
   $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = "";
@@ -553,8 +566,8 @@ $("spinBtn").onclick = () => { G.spin = !G.spin; $("spinBtn").classList.toggle("
   if (s) { SHOP = s; plusPrices(); }
   renderGrid();
   // ein schoenes Start-Outfit
-  const start = ["celestial_wings", "celestial_halo"].map((id) => CAT.items.find((x) => x.id === id)).filter(Boolean);
-  start.forEach((it) => wear(it, true));
+  const xmas = CAT.sets.find((x) => x.id === "christmas");
+  if (xmas) wearSet(xmas);
   let saved = ""; try { saved = localStorage.getItem("jxName") || ""; } catch (e) {}
   if (saved) { $("name").value = saved; loadName(); }
 })();

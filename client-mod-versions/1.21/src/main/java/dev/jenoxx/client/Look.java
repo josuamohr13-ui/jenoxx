@@ -14,6 +14,8 @@ public final class Look {
 
 	private static boolean dark = true;
 	private static boolean square = false;
+	/** Fluessiges Glas: Nebentexte brauchen mehr Kontrast, weil die Welt durchscheint. */
+	private static boolean clear = true;
 	private static int accent = 0xFFFFFF;
 	private static int base = 0x0E0E10;
 	private static long signature = Long.MIN_VALUE;
@@ -26,13 +28,14 @@ public final class Look {
 		int preset = Settings.TH_PRESET.get();
 		int acc = Settings.TH_ACCENT.rgb();
 		int bg = Settings.TH_BG.rgb();
-		int corners = Settings.TH_CORNERS.get();
+		int corners = Settings.TH_CORNERS.get() + (Settings.TH_LIQUID.bool() ? 2 : 0);
 		long sig = ((long) mode << 60) ^ ((long) preset << 52) ^ ((long) acc << 24) ^ bg ^ ((long) corners << 50);
 		if (sig == signature) {
 			return;
 		}
 		signature = sig;
-		square = corners == 1;
+		square = (corners & 1) == 1;
+		clear = corners >= 2;
 		if (preset >= 0 && preset < CUSTOM) {
 			dark = mode == 0;
 			accent = dark ? DARK[preset] : LIGHT[preset];
@@ -63,8 +66,8 @@ public final class Look {
 		int ink = dark ? 0xF5F5F7 : 0x0B0B0C;
 		int pane = dark ? mix(base, 0x000000, 0.15) : mix(base, 0xFFFFFF, 0.55);
 		Ui.TEXT = 0xFF000000 | ink;
-		Ui.DIM = 0xFF000000 | mix(ink, pane, 0.34);
-		Ui.MUTE = 0xFF000000 | mix(ink, pane, 0.56);
+		Ui.DIM = 0xFF000000 | mix(ink, pane, clear ? 0.2 : 0.34);
+		Ui.MUTE = 0xFF000000 | mix(ink, pane, clear ? dark ? 0.36 : 0.4 : 0.56);
 		Ui.BG = (dark ? 0xD4 : 0xE0) << 24 | pane;
 		Ui.PANEL = (dark ? 0xE4 : 0xEE) << 24 | mix(pane, dark ? 0xFFFFFF : 0xFFFFFF, dark ? 0.04 : 0.3);
 		Ui.PANEL_RING = dark ? 0x2EFFFFFF : 0x1A000000;
