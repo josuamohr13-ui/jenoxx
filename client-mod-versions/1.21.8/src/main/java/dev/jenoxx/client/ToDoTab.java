@@ -30,8 +30,8 @@ public class ToDoTab {
 	void render(GuiGraphics g, int mx, int my) {
 		Font font = mc.font;
 		List<ToDo.Item> items = ToDo.items();
-		screen.f.title(g, font, "To-Do", items.isEmpty() ? "Up to " + ToDo.MAX + " tasks"
-				: ToDo.doneCount() + " of " + items.size() + " done", x(), Ui.MUTE);
+		screen.f.footer(g, font, items.isEmpty() ? "Up to " + ToDo.MAX + " tasks"
+				: ToDo.doneCount() + " of " + items.size() + " done", Ui.MUTE);
 		// HUD an/aus
 		Ui.right(g, font, "Show on HUD", hudX() - 6, screen.f.cy + 7, Ui.DIM);
 		Ui.toggle(g, hudX(), screen.f.cy + 4, 26, 14, Settings.TODO.enabled, Ui.in(mx, my, hudX(), screen.f.cy + 4, 26, 14));

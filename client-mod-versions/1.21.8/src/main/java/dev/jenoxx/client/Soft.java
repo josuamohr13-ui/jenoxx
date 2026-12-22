@@ -190,7 +190,9 @@ final class Soft {
 		int[] cc = c;
 		int count = n;
 		int turn = Cosmetics.mirrored(pose) ? 3 : 0; // gespiegelte Seite: Ecken andersherum
+		float[] up = Cosmetics.glowUp();
 		sink.submit(pose, (p, vc) -> {
+			float[] shine = Cosmetics.local(p, up);
 			for (int k = 0; k < count; k++) {
 				int i = k ^ turn, o = i * 6;
 				vc.addVertex(p, vv[o] / 16f, vv[o + 1] / 16f, vv[o + 2] / 16f)
@@ -198,7 +200,8 @@ final class Soft {
 						.setUv(0.5f, 0.5f)
 						.setOverlay(OverlayTexture.NO_OVERLAY)
 						.setLight(cc[i * 2 + 1] != 0 ? Cosmetics.FULL_BRIGHT : light)
-						.setNormal(p, vv[o + 3], vv[o + 4], vv[o + 5]);
+						.setNormal(p, shine != null && cc[i * 2 + 1] != 0 ? shine[0] : vv[o + 3], shine != null && cc[i * 2 + 1] != 0 ? shine[1] : vv[o + 4],
+								shine != null && cc[i * 2 + 1] != 0 ? shine[2] : vv[o + 5]);
 			}
 		});
 	}

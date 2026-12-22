@@ -1,0 +1,61 @@
+/* JenoXx Website: gemeinsames Aussehen von Startseite und Shop. Farben setzt theme.js. */
+@font-face{font-family:"JX";src:url(fonts/montserrat_500.ttf);font-weight:400 500;font-display:swap}
+@font-face{font-family:"JX";src:url(fonts/montserrat_600.ttf);font-weight:600;font-display:swap}
+@font-face{font-family:"JX";src:url(fonts/montserrat_700.ttf);font-weight:700 800;font-display:swap}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:96px;background:var(--bg);color-scheme:dark}
+html[data-mode=light]{color-scheme:light}
+body{font:500 16px/1.55 "JX",system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}
+img{max-width:100%;display:block}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:12px}
+::selection{background:var(--accent);color:var(--on-accent)}
+.i{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{width:min(1180px,100% - 48px);margin-inline:auto}
+h1,h2,h3{font-weight:700;letter-spacing:-.03em;line-height:1.08;text-wrap:balance}
+p{text-wrap:pretty}
+.soft{color:var(--ink-2)}
+
+/* Glas: weich dahinter, helle Kante, die dem Mauszeiger folgt */
+.glass{position:relative;border-radius:var(--r-xl);background:var(--g-bg);-webkit-backdrop-filter:blur(26px) saturate(1.7);backdrop-filter:blur(26px) saturate(1.7);box-shadow:var(--g-shadow)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;pointer-events:none;z-index:2;
+  background:radial-gradient(420px circle at var(--mx,20%) var(--my,-20%),var(--g-edge),transparent 62%),linear-gradient(160deg,var(--g-edge2),var(--g-edge3) 38%,var(--g-edge3) 62%,var(--g-edge2));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.card{border-radius:var(--r-lg);background:var(--card);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--hi2)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 20px;border-radius:var(--r-pill);font-weight:600;font-size:15px;white-space:nowrap;transition:transform .25s cubic-bezier(.2,.9,.3,1.3),background .2s,opacity .2s}
+.btn:hover{transform:scale(1.03)}.btn:active{transform:scale(.97)}
+.btn.solid{background:var(--accent);color:var(--on-accent)}
+.btn.clear{background:var(--fill);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+.btn.clear:hover{background:var(--fill-2)}
+.btn.big{height:56px;padding:0 28px;font-size:17px}.btn.sm{height:34px;padding:0 14px;font-size:13px}
+.btn:disabled{opacity:.45;pointer-events:none}
+
+/* Leiste oben */
+.nav{position:fixed;z-index:50;top:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;height:58px;padding:0 9px 0 16px;border-radius:999px;width:max-content;max-width:calc(100% - 24px)}
+[data-corners=square] .nav{border-radius:10px}
+.nav .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;letter-spacing:-.02em;margin-right:14px}
+.nav .brand img{width:26px;height:26px}
+.nav .links{display:flex}.nav .links a{padding:8px 13px;border-radius:var(--r-pill);font-size:14px;font-weight:600;color:var(--ink-2);transition:.2s}
+.nav .links a:hover{color:var(--ink);background:var(--fill)}.nav .links a.on{color:var(--on-accent);background:var(--accent)}
+.nav .mode{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2);margin-left:8px}.nav .mode:hover{background:var(--fill);color:var(--ink)}
+.nav .btn{height:40px;font-size:14px}
+@media(max-width:860px){.nav{width:calc(100% - 24px)}.nav .links{display:none}.nav .brand{margin-right:auto}}
+
+footer{margin-top:110px;padding:34px 0 46px;border-top:1px solid var(--line);color:var(--ink-3);font-size:13.5px}
+footer .wrap{display:flex;gap:14px 28px;flex-wrap:wrap;justify-content:space-between}
+footer a:hover{color:var(--ink)}
+.txt{height:44px;border-radius:var(--r-pill);border:0;background:var(--fill);padding:0 18px;box-shadow:inset 0 0 0 1px var(--line);min-width:0;font-weight:500;outline-offset:1px}
+.txt::placeholder{color:var(--ink-3)}
+.seg{display:inline-flex;padding:4px;border-radius:var(--r-pill);background:var(--fill);gap:2px}
+.seg button{padding:7px 15px;border-radius:var(--r-pill);font-size:13.5px;font-weight:600;color:var(--ink-2);transition:.2s;white-space:nowrap}
+.seg button:hover{color:var(--ink)}.seg button.on{background:var(--accent);color:var(--on-accent)}
+.tg{width:46px;height:27px;border-radius:var(--r-pill);background:var(--fill-3);position:relative;transition:background .25s;flex:none}
+.tg::after{content:"";position:absolute;width:21px;height:21px;left:3px;top:3px;border-radius:var(--r-pill);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .3s cubic-bezier(.3,1.4,.5,1),background .25s}
+.tg.on{background:var(--accent)}.tg.on::after{transform:translateX(19px);background:var(--on-accent)}
+/* Emote-Bildstreifen (cols x rows Bilder) */
+.strip{background-repeat:no-repeat;background-size:calc(var(--cols)*100%) calc(var(--rows)*100%);background-position:0 0}
+.strip.play{animation:sx calc(var(--ms)*1ms/var(--rows)) steps(var(--cols),jump-none) infinite,sy calc(var(--ms)*1ms) steps(var(--rows),jump-none) infinite}
+.strip.play.one{animation:sx calc(var(--ms)*1ms) steps(var(--cols),jump-none) infinite}
+@keyframes sx{to{background-position-x:100%}}@keyframes sy{to{background-position-y:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;scroll-behavior:auto!important}}

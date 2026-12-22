@@ -84,11 +84,25 @@ const pe = await u.wait((p) => p[0] === "PERKS" && JSON.parse(p[1]).items.includ
 ok(pe && JSON.parse(pe[1]).prices["emote:guitar_solo"] === 299, "Emote verschenkt, Preis 2,99");
 u.send("EMOTE", "guitar_solo");
 ok(((await v.wait((p) => p[0] === "EMOTE")) || [])[2] === "guitar_solo", "gekauftes Emote ist sichtbar");
+// Bank: hinstellen kostet, dazusetzen ist frei
+v.inbox = [];
+u.send("EMOTE", "bench_12");
+ok(!(await v.wait((p) => p[0] === "EMOTE", 500)), "Bank ohne Kauf wird nicht gezeigt");
+u.send("EMOTE", "seat_1");
+ok(((await v.wait((p) => p[0] === "EMOTE")) || [])[2] === "seat_1", "auf eine Bank setzen ist gratis");
+o.send("ADMIN", "ITEM", u.name, "emote_bench");
+await u.wait((p) => p[0] === "PERKS" && JSON.parse(p[1]).items.includes("emote_bench"));
+u.send("EMOTE", "bench_12");
+ok(((await v.wait((p) => p[0] === "EMOTE")) || [])[2] === "bench_12", "gekaufte Bank ist mit Richtung sichtbar");
 // Weihnachts-Set: einzeln gesperrt, nach dem Set alles frei
 u.send("COS", "hat:santa_hat,neck:scarf"); await sleep(150); v.inbox = []; v.send("WHO", u.name);
 ok(((await v.wait((p) => p[0] === "JXCOS")) || [])[1] === u.name + "=neck:scarf", "Santa Hat ohne Kauf entfernt, Schal gratis");
 o.send("ADMIN", "ITEM", u.name, "christmas");
 ok(!!(await u.wait((p) => p[0] === "PERKS" && ["santa_hat", "santa_cape", "fir_wings", "candy_cane", "jingle_bell", "santa_boots", "christmas_lights", "reindeer"].every((i) => JSON.parse(p[1]).items.includes(i)))), "Christmas Set schaltet alle 8 Teile frei");
+o.send("ADMIN", "ITEM", u.name, "space");
+ok(!!(await u.wait((p) => p[0] === "PERKS" && ["aurora_wings", "aurora_cape", "astro_helmet", "rocket_boots", "solar_system", "planet_pet"].every((i) => JSON.parse(p[1]).items.includes(i)))), "Space Set schaltet alle 6 Teile frei");
+u.send("COS", "pet:planet_pet@s,pet2:corgi@w"); await sleep(150); v.inbox = []; v.send("WHO", u.name);
+ok((((await v.wait((p) => p[0] === "JXCOS")) || [])[1] || "").includes("pet:planet_pet@s"), "Haustier mit Position kommt an");
 // JXC+ entfernen
 o.send("ADMIN", "PLUS", u.name, "0");
 await o.wait((p) => p[0] === "NOTICE");

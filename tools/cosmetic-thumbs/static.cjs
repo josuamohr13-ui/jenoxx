@@ -3,7 +3,7 @@
 //   POST /__save?id=x  PNG nach <dir>/cosmetics/thumbs/x.png schreiben
 const http = require("http"), fs = require("fs"), path = require("path");
 const root = path.resolve(process.argv[2]), port = +process.argv[3] || 8931;
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".ttf": "font/ttf", ".jxz": "application/octet-stream", ".svg": "image/svg+xml" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".ttf": "font/ttf", ".jxz": "application/octet-stream", ".svg": "image/svg+xml", ".css": "text/css", ".jpg": "image/jpeg", ".webp": "image/webp" };
 http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/__gen.html") {

@@ -7,7 +7,9 @@
 <link rel="icon" type="image/png" href="icon.png" sizes="256x256">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-@font-face { font-family: "Inter"; font-weight: 100 900; src: url("fonts/InterVariable.woff2") format("woff2"); }
+@font-face { font-family: "JX"; font-weight: 500; src: url("fonts/montserrat_500.ttf"); }
+@font-face { font-family: "JX"; font-weight: 600; src: url("fonts/montserrat_600.ttf"); }
+@font-face { font-family: "JX"; font-weight: 700; src: url("fonts/montserrat_700.ttf"); }
 /* Grundwerte - werden von jxApply() je nach Design (Hell/Dunkel, Farbe, Ecken) ueberschrieben */
 :root {
   --bg: #000; --bg-2: #0b0b0c; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.66); --ink-3: rgba(245,245,247,.42); --ink-4: rgba(245,245,247,.22);
@@ -21,11 +23,11 @@
   /* alte Namen, die das Skript noch benutzt */
   --text: var(--ink); --dim: var(--ink-2); --mute: var(--ink-3); --tile: var(--glass); --tile-h: var(--glass-2); --line2: var(--line-2);
   --accent-text: var(--accent); --accent-hi: var(--accent);
-  --font: "Inter", -apple-system, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font: "JX", -apple-system, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; }
-body { background: var(--bg); color: var(--ink); font: 450 13.5px/1.5 var(--font); letter-spacing: -.006em; overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; transition: background .4s, color .4s; }
+body { background: var(--bg); color: var(--ink); font: 500 13px/1.5 var(--font); letter-spacing: -.012em; overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; transition: background .4s, color .4s; }
 input, textarea, select, button { font: inherit; color: inherit; letter-spacing: inherit; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -100,41 +102,6 @@ body.noanim *, body.noanim *::before, body.noanim *::after { animation: none !im
 .glass > * { position: relative; z-index: 1; }
 input[type=checkbox] { accent-color: var(--accent); }
 
-/* ---------- Grundlayout ---------- */
-.app { position: relative; z-index: 1; display: grid; grid-template-columns: 224px minmax(0, 1fr); height: 100vh; padding: 12px; gap: 12px; }
-.side { display: flex; flex-direction: column; padding: 14px 10px 10px; min-height: 0; z-index: 2; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 18px; }
-.brand img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
-[data-corners=square] .brand img { border-radius: 3px; }
-.brand .b1 { font-weight: 700; font-size: 16px; letter-spacing: -.03em; line-height: 1; }
-.brand .b2 { font-weight: 500; font-size: 11px; color: var(--ink-3); margin-top: 3px; letter-spacing: 0; }
-.brand .beta, .modal h2 .beta { margin-left: auto; font-size: 10px; font-weight: 650; padding: 3px 8px; border-radius: var(--r-pill); background: var(--glass-3); border: 1px solid var(--line); color: var(--ink-2); letter-spacing: .02em; }
-.nav { display: flex; flex-direction: column; gap: 2px; }
-.nav .sec { font-size: 11px; font-weight: 600; color: var(--ink-3); padding: 16px 12px 6px; letter-spacing: 0; }
-.nav button { position: relative; display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); cursor: pointer; text-align: left; font-weight: 520; transition: background .2s, color .2s; }
-.nav button:hover { background: var(--glass-2); color: var(--ink); }
-.nav button.on { background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px var(--accent-soft); }
-.nav .badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--red); color: #fff; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
-.side .grow { flex: 1; }
-.acc { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--r-md); background: var(--glass); border: 1px solid var(--line); cursor: pointer; transition: background .2s; }
-.acc:hover { background: var(--glass-2); }
-.acc .head { width: 34px; height: 34px; border-radius: var(--r-xs); image-rendering: pixelated; background: var(--glass-3); flex: none; }
-.acc .an { font-weight: 650; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.acc .as { font-size: 11px; color: var(--ink-3); }
-.acc .chev { margin-left: auto; color: var(--ink-3); }
-.verline { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ink-3); padding: 10px 6px 0; }
-.verline .upd { color: var(--ink); font-weight: 600; cursor: pointer; }
-
-.main { display: flex; flex-direction: column; min-height: 0; min-width: 0; padding: 18px 14px 0 22px !important; }
-.topbar { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 8px 12px 0; }
-.topbar h1 { margin: 0; font-size: 26px; font-weight: 720; letter-spacing: -.035em; }
-.topbar .crumb { color: var(--ink-3); font-weight: 520; font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 6px 10px 6px 6px; border-radius: var(--r-pill); transition: .2s; }
-.topbar .crumb:hover { color: var(--ink); background: var(--glass-2); }
-.topbar .sp { flex: 1; }
-.page { display: none; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 0 8px 26px 0; }
-.page.on { display: block; animation: pageIn .35s cubic-bezier(.2,.8,.2,1); }
-@keyframes pageIn { from { opacity: 0; transform: translateY(10px); filter: blur(4px); } }
-
 /* ---------- Bausteine ---------- */
 .ic { display: inline-grid; place-items: center; flex: none; }
 .ic svg { width: 100%; height: 100%; display: block; }
@@ -208,61 +175,6 @@ label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-
 .sect-title { display: flex; align-items: center; gap: 10px; margin: 26px 2px 12px; font-size: 17px; font-weight: 700; letter-spacing: -.025em; }
 .sect-title .ic { width: 18px; height: 18px; color: var(--ink-3); }
 .sect-title .sp { flex: 1; }
-
-/* ---------- Start ---------- */
-.hero { position: relative; overflow: hidden; border-radius: 18px; padding: 30px 32px; min-height: 250px; border: 1px solid var(--line);
-  background: radial-gradient(800px 300px at 85% 0%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 70%), linear-gradient(135deg, rgba(20,27,45,.85), rgba(10,13,22,.85)); }
-.hero::after { content: ""; position: absolute; right: -60px; bottom: -90px; width: 420px; height: 420px; background: url("logo.png") center/contain no-repeat; mix-blend-mode: screen; opacity: .09; transform: rotate(-12deg); }
-.hero .hi { font-size: 13px; color: var(--accent-text); font-weight: 500; letter-spacing: .3px; }
-.hero h2 { margin: 6px 0 4px; font-size: 32px; font-weight: 700; letter-spacing: -.2px; line-height: 1.15; }
-.hero .sub { color: var(--dim); max-width: 520px; }
-.homemodel { position: absolute; right: 18px; top: 6px; width: 250px; height: calc(100% - 12px); z-index: 2; cursor: grab; touch-action: none; }
-.homemodel:active { cursor: grabbing; }
-@media (max-width: 900px) { .homemodel { display: none; } }
-.hero .launch { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; margin-top: 26px; flex-wrap: wrap; }
-.picker { display: flex; align-items: center; gap: 11px; height: 54px; min-width: 260px; padding: 0 14px 0 8px; border-radius: 14px; background: rgba(0,0,0,.3); border: 1px solid var(--line2); cursor: pointer; transition: background .15s, border-color .15s; }
-.picker:hover { background: rgba(0,0,0,.42); border-color: rgba(255,255,255,.2); }
-.picker .pn { font-weight: 700; }
-.picker .ps { font-size: 11.5px; color: var(--dim); }
-.picker .chev { margin-left: auto; color: var(--dim); }
-.playbtn { height: 54px; min-width: 190px; font-size: 17px; letter-spacing: .6px; border-radius: 14px; font-weight: 700; }
-.playbtn .ic { width: 20px; height: 20px; }
-.playbtn.running { background: rgba(31,163,90,.22); box-shadow: none; border: 1px solid rgba(31,163,90,.45); }
-.hero .meta { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-.msgbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
-.msgbar .ic { width: 18px; height: 18px; color: var(--accent-text); }
-.hero { position: relative; overflow: hidden; border-radius: var(--r-xl); padding: 34px 34px 30px; min-height: 270px; border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hi);
-  background: radial-gradient(900px 340px at 90% -10%, var(--orb-1), transparent 70%), linear-gradient(160deg, var(--glass-2), var(--glass)); }
-.hero::after { content: ""; position: absolute; right: -30px; bottom: -70px; width: 340px; height: 340px; background: var(--ink); -webkit-mask: url("glyph.svg") center/contain no-repeat; mask: url("glyph.svg") center/contain no-repeat; opacity: .05; transform: rotate(-8deg); }
-.hero .hi { font-size: 13px; color: var(--ink-3); font-weight: 520; }
-.hero h2 { margin: 4px 0 6px; font-size: 38px; font-weight: 740; letter-spacing: -.045em; line-height: 1.08; }
-.hero .sub { color: var(--ink-2); max-width: 520px; font-size: 14px; }
-.hero .launch { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
-.picker { display: flex; align-items: center; gap: 12px; height: 56px; min-width: 270px; padding: 0 16px 0 8px; border-radius: var(--r-md); background: var(--glass-2); border: 1px solid var(--line); cursor: pointer; box-shadow: inset 0 1px 0 var(--hi); backdrop-filter: blur(20px); transition: background .2s, border-color .2s; }
-.picker:hover { background: var(--glass-3); border-color: var(--line-2); }
-.picker .pn { font-weight: 650; }
-.picker .ps { font-size: 11.5px; color: var(--ink-3); }
-.picker .chev { margin-left: auto; color: var(--ink-3); }
-.playbtn { height: 56px; min-width: 200px; font-size: 16px; letter-spacing: -.01em; font-weight: 680; padding: 0 30px; }
-.playbtn .ic { width: 18px; height: 18px; }
-.playbtn.running { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); box-shadow: none; border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); }
-.hero .meta { position: relative; z-index: 1; display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-.msgbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-md); margin-bottom: 14px; background: var(--accent-soft); border: 1px solid var(--accent-line); }
-.msgbar .ic { width: 18px; height: 18px; }
-.msgbar .t { flex: 1; }
-.news { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.newscard { position: relative; overflow: hidden; padding: 18px 18px 16px; border-radius: var(--r-lg); background: var(--glass); border: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--hi); transition: transform .25s, background .25s, border-color .25s; }
-.newscard:hover { transform: translateY(-2px); background: var(--glass-2); border-color: var(--line-2); }
-.newscard .nt { font-weight: 680; font-size: 15px; letter-spacing: -.02em; margin: 8px 0 4px; }
-.newscard .nx { color: var(--ink-2); font-size: 12.5px; white-space: pre-line; user-select: text; }
-.newscard .nd { font-size: 11px; color: var(--ink-3); }
-.servers { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-.srv { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-md); background: var(--glass); border: 1px solid var(--line); }
-.srv .si { width: 38px; height: 38px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--glass-3); border: 1px solid var(--line); color: var(--ink); }
-.srv .si .ic { width: 18px; height: 18px; }
-.srv .sn { font-weight: 650; }
-.srv .sa { font-size: 11.5px; color: var(--ink-3); }
-.recent { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 
 /* ---------- Profile ---------- */
 .pgrid { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
@@ -561,292 +473,325 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 .vrow.on { background: var(--accent-soft); border-color: var(--accent-line); }
 .vrow b { min-width: 70px; }
 .vrow .sp { flex: 1; }
-/* ---------- Neue Startseite: oben News | Spielen | Freunde, Mitte Skin, rechts Server ---------- */
-#p-home.on { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 14px; }
-.home { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
-.htop { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; position: relative; z-index: 30; }
-.hdd { position: relative; }
-.hdd.left { justify-self: start; } .hdd.center { justify-self: center; } .hdd.right { justify-self: end; }
-.hbtn { display: flex; align-items: center; gap: 9px; height: 46px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(255,255,255,.04);
-  color: var(--text); font: 600 13.5px inherit; font-family: inherit; cursor: pointer; transition: background .18s, border-color .18s, transform .18s; }
-.hbtn:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.2); }
-.hdd.open .hbtn { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
-.hbtn .chev { color: var(--dim); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
-.hdd.open .hbtn .chev, .hdd.open .playsel .chev { transform: rotate(180deg); }
-.hcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-.hcount.green { background: #1fa35a; }
-.playgroup { display: flex; align-items: stretch; gap: 0; filter: drop-shadow(0 10px 26px color-mix(in srgb, var(--accent) 40%, transparent)); }
-.playgroup .playbtn { height: 58px; min-width: 220px; border-radius: 16px 0 0 16px; font-size: 18px; letter-spacing: 1px; box-shadow: none; }
-.playsel { display: flex; align-items: center; gap: 10px; height: 58px; min-width: 200px; max-width: 280px; padding: 0 14px 0 10px; border: 0; border-left: 1px solid rgba(255,255,255,.18);
-  border-radius: 0 16px 16px 0; background: color-mix(in srgb, var(--accent) 78%, #000); color: #fff; cursor: pointer; font-family: inherit; text-align: left; transition: background .18s; }
-.playsel:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
-.playsel .pn { font-weight: 700; font-size: 13.5px; }
-.playsel .ps { font-size: 11px; opacity: .8; }
-.playsel .chev { margin-left: auto; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
-.playsel .picon { width: 34px; height: 34px; border-radius: 9px; }
-.playgroup #stopBtn { height: 58px; width: 58px; margin-left: 8px; border-radius: 16px; }
-/* Aufklapp-Liste unter jedem Knopf */
-.dd { position: absolute; top: calc(100% + 8px); min-width: 300px; max-width: 380px; max-height: min(62vh, 520px); overflow-y: auto; padding: 8px; border-radius: 16px;
-  background: rgba(14,18,28,.96); border: 1px solid var(--line2); box-shadow: 0 24px 60px rgba(0,0,0,.55); backdrop-filter: blur(24px);
-  opacity: 0; transform: translateY(-10px) scale(.97); transform-origin: top center; pointer-events: none; transition: opacity .2s, transform .28s cubic-bezier(.2,.9,.25,1.15); }
-.hdd.left .dd { left: 0; transform-origin: top left; } .hdd.right .dd { right: 0; transform-origin: top right; } .hdd.center .dd { left: 50%; margin-left: -190px; width: 380px; }
-.hdd.open .dd { opacity: 1; transform: none; pointer-events: auto; }
-.dd .ddh { font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; color: var(--mute); padding: 8px 10px 6px; display: flex; align-items: center; gap: 8px; }
-.dd .ddh .sp { flex: 1; }
-.dd .row2 { display: flex; align-items: center; gap: 11px; padding: 9px 10px; border-radius: 11px; cursor: pointer; border: 1px solid transparent; transition: background .15s;
-  opacity: 0; transform: translateY(-6px); }
-.hdd.open .dd .row2 { animation: ddIn .32s cubic-bezier(.2,.9,.25,1.1) forwards; animation-delay: calc(var(--i, 0) * 35ms); }
-@keyframes ddIn { to { opacity: 1; transform: none; } }
-.dd .row2:hover { background: rgba(255,255,255,.06); }
-.dd .row2.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.dd .row2 .t { flex: 1; min-width: 0; }
-.dd .row2 .t b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dd .row2 .t span { display: block; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dd .row2 .head, .dd .fhead { width: 32px; height: 32px; border-radius: 8px; image-rendering: pixelated; flex: none; }
-.dd .row2 .picon { width: 32px; height: 32px; border-radius: 8px; }
-.dd .sepr { height: 1px; background: var(--line); margin: 6px 4px; }
-.dd .nitem { padding: 10px 12px; border-radius: 12px; opacity: 0; transform: translateY(-6px); }
-.hdd.open .dd .nitem { animation: ddIn .32s cubic-bezier(.2,.9,.25,1.1) forwards; animation-delay: calc(var(--i, 0) * 45ms); }
-.dd .nitem:hover { background: rgba(255,255,255,.04); }
-.dd .nitem .nt { font-weight: 700; font-size: 13.5px; margin: 4px 0 2px; }
-.dd .nitem .nx { color: var(--dim); font-size: 12.5px; white-space: pre-line; }
-.dd .nitem .nd { font-size: 11px; color: var(--mute); }
-.dot2 { width: 9px; height: 9px; border-radius: 50%; background: #4b5263; flex: none; }
-.dot2.on { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
-.dd .fadd { display: flex; gap: 6px; padding: 6px 4px 2px; }
-.dd .fadd .field { height: 34px; flex: 1; }
-.dd .empty { padding: 18px 12px; text-align: center; color: var(--mute); font-size: 12.5px; }
-/* Mitte: Skin; rechts: Neuigkeiten */
-.hmain { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; gap: 14px; }
-.hstage { position: relative; min-height: 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line);
-  background: radial-gradient(520px 380px at 50% 58%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%), linear-gradient(180deg, rgba(20,27,45,.6), rgba(8,10,16,.75)); }
-.hstage .hglow { position: absolute; left: 30%; right: 30%; bottom: 7%; height: 42px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.6), transparent); }
-.hstage .homemodel { position: absolute; inset: 0; width: 100%; height: 100%; right: auto; top: auto; z-index: 2; }
-.hstage .hinfo { position: absolute; left: 22px; bottom: 18px; z-index: 3; pointer-events: none; max-width: 46%; }
-.hstage .hinfo .hi { font-size: 12.5px; color: var(--accent-text); font-weight: 500; }
-.hstage .hinfo h2 { margin: 2px 0 2px; font-size: 26px; font-weight: 700; line-height: 1.15; }
-.hstage .hinfo .sub { color: var(--dim); font-size: 12.5px; }
-.hstage .hinfo .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; pointer-events: auto; }
-.hstage .sbg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.hstage .sbg > div { position: absolute; inset: 0; }
-.hstage .simg { background: center / cover no-repeat; }
-.hstage .sshade { background: #000; opacity: 0; }
-.hstage .slight { background: radial-gradient(420px 320px at 50% 58%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%); display: none; }
-.hstage.custom { background: none !important; }
-.hstage.custom .slight { display: block; }
-.hstage.custom.nolight .slight { display: none; }
-.hstage[data-sm="clear"] { border-color: rgba(255,255,255,.08); }
-.hstage .hglow { z-index: 1; }
-.hstyle { position: absolute; top: 12px; right: 12px; z-index: 4; width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(0,0,0,.35); color: var(--dim); cursor: pointer; display: grid; place-items: center; opacity: 0; transition: opacity .18s, background .15s, color .15s; }
-.hstage:hover .hstyle, .hstyle:focus-visible { opacity: 1; }
-.hstyle:hover { background: rgba(0,0,0,.55); color: #fff; }
-.hstyle .ic { width: 17px; height: 17px; }
-.card.flash { animation: cardflash 1.4s ease-out; }
-@keyframes cardflash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
-.hload { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; display: grid; justify-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; background: rgba(0,0,0,.35); color: var(--dim); font-size: 13px; text-align: center; max-width: 80%; }
-.hload.err { color: #ffb4a8; }
-.hempty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--mute); z-index: 2; }
-.hsrv { display: flex; flex-direction: column; min-height: 0; border-radius: 20px; border: 1px solid var(--line); background: rgba(255,255,255,.025); padding: 12px; }
-.hsrv-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px; }
-.hsrv-head .sp { flex: 1; }
-.hsrv-head .ibtn { width: 30px; height: 30px; padding: 0; }
-.hsrv-sub { font-size: 11.5px; color: var(--mute); padding: 0 4px 8px; }
-.srvlist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-.scard { display: flex; gap: 10px; padding: 10px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); transition: transform .18s, background .18s, border-color .18s;
-  opacity: 0; transform: translateX(10px); animation: scIn .4s cubic-bezier(.2,.9,.25,1.05) forwards; animation-delay: calc(var(--i, 0) * 50ms); }
-@keyframes scIn { to { opacity: 1; transform: none; } }
-.scard:hover { background: var(--tile-h); border-color: var(--line2); }
-.scard img, .scard .sic { width: 46px; height: 46px; border-radius: 10px; image-rendering: pixelated; flex: none; background: rgba(0,0,0,.3); }
-.scard .sic { display: grid; place-items: center; color: var(--accent-text); }
-.scard .st { flex: 1; min-width: 0; }
-.scard .sn { font-weight: 700; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scard .sm2 { font-size: 11.5px; color: var(--dim); line-height: 1.35; max-height: 2.7em; overflow: hidden; white-space: pre-line; margin-top: 1px; }
-.scard .sf { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--mute); }
-.scard .sf .sp { flex: 1; }
-.scard .sf .btn { height: 26px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
-.scard .pg { color: #3ddc84; } .scard .pg.off { color: #d2494f; }
-/* Server-Liste in der Aufklapp-Liste oben links */
-.dd.srvdd { width: 390px; max-width: 390px; }
-.dd.srvdd .ddh .ibtn { width: 26px; height: 26px; padding: 0; }
-.dd.srvdd .hsrv-sub { padding: 0 10px 8px; }
-.dd.srvdd .srvlist { flex: none; overflow: visible; padding: 0 2px 2px; }
-.dd .scard { opacity: 0; animation: none; transform: translateY(-6px); }
-.hdd.open .dd .scard { animation: ddIn .32s cubic-bezier(.2,.9,.25,1.1) forwards; animation-delay: calc(var(--i, 0) * 40ms); }
-/* Neuigkeiten rechts */
-.newslist { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
-.newslist .nitem { padding: 11px 12px; border-radius: 14px; background: var(--tile); border: 1px solid var(--line); transition: background .18s, border-color .18s;
-  opacity: 0; transform: translateX(10px); animation: scIn .4s cubic-bezier(.2,.9,.25,1.05) forwards; animation-delay: calc(var(--i, 0) * 50ms); }
-.newslist .nitem:hover { background: var(--tile-h); border-color: var(--line2); }
-.newslist .nitem .row { display: flex; align-items: center; gap: 8px; }
-.newslist .nitem .nt { font-weight: 700; font-size: 13.5px; margin: 6px 0 3px; }
-.newslist .nitem .nx { color: var(--dim); font-size: 12.5px; line-height: 1.45; white-space: pre-line; }
-.newslist .nitem .nd { font-size: 11px; color: var(--mute); }
-@media (max-width: 1180px) { .hmain { grid-template-columns: 1fr 270px; } .playsel { min-width: 150px; } .playgroup .playbtn { min-width: 160px; } }
-@media (max-width: 960px) { .htop { grid-template-columns: auto 1fr auto; } .hbtn > span:nth-child(2) { display: none; } .hmain { grid-template-columns: 1fr; } .hsrv { max-height: 260px; } }
-@media (max-width: 1080px) { .app { grid-template-columns: 76px 1fr; } .brand .t, .brand .beta, .nav button span.lb, .nav .sec, .acc .txt, .acc .chev, .verline { display: none; } .nav button { justify-content: center; padding: 0; } .skinwrap { grid-template-columns: 1fr; } }
+/* ---------- Grundlayout: schwebende Symbolleiste links, Inhalt direkt auf dem Hintergrund ---------- */
+.app { position: relative; z-index: 1; display: grid; grid-template-columns: 92px minmax(0, 1fr); height: 100vh; padding: 14px 0 0 14px; gap: 20px; }
+.rail { display: flex; flex-direction: column; align-items: center; margin-bottom: 14px; padding: 16px 10px 12px; min-height: 0; z-index: 2; }
+.rail .brand { width: 44px; height: 44px; margin-bottom: 14px; border: 0; padding: 0; background: none; cursor: pointer; flex: none; transition: transform .35s cubic-bezier(.3,1.6,.5,1); }
+.rail .brand:hover { transform: rotate(-8deg) scale(1.06); }
+.rail .brand img { width: 100%; height: 100%; border-radius: 13px; display: block; }
+[data-corners=square] .rail .brand img { border-radius: 4px; }
+.nav { position: relative; display: flex; flex-direction: column; gap: 4px; width: 100%; flex: 1; min-height: 0; }
+.nav button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 58px; flex: 0 1 58px; min-height: 40px; padding: 0; border: 0; background: none; color: var(--ink-2); cursor: pointer; font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: -.01em; transition: color .2s; }
+.nav button .ic { width: 20px; height: 20px; transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+.nav button:hover { color: var(--ink); }
+.nav button:hover .ic { transform: translateY(-1px) scale(1.08); }
+.nav button.on, .nav button.on:hover { color: var(--on-accent); }
+.nav .sp { flex: 1; }
+.nav .badge { position: absolute; top: 5px; right: 10px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: var(--r-pill); background: var(--red); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; }
+.navsel { position: absolute; left: 0; right: 0; top: 0; height: 58px; border-radius: 20px; background: var(--accent); z-index: 0; opacity: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px rgba(0,0,0,.22); transition: transform .42s cubic-bezier(.3,1.25,.4,1), height .3s, opacity .2s; }
+[data-corners=square] .navsel { border-radius: var(--r-sm); }
+.verline { font-size: 9.5px; font-weight: 600; color: var(--ink-3); padding-top: 8px; text-align: center; line-height: 1.3; }
+.verline .upd { display: block; color: var(--ink); cursor: pointer; }
 
-@media (max-width: 1080px) { .app { grid-template-columns: 72px minmax(0, 1fr); } .brand .t, .brand .beta, .nav button span.lb, .nav .sec, .acc .txt, .acc .chev, .verline { display: none; } .brand { justify-content: center; padding: 2px 0 18px; } .nav button { justify-content: center; padding: 0; } .skinwrap { grid-template-columns: 1fr; } }
-/* =====================================================================
-   Look "Clear": zwei schwebende Glasflaechen wie im Spiel - neutral, Lichtkante oben, gleitende Auswahl
-   ===================================================================== */
-.bg::before { background:
-  radial-gradient(1100px 520px at 50% -22%, color-mix(in srgb, var(--accent) 15%, transparent), transparent 70%),
-  radial-gradient(900px 620px at 108% 112%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 65%),
-  linear-gradient(180deg, #101114, #08080a 55%, #050506); }
-[data-mode=light] .bg::before { background:
-  radial-gradient(1000px 560px at 12% -12%, #ffffff, transparent 70%),
-  radial-gradient(900px 620px at 108% 112%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%),
-  linear-gradient(180deg, #eef0f4, #dfe2e8); }
-.bg .grid { display: none; }
+.main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 10px; height: 52px; margin: 0 20px 14px 0; position: relative; z-index: 30; flex: none; }
+.topbar h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.045em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .crumb { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--glass-2); color: var(--ink); cursor: pointer; transition: background .2s; flex: none; }
+[data-corners=square] .topbar .crumb { border-radius: var(--r-sm); }
+.topbar .crumb:hover { background: var(--glass-3); }
+.topbar .crumb .ct { display: none; }
+.topbar .sp { flex: 1; }
+.acc { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 6px; border-radius: var(--r-pill); background: var(--glass-2); cursor: pointer; transition: background .2s; backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%); }
+.acc:hover { background: var(--glass-3); }
+.acc .head { width: 32px; height: 32px; border-radius: 50%; image-rendering: pixelated; background: var(--glass-3); flex: none; object-fit: cover; }
+[data-corners=square] .acc .head { border-radius: var(--r-xs); }
+.acc .an { font-weight: 650; font-size: 13px; line-height: 1.2; max-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc .as { font-size: 10.5px; line-height: 1.3; color: var(--ink-3); }
+.acc .chev { color: var(--ink-3); }
+.page { display: none; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 3px 14px 26px 3px; margin: -3px 6px 0 -3px; }
+.page.on { display: block; animation: pageIn .4s cubic-bezier(.2,.8,.2,1); }
+@keyframes pageIn { from { opacity: 0; transform: translateY(12px); } }
+
+/* Hintergrund "Standard": Landschaft aus dem Spiel. Start zeigt sie klar, alle anderen Seiten weichgezeichnet hinter dem Glas. */
+.bg .land, .bg .veil { position: absolute; inset: 0; display: none; }
+.bg[data-mode="default"] .land, .bg[data-mode="default"] .veil { display: block; }
+.bg .land { background: url("land.webp") center 40% / cover no-repeat; transition: opacity .5s; }
+.bg .land.soft { inset: -60px; filter: blur(38px) saturate(130%); opacity: 1; }
+body[data-page=home] .bg .land.soft { opacity: 0; }
+.bg .veil { background: rgba(6,7,10,.66); transition: background .5s; }
+body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,.86), rgba(6,7,10,.5) 38%, rgba(6,7,10,.12) 68%, rgba(6,7,10,.3)), linear-gradient(0deg, rgba(6,7,10,.55), transparent 40%); }
+[data-mode=light] .bg .veil { background: rgba(240,241,245,.7); }
+[data-mode=light] body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(244,245,248,.92), rgba(244,245,248,.62) 38%, rgba(244,245,248,.06) 68%, rgba(244,245,248,.2)), linear-gradient(0deg, rgba(244,245,248,.5), transparent 40%); }
+.bg[data-mode="default"] .orb, .bg .grid { display: none; }
 .bg .orb { filter: blur(120px); opacity: .55; }
 .bg .o1 { left: -320px; top: -420px; }
 .bg .o2 { right: -300px; bottom: -380px; }
-.app { grid-template-columns: 218px minmax(0, 1fr); padding: 14px; gap: 10px; }
-.glass { border: 0; border-radius: 26px; background: linear-gradient(180deg, var(--glass-2), var(--glass) 42%, color-mix(in srgb, var(--glass) 70%, transparent)); box-shadow: var(--shadow); }
+
+/* Glas: heller Verlauf, Lichtkante laeuft einmal herum */
+.glass { border: 0; border-radius: 30px; background: linear-gradient(180deg, var(--glass-3), var(--glass-2) 30%, var(--glass)); box-shadow: 0 20px 50px rgba(0,0,0,.28); backdrop-filter: blur(34px) saturate(180%); -webkit-backdrop-filter: blur(34px) saturate(180%); }
 [data-corners=square] .glass { border-radius: var(--r-lg); }
-.glass::before { background: none; }
-/* Lichtkante: oben hell, laeuft an den Seiten aus */
-.glass::after, .card::after, .pcard:not(.new)::after, .hstage::after, .hsrv::after, .phead::after { content: ""; position: absolute; inset: 0; z-index: 5; padding: 1px; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(180deg, var(--hi), var(--line) 38%, var(--line) 80%, color-mix(in srgb, var(--hi) 55%, transparent));
+[data-mode=light] .glass { box-shadow: 0 20px 50px rgba(20,20,40,.14); }
+.glass::before, [data-mode=light] .glass::before { background: none; }
+.glass::after, .card::after, .pcard:not(.new)::after, .phead::after, .acc::after, .hbtn::after, .topbar .crumb::after { content: ""; position: absolute; inset: 0; z-index: 5; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(155deg, var(--edge), var(--line) 32%, var(--line) 68%, var(--edge2));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.card, .pcard:not(.new), .hstage, .hsrv, .phead { border-color: transparent; background-clip: border-box; }
-.card, .pcard:not(.new), .phead, .hsrv { background: linear-gradient(180deg, var(--glass-2), var(--glass)); box-shadow: none; }
-.pcard:not(.new):hover { background: linear-gradient(180deg, var(--glass-3), var(--glass-2)); }
-.pcard.sel { box-shadow: 0 0 0 1.5px var(--accent-line); }
-.hsrv { position: relative; border-radius: var(--r-lg); padding: 14px; }
+:root { --edge: rgba(255,255,255,.5); --edge2: rgba(255,255,255,.26); }
+[data-mode=light] { --edge: #fff; --edge2: rgba(255,255,255,.9); }
+.acc, .hbtn, .topbar .crumb { position: relative; }
+.card, .pcard:not(.new), .phead { border-color: transparent; background-clip: border-box; background: linear-gradient(180deg, var(--glass-2), var(--glass)); box-shadow: none; }
+.card { padding: 22px; border-radius: 26px; }
+[data-corners=square] .card { border-radius: var(--r-lg); }
 
-/* Seitenleiste */
-.side { padding: 18px 12px 12px; }
-.brand { padding: 0 6px 20px; }
-.brand img { box-shadow: none; }
-.nav { position: relative; gap: 3px; }
-.nav button { height: 36px; border-radius: 11px; z-index: 1; font-weight: 540; }
-[data-corners=square] .nav button, [data-corners=square] .navsel { border-radius: var(--r-sm); }
-.nav button.on, .nav button.on:hover { background: transparent; box-shadow: none; color: var(--on-accent); }
-.nav .sec { font-size: 0; padding: 0; height: 1px; margin: 10px 12px; background: var(--line); }
-.navsel { position: absolute; left: 0; right: 0; top: 0; height: 36px; border-radius: 11px; background: var(--accent); z-index: 0; opacity: 0; box-shadow: 0 4px 16px rgba(0,0,0,.18);
-  transition: transform .38s cubic-bezier(.3,1.25,.4,1), opacity .2s; }
-.acc { border: 0; background: var(--glass-2); }
+/* ---------- Start: links Text und Neuigkeiten, rechts der Skin frei in der Landschaft, unten die Startleiste ---------- */
+.msgbar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-md); margin-bottom: 14px; background: var(--glass-2); border: 1px solid var(--line-2); backdrop-filter: blur(24px); }
+.msgbar .ic { width: 18px; height: 18px; }
+.msgbar .t { flex: 1; }
+#p-home { padding: 0; margin: 0; }
+#p-home.on { display: flex; flex-direction: column; overflow: visible; }
+.home { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0 20px 14px 0; }
+.hmain { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.hinfo { position: relative; z-index: 3; max-width: 520px; padding: clamp(4px, 3vh, 34px) 0 0 4px; }
+.hinfo .hi { font-size: 14px; color: var(--ink-2); font-weight: 600; }
+.hinfo h2 { margin: 6px 0 8px; font-size: clamp(38px, 6.4vh, 62px); font-weight: 700; line-height: 1.02; letter-spacing: -.055em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .08em; }
+.hinfo .sub { color: var(--ink-2); font-size: 14.5px; }
+.hinfo .meta { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; }
+.hinfo .chip { height: 28px; padding: 0 12px; font-size: 12px; background: var(--glass-2); backdrop-filter: blur(20px); }
+.hstage { position: absolute; top: -66px; right: -20px; bottom: 0; left: 46%; z-index: 1; }
+.hstage .homemodel { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; cursor: grab; touch-action: none; }
+.hstage .homemodel:active { cursor: grabbing; }
+.hstage .hglow { position: absolute; left: 32%; right: 32%; bottom: 6%; height: 44px; border-radius: 50%; z-index: 1; background: radial-gradient(closest-side, rgba(0,0,0,.5), transparent); }
+.hstage .sbg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; display: none; }
+.hstage .sbg > div { position: absolute; inset: 0; }
+.hstage .simg { background: center / cover no-repeat; }
+.hstage .sshade { background: #000; opacity: 0; }
+.hstage .slight { background: radial-gradient(420px 320px at 50% 58%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 72%); }
+.hstage.custom { top: 0; right: 0; bottom: 14px; }
+.hstage.custom .sbg { display: block; border-radius: 30px; }
+.hstage.custom[data-sm="clear"] .sbg { background: none; }
+.hstage.nolight .slight { display: none; }
+.hstyle { position: absolute; bottom: 14px; right: 24px; z-index: 4; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--glass-3); backdrop-filter: blur(20px); color: var(--ink); cursor: pointer; display: grid; place-items: center; opacity: 0; transition: opacity .2s, transform .2s; }
+.hstage:hover .hstyle, .hstyle:focus-visible { opacity: 1; }
+.hstyle:hover { transform: scale(1.08); }
+.hstyle .ic { width: 18px; height: 18px; }
+.hload { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; display: grid; justify-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--r-md); background: color-mix(in srgb, var(--bg-2) 60%, transparent); backdrop-filter: blur(20px); color: var(--ink-2); font-size: 13px; text-align: center; max-width: 80%; }
+.hload.err { color: var(--red); }
+.hempty { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 230px; padding: 22px; border-radius: 26px; background: color-mix(in srgb, var(--bg-2) 45%, transparent); backdrop-filter: blur(28px) saturate(160%); display: grid; justify-items: center; gap: 12px; color: var(--ink); text-align: center; font-weight: 560; z-index: 2; }
+.newsbox { position: relative; z-index: 3; width: min(430px, 44%); margin: auto 0 16px; padding: 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; max-height: 290px; }
+.newsbox .nh { display: flex; align-items: center; gap: 8px; padding: 2px 6px 10px; font-size: 14px; font-weight: 700; letter-spacing: -.02em; }
+.newsbox .nh .sp { flex: 1; }
+.newslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-right: -6px; padding-right: 6px; }
+.newslist .nitem { flex: none; padding: 11px 13px; border-radius: 18px; background: var(--glass-2); transition: background .2s; animation: cardIn .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+[data-corners=square] .newslist .nitem { border-radius: var(--r-sm); }
+.newslist .nitem:hover { background: var(--glass-3); }
+.newslist .nitem .row { gap: 8px; }
+.nitem .nt { font-weight: 650; font-size: 13.5px; margin: 4px 0 2px; letter-spacing: -.015em; }
+.nitem .nx { color: var(--ink-2); font-size: 12.5px; line-height: 1.5; white-space: pre-line; user-select: text; }
+.nitem .nd { font-size: 11px; color: var(--ink-3); }
+.launchbar { z-index: 20; display: flex; align-items: center; gap: 8px; padding: 9px; border-radius: 34px; }
+[data-corners=square] .launchbar { border-radius: var(--r-lg); }
+.launchbar > .sp { flex: 1; }
+.playsel { display: flex; align-items: center; gap: 13px; height: 60px; min-width: 290px; max-width: 420px; padding: 0 18px 0 9px; border: 0; border-radius: 26px; background: transparent; color: var(--ink); cursor: pointer; text-align: left; transition: background .2s; }
+[data-corners=square] .playsel, [data-corners=square] .playbtn { border-radius: var(--r-md); }
+.playsel:hover, .hdd.open .playsel { background: var(--glass-2); }
+.playsel .picon { width: 44px; height: 44px; border-radius: 16px; }
+.playsel .picon .ic { width: 21px; height: 21px; }
+[data-corners=square] .playsel .picon { border-radius: var(--r-sm); }
+.playsel .pn { font-weight: 700; font-size: 15px; letter-spacing: -.02em; }
+.playsel .ps { font-size: 11.5px; color: var(--ink-3); }
+.playsel .chev { margin-left: auto; color: var(--ink-3); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.hdd.open .playsel .chev { transform: rotate(180deg); }
+.lstat { display: flex; flex-direction: column; padding: 0 16px; border-left: 1px solid var(--line); font-size: 11px; color: var(--ink-3); line-height: 1.45; white-space: nowrap; }
+.lstat b { font-size: 14px; color: var(--ink); font-weight: 650; letter-spacing: -.02em; }
+.playbtn { height: 60px; min-width: 236px; padding: 0 34px; border-radius: 26px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.playbtn .ic { width: 18px; height: 18px; }
+.launchbar #stopBtn { width: 60px; height: 60px; border-radius: 26px; }
 
-/* Kopf und Startseite */
-.topbar h1 { font-size: 28px; font-weight: 700; }
-.hbtn { height: 44px; border-radius: var(--r-pill); padding: 0 16px; background: var(--glass-2); border: 1px solid var(--line); }
-.hbtn:hover { background: var(--glass-3); border-color: var(--line-2); }
-.hcount { color: var(--on-accent); }
+/* Knoepfe oben rechts und ihre Listen */
+.hdd { position: relative; }
+.hbtn { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--glass-2); backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%); color: var(--ink); font-weight: 600; font-size: 13px; cursor: pointer; transition: background .2s; }
+.hbtn:hover, .hdd.open .hbtn { background: var(--glass-3); }
+.hbtn .chev { color: var(--ink-3); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
+.hdd.open .hbtn .chev { transform: rotate(180deg); }
+.hcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
 .hcount.green { background: var(--green); color: #fff; }
-.playgroup { padding: 5px; gap: 4px; border-radius: var(--r-pill); background: var(--glass-2); box-shadow: inset 0 1px 0 var(--hi), 0 14px 40px rgba(0,0,0,.28); filter: none; }
-[data-corners=square] .playgroup { border-radius: var(--r-md); }
-.playgroup .playbtn { height: 50px; min-width: 206px; border-radius: var(--r-pill); font-size: 16px; font-weight: 700; letter-spacing: .02em; }
-.playgroup .playbtn .ic { width: 17px; height: 17px; }
-.playsel, .playsel:hover { height: 50px; border: 0; background: transparent; color: var(--ink); border-radius: var(--r-pill); padding: 0 16px 0 8px; }
-.playsel:hover { background: var(--glass-2); }
-.playsel .ps { color: var(--ink-3); opacity: 1; }
-.playsel .chev { color: var(--ink-3); }
-.playgroup #stopBtn { width: 50px; height: 50px; margin-left: 0; border-radius: 50%; }
-.hstage { border-radius: var(--r-lg); background: radial-gradient(560px 420px at 50% 46%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%), linear-gradient(180deg, var(--glass-2), var(--glass) 60%, transparent); }
-[data-mode=light] .hstage { background: radial-gradient(560px 420px at 50% 46%, #fff, transparent 72%), linear-gradient(180deg, var(--glass-2), var(--glass)); }
-[data-mode=light] .hstage .hglow { opacity: .35; }
-.hstage .hglow { background: radial-gradient(closest-side, rgba(0,0,0,.42), transparent); }
-.hstage .hinfo h2 { font-size: 32px; font-weight: 720; letter-spacing: -.04em; }
-.newslist .nitem, .scard { border-color: transparent; background: var(--glass-2); border-radius: var(--r-md); }
-.newslist .nitem:hover, .scard:hover { background: var(--glass-3); border-color: transparent; }
+.dd, .modal, .dock, .menu, .toast { background: color-mix(in srgb, var(--bg-2) 74%, transparent); backdrop-filter: blur(44px) saturate(180%); -webkit-backdrop-filter: blur(44px) saturate(180%); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi), var(--shadow); }
+.dd { position: absolute; top: calc(100% + 10px); right: 0; width: 370px; max-height: min(66vh, 540px); overflow-y: auto; padding: 9px; border-radius: 26px; opacity: 0; visibility: hidden; transform: translateY(-10px) scale(.96); transform-origin: top right; pointer-events: none; transition: opacity .2s, transform .32s cubic-bezier(.2,.9,.25,1.15), visibility .2s; }
+[data-corners=square] .dd { border-radius: var(--r-lg); }
+.dd.up { background: color-mix(in srgb, var(--bg-2) 95%, transparent); top: auto; bottom: calc(100% + 18px); right: auto; left: -9px; transform: translateY(10px) scale(.96); transform-origin: bottom left; }
+.hdd.open .dd { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
+.dd .ddh { font-size: 11.5px; font-weight: 600; color: var(--ink-3); padding: 8px 10px 6px; display: flex; align-items: center; gap: 8px; }
+.dd .ddh .sp { flex: 1; }
+.dd .ddh .ibtn { width: 28px; height: 28px; }
+.dd .row2 { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 18px; cursor: pointer; border: 1px solid transparent; transition: background .15s; }
+[data-corners=square] .dd .row2 { border-radius: var(--r-sm); }
+.hdd.open .dd .row2, .hdd.open .dd .nitem, .hdd.open .dd .scard { animation: ddIn .32s cubic-bezier(.2,.9,.25,1.1) both; animation-delay: calc(var(--i, 0) * 32ms); }
+@keyframes ddIn { from { opacity: 0; transform: translateY(-6px); } }
+.dd .row2:hover { background: var(--glass-2); }
+.dd .row2.on { background: var(--accent-soft); }
+.dd .row2 .t { flex: 1; min-width: 0; }
+.dd .row2 .t b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd .row2 .t span { display: block; font-size: 11.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd .row2 .head, .dd .fhead { width: 34px; height: 34px; border-radius: 11px; image-rendering: pixelated; flex: none; }
+.dd .row2 .picon { width: 34px; height: 34px; border-radius: 11px; }
+.dd .sepr { height: 1px; background: var(--line); margin: 6px 8px; }
+.dot2 { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-4); flex: none; }
+.dot2.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.dd .fadd { display: flex; gap: 6px; padding: 6px 4px 2px; }
+.dd .fadd .field { height: 34px; flex: 1; }
+.dd .empty { padding: 18px 12px; font-size: 12.5px; border: 0; }
+.srvlist { display: flex; flex-direction: column; gap: 6px; }
+.hsrv-sub { font-size: 11.5px; color: var(--ink-3); padding: 0 10px 8px; }
+.scard { display: flex; gap: 11px; padding: 10px; border-radius: 18px; background: var(--glass-2); transition: background .2s; }
+[data-corners=square] .scard { border-radius: var(--r-sm); }
+.scard:hover { background: var(--glass-3); }
+.scard img, .scard .sic { width: 46px; height: 46px; border-radius: 13px; image-rendering: pixelated; flex: none; background: rgba(0,0,0,.25); }
+.scard .sic { display: grid; place-items: center; color: var(--ink); }
+.scard .st { flex: 1; min-width: 0; }
+.scard .sn { font-weight: 650; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scard .sm2 { font-size: 11.5px; color: var(--ink-2); line-height: 1.35; max-height: 2.7em; overflow: hidden; white-space: pre-line; margin-top: 1px; }
+.scard .sf { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-3); }
+.scard .sf .sp { flex: 1; }
+.scard .sf .btn { height: 26px; padding: 0 12px; font-size: 11.5px; }
+.scard .pg { color: var(--green); } .scard .pg.off { color: var(--red); }
 
-/* Aufklapp-Listen, Dialoge und Bausteine: folgen jetzt auch dem hellen Design */
-.dd, .modal, .dock { background: color-mix(in srgb, var(--bg-2) 78%, transparent); backdrop-filter: blur(44px) saturate(170%); -webkit-backdrop-filter: blur(44px) saturate(170%); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi), var(--shadow); }
-.dd { border-radius: 20px; }
-.dd .row2 { border-radius: var(--r-sm); }
-.dd .row2:hover, .dd .nitem:hover { background: var(--glass-2); }
-.dd .ddh { letter-spacing: .02em; font-weight: 600; font-size: 11.5px; }
+/* ---------- Profile: breite Karten, zwei nebeneinander, Startknopf immer sichtbar ---------- */
+.pgrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 470px), 1fr)); gap: 12px; }
+.pcard:not(.new) { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 26px; }
+[data-corners=square] .pcard { border-radius: var(--r-lg) !important; }
+.pcard:not(.new):hover { background: linear-gradient(180deg, var(--glass-3), var(--glass-2)); transform: none; box-shadow: none; }
+.pcard.sel { box-shadow: 0 0 0 2px var(--accent) !important; }
+.pcard .picon { width: 64px; height: 64px; border-radius: 21px; }
+.pcard .picon .ic { width: 29px; height: 29px; }
+[data-corners=square] .pcard .picon { border-radius: var(--r-sm); }
+.pcard .pt { flex: 1; min-width: 0; }
+.pcard .pn { font-size: 17px; font-weight: 700; letter-spacing: -.03em; }
+.pcard .ps { font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .chips { margin: 9px 0 0; min-height: 0; flex-wrap: wrap; }
+.pcard .go { width: 48px; height: 48px; padding: 0; flex: none; }
+.pcard .go .ic { width: 17px; height: 17px; }
+.pcard .more { flex: none; }
+.pcard.new { min-height: 98px; border-radius: 26px; border: 1.5px dashed var(--line-2); transition: background .2s; cursor: pointer; }
+.pcard.new:hover { background: var(--glass); }
+.pcard.new .ic { width: 22px; height: 22px; margin-bottom: 5px; }
+.phead { position: relative; padding: 22px 24px; border-radius: 30px; gap: 20px; }
+[data-corners=square] .phead { border-radius: var(--r-lg); }
+.phead .pn { font-size: 30px; font-weight: 700; letter-spacing: -.045em; }
+.stat { border-color: transparent; background: var(--glass-2); border-radius: 20px; }
+
+/* ---------- Einstellungen: links Bereiche, rechts Karten ---------- */
+.setwrap { display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: 18px; align-items: start; }
+.setnav { position: sticky; top: 0; padding: 9px; display: flex; flex-direction: column; gap: 3px; border-radius: 28px; }
+.setnav button { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 12px; border: 0; border-radius: 19px; background: none; color: var(--ink-2); font-weight: 600; cursor: pointer; text-align: left; transition: background .2s, color .2s; }
+[data-corners=square] .setnav button { border-radius: var(--r-sm); }
+.setnav button:hover { background: var(--glass-2); color: var(--ink); }
+.setnav button.on { background: var(--accent); color: var(--on-accent); }
+.setnav .ic { width: 18px; height: 18px; }
+.setcards { display: grid; gap: 14px; max-width: 860px; }
+.setcards > .card { display: none; }
+.setcards > .card.show { display: block; animation: cardIn .35s cubic-bezier(.2,.8,.2,1) both; }
+.card.flash { animation: cardflash 1.4s ease-out !important; }
+@keyframes cardflash { 0%, 30% { box-shadow: 0 0 0 2px var(--accent); } 100% { box-shadow: 0 0 0 2px transparent; } }
+
+/* Bausteine */
 .list { gap: 7px; }
-.item { border-color: transparent; background: var(--glass-2); }
+.item { border-color: transparent; background: var(--glass-2); border-radius: 20px; }
+[data-corners=square] .item { border-radius: var(--r-sm); }
 .item:hover { background: var(--glass-3); }
-.chip { border-color: transparent; }
+.chip, .btn, .stage { border-color: transparent; }
 .chip.blue { background: var(--accent-soft); }
-.seg { border-color: transparent; background: var(--glass-2); }
+.seg { border-color: transparent; background: var(--glass-2); padding: 4px; }
 .seg button.on { background: var(--accent); color: var(--on-accent); box-shadow: 0 2px 10px rgba(0,0,0,.16); }
-.btn { border-color: transparent; }
 .btn.primary { box-shadow: none; }
 .btn.primary:hover { box-shadow: 0 6px 22px var(--accent-soft); }
-.stage { border-color: transparent; }
-[data-mode=light] .hstyle { background: rgba(255,255,255,.7); }
-@media (max-width: 1080px) { .app { grid-template-columns: 74px minmax(0, 1fr); } .side { padding: 18px 10px 12px; } }
-@media (max-width: 960px) { .hmain { grid-template-rows: minmax(0, 1fr) auto; } .hsrv { max-height: 150px; } }
-@media (max-width: 1180px) { .playgroup .playbtn { min-width: 160px; } }
+.modal { border-radius: 34px; }
+.menu { border-radius: 22px; }
+.menu .mi { border-radius: 15px; }
+[data-corners=square] .modal, [data-corners=square] .menu, [data-corners=square] .menu .mi { border-radius: var(--r-md); }
+.dock { border-radius: 28px; }
+body[data-page=home] .dock { bottom: 112px; }
+.console { height: calc(100vh - 170px); border-radius: 26px; }
+[data-corners=square] .console { border-radius: var(--r-lg); }
+button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1120px) { .hbtn .hl, .hbtn .chev { display: none; } .lstat { display: none; } .setwrap { grid-template-columns: 64px minmax(0, 1fr); } .setnav button { justify-content: center; padding: 0; } .setnav .l { display: none; } .skinwrap { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .acc .txt, .acc .chev { display: none; } .acc { padding: 0 6px; } .playsel { min-width: 200px; } .playbtn { min-width: 150px; padding: 0 20px; } .pgrid { grid-template-columns: 1fr; } }
+@media (max-height: 640px) { .newsbox { display: none; } .nav button { font-size: 0; gap: 0; } }
 </style>
 </head>
-<body>
-<div class="bg" data-mode="default"><div class="base"></div><div class="img"></div><div class="shade"></div><div class="grid"></div><div class="pat"></div><div class="orb o1"></div><div class="orb o2"></div></div>
+<body data-page="home">
+<div class="bg" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="shade"></div><div class="grid"></div><div class="pat"></div><div class="orb o1"></div><div class="orb o2"></div></div>
 
 <div class="app">
-  <aside class="side glass">
-    <div class="brand"><img src="icon.png" alt=""><div class="t"><div class="b1">JenoXx</div><div class="b2">Client</div></div><span class="beta" id="betaTag">BETA</span></div>
+  <aside class="rail glass">
+    <button class="brand" data-go="home" title="Start"><img src="icon.png" alt="JenoXx"></button>
     <nav class="nav" id="nav">
       <span class="navsel" id="navSel"></span>
-      <button data-p="home"><span class="ic" data-i="home" style="width:18px;height:18px"></span><span class="lb">Start</span></button>
-      <button data-p="profiles"><span class="ic" data-i="layers" style="width:18px;height:18px"></span><span class="lb">Profile</span></button>
-      <button data-p="mods"><span class="ic" data-i="cube" style="width:18px;height:18px"></span><span class="lb">Mods</span></button>
-      <button data-p="skins"><span class="ic" data-i="shirt" style="width:18px;height:18px"></span><span class="lb">Skins</span></button>
-      <button data-p="clips"><span class="ic" data-i="film" style="width:18px;height:18px"></span><span class="lb">Clips</span><span class="badge hide" id="clipBadge"></span></button>
-      <div class="sec">SYSTEM</div>
-      <button data-p="console"><span class="ic" data-i="terminal" style="width:18px;height:18px"></span><span class="lb">Konsole</span></button>
-      <button data-p="settings"><span class="ic" data-i="sliders" style="width:18px;height:18px"></span><span class="lb">Einstellungen</span><span class="badge hide" id="updBadge">1</span></button>
+      <button data-p="home"><span class="ic" data-i="home"></span><span>Start</span></button>
+      <button data-p="profiles"><span class="ic" data-i="layers"></span><span>Profile</span></button>
+      <button data-p="mods"><span class="ic" data-i="cube"></span><span>Mods</span></button>
+      <button data-p="skins"><span class="ic" data-i="shirt"></span><span>Skins</span></button>
+      <button data-p="clips"><span class="ic" data-i="film"></span><span>Clips</span><span class="badge hide" id="clipBadge"></span></button>
+      <button id="navShop" title="Cosmetics, Emotes und JenoXx+ auf der Website"><span class="ic" data-i="star"></span><span>Shop</span></button>
+      <span class="sp"></span>
+      <button data-p="console"><span class="ic" data-i="terminal"></span><span>Konsole</span></button>
+      <button data-p="settings"><span class="ic" data-i="sliders"></span><span>Optionen</span><span class="badge hide" id="updBadge">1</span></button>
     </nav>
-    <div class="grow"></div>
-    <div class="acc" id="acc"></div>
-    <div class="verline"><span id="verTxt">Beta</span><span class="upd hide" id="verUpd">Update verfügbar</span></div>
+    <div class="verline"><span id="verTxt">Beta</span><span class="upd hide" id="verUpd">Update</span></div>
   </aside>
 
-  <main class="main glass" style="padding:16px 14px 0 18px">
-    <div class="topbar"><div class="crumb hide" id="crumb"><span class="ic" data-i="chevL" style="width:16px;height:16px"></span><span>Profile</span></div><h1 id="title">Start</h1><div class="sp"></div><div id="topActs" class="row"></div></div>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumb hide" id="crumb" role="button" tabindex="0" title="Zurück zu den Profilen"><span class="ic" data-i="chevL" style="width:19px;height:19px"></span><span class="ct">Profile</span></div>
+      <h1 id="title">Start</h1><div class="sp"></div><div id="topActs" class="row"></div>
+      <div class="hdd" id="srvDD">
+        <button class="hbtn" id="srvBtn"><span class="ic" data-i="server" style="width:17px;height:17px"></span><span class="hl">Server</span><span class="hcount hide" id="srvCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
+        <div class="dd" id="srvDrop">
+          <div class="ddh"><span>Server</span><span class="sp"></span><button class="btn sm ghost ibtn" id="srvRefresh" title="Aktualisieren"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span></button></div>
+          <div class="hsrv-sub" id="srvSub">Zuletzt gespielt</div>
+          <div class="srvlist" id="srvList"></div>
+        </div>
+      </div>
+      <div class="hdd" id="friendsDD">
+        <button class="hbtn" id="friendsBtn"><span class="ic" data-i="users" style="width:17px;height:17px"></span><span class="hl">Freunde</span><span class="hcount green hide" id="friendsCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
+        <div class="dd" id="friendsDrop"></div>
+      </div>
+      <div class="acc" id="acc" role="button" tabindex="0"></div>
+    </div>
 
     <!-- Start -->
     <section class="page" id="p-home">
       <div class="home">
-        <div class="htop">
-          <div class="hdd left" id="srvDD">
-            <button class="hbtn" id="srvBtn"><span class="ic" data-i="server" style="width:17px;height:17px"></span><span>Server</span><span class="hcount hide" id="srvCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
-            <div class="dd srvdd" id="srvDrop">
-              <div class="ddh"><span>SERVER</span><span class="sp"></span><button class="btn sm ghost ibtn" id="srvRefresh" title="Aktualisieren"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span></button></div>
-              <div class="hsrv-sub" id="srvSub">Zuletzt gespielt</div>
-              <div class="srvlist" id="srvList"></div>
-            </div>
-          </div>
-          <div class="hdd center" id="playDD">
-            <div class="playgroup">
-              <button class="btn primary playbtn" id="playBtn"><span class="ic" data-i="play"></span><span>SPIELEN</span></button>
-              <button class="playsel" id="picker" title="Profil wählen"></button>
-              <button class="btn ibtn hide" id="stopBtn" title="Minecraft beenden"><span class="ic" data-i="stop" style="width:16px;height:16px"></span></button>
-            </div>
-            <div class="dd" id="playDrop"></div>
-          </div>
-          <div class="hdd right" id="friendsDD">
-            <button class="hbtn" id="friendsBtn"><span class="ic" data-i="users" style="width:17px;height:17px"></span><span>Freunde</span><span class="hcount green hide" id="friendsCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
-            <div class="dd" id="friendsDrop"></div>
-          </div>
-        </div>
         <div id="msgbar"></div>
         <div class="hmain">
+          <div class="hinfo">
+            <div class="hi" id="greet">Willkommen zurück</div>
+            <h2 id="heroName">JenoXx Client</h2>
+            <div class="sub" id="heroSub"></div>
+            <div class="meta" id="heroMeta"></div>
+          </div>
+          <div class="newsbox glass">
+            <div class="nh"><span>Neuigkeiten</span><span class="sp"></span><span class="hcount hide" id="newsCount"></span></div>
+            <div class="newslist" id="newsList"></div>
+          </div>
           <div class="hstage" id="hstage">
             <div class="sbg"><div class="sbase"></div><div class="simg"></div><div class="sshade"></div><div class="pat"></div><div class="slight"></div></div>
             <div class="hglow"></div>
             <button class="hstyle" id="hstageEdit" type="button" title="Hintergrund der Skin-Bühne ändern"><span class="ic" data-i="brush"></span></button>
             <canvas id="homeModel" class="homemodel hide" title="Ziehen zum Drehen - Doppelklick: Drehen an/aus"></canvas>
             <div class="hload hide" id="homeLoad"><span></span><button class="btn sm hide" type="button" id="homeRetry">Jetzt erneut versuchen</button></div>
-            <div class="hempty hide" id="homeEmpty"><span class="ic" data-i="user" style="width:40px;height:40px"></span><div>Melde dich an, um deinen Skin zu sehen.</div></div>
-            <div class="hinfo">
-              <div class="hi" id="greet">Willkommen zurück</div>
-              <h2 id="heroName">JenoXx Client</h2>
-              <div class="sub" id="heroSub"></div>
-              <div class="meta" id="heroMeta"></div>
-            </div>
+            <div class="hempty hide" id="homeEmpty"><span class="ic" data-i="user" style="width:34px;height:34px"></span><div>Melde dich an, dann steht hier dein Skin.</div><button class="btn primary" type="button" id="homeLogin">Anmelden</button></div>
           </div>
-          <aside class="hsrv">
-            <div class="hsrv-head"><span class="ic" data-i="news" style="width:16px;height:16px"></span><b>Neuigkeiten</b><span class="sp"></span><span class="hcount hide" id="newsCount"></span></div>
-            <div class="hsrv-sub">Was es Neues bei JenoXx gibt</div>
-            <div class="newslist" id="newsList"></div>
-          </aside>
         </div>
         <div id="homeCrash"></div>
+        <div class="launchbar glass">
+          <div class="hdd" id="playDD">
+            <button class="playsel" id="picker" title="Profil wählen"></button>
+            <div class="dd up" id="playDrop"></div>
+          </div>
+          <div class="lstat" id="lsTime"></div><div class="lstat" id="lsMods"></div>
+          <span class="sp"></span>
+          <button class="btn ibtn hide" id="stopBtn" title="Minecraft beenden"><span class="ic" data-i="stop" style="width:18px;height:18px"></span></button>
+          <button class="btn primary playbtn" id="playBtn"><span class="ic" data-i="play"></span><span>Spielen</span></button>
+        </div>
       </div>
     </section>
 
@@ -958,15 +903,23 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 
     <!-- Einstellungen -->
     <section class="page" id="p-settings">
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(380px,1fr));align-items:start">
-        <div class="card">
+      <div class="setwrap">
+      <div class="setnav glass" id="setNav">
+        <button data-s="general"><span class="ic" data-i="download"></span><span class="l">Updates</span></button>
+        <button data-s="look"><span class="ic" data-i="palette"></span><span class="l">Aussehen</span></button>
+        <button data-s="game"><span class="ic" data-i="play"></span><span class="l">Spiel</span></button>
+        <button data-s="account"><span class="ic" data-i="user"></span><span class="l">Konten &amp; Cloud</span></button>
+        <button data-s="about"><span class="ic" data-i="info"></span><span class="l">Über</span></button>
+      </div>
+      <div class="setcards">
+        <div class="card" data-s="general">
           <h3><span class="ic" data-i="download"></span>Updates</h3>
           <div id="updCard"></div>
           <div class="setrow"><div class="st"><b>Update-Kanal</b><span>Beta bekommt neue Funktionen zuerst.</span></div><div class="seg" id="chanSeg"><button data-c="beta">Beta</button><button data-c="stable">Stabil</button></div></div>
           <div class="setrow"><div class="st"><b>Launcher automatisch aktualisieren</b><span>Neue Versionen beim Start sofort installieren.</span></div><label class="sw"><input type="checkbox" id="setAutoL"><span></span></label></div>
           <div class="setrow"><div class="st"><b>JenoXx-Mod automatisch aktualisieren</b><span>Vor jedem Spielstart die neueste Mod-Version laden.</span></div><label class="sw"><input type="checkbox" id="setAutoM"><span></span></label></div>
         </div>
-        <div class="card">
+        <div class="card" data-s="look">
           <h3><span class="ic" data-i="palette"></span>Design</h3>
           <div class="setrow"><div class="st"><b>Darstellung</b><span>Hell, dunkel oder wie Windows.</span></div><div class="seg" id="thMode"><button data-v="light"><span class="ic" data-i="sun"></span>Hell</button><button data-v="dark"><span class="ic" data-i="moon"></span>Dunkel</button><button data-v="system"><span class="ic" data-i="monitor"></span>System</button></div></div>
           <div class="setrow" style="display:block"><div class="st"><b>Farbe</b><span>Zehn Designs vom Client.</span></div><div class="presets" id="thPresets" style="margin-top:12px"></div></div>
@@ -976,7 +929,7 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
           <div class="setrow"><div class="st"><b>Animationen</b><span>Bewegte Übergänge und Hintergrund.</span></div><label class="sw"><input type="checkbox" id="setAnim"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Standard-RAM für neue Profile</b><span id="defRamTxt">4 GB</span></div><input type="range" class="range" id="setRam" min="1024" max="16384" step="512" style="width:180px"></div>
         </div>
-        <div class="card" id="stCard">
+        <div class="card" data-s="look" id="stCard">
           <h3><span class="ic" data-i="user"></span>Skin-Bühne</h3>
           <div class="setrow col"><div class="st"><b>Hintergrund hinter deinem Skin</b><span>Die große Fläche auf der Startseite. Durchsichtig zeigt den Launcher-Hintergrund.</span></div><div class="seg" id="stModeSeg"><button data-m="default">Standard</button><button data-m="clear">Durchsichtig</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
           <div class="setrow col" id="stColRow"><div class="st"><b id="stColTitle">Farbe</b><span id="stColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="stSw"></div><input type="color" id="stC1" title="Farbe 1"><input type="color" id="stC2" title="Farbe 2"></div></div>
@@ -989,7 +942,7 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
           <div class="setrow" id="stLightRow"><div class="st"><b>Licht hinter dem Skin</b><span>Weicher Schein in der Akzentfarbe.</span></div><label class="sw"><input type="checkbox" id="stLight"><span></span></label></div>
           <input type="file" id="stFile" accept="image/png,image/jpeg,image/gif,image/webp" class="hide" multiple>
         </div>
-        <div class="card" id="bgCard">
+        <div class="card" data-s="look" id="bgCard">
           <h3><span class="ic" data-i="image"></span>Hintergrund</h3>
           <div class="setrow col"><div class="st"><b>Art</b><span>Standard, eine eigene Farbe, ein Farbverlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="default">Standard</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
           <div class="setrow col" id="bgColRow"><div class="st"><b id="bgColTitle">Farbe</b><span id="bgColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="bgSw"></div><input type="color" id="bgC1" title="Farbe 1"><input type="color" id="bgC2" title="Farbe 2"></div></div>
@@ -1002,7 +955,7 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
           <div class="setrow"><div class="st"><b>Leuchten</b><span>Weiche Lichtflecken in der Akzentfarbe.</span></div><label class="sw"><input type="checkbox" id="bgGlow"><span></span></label></div>
           <input type="file" id="bgFile" accept="image/png,image/jpeg,image/gif,image/webp" class="hide" multiple>
         </div>
-        <div class="card">
+        <div class="card" data-s="game">
           <h3><span class="ic" data-i="play"></span>Spielstart &amp; neue Profile</h3>
           <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
           <div class="setrow"><div class="st"><b>3D-Skin auf der Startseite</b><span>Zeigt deinen Skin mit den getragenen Cosmetics.</span></div><label class="sw"><input type="checkbox" id="setPreview"><span></span></label></div>
@@ -1011,33 +964,34 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
           <div class="setrow" style="flex-wrap:wrap"><div class="st"><b>JVM-Argumente für neue Profile</b><span>Standard: -XX:+UseG1GC (empfohlen).</span></div>
             <div class="row" style="gap:8px;flex:1;min-width:220px"><input class="field" id="setJvm" style="flex:1" placeholder="-XX:+UseG1GC"><button class="btn sm" id="setJvmSave">Speichern</button></div></div>
         </div>
-        <div class="card">
+        <div class="card" data-s="game">
           <h3><span class="ic" data-i="download"></span>Downloads &amp; Ordner</h3>
           <div class="setrow"><div class="st"><b>Gleichzeitige Downloads</b><span id="dlTxt">16</span></div><input type="range" class="range" id="setDl" min="2" max="32" step="2" style="width:180px"></div>
           <div class="setrow"><div class="st"><b>Ordner</b><span>Launcher-Daten oder .minecraft öffnen.</span></div><div class="row" style="gap:8px"><button class="btn sm" id="openLauncherDir">Launcher</button><button class="btn sm" id="openMcDir">.minecraft</button></div></div>
           <div class="setrow"><div class="st"><b>Einstellungen zurücksetzen</b><span>Alles auf Standard (Konten bleiben).</span></div><button class="btn sm ghost" id="setReset">Zurücksetzen</button></div>
         </div>
-        <div class="card">
+        <div class="card" data-s="account">
           <h3><span class="ic" data-i="globe"></span>Cloud-Sync</h3>
           <div class="setrow"><div class="st"><b>Profile mit dem Konto synchronisieren</b><span>Bist du auf mehreren PCs mit demselben Minecraft-Konto angemeldet, wandern Profile, Mods, Ressourcenpakete, Shader und Einstellungen mit - Änderungen kommen nach dem Schließen von Minecraft auf den anderen PCs an. Welten werden nicht synchronisiert.</span></div><label class="sw"><input type="checkbox" id="setCloud"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Status</b><span id="cloudState">...</span></div><button class="btn sm" id="cloudNow"><span class="ic" data-i="refresh" style="width:14px;height:14px"></span>Jetzt synchronisieren</button></div>
         </div>
-        <div class="card">
+        <div class="card" data-s="account">
           <h3><span class="ic" data-i="user"></span>Konten</h3>
           <div class="list" id="accList"></div>
           <div class="row" style="margin-top:12px"><button class="btn sm" id="accAdd"><span class="ic" data-i="plus" style="width:14px;height:14px"></span>Konto hinzufügen</button></div>
         </div>
-        <div class="card">
+        <div class="card" data-s="game">
           <h3><span class="ic" data-i="cube"></span>Mod-Quellen</h3>
           <div class="setrow"><div class="st"><b>Modrinth</b><span>Immer verfügbar - keine Einrichtung nötig.</span></div><span class="chip green"><span class="dot"></span>Aktiv</span></div>
           <div class="setrow"><div class="st"><b>CurseForge</b><span id="cfState">Automatisch über JenoXx.</span></div><button class="btn sm" id="cfSetup">Einrichten</button></div>
         </div>
-        <div class="card">
+        <div class="card" data-s="about">
           <h3><span class="ic" data-i="info"></span>Über</h3>
           <div class="row" style="gap:14px"><img src="icon.png" alt="" style="width:54px;height:54px;border-radius:var(--r-md)"><div><b style="font-size:16px">JenoXx Client</b><div class="small muted" id="aboutVer"></div></div></div>
           <div class="small dim" style="margin-top:12px">Minecraft ist eine Marke von Mojang/Microsoft. JenoXx ist nicht mit Mojang verbunden.</div>
           <div class="row" style="margin-top:14px"><button class="btn sm danger" id="btnQuit"><span class="ic" data-i="power" style="width:14px;height:14px"></span>Launcher beenden</button></div>
         </div>
+      </div>
       </div>
     </section>
   </main>
@@ -1186,7 +1140,7 @@ function jxApply(root, t) {
   const v = {
     "--bg": bg,
     "--bg-2": dark ? jxMix(bg, "#ffffff", .045) : jxMix(bg, "#000000", .03),
-    "--ink": ink, "--ink-2": jxA(ink, .66), "--ink-3": jxA(ink, .42), "--ink-4": jxA(ink, .22),
+    "--ink": ink, "--ink-2": jxA(ink, .76), "--ink-3": jxA(ink, dark ? .56 : .6), "--ink-4": jxA(ink, .22),
     "--glass": dark ? "rgba(255,255,255,.055)" : "rgba(255,255,255,.58)",
     "--glass-2": dark ? "rgba(255,255,255,.09)" : "rgba(255,255,255,.78)",
     "--glass-3": dark ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.92)",
@@ -1493,17 +1447,17 @@ function renderAll() {
 }
 
 /* ---------- Navigation ---------- */
-const TITLES = { home: "Start", profiles: "Profile", profile: "", mods: "", skins: "Skins", clips: "Clips", console: "Konsole", settings: "Einstellungen" };
+const TITLES = { home: "", profiles: "Profile", profile: "", mods: "", skins: "Skins", clips: "Clips", console: "Konsole", settings: "Optionen" };
 function go(p, opts) {
   opts = opts || {};
   if (p === "mods") { if (!homeP()) { go("profiles"); toast("Lege zuerst ein Profil an.", ""); return; } if (isSub(cur())) sel = homeP().id; p = "profile"; opts.tab = "mods"; }
   if (p !== "profile" && isSub(cur())) { const m = homeP(); sel = m ? m.id : null; resetBrowse(); }
-  page = p;
+  page = p; document.body.dataset.page = p; closeDD();
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.p === p || (p === "profile" && b.dataset.p === (opts.tab === "mods" ? "mods" : "profiles"))));
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
   $("crumb").classList.toggle("hide", p !== "profile");
   const pr = cur();
-  $("title").textContent = p === "profile" ? (pr ? pr.name : "Profil") : TITLES[p];
+  $("title").textContent = p === "profile" ? "Profil" : TITLES[p];
   $("topActs").textContent = "";
   if (p === "profile") setPTab(opts.tab || ptab);
   if (p === "skins") loadSkins();
@@ -1524,6 +1478,18 @@ addEventListener("resize", navSlide);
 $("nav").onclick = e => { const b = e.target.closest("button[data-p]"); if (b) go(b.dataset.p); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
 $("crumb").onclick = () => go("profiles");
+$("navShop").onclick = () => api("openurl", { url: "https://client.jenoxx-client.workers.dev/shop.html" }).catch(e => toast(e.message, "err"));
+for (const id of ["crumb", "acc"]) $(id).onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(id).click(); } };
+$("homeLogin").onclick = () => startLogin();
+/* Bereich in den Einstellungen */
+let setSec = "general";
+function setSection(s) {
+  setSec = s;
+  document.querySelectorAll("#setNav button").forEach(b => b.classList.toggle("on", b.dataset.s === s));
+  document.querySelectorAll(".setcards > .card").forEach(c => c.classList.toggle("show", c.dataset.s === s));
+  $("p-settings").scrollTop = 0;
+}
+$("setNav").onclick = e => { const b = e.target.closest("button"); if (b) setSection(b.dataset.s); };
 
 /* ---------- Konto ---------- */
 function headImg(uuid, cls) {
@@ -1540,7 +1506,7 @@ function renderAccount() {
 }
 $("acc").onclick = () => {
   if (!A.loggedIn) { startLogin(); return; }
-  const items = [{ head: "KONTEN" }];
+  const items = [{ head: "Konten" }];
   for (const a of A.accounts || []) items.push({ el: headImg(a.uuid, "head"), label: a.name, sub: a.active ? "Aktiv" : "Wechseln", sel: a.active, do: () => switchAccount(a.uuid) });
   items.push("-", { icon: "plus", label: "Konto hinzufügen", do: () => startLogin() }, { icon: "shirt", label: "Skin ändern", do: () => go("skins") }, "-",
     { icon: "logout", label: "Abmelden (" + A.name + ")", danger: true, do: logout });
@@ -1601,11 +1567,12 @@ function renderHome() {
   const pb = $("playBtn"), busy = S.busy;
   pb.className = "btn primary playbtn";
   pb.disabled = !p ? false : busy;
-  pb.lastElementChild.textContent = !p ? "PROFIL ERSTELLEN" : installingID === p.id ? "INSTALLIERT..." : busy ? "BITTE WARTEN" : p.installed ? "SPIELEN" : "INSTALLIEREN";
+  pb.lastElementChild.textContent = !p ? "Profil erstellen" : installingID === p.id ? "Installiert …" : busy ? "Bitte warten" : p.running ? "Nochmal starten" : p.installed ? "Spielen" : "Installieren";
   pb.firstElementChild.innerHTML = svg(!p ? "plus" : p.installed ? "play" : "download");
   $("stopBtn").classList.toggle("hide", !(p && p.running));
   const meta = $("heroMeta"); meta.textContent = "";
-  if (p) meta.append(...statusChips(p), h("span", { class: "chip" }, icon("clock", 12), fmtTime(p.playSeconds)), h("span", { class: "chip" }, fmtAgo(p.lastPlayed)), h("span", { class: "chip" }, icon("cube", 12), p.modCount + " Mods"));
+  if (p) meta.append(...statusChips(p), ...typeChips(p));
+  for (const [id, v, k] of p ? [["lsTime", fmtTime(p.playSeconds), fmtAgo(p.lastPlayed)], ["lsMods", p.modCount, p.modCount === 1 ? "Mod" : "Mods"]] : [["lsTime"], ["lsMods"]]) { $(id).textContent = ""; $(id).classList.toggle("hide", !p); if (p) $(id).append(h("b", {}, String(v)), k); }
   const hc = $("homeCrash"); hc.textContent = "";
   if (p && p.crash && !p.running) hc.append(crashCard(p));
   const mb = $("msgbar"); mb.textContent = "";
@@ -1622,7 +1589,7 @@ function otherAccounts(p) {
   return (A.accounts || []).filter(a => !(p.runningIds || []).includes(a.uuid));
 }
 function homeNews() {
-  return (U.news && U.news.length) ? U.news : [{ title: "Willkommen bei JenoXx", tag: "Neu", text: "Der neue Launcher: Skin in der Mitte, Freunde oben rechts, deine Server oben links - und Profile auch mit einem zweiten Konto gleichzeitig spielen." }];
+  return (U.news && U.news.length) ? U.news : [{ title: "Willkommen bei JenoXx", tag: "Neu", text: "Wähle unten dein Profil und klick auf Spielen. Server, Freunde und dein Konto findest du oben rechts." }];
 }
 
 /* ---------- Aufklapp-Listen (Server, Spielen, Freunde) ---------- */
@@ -1647,24 +1614,24 @@ function fillNews() {
 }
 function fillPlay() {
   const d = $("playDrop"); d.textContent = ""; const p = homeP(); let i = 0;
-  d.append(h("div", { class: "ddh" }, "PROFIL WÄHLEN"));
+  d.append(h("div", { class: "ddh" }, "Profil wählen"));
   const list = mains().sort((a, b) => (b.lastPlayed || "").localeCompare(a.lastPlayed || ""));
   for (const q of list) d.append(h("div", { class: "row2" + (p && q.id === p.id ? " on" : ""), style: "--i:" + i++, onclick: () => { selectProfile(q.id); closeDD(); } },
     profileIcon(q, "sm"), h("div", { class: "t" }, h("b", {}, q.name), h("span", {}, q.mc + (q.ownMod ? " · JenoXx" : q.kind === "vanilla" ? " · Vanilla" : " · Fabric") + (q.running ? " · läuft" : ""))),
     q.running ? h("span", { class: "dot2 on" }) : null));
   // Gleiches Profil mit einem anderen Konto starten
   if (p && A.loggedIn && (A.accounts || []).length > 1) {
-    d.append(h("div", { class: "sepr" }), h("div", { class: "ddh" }, p.running ? "ZUSÄTZLICH STARTEN MIT" : "STARTEN ALS"));
+    d.append(h("div", { class: "sepr" }), h("div", { class: "ddh" }, p.running ? "Zusätzlich starten mit" : "Starten als"));
     for (const a of A.accounts) {
       const runs = (p.runningIds || []).includes(a.uuid);
       d.append(h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); playProfile(p.id, null, a.uuid); } },
         headImg(a.uuid, "head"), h("div", { class: "t" }, h("b", {}, a.name), h("span", {}, runs ? "spielt schon - nochmal starten" : a.active ? "Aktives Konto" : "Zweites Konto - eigenes Fenster")), runs ? h("span", { class: "dot2 on" }) : icon("play", 14)));
     }
   } else if (p && A.loggedIn) {
-    d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); startLogin(); } }, h("div", { class: "picon sm", style: "background:rgba(255,255,255,.08);display:grid;place-items:center" }, icon("plus")),
+    d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); startLogin(); } }, h("div", { class: "picon sm", style: "background:var(--glass-3);color:var(--ink);display:grid;place-items:center" }, icon("plus")),
       h("div", { class: "t" }, h("b", {}, "Zweites Konto hinzufügen"), h("span", {}, "um dieses Profil zweimal gleichzeitig zu spielen"))));
   }
-  d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); openNew(); } }, h("div", { class: "picon sm", style: "background:rgba(255,255,255,.08);display:grid;place-items:center" }, icon("plus")), h("div", { class: "t" }, h("b", {}, "Neues Profil"))));
+  d.append(h("div", { class: "sepr" }), h("div", { class: "row2", style: "--i:" + i++, onclick: () => { closeDD(); openNew(); } }, h("div", { class: "picon sm", style: "background:var(--glass-3);color:var(--ink);display:grid;place-items:center" }, icon("plus")), h("div", { class: "t" }, h("b", {}, "Neues Profil"))));
 }
 $("playBtn").onclick = () => {
   const p = homeP(); if (!p) { openNew(); return; }
@@ -1812,11 +1779,11 @@ $("dockLog").onclick = () => go("console");
 /* ---------- Profile ---------- */
 function profileCard(p, i) {
   const c = h("div", { class: "pcard" + (p.id === sel ? " sel" : ""), style: "--i:" + (i || 0), onclick: () => { selectProfile(p.id); go("profile", { tab: "overview" }); } },
-    h("div", { class: "top" }, profileIcon(p), h("div", { style: "flex:1;min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps" }, fmtAgo(p.lastPlayed))),
-      h("button", { class: "btn ibtn sm ghost", title: "Mehr", onclick: e => { e.stopPropagation(); profileMenu(e.currentTarget, p); } }, icon("more", 16))),
-    h("div", { class: "chips" }, ...typeChips(p), ...statusChips(p)),
-    h("div", { class: "foot" }, icon("cube", 13), p.modCount + " Mods", h("span", { style: "opacity:.4" }, "·"), icon("clock", 13), fmtTime(p.playSeconds), h("span", { class: "sp" }),
-      h("button", { class: "btn sm primary qplay", disabled: S.busy, onclick: e => { e.stopPropagation(); selectProfile(p.id); playProfile(p.id); } }, icon(p.installed ? "play" : "download", 12), p.installed ? "Spielen" : "Installieren")));
+    profileIcon(p), h("div", { class: "pt" }, h("div", { class: "pn ell" }, p.name),
+      h("div", { class: "ps" }, p.modCount + (p.modCount === 1 ? " Mod" : " Mods") + " · " + fmtTime(p.playSeconds) + " · " + fmtAgo(p.lastPlayed)),
+      h("div", { class: "chips" }, ...statusChips(p), ...typeChips(p))),
+    h("button", { class: "btn ibtn sm ghost more", title: "Mehr", onclick: e => { e.stopPropagation(); profileMenu(e.currentTarget, p); } }, icon("more", 16)),
+    h("button", { class: "btn primary go", title: p.installed ? "Spielen" : "Installieren", disabled: S.busy, onclick: e => { e.stopPropagation(); selectProfile(p.id); playProfile(p.id); } }, icon(p.installed ? "play" : "download", 17)));
   return c;
 }
 function newCard() { return h("div", { class: "pcard new", onclick: openNew }, h("div", {}, icon("plus"), h("div", { style: "font-weight:680;color:var(--ink)" }, "Neues Profil"), h("div", { class: "small" }, "Version und Art wählen"))); }
@@ -1829,18 +1796,17 @@ function renderProfiles() {
   g.append(newCard());
   const sg = $("sgrid"); sg.textContent = "";
   subs().filter(match).forEach((p, i) => sg.append(subCard(p, list.length + i)));
-  sg.append(h("div", { class: "pcard new sm", onclick: () => openNew(true) }, h("div", {}, icon("plus"), h("div", { style: "font-weight:700;color:#fff" }, "Neues Unterpack"), h("div", { class: "small" }, "z. B. PvP, Performance, Shader"))));
+  sg.append(h("div", { class: "pcard new sm", onclick: () => openNew(true) }, h("div", {}, icon("plus"), h("div", { style: "font-weight:700;color:var(--ink)" }, "Neues Unterpack"), h("div", { class: "small" }, "z. B. PvP, Performance, Shader"))));
 }
 // usersOf: Profile, in denen ein Unterpack eingehängt ist
 const usersOf = sp => mains().filter(p => (p.subs || []).includes(sp.id));
 function subCard(p, i) {
   const users = usersOf(p);
   return h("div", { class: "pcard sub", style: "--i:" + (i || 0), onclick: () => openSub(p.id) },
-    h("div", { class: "top" }, profileIcon(p), h("div", { style: "flex:1;min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps" }, "Unterpack · " + p.mc)),
-      h("button", { class: "btn ibtn sm ghost", title: "Mehr", onclick: e => { e.stopPropagation(); subMenu(e.currentTarget, p); } }, icon("more", 16))),
-    h("div", { class: "chips" }, h("span", { class: "chip" }, p.mc), users.length ? h("span", { class: "chip blue" }, "in " + users.length + (users.length === 1 ? " Profil" : " Profilen")) : h("span", { class: "chip" }, "nirgends eingehängt")),
-    h("div", { class: "foot" }, icon("cube", 13), p.modCount + " Mods", h("span", { class: "sp" }),
-      h("button", { class: "btn sm primary qplay", onclick: e => { e.stopPropagation(); subInstallMenu(e.currentTarget, p); } }, icon("download", 12), "In Profil installieren")));
+    profileIcon(p), h("div", { class: "pt" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "ps" }, "Unterpack · " + p.modCount + (p.modCount === 1 ? " Mod" : " Mods")),
+      h("div", { class: "chips" }, h("span", { class: "chip" }, p.mc), users.length ? h("span", { class: "chip blue" }, "in " + users.length + (users.length === 1 ? " Profil" : " Profilen")) : h("span", { class: "chip" }, "nirgends eingehängt"))),
+    h("button", { class: "btn ibtn sm ghost more", title: "Mehr", onclick: e => { e.stopPropagation(); subMenu(e.currentTarget, p); } }, icon("more", 16)),
+    h("button", { class: "btn go", title: "In Profil installieren", onclick: e => { e.stopPropagation(); subInstallMenu(e.currentTarget, p); } }, icon("download", 17)));
 }
 function openSub(id) { selectProfile(id); go("profile", { tab: "overview" }); }
 function subMenu(anchor, p) {
@@ -1962,7 +1928,7 @@ $("btnNewSub").onclick = () => openNew(true);
 function renderProfileHead() {
   const p = cur(), box = $("phead"); box.textContent = "";
   if (!p) return;
-  $("title").textContent = p.name;
+  $("title").textContent = "Profil";
   if (isSub(p)) {
     box.append(profileIcon(p, "big"), h("div", { style: "min-width:0" }, h("div", { class: "pn ell" }, p.name), h("div", { class: "chips" }, h("span", { class: "chip" }, p.mc), h("span", { class: "chip blue" }, "Unterpack"))), h("div", { class: "sp" }),
       h("button", { class: "btn lg primary", onclick: e => subInstallMenu(e.currentTarget, p) }, icon("download", 17), "In Profil installieren"),
@@ -3088,13 +3054,14 @@ for (const [id, key, txt] of [["stAngle", "stageAngle", v => v + "°"], ["stDim"
   $(id).onchange = () => saveCfg({ [key]: +$(id).value });
 }
 $("stLight").onchange = () => saveCfg({ stageNoLight: !$("stLight").checked });
-$("hstageEdit").onclick = () => { go("settings"); setTimeout(() => { const c = $("stCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
+$("hstageEdit").onclick = () => { setSec = "look"; go("settings"); setTimeout(() => { const c = $("stCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
 try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (CFG.themeMode === "system") applyLook(); }); } catch (e) {}
 function hexRGB(x) { const n = parseInt(x.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function mix(a, b, t) { const A1 = hexRGB(a), B1 = hexRGB(b); return "#" + A1.map((v, i) => Math.round(v + (B1[i] - v) * t).toString(16).padStart(2, "0")).join(""); }
 function hexA(a, al) { const [r, g, b] = hexRGB(a); return "rgba(" + r + "," + g + "," + b + "," + al + ")"; }
 async function saveCfg(patch) { Object.assign(CFG, patch); applyLook(); try { CFG = await api("settings/save", CFG); } catch (e) { toast(e.message, "err"); } }
 function renderSettings() {
+  setSection(setSec);
   document.querySelectorAll("#chanSeg button").forEach(b => b.classList.toggle("on", b.dataset.c === CFG.channel));
   $("setAutoL").checked = !!CFG.autoUpdateLauncher; $("setAutoM").checked = !!CFG.autoUpdateMods; $("setAnim").checked = !!CFG.animations;
   $("setRam").value = CFG.defaultRam || 4096; $("defRamTxt").textContent = ram(+$("setRam").value);
@@ -3122,7 +3089,7 @@ async function loadCloud() {
   const chip = $("cloudChip"); chip.textContent = "";
   if (CLOUD.on && CLOUD.state !== "login") chip.append(icon(CLOUD.state === "error" ? "warn" : "globe", 13), CLOUD.state === "error" ? "Cloud-Fehler" : CLOUD.state === "sync" ? "Cloud: synchronisiere..." : "Cloud: synchronisiert");
 }
-$("cloudChip").onclick = () => go("settings");
+$("cloudChip").onclick = () => { setSec = "account"; go("settings"); };
 $("setCloud").onchange = async () => { try { CLOUD = await api("cloud/enable", { on: $("setCloud").checked }); } catch (e) { toast(e.message, "err"); } setTimeout(loadCloud, 300); };
 $("cloudNow").onclick = async function () { this.disabled = true; try { await api("cloud/sync", {}); toast("Synchronisierung gestartet", "ok"); } catch (e) { toast(e.message, "err"); } setTimeout(() => { this.disabled = false; loadCloud(); }, 2500); };
 setInterval(loadCloud, 20000); setTimeout(loadCloud, 1500);
@@ -3458,8 +3425,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && pa
 async function loadUpdate(force) {
   try { U = await api("update" + (force ? "?force=1" : "")); } catch (e) { return; }
   $("updBadge").classList.toggle("hide", !U.available); $("verUpd").classList.toggle("hide", !U.available);
-  $("verTxt").textContent = "v" + (U.version || S.version || "");
-  $("betaTag").textContent = U.channel === "stable" ? "" : "BETA"; $("betaTag").classList.toggle("hide", U.channel === "stable");
+  $("verTxt").textContent = String(U.version || S.version || "").replace("1.0.0-", "").replace("beta.", "Beta ");
   if (page === "home") renderHome();
   if (U.available) setTimeout(offerUpdate, 1500);
 }

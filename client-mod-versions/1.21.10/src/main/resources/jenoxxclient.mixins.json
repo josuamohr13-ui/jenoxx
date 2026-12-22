@@ -38,6 +38,7 @@
 		"LightTextureMixin",
 		"LivingEntityRendererMixin",
 		"LocalPlayerMixin",
+		"MinecraftAccessor",
 		"MouseHandlerMixin",
 		"NameTagStateMixin",
 		"OptionInstanceMixin",

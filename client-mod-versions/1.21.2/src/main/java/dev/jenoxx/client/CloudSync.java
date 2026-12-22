@@ -26,7 +26,7 @@ public final class CloudSync {
 
 	private CloudSync() {}
 
-	private static Path home() {
+	static Path home() {
 		if (!checked) {
 			checked = true;
 			String h = System.getProperty("jenoxx.home", "");

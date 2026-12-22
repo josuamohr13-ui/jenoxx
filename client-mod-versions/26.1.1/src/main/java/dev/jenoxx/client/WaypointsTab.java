@@ -58,7 +58,7 @@ public class WaypointsTab {
 	private int segW() { return Math.min(screen.listW - 4, Ui.segmentedWidth(mc.font, dimLabels()) + 18); }
 
 	private int rowsTop() { return segY() + 26; }
-	private int rowsHeight() { return screen.f.py + screen.f.ph - 12 - rowsTop(); }
+	private int rowsHeight() { return screen.f.py + screen.f.ph - 26 - rowsTop(); }
 	private int rowY(int i) { return rowsTop() + i * (ROW_H + ROW_GAP) - scroll; }
 	private int contentH(int n) { return Math.max(0, n * (ROW_H + ROW_GAP) - ROW_GAP); }
 	private int maxScroll(int n) { return Math.max(0, contentH(n) - rowsHeight()); }
@@ -67,7 +67,7 @@ public class WaypointsTab {
 	private int newW() { return Ui.width(mc.font, "New") + 30; }
 	private int newX() { return screen.listX + screen.listW - newW(); }
 	private int gearX() { return newX() - 26; }
-	private int headY() { return screen.f.cy + 3; }
+	private int headY() { return screen.f.cy + 1; }
 
 	private int actionX(int i) {
 		return screen.listX + screen.listW - 10 - (ACTIONS.length - i) * (BTN + 4) + 4;
@@ -80,9 +80,7 @@ public class WaypointsTab {
 		List<Waypoints.Waypoint> list = Waypoints.inDim(dim);
 
 		boolean showStatus = System.currentTimeMillis() < statusUntil;
-		screen.f.title(g, font, "Waypoints",
-				showStatus ? status : "You are in the " + Waypoints.DIM_NAMES[here], screen.listX,
-				showStatus ? Ui.BLUE_TEXT : Ui.MUTE);
+		screen.f.footer(g, font, showStatus ? status : "You are in the " + Waypoints.DIM_NAMES[here], showStatus ? Ui.BLUE_TEXT : Ui.MUTE);
 
 		// + New und Einstellungen
 		boolean nh = Ui.in(mouseX, mouseY, newX(), headY(), newW(), 20);

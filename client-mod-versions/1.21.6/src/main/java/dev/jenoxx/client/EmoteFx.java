@@ -36,11 +36,12 @@ final class EmoteFx {
 	/** Vom Cosmetics-Layer fuer jeden Spieler aufgerufen (auch ohne Cosmetics). */
 	static void render(int entityId, PoseStack pose, Cosmetics.Sink sink, ModelPart root, ModelPart head, ModelPart body,
 					   ModelPart rightArm, ModelPart leftArm, int light) {
-		if (PreviewExport.exporting || !Settings.CO_EMOTE_FX.bool()) {
+		if (PreviewExport.exporting) {
 			return;
 		}
 		Emotes.View v = Emotes.view(entityId);
-		if (v == null) {
+		// ohne Effekte bleiben nur die Sachen, ohne die ein Emote keinen Sinn ergibt (Bank, Thron, Amboss)
+		if (v == null || !Settings.CO_EMOTE_FX.bool() && !Bench.isBench(v.id()) && !v.id().equals("throne") && !v.id().equals("anvil")) {
 			return;
 		}
 		String id = v.id();
@@ -48,6 +49,10 @@ final class EmoteFx {
 		pose.pushPose();
 		if (root != null) {
 			root.translateAndRotate(pose);
+		}
+		if (EmoteProps.draw(entityId, id, t, w, pose, sink, rightArm, leftArm, light)) {
+			pose.popPose();
+			return;
 		}
 		switch (id) {
 			case "clap" -> {
@@ -426,7 +431,7 @@ final class EmoteFx {
 	}
 
 	/** Vierzackiger Glitzerstern. */
-	private static void star(Soft m, float x, float y, float z, float r, int col) {
+	static void star(Soft m, float x, float y, float z, float r, int col) {
 		if (r < 0.05f) {
 			return;
 		}

@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -852,11 +853,57 @@ public final class Emotes {
 	public static final List<Emote> ALL = withDuo();
 
 	private static List<Emote> withDuo() {
-		List<Emote> out = new ArrayList<>(SOLO);
+		List<Emote> out = new ArrayList<>(EmotesNew.LIST);
+		out.addAll(SOLO);
 		for (int i = 0; i < DuoEmotes.KINDS.length; i++) {
 			out.add(new Emote("duo_" + DuoEmotes.KINDS[i], DuoEmotes.NAMES[i] + " (2P)", 1, (p, t) -> { }));
 		}
 		return List.copyOf(out);
+	}
+
+	/** Kategorien der Emote-Seite; ab 2 stehen die Emotes jeder Kategorie in KINDS. */
+	static final String[] CATEGORIES = {"All", "Favourites", "Dance", "Action", "Gestures", "Chill", "Together", "Premium"};
+	private static final Set<String> DANCE = Set.of("floss", "dance", "disco", "headbang", "robot", "swim", "chicken", "routine", "twist", "spin", "bounce",
+			"l_dance", "hype", "groove", "shuffle", "moonwalk", "windmill", "pirouette", "air_guitar", "drums", "conductor", "guitar_solo", "dj", "worm");
+	private static final Set<String> ACTION = Set.of("jacks", "karate", "boxing", "kick", "backflip", "frontflip", "cartwheel", "handstand", "pushups",
+			"superhero", "dodge", "jump_rope", "rocket", "zombie", "flex", "anvil", "juggle", "basketball", "light_blade", "magic", "tornado");
+	private static final Set<String> CHILL = Set.of("sit", "chill", "sleepy", "yawn", "meditate", "stretch", "bench", "campfire", "throne", "fishing", "crossed", "book");
+
+	static String kind(Emote e) {
+		return e.id().startsWith("duo_") || e.id().equals("bench") ? "Together" : DANCE.contains(e.id()) ? "Dance" : ACTION.contains(e.id()) ? "Action"
+				: CHILL.contains(e.id()) ? "Chill" : "Gesture";
+	}
+
+	static boolean inCategory(Emote e, int cat) {
+		return switch (cat) {
+			case 0 -> true;
+			case 1 -> onWheel(e);
+			case 2 -> DANCE.contains(e.id());
+			case 3 -> ACTION.contains(e.id());
+			case 4 -> kind(e).equals("Gesture");
+			case 5 -> CHILL.contains(e.id());
+			case 6 -> kind(e).equals("Together");
+			default -> Plus.PAID_EMOTES.contains(e.id());
+		};
+	}
+
+	/** Ein Satz zum Emote (unter der Vorschau). */
+	static String describe(Emote e) {
+		return switch (e.id()) {
+			case "bench" -> "A park bench for up to 5 JenoXx players. Others press " + Settings.CO_BENCH_KEY.display() + " to sit down.";
+			case "anvil" -> "An anvil drops on your head and squashes you flat.";
+			case "campfire" -> "Light a campfire and warm your hands.";
+			case "magic" -> "Pull a rabbit out of your hat.";
+			case "light_blade" -> "Spin a glowing blade around you.";
+			case "basketball" -> "Dribble, spin the ball on your finger and dunk.";
+			case "juggle" -> "Three balls, always one in the air.";
+			case "tornado" -> "Spin so fast that you become a tornado.";
+			case "fishing" -> "Cast your rod and wait for the big one.";
+			case "throne" -> "A golden throne for someone important: you.";
+			case "book" -> "Read a book that turns its own pages.";
+			default -> e.id().startsWith("duo_") ? "Stand next to another JenoXx player - it invites them."
+					: Plus.PAID_EMOTES.contains(e.id()) ? "Emote with its own effects." : e.length() == 0 ? "Loops until you move." : "Plays once.";
+		};
 	}
 
 	/** Laufendes Emote: start = Beginn, end = Beginn des Ausblendens (-1 = laeuft noch). */
@@ -915,7 +962,7 @@ public final class Emotes {
 				return e;
 			}
 		}
-		return null;
+		return Bench.find(id);
 	}
 
 	/** Laufendes Emote eines Spielers fuer die Effekte. */
@@ -937,6 +984,12 @@ public final class Emotes {
 	}
 
 	/** Gerade gespieltes eigenes Emote (null, wenn keins laeuft oder es schon ausblendet). */
+	/** Laeuft genau dieses Emote gerade (die Bank heisst unterwegs "bench_12")? */
+	static boolean playing(Emote e) {
+		Emote c = current();
+		return c != null && (c == e || e.id().equals("bench") && Bench.isBench(c.id()));
+	}
+
 	public static Emote current() {
 		return local != null && local.end() < 0 ? local.emote() : null;
 	}
@@ -951,7 +1004,8 @@ public final class Emotes {
 		if (!Plus.ownsEmote(id)) {
 			return;
 		}
-		playDirect(id);
+		Minecraft mc = Minecraft.getInstance();
+		playDirect(id.equals("bench") && mc.player != null ? Bench.start(mc.player) : id);
 	}
 
 	/** Emote sofort abspielen (auch die Rollen der Duo-Emotes). */
@@ -1011,6 +1065,36 @@ public final class Emotes {
 		}
 		REMOTE.values().removeIf(a -> a.ticks() > 6000 || a.done());
 		DuoEmotes.tick(mc);
+		Bench.tick(mc);
+		sounds(mc);
+	}
+
+	private static final Map<Integer, Float> HEARD = new ConcurrentHashMap<>();
+
+	/** Amboss: Aufschlag und Wegspringen kann man hoeren (in der Naehe). */
+	private static void sounds(Minecraft mc) {
+		if (mc.level == null || !Settings.CO_EMOTE_FX.bool()) {
+			HEARD.clear();
+			return;
+		}
+		for (Player p : mc.level.players()) {
+			float t = ticksOf(p.getId(), "anvil");
+			Float before = HEARD.get(p.getId());
+			if (t < 0) {
+				if (before != null) {
+					HEARD.remove(p.getId());
+				}
+				continue;
+			}
+			float b = before == null ? 0 : before;
+			if (b < EmotesNew.ANVIL_HIT && t >= EmotesNew.ANVIL_HIT) {
+				mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(), net.minecraft.sounds.SoundEvents.ANVIL_LAND, net.minecraft.sounds.SoundSource.PLAYERS, 0.35f, 0.9f, false);
+			}
+			if (b < EmotesNew.ANVIL_POP && t >= EmotesNew.ANVIL_POP) {
+				mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(), net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.7f, false);
+			}
+			HEARD.put(p.getId(), t);
+		}
 	}
 
 	/** Freunde-Server: ein anderer Spieler hat ein Emote gestartet ("" = beendet). */
@@ -1020,6 +1104,10 @@ public final class Emotes {
 		if (e == null) {
 			REMOTE.computeIfPresent(key, (k, a) -> a.ending());
 		} else {
+			Active was = REMOTE.get(key);
+			if (was != null && was.end() < 0 && e.length() == 0 && was.emote().id().equals(e.id())) {
+				return; // nur eine Wiederholung (Bank): nicht von vorn anfangen
+			}
 			REMOTE.put(key, new Active(e, System.currentTimeMillis(), -1));
 		}
 	}
@@ -1077,7 +1165,11 @@ public final class Emotes {
 			head.z = 0;
 			body.x = 0;
 			body.z = 0;
-			return false;
+			boolean flat = body.yScale != 1 && body.yScale == head.yScale; // vom Amboss noch gestaucht
+			if (flat) {
+				scale(new ModelPart[]{head, body, rightArm, leftArm, rightLeg, leftLeg}, 1, 1);
+			}
+			return flat;
 		}
 		ModelPart[] parts = {head, body, rightArm, leftArm, rightLeg, leftLeg};
 		// normale Pose merken, Emote-Pose berechnen, dann weich ueberblenden
@@ -1092,6 +1184,8 @@ public final class Emotes {
 		}
 		float[] root = new float[7]; // Kippen, seitlich, Anheben, Drehen, Drehpunkt-Hoehe, Versatz zur Seite, nach hinten
 		a.emote().anim().apply(new Parts(head, body, rightArm, leftArm, rightLeg, leftLeg, root), a.ticks());
+		Bench.look(entityId, a.emote().id(), head);
+		Bench.place(entityId, a.emote().id(), root);
 		follow(entityId, a, parts, root);
 		if (w < 1) {
 			for (int i = 0; i < 6; i++) {
@@ -1108,7 +1202,27 @@ public final class Emotes {
 				m.z += root[6] * w;
 			}
 		}
+		if (a.emote().id().equals("anvil")) {
+			float[] q = EmotesNew.squash(a.ticks());
+			float h = 1 + (q[0] - 1) * w, b = 1 + (q[1] - 1) * w;
+			for (ModelPart m : parts) {
+				m.y = 24 - (24 - m.y) * h;
+				m.x *= b;
+				m.z *= b;
+			}
+			scale(parts, h, b);
+		} else if (body.yScale != 1 && body.yScale == head.yScale) {
+			scale(parts, 1, 1);
+		}
 		return true;
+	}
+
+	private static void scale(ModelPart[] parts, float high, float wide) {
+		for (ModelPart m : parts) {
+			m.xScale = wide;
+			m.yScale = high;
+			m.zScale = wide;
+		}
 	}
 
 	/** Traegheit eines Spielers im Emote: Lage und Tempo jeder Achse (6 Teile mal 3, dazu die Wurzel). */

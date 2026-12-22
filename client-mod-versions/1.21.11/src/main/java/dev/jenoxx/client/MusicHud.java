@@ -291,30 +291,13 @@ public final class MusicHud {
 			return;
 		}
 		onlineRequested = key;
-		String term = (info.artist() + " " + info.title()).replaceAll("\\(.*?\\)|\\[.*?\\]", " ").trim();
 		coverStatus = "searching online...";
 		Thread t = new Thread(() -> {
 			try {
-				var client = java.net.http.HttpClient.newBuilder()
-						.connectTimeout(java.time.Duration.ofSeconds(6))
-						.followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
-				String url = "https://itunes.apple.com/search?media=music&entity=song&limit=1&term="
-						+ java.net.URLEncoder.encode(term, java.nio.charset.StandardCharsets.UTF_8);
-				var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
-						.timeout(java.time.Duration.ofSeconds(8)).header("User-Agent", "JenoXxClient").build();
-				String json = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString()).body();
-				var root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
-				var results = root.getAsJsonArray("results");
-				if (results == null || results.isEmpty()) {
+				byte[] bytes = findCover(info.title(), info.artist());
+				if (bytes == null) {
 					coverStatus = "no cover found online";
-					return;
-				}
-				String art = results.get(0).getAsJsonObject().get("artworkUrl100").getAsString()
-						.replace("100x100bb", "200x200bb");
-				var imgReq = java.net.http.HttpRequest.newBuilder(java.net.URI.create(art))
-						.timeout(java.time.Duration.ofSeconds(8)).build();
-				byte[] bytes = client.send(imgReq, java.net.http.HttpResponse.BodyHandlers.ofByteArray()).body();
-				if (bytes != null && bytes.length > 64) {
+				} else {
 					onlineFor = key;
 					onlineBytes = bytes;
 				}
@@ -326,8 +309,49 @@ public final class MusicHud {
 		t.start();
 	}
 
+	/** Albumbild zu einem Lied suchen (iTunes, ohne Konto); null, wenn es keins gibt. Nicht im Spiel-Thread aufrufen. */
+	static byte[] findCover(String title, String artist) throws Exception {
+		String term = (artist + " " + title).replaceAll("\\(.*?\\)|\\[.*?\\]", " ").trim();
+		var client = java.net.http.HttpClient.newBuilder()
+				.connectTimeout(java.time.Duration.ofSeconds(6))
+				.followRedirects(java.net.http.HttpClient.Redirect.NORMAL).build();
+		String url = "https://itunes.apple.com/search?media=music&entity=song&limit=8&term="
+				+ java.net.URLEncoder.encode(term, java.nio.charset.StandardCharsets.UTF_8);
+		var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(url))
+				.timeout(java.time.Duration.ofSeconds(8)).header("User-Agent", "JenoXxClient").build();
+		String json = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+		var results = com.google.gson.JsonParser.parseString(json).getAsJsonObject().getAsJsonArray("results");
+		if (results == null || results.isEmpty()) {
+			return null;
+		}
+		// bester Treffer: gleicher Titel und Saenger vor Remixen und Coverversionen
+		com.google.gson.JsonObject best = null;
+		int bestScore = -1;
+		for (var e : results) {
+			var o = e.getAsJsonObject();
+			if (!o.has("artworkUrl100") || !o.has("trackName") || !o.has("artistName")) {
+				continue;
+			}
+			String t = o.get("trackName").getAsString(), a = o.get("artistName").getAsString();
+			int score = (t.equalsIgnoreCase(title.trim()) ? 4 : 0) + (a.equalsIgnoreCase(artist.trim()) ? 2 : 0)
+					+ (!artist.isBlank() && a.toLowerCase(java.util.Locale.ROOT).contains(artist.trim().toLowerCase(java.util.Locale.ROOT)) ? 1 : 0);
+			if (score > bestScore) {
+				bestScore = score;
+				best = o;
+			}
+		}
+		if (best == null) {
+			return null;
+		}
+		String art = best.get("artworkUrl100").getAsString().replace("100x100bb", "200x200bb");
+		var imgReq = java.net.http.HttpRequest.newBuilder(java.net.URI.create(art))
+				.timeout(java.time.Duration.ofSeconds(8)).build();
+		byte[] bytes = client.send(imgReq, java.net.http.HttpResponse.BodyHandlers.ofByteArray()).body();
+		return bytes != null && bytes.length > 64 ? bytes : null;
+	}
+
 	/** PNG direkt laden; alles andere (JPEG, BMP, GIF) ueber ImageIO nach PNG umwandeln. */
-	private static NativeImage decode(byte[] data) throws java.io.IOException {
+	static NativeImage decode(byte[] data) throws java.io.IOException {
 		boolean png = data.length > 8 && (data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G';
 		if (png) {
 			return NativeImage.read(data);

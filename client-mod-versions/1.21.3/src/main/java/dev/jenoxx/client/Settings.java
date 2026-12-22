@@ -970,7 +970,10 @@ public final class Settings {
 	public static final Setting CL_H_COSMETICS = CLIENT.header("Cosmetics & Emotes");
 	public static final Setting CL_EMOTE_KEY = CLIENT.keyBind("emote_key", "Key for the emote wheel (hold)", EmoteWheelScreen::open)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_B));
+	public static final Setting CO_BENCH_KEY = CLIENT.keyBind("bench_key", "Key to sit down on a bench", Bench::key)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_G));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
+	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
 	public static final Setting CO_MINE = CLIENT.toggle("cosmetics_mine", "Show my own cosmetics", true);
 	public static final Setting CO_PARTICLES = CLIENT.toggle("cosmetics_particles", "Cosmetic particles (petals, sparks, smoke)", true);
 	public static final Setting CO_ARM_FP = CLIENT.toggle("armband_first_person", "Show my armband in first person", true);
@@ -1014,6 +1017,9 @@ public final class Settings {
 	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
 	public static final Setting PLUS_OPEN = CLIENT.button("JenoXx+ menu", "Open", () -> PlusScreen.open(null));
 	public static final Setting PLUS_MUSIC = CLIENT.toggle("plus_music", "Others see what I am listening to (JenoXx+)", false);
+	public static final Setting PLUS_MUSIC_COVER = CLIENT.toggle("plus_music_cover", "Album cover on music signs", true);
+	public static final Setting PLUS_MUSIC_OTHERS = CLIENT.toggle("plus_music_others", "Show the music signs of other players", true);
+	public static final Setting PLUS_MUSIC_OWN = CLIENT.toggle("plus_music_own", "Show my own music sign in 3rd person", true);
 	public static final Setting CL_BRAND = CLIENT.toggle("brand_corner", "JenoXx logo bottom right in menus", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
 	public static final Setting CL_H_HOST = CLIENT.header("World hosting");

@@ -28,6 +28,7 @@ public final class EmotePreview {
 
 	/** Pausenlaenge zwischen zwei Durchlaeufen (Ticks). */
 	static final int GAP = 12;
+	private static final java.util.Set<String> LOW = java.util.Set.of("bench", "throne", "campfire", "fishing", "anvil", "tornado");
 
 	private static RemotePlayer dummy(int slot) {
 		Minecraft mc = Minecraft.getInstance();
@@ -71,9 +72,13 @@ public final class EmotePreview {
 		int cx = (x1 + x2) / 2;
 		int lookX = cx + Math.round(turn * 60);
 		int lookY = (y1 + y2) / 2 - (y2 - y1) / 5;
+		if (LOW.contains(shown.id())) {
+			lookY = (y1 + y2) / 2 + 34; // von schraeg oben, sonst verdeckt die Requisite die Figur
+		}
+		int ly = lookY;
 		// tief liegende Emotes (Sitzen, Liegen) etwas hoeher ins Bild
-		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") ? -0.3f : 0.0625f;
-		Gfx.lift(g, scale, () -> InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, y, lookX, lookY, p));
+		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") || shown.id().equals("campfire") ? -0.3f : 0.0625f;
+		Gfx.lift(g, scale, () -> InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, y, lookX, ly, p));
 		return true;
 	}
 

@@ -3,3 +3,8 @@ wenn sich website/cosmetics/*.jxz aendern:
 
   node tools/cosmetic-thumbs/static.cjs website 8931
   im Browser http://localhost:8931/__gen.html oeffnen und in der Konsole  await runAll()  ausfuehren
+
+Format der .jxz-Dateien (gzip, little endian): "JXC3", int16 Bilder, int16 ms je Bild, 2 Byte leer, je Bild int32
+Vierecke. Dann je Bild (4 Ecken je Viereck) spaltenweise: x, y, z als Zickzack-int16 in 1/32 Pixel (erst alle
+unteren, dann alle oberen Bytes) und R, G, B, A. Hat das vorige Bild gleich viele Vierecke, steht dort nur der
+Unterschied zu ihm, sonst der Unterschied zur vorigen Ecke. Das Licht ist in den Farben schon eingerechnet.

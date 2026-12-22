@@ -71,6 +71,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(TexturePack::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CloudSync::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Plus.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(AccountSwitch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(McStory::tick);
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SkinSync.clearOthers());
 		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -220,7 +221,7 @@ public class JenoXxClient implements ClientModInitializer {
 		boolean free = mc.screen == null && mc.player != null;
 		boolean dirty = false;
 		for (ClientModule m : ClientModule.ALL) {
-			boolean down = free && m.isKeyDown(window);
+			boolean down = free && m.isKeyDown(window) && (m.wasDown || !Bench.wants(m));
 			m.held = down;
 			boolean rising = down && !m.wasDown;
 			if (m.keyMode != null) {

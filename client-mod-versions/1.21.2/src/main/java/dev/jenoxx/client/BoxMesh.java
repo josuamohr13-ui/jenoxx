@@ -23,6 +23,8 @@ public final class BoxMesh {
 
 	/** Gespiegelte Matrix: Ecken andersherum ausgeben, damit Vorder- und Rueckseite stimmen (nur im Render-Thread). */
 	static boolean mirror;
+	/** Feste Normale fuer Leuchtendes (null = die der Seite). */
+	static float[] normal;
 
 	private BoxMesh() {}
 
@@ -80,7 +82,7 @@ public final class BoxMesh {
 	public static void flatFace(VertexConsumer vc, PoseStack.Pose pose, float[][] c, int side, float u, float v,
 								int color, int light, int overlay) {
 		int[] f = FACE[side];
-		float[] n = NORMALS[side];
+		float[] n = normal != null ? normal : NORMALS[side];
 		for (int i = 0; i < 4; i++) {
 			float[] p = c[f[mirror ? 3 - i : i]];
 			vc.addVertex(pose, p[0] / 16f, p[1] / 16f, p[2] / 16f)

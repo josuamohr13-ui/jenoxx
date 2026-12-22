@@ -396,6 +396,18 @@ final class CosmeticsPlus {
 		return true;
 	}
 
+	/** Papagei und Axolotl, wenn sie nicht auf der Schulter sitzen (Platz ist schon gesetzt). */
+	static boolean standingPet(String id, PoseStack pose, Cosmetics.Sink sink, float t, int light) {
+		if (id.equals("parrot")) {
+			parrot(pose, sink, t, light);
+		} else if (id.equals("axolotl")) {
+			axolotl(pose, sink, t, light);
+		} else {
+			return false;
+		}
+		return true;
+	}
+
 	private static void parrot(PoseStack pose, Cosmetics.Sink sink, float t, int light) {
 		int red = 0xFFD9302B, redD = 0xFFA3201C, blue = 0xFF2A62D8, yellow = 0xFFF4C430, white = 0xFFF3F1EA, beak = 0xFF2A2A2A;
 		boolean blink = (t + 7) % 90 < 3;

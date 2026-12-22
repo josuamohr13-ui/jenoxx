@@ -41,7 +41,14 @@ var httpClient = &http.Client{Timeout: 2 * time.Minute, CheckRedirect: secureRed
 func main() {
 	noOpen := flag.Bool("no-open", false, "Fenster nicht automatisch oeffnen (URL wird ausgegeben)")
 	flag.Bool("updated", false, "nach einem Update gestartet")
+	onlyBridge := flag.Bool("bridge", false, "nur den Konto-Wechsel fuer das Spiel bereitstellen, ohne Fenster")
 	flag.Parse()
+	if *onlyBridge {
+		if err := runBridge(); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	// Feste Kopie + Verknuepfungen auf Desktop und im Startmenue (im Hintergrund, ohne Neustart)
 	go selfInstall()
 	go cleanupOldExe()

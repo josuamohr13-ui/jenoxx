@@ -63,8 +63,8 @@ public class NamePromptScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
-		Txt.drawString(g, font, head, px + 16, py + 14, Theme.TEXT, false);
-		Txt.drawString(g, font, help, px + 16, py + 28, Theme.TEXT_MUTE, false);
+		Ui.text(g, font, head, Ui.BOLD, px + 18, py + 14, Ui.TEXT);
+		Ui.textScaled(g, font, Ui.fit(font, help, (int) ((pw - 36) / 0.85f)), Ui.REG, px + 18, py + 28, Ui.DIM, 0.85f);
 	}
 
 	@Override

@@ -78,19 +78,19 @@ public class ProfilesScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
-		Gfx.text(g, font, "PROFILES", px + 16, py + 14, Theme.TEXT, false);
-		Gfx.text(g, font, "Different mods and HUDs for building, PvP, ...", px + 16, py + 28, Theme.TEXT_MUTE, false);
+		Ui.text(g, font, "Profiles", Ui.BOLD, px + 18, py + 14, Ui.TEXT);
+		Ui.textScaled(g, font, "Different mods and HUDs for building, PvP and more", Ui.REG, px + 18, py + 28, Ui.DIM, 0.85f);
 		String cur = Profiles.current();
 		int rows = Math.min(MAX_ROWS, names.size());
 		for (int i = 0; i < rows; i++) {
 			String n = names.get(i);
 			int y = py + 52 + i * ROW;
 			boolean active = n.equalsIgnoreCase(cur);
-			Ui.box(g, px + 10, y - 3, pw - 20, ROW - 0, 6, active ? Ui.blue(0x26) : Ui.TILE, active ? Ui.blue(0x50) : Ui.LINE);
+			Ui.iosTile(g, px + 10, y - 3, pw - 20, ROW - 2, 10, 0f, active ? 1f : 0f);
 			Ui.icon(g, active ? "check" : "layout", px + 18, y + 4, 9, active ? Ui.BLUE_TEXT : 0xFF8A919D);
-			Gfx.text(g, font, n, px + 33, y + 5, active ? Ui.TEXT : Ui.DIM, false);
+			Ui.text(g, font, n, px + 33, y + 4, active ? Ui.TEXT : Ui.DIM);
 			if (active) {
-				Gfx.text(g, font, "active", px + 37 + font.width(n), y + 5, Ui.BLUE_TEXT, false);
+				Ui.textScaled(g, font, "active", Ui.REG, px + 38 + Ui.width(font, n), y + 5, Ui.MUTE, 0.8f);
 			}
 		}
 	}

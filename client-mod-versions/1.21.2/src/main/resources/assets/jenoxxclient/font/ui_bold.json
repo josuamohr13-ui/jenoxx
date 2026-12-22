@@ -2,10 +2,13 @@
 	"providers": [
 		{
 			"type": "ttf",
-			"file": "jenoxxclient:inter-semibold.ttf",
-			"shift": [0.0, 0.0],
-			"size": 10.0,
-			"oversample": 6.0,
+			"file": "jenoxxclient:montserrat_700.ttf",
+			"shift": [
+				0,
+				0
+			],
+			"size": 9.5,
+			"oversample": 6,
 			"skip": ""
 		},
 		{

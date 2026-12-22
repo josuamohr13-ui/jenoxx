@@ -766,7 +766,8 @@ export class FriendHub {
 			case "EMOTE": {
 				// Emote an alle JenoXx-Spieler schicken, die mich gerade in der Naehe haben ("" = beendet)
 				const id = (p[1] || "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 24);
-				if (id && !this.owns(me, "emote_" + id)) return; // nicht gekauft
+				// Bank: "bench_12" (mit Richtung) gehoert zum Kauf "bench"; die Plaetze "seat_1".."seat_4" sind fuer alle frei
+				if (id && !this.owns(me, "emote_" + id.replace(/^bench_\d+$/, "bench"))) return; // nicht gekauft
 				const name = this.display(me);
 				for (const w of this.ctx.getWebSockets("conn")) {
 					if (w === ws || !this.info(w).authed) continue;

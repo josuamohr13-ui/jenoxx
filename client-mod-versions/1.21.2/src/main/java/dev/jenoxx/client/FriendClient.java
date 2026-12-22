@@ -453,6 +453,12 @@ public final class FriendClient {
 		return server != null ? server.ip : "On a server";
 	}
 
+	/** Anderes Konto: neu anmelden (die Verbindung wird im naechsten Tick wieder aufgebaut). */
+	static void relogin() {
+		disconnect();
+		state = new State();
+	}
+
 	private static void disconnect() {
 		connected = false;
 		WebSocket w = webSocket;

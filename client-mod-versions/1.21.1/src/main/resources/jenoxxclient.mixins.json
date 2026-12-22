@@ -33,6 +33,7 @@
 		"LightTextureMixin",
 		"LivingEntityRendererMixin",
 		"LocalPlayerMixin",
+		"MinecraftAccessor",
 		"MouseHandlerMixin",
 		"OptionInstanceMixin",
 		"OverlayTextureAccessor",
