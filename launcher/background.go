@@ -16,6 +16,9 @@ import (
 // Eigene Hintergrundbilder fuer den Launcher: liegen in JenoXxClient\backgrounds, Name = Inhalt-Hash + Endung.
 // Die Auswahl (Modus, Farben, Muster, Bild, Abdunkeln, Unschaerfe) steht in den Einstellungen.
 
+// Mitgelieferte Minecraft-Szenen (ui/scenes/<name>.webp, kleine Vorschau <name>_s.webp); "" = Kirschblueten.
+var bgScenes = map[string]bool{"": true, "jungle": true, "village": true, "cave": true, "snow": true, "nether": true, "end": true, "night": true}
+
 const maxBackgrounds = 24
 
 var reBgID = regexp.MustCompile(`^[0-9a-f]{16}\.(png|jpg|gif|webp)$`)
@@ -165,6 +168,9 @@ func cleanBackground(b *launcherSettings) {
 	case "", "default", "color", "gradient", "image":
 	default:
 		b.BgMode = ""
+	}
+	if !bgScenes[b.BgScene] {
+		b.BgScene = ""
 	}
 	switch b.BgPattern {
 	case "", "none", "grid3d", "grid", "dots", "lines", "checks", "hex", "waves", "stars", "pixels", "circuit":

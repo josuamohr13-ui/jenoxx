@@ -3,10 +3,11 @@
   "message": "",
   "news": [
     {
-      "title": "Ganz neues Design",
+      "title": "Das neue JenoXx Client Design",
       "tag": "Design",
-      "date": "2026-12-16",
-      "text": "Neues Stern-Logo und Milchglas: hell oder dunkel, zehn Farben oder eigene, runde oder eckige Ecken. Mod-Menü aus Milchglas mit Farbverlauf und drei Mods pro Reihe – in Launcher und Spiel gleich."
+      "date": "2026-12-22",
+      "image": "design.webp",
+      "text": "Launcher, Mod-Menü und Website sind jetzt aus schwebendem Glas. Neu dazu: Such dir unter Optionen → Aussehen deinen Hintergrund aus, zum Beispiel Dschungel, Dorf oder Höhle."
     },
     {
       "title": "JenoXx Client Beta 1.0",

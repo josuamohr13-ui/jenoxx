@@ -421,6 +421,8 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 
 /* ---------- Dialoge, Menues, Hinweise ---------- */
 .overlay { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; background: color-mix(in srgb, var(--bg) 45%, transparent); backdrop-filter: blur(14px) saturate(140%); }
+#picBox { cursor: zoom-out; }
+#picBox img { max-width: 92vw; max-height: 88vh; border-radius: 18px; box-shadow: 0 30px 90px rgba(0,0,0,.5); }
 .overlay.show { display: grid; animation: fadeIn .25s; }
 .modal { width: min(520px, calc(100vw - 40px)); max-height: calc(100vh - 60px); overflow: auto; padding: 24px 26px; border-radius: var(--r-xl); background: color-mix(in srgb, var(--bg-2) 86%, transparent); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi), 0 40px 100px rgba(0,0,0,.45); backdrop-filter: blur(40px) saturate(180%); animation: popIn .35s cubic-bezier(.2,1.25,.4,1); }
 .modal.wide { width: min(900px, calc(100vw - 40px)); }
@@ -576,7 +578,7 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 .hload { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 2; display: grid; justify-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--r-md); background: color-mix(in srgb, var(--bg-2) 60%, transparent); backdrop-filter: blur(20px); color: var(--ink-2); font-size: 13px; text-align: center; max-width: 80%; }
 .hload.err { color: var(--red); }
 .hempty { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 230px; padding: 22px; border-radius: 26px; background: color-mix(in srgb, var(--bg-2) 45%, transparent); backdrop-filter: blur(28px) saturate(160%); display: grid; justify-items: center; gap: 12px; color: var(--ink); text-align: center; font-weight: 560; z-index: 2; }
-.newsbox { position: relative; z-index: 3; width: min(430px, 44%); margin: auto 0 16px; padding: 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; max-height: 290px; }
+.newsbox { position: relative; z-index: 3; width: min(430px, 44%); margin: auto 0 16px; padding: 14px; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; max-height: clamp(270px, calc(100vh - 400px), 420px); }
 .newsbox .nh { display: flex; align-items: center; gap: 8px; padding: 2px 6px 10px; font-size: 14px; font-weight: 700; letter-spacing: -.02em; }
 .newsbox .nh .sp { flex: 1; }
 .newslist { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-right: -6px; padding-right: 6px; }
@@ -584,6 +586,18 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 [data-corners=square] .newslist .nitem { border-radius: var(--r-sm); }
 .newslist .nitem:hover { background: var(--glass-3); }
 .newslist .nitem .row { gap: 8px; }
+.nitem .npic { display: block; width: 100%; aspect-ratio: 16 / 9.6; margin: 8px 0 8px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: zoom-in; background: var(--glass-2); }
+.nitem .npic img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.nitem .npic:hover img, .nitem .npic:focus-visible img { transform: scale(1.035); }
+[data-corners=square] .nitem .npic { border-radius: 4px; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; width: 100%; }
+.scenes button { position: relative; aspect-ratio: 16 / 9.5; padding: 0; border: 0; border-radius: 16px; overflow: hidden; cursor: pointer; background: var(--glass-2) center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.scenes button:hover { transform: translateY(-2px); }
+.scenes button span { position: absolute; inset: auto 0 0; padding: 20px 12px 9px; text-align: left; font-size: 12.5px; font-weight: 650; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.72)); }
+.scenes button.on { box-shadow: inset 0 0 0 1px rgba(0,0,0,.4), 0 0 0 2.5px var(--ink); }
+.scenes button.on::after { content: ""; position: absolute; top: 9px; right: 9px; width: 20px; height: 20px; border-radius: 50%; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8.5'/%3E%3C/svg%3E") center / 14px no-repeat; }
+[data-corners=square] .scenes button { border-radius: 4px; }
+.hstyle.two { right: 72px; }
 .nitem .nt { font-weight: 650; font-size: 13.5px; margin: 4px 0 2px; letter-spacing: -.015em; }
 .nitem .nx { color: var(--ink-2); font-size: 12.5px; line-height: 1.5; white-space: pre-line; user-select: text; }
 .nitem .nd { font-size: 11px; color: var(--ink-3); }
@@ -776,6 +790,7 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
             <div class="sbg"><div class="sbase"></div><div class="simg"></div><div class="sshade"></div><div class="pat"></div><div class="slight"></div></div>
             <div class="hglow"></div>
             <button class="hstyle" id="hstageEdit" type="button" title="Hintergrund der Skin-Bühne ändern"><span class="ic" data-i="brush"></span></button>
+            <button class="hstyle two" id="hstageBg" type="button" title="Hintergrund wechseln"><span class="ic" data-i="image"></span></button>
             <canvas id="homeModel" class="homemodel hide" title="Ziehen zum Drehen - Doppelklick: Drehen an/aus"></canvas>
             <div class="hload hide" id="homeLoad"><span></span><button class="btn sm hide" type="button" id="homeRetry">Jetzt erneut versuchen</button></div>
             <div class="hempty hide" id="homeEmpty"><span class="ic" data-i="user" style="width:34px;height:34px"></span><div>Melde dich an, dann steht hier dein Skin.</div><button class="btn primary" type="button" id="homeLogin">Anmelden</button></div>
@@ -944,7 +959,8 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
         </div>
         <div class="card" data-s="look" id="bgCard">
           <h3><span class="ic" data-i="image"></span>Hintergrund</h3>
-          <div class="setrow col"><div class="st"><b>Art</b><span>Standard, eine eigene Farbe, ein Farbverlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="default">Standard</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
+          <div class="setrow col"><div class="st"><b>Art</b><span>Eine Welt aus Minecraft, eine eigene Farbe, ein Farbverlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="default">Minecraft</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
+          <div class="setrow col" id="bgSceneRow"><div class="st"><b>Welt</b><span>Alles echte Aufnahmen aus dem Spiel. Auf der Startseite kommst du über das Bild-Symbol neben deinem Skin hierher.</span></div><div class="scenes" id="bgScenes"></div></div>
           <div class="setrow col" id="bgColRow"><div class="st"><b id="bgColTitle">Farbe</b><span id="bgColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="bgSw"></div><input type="color" id="bgC1" title="Farbe 1"><input type="color" id="bgC2" title="Farbe 2"></div></div>
           <div class="setrow" id="bgAngleRow"><div class="st"><b>Richtung</b><span id="bgAngleTxt">135°</span></div><input type="range" class="range" id="bgAngle" min="0" max="360" step="5" style="width:180px"></div>
           <div class="setrow col" id="bgImgRow"><div class="st"><b>Eigene Bilder</b><span>PNG, JPG, GIF (auch animiert) oder WebP, bis 25 MB. Klick wählt ein Bild, das X löscht es.</span></div><div class="bggal" id="bgGal"></div></div>
@@ -1061,6 +1077,7 @@ button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px so
   <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn danger" id="cOk">Löschen</button></div>
 </div></div>
 
+<div class="overlay" id="picBox" title="Klicken zum Schließen"><img id="picImg" alt=""></div>
 <div class="overlay" id="mPrompt"><div class="modal">
   <h2 id="prTitle">Name</h2><input class="field" id="prInput" maxlength="32">
   <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="prOk">OK</button></div>
@@ -1606,11 +1623,20 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeDD(); }
 $("srvBtn").onclick = () => toggleDD("srvDD", () => { if (!SRV.loaded) loadServers(false); else renderServers(); });
 $("picker").onclick = () => { if (!S.profiles.length) { openNew(); return; } toggleDD("playDD", fillPlay); };
 $("friendsBtn").onclick = () => toggleDD("friendsDD", fillFriends);
+/* Bild zu einer Neuigkeit: im Launcher eingebaut, Klick zeigt es gross */
+function newsPic(n) {
+  if (!/^[a-z0-9_]+\.webp$/.test(n.image || "")) return null;
+  const src = "news/" + n.image, img = h("img", { src, alt: n.title });
+  const b = h("button", { class: "npic", type: "button", title: "Bild groß ansehen", onclick: () => showPic(src, n.title) }, img);
+  img.onerror = () => b.remove();
+  return b;
+}
+function showPic(src, title) { $("picImg").src = src; $("picImg").alt = title; $("picBox").classList.add("show"); }
 function fillNews() {
   const d = $("newsList"); d.textContent = "";
   homeNews().slice(0, 12).forEach((n, i) => d.append(h("div", { class: "nitem", style: "--i:" + i },
     h("div", { class: "row" }, n.tag ? h("span", { class: "chip blue" }, n.tag) : null, h("span", { style: "flex:1" }), n.date ? h("span", { class: "nd" }, new Date(n.date).toLocaleDateString("de-DE", { dateStyle: "medium" })) : null),
-    h("div", { class: "nt" }, n.title), h("div", { class: "nx" }, n.text))));
+    h("div", { class: "nt" }, n.title), newsPic(n), h("div", { class: "nx" }, n.text))));
 }
 function fillPlay() {
   const d = $("playDrop"); d.textContent = ""; const p = homeP(); let i = 0;
@@ -2928,12 +2954,16 @@ if ($("thmBtn")) $("thmBtn").onclick = async () => { const next = (CFG.themeReso
 const BG_PATS = [["grid3d", "3D-Gitter"], ["none", "Keins"], ["grid", "Raster"], ["dots", "Punkte"], ["lines", "Streifen"], ["checks", "Karos"], ["hex", "Waben"], ["waves", "Wellen"], ["stars", "Sterne"], ["pixels", "Pixel"], ["circuit", "Platine"]];
 const BG_SOLID = ["#06080d", "#0d1117", "#101826", "#140c24", "#1b0d14", "#08160f", "#1a1408", "#202225"];
 const BG_GRADS = [["#0f2027", "#2c5364"], ["#1a0b2e", "#3b0d4f"], ["#0b1a2e", "#0f3d3e"], ["#2b0f0f", "#4a1c0b"], ["#0d0d0d", "#1f2a44"], ["#12002b", "#002a36"], ["#20120a", "#3a2a0b"], ["#081018", "#102c3c"]];
+const BG_SCENES = [["", "Kirschblüten"], ["jungle", "Dschungel"], ["village", "Dorf"], ["cave", "Höhle"], ["snow", "Eis und Schnee"], ["night", "Sternenhimmel"], ["nether", "Nether"], ["end", "Das Ende"]];
+const scenePic = id => id ? "scenes/" + id + ".webp" : "land.webp";
 const bgPatA = () => (CFG.bgPatternAlpha || 50) / 100;
 function applyBg() {
   const bg = document.querySelector(".bg"); if (!bg || !CFG) return;
   const m = ["color", "gradient", "image"].includes(CFG.bgMode) ? CFG.bgMode : "default", pat = CFG.bgPattern || "grid3d";
   const c1 = CFG.bgColor || "#0d1117", c2 = CFG.bgColor2 || "#1a0b2e", img = m === "image" && CFG.bgImage;
   bg.dataset.mode = m;
+  const sc = BG_SCENES.some(x => x[0] === CFG.bgScene) ? CFG.bgScene : "";
+  if (bg.dataset.scene !== sc) { bg.dataset.scene = sc; bg.querySelectorAll(".land").forEach(l => l.style.backgroundImage = 'url("' + scenePic(sc) + '")'); }
   bg.querySelector(".base").style.background = m === "color" ? c1 : m === "gradient" ? "linear-gradient(" + (CFG.bgAngle || 135) + "deg, " + c1 + ", " + c2 + ")" : m === "image" ? "#05070b" : "";
   const im = bg.querySelector(".img"), blur = img ? (CFG.bgBlur || 0) : 0;
   im.style.backgroundImage = img ? 'url("api/background/image?id=' + enc(CFG.bgImage) + '")' : "none";
@@ -2946,6 +2976,9 @@ function applyBg() {
 function renderBg() {
   const m = ["color", "gradient", "image"].includes(CFG.bgMode) ? CFG.bgMode : "default";
   document.querySelectorAll("#bgModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  $("bgSceneRow").classList.toggle("hide", m !== "default");
+  const sg = $("bgScenes"); sg.textContent = "";
+  for (const [id, name] of BG_SCENES) sg.append(h("button", { type: "button", class: (CFG.bgScene || "") === id ? "on" : "", "aria-pressed": String((CFG.bgScene || "") === id), style: 'background-image:url("scenes/' + (id || "cherry") + '_s.webp")', onclick: () => { saveCfg({ bgScene: id }); renderBg(); } }, h("span", {}, name)));
   $("bgColRow").classList.toggle("hide", m !== "color" && m !== "gradient"); $("bgAngleRow").classList.toggle("hide", m !== "gradient");
   $("bgImgRow").classList.toggle("hide", m !== "image"); $("bgDimRow").classList.toggle("hide", m !== "image"); $("bgBlurRow").classList.toggle("hide", m !== "image");
   $("bgColTitle").textContent = m === "gradient" ? "Farben" : "Farbe"; $("bgColTxt").textContent = m === "gradient" ? "Fertige Verläufe oder zwei eigene Farben." : "Schnellauswahl oder eigene Farbe.";
@@ -3054,6 +3087,8 @@ for (const [id, key, txt] of [["stAngle", "stageAngle", v => v + "°"], ["stDim"
   $(id).onchange = () => saveCfg({ [key]: +$(id).value });
 }
 $("stLight").onchange = () => saveCfg({ stageNoLight: !$("stLight").checked });
+$("picBox").onclick = () => $("picBox").classList.remove("show");
+$("hstageBg").onclick = () => { setSec = "look"; go("settings"); setTimeout(() => { const c = $("bgCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
 $("hstageEdit").onclick = () => { setSec = "look"; go("settings"); setTimeout(() => { const c = $("stCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
 try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (CFG.themeMode === "system") applyLook(); }); } catch (e) {}
 function hexRGB(x) { const n = parseInt(x.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }

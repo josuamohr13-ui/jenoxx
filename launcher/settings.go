@@ -40,6 +40,7 @@ type launcherSettings struct {
 	CloudOff          bool   `json:"cloudOff"`          // Cloud-Sync der Profile ausgeschaltet
 	// Hintergrund (siehe background.go)
 	BgMode         string `json:"bgMode"`         // "" = Standard, color, gradient, image
+	BgScene        string `json:"bgScene"`        // Minecraft-Szene im Modus Standard ("" = Kirschblueten, siehe bgScenes)
 	BgColor        string `json:"bgColor"`        // Farbe bzw. Verlauf-Start
 	BgColor2       string `json:"bgColor2"`       // Verlauf-Ende
 	BgAngle        int    `json:"bgAngle"`        // Verlauf-Richtung (Grad)

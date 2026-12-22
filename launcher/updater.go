@@ -54,6 +54,7 @@ type newsItem struct {
 	Tag   string `json:"tag,omitempty"`
 	Text  string `json:"text"`
 	Link  string `json:"link,omitempty"`
+	Image string `json:"image,omitempty"` // Bild aus ui/news (im Launcher eingebaut)
 }
 
 type serverItem struct {

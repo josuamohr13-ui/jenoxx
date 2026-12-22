@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -28,6 +29,11 @@ var glyphSVG []byte
 
 //go:embed ui/land.webp
 var landWebP []byte
+
+//go:embed ui/scenes ui/news
+var uiPics embed.FS
+
+var rePic = regexp.MustCompile(`^(scenes|news)/[a-z0-9_]+\.webp$`)
 
 //go:embed ui/logo.png
 var logoPNG []byte
@@ -318,6 +324,15 @@ func (s *server) handler() http.Handler {
 			w.Header().Set("Content-Type", "image/webp")
 			w.Header().Set("Cache-Control", "max-age=86400")
 			_, _ = w.Write(landWebP)
+		case rePic.MatchString(rel):
+			data, err := uiPics.ReadFile("ui/" + rel)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "image/webp")
+			w.Header().Set("Cache-Control", "max-age=86400")
+			_, _ = w.Write(data)
 		case rel == "glyph.svg":
 			w.Header().Set("Content-Type", "image/svg+xml")
 			w.Header().Set("Cache-Control", "max-age=3600")
