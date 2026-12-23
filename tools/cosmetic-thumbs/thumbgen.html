@@ -51,11 +51,11 @@ async function render(id, slot) {
       const g = [left.pop()];
       for (let i = 0; i < g.length; i++) for (let k = left.length; k--;) if (Math.hypot(...left[k].m.map((n, a) => n - g[i].m[a])) < 1.2) g.push(...left.splice(k, 1));
       const c = [0, 1, 2].map((a) => g.reduce((n, e) => n + e.m[a], 0) / g.length);
-      for (const e of g) e.q[0] = e.q[0].map((p) => p.map((n, a) => a < 3 ? c[a] * 1.05 + (n - c[a]) * 2.7 : n));
+      for (const e of g) e.q[0] = e.q[0].map((p) => p.map((n, a) => a < 3 ? c[a] * 1.05 + (n - c[a]) * 4.2 : n));
     }
   }
   const behind = slot === "CAPE" || slot === "BACK" && id !== "guitar" && id !== "duck_ring" && id !== "balloons" || id.endsWith("scarf");
-  const ry = (behind ? 180 - 28 : id === "kitsune_mask" ? 40 : -28) * Math.PI / 180, rx = 12 * Math.PI / 180;
+  const ry = (behind ? 180 - 28 : id === "kitsune_mask" ? 40 : /^(overworld|nether|end)_shield$/.test(id) ? -68 : -28) * Math.PI / 180, rx = 12 * Math.PI / 180;
   // durchsichtige Flaechen (Glas) von hinten nach vorn zeichnen
   const depth = (q) => q[0].reduce((s, p) => s + view(p, ry, rx)[2], 0);
   quads.sort((a, b) => (a[1][0][3] < .99) - (b[1][0][3] < .99) || depth(a) - depth(b));

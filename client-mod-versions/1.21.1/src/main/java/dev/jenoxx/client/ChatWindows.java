@@ -300,7 +300,11 @@ public final class ChatWindows {
 
 	/** Im Spiel (Chat zu): nur die Nachrichten, die wie im normalen Chat nach einer Weile verblassen. */
 	static void renderHud(GuiGraphics g, Minecraft mc) {
-		if (!on() || mc.screen instanceof ChatScreen || mc.options.hideGui) {
+		if (!on() || mc.screen instanceof ChatScreen) {
+			return;
+		}
+		release(0); // Chat beim Ziehen geschlossen
+		if (mc.options.hideGui) {
 			return;
 		}
 		List<Win> list = all();
@@ -319,10 +323,7 @@ public final class ChatWindows {
 		Minecraft mc = Minecraft.getInstance();
 		int gw = g.guiWidth(), gh = g.guiHeight();
 		if (drag != null) {
-			if (!mc.mouseHandler.isLeftPressed()) {
-				drag = null;
-				save();
-			} else if (dragMode == 1) {
+			if (dragMode == 1) {
 				drag.moveTo(mx - dragX, my - dragY, gw, gh);
 			} else {
 				int x = drag.x(gw), y = drag.y(gh);
@@ -631,9 +632,20 @@ public final class ChatWindows {
 				Gfx.clickStyle(screen, st);
 				return true;
 			}
+			startDrag(w, 1, (int) mx - x, (int) my - y, button); // auch an der freien Flaeche laesst sich das Fenster ziehen
 		} else if (line != null) {
 			ChatMenu.open(ChatFeatures.infoFor(((Msg) line[0]).original), mx, my);
 		}
+		return true;
+	}
+
+	/** Maustaste losgelassen: Ziehen beenden. (Minecraft merkt sich die Taste bei offenem Chat selbst nicht.) */
+	static boolean release(int button) {
+		if (drag == null || button != 0) {
+			return false;
+		}
+		drag = null;
+		save();
 		return true;
 	}
 

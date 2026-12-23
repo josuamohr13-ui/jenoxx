@@ -136,7 +136,7 @@ public final class CommunityCapes {
 		}));
 	}
 
-	/** Hat das Bild keinen Teil fuer die Elytren, kommen die normalen Fluegel hinein (sonst waeren sie unsichtbar). */
+	/** Hat das Bild keinen Teil fuer die Elytren, werden sie aus dem Umhang gemacht: Form und Falten der normalen Fluegel, Bild vom Umhang. */
 	private static void elytra(Minecraft mc, NativeImage img) {
 		int k = img.getWidth() / 64, filled = 0;
 		for (int y = 2; y < 22; y++) {
@@ -157,7 +157,24 @@ public final class CommunityCapes {
 			try (InputStream in = res.get().open(); NativeImage wings = NativeImage.read(in)) {
 				for (int y = 0; y < 22 * k; y++) {
 					for (int x = 22 * k; x < 46 * k; x++) {
-						img.setPixelRGBA(x, y, wings.getPixelRGBA(x * wings.getWidth() / img.getWidth(), y * wings.getHeight() / img.getHeight()));
+						int w = wings.getPixelRGBA(x * wings.getWidth() / img.getWidth(), y * wings.getHeight() / img.getHeight());
+						if (w >>> 24 < 128) {
+							img.setPixelRGBA(x, y, 0);
+							continue;
+						}
+						// aussen (36-46) wie der Umhang von hinten, innen (24-34) gespiegelt; Kanten nehmen den Rand
+						float u = x < 24 * k ? 1 : x < 34 * k ? 1 - (x - 24f * k) / (10 * k) : x < 36 * k ? 0 : (x - 36f * k) / (10 * k);
+						float v = Math.max(0, y - 2f * k) / (20 * k);
+						int c = img.getPixelRGBA(k + Math.min(10 * k - 1, (int) (u * 10 * k)), k + Math.min(16 * k - 1, (int) (v * 16 * k)));
+						float fold = 0.5f + 0.5f * Math.min(1.3f, (w >> 8 & 255) / 115f) - (y < 2 * k || x < 24 * k || x >= 34 * k && x < 36 * k ? 0.2f : 0);
+						if (c >>> 24 < 128) {
+							c = 0xFF26262A;
+						}
+						int out = 0xFF000000;
+						for (int s = 0; s < 24; s += 8) {
+							out |= Math.min(255, (int) ((c >> s & 255) * fold)) << s;
+						}
+						img.setPixelRGBA(x, y, out);
 					}
 				}
 			} catch (Exception ignored) {

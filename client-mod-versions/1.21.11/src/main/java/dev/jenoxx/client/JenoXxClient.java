@@ -148,6 +148,7 @@ public class JenoXxClient implements ClientModInitializer {
 				});
 				ScreenEvents.remove(screen).register(s -> ChatMenu.close());
 				ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h2, v) -> !ChatWindows.scroll(mx, my, v));
+				ScreenMouseEvents.allowMouseRelease(screen).register((s, ev) -> !ChatWindows.release(ev.button()));
 			}
 		});
 		ScreenEvents.BEFORE_INIT.register((client, screen, w, h) -> {

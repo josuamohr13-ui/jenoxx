@@ -794,7 +794,7 @@ public final class Cosmetics {
 				case HEADBAND -> headband(id, pose, sink, t, light);
 				case ARMBAND -> {
 					if (CosmeticsRealm.isShield(id)) {
-						CosmeticsRealm.shield(CosmeticsRealm.realm(id), pose, sink, t, light);
+						CosmeticsRealm.shield(id, motion, pose, sink, t, light);
 					} else if (!CosmeticsXmas.armband(id, entityId, pose, sink, light)) {
 						armband(id, pose, sink, t, light);
 					}
@@ -924,11 +924,15 @@ public final class Cosmetics {
 		if (CosmeticsNova.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light)) {
 			return;
 		}
+		if (CosmeticsRealm.realm(id) >= 0) {
+			CosmeticsRealm.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
+			return;
+		}
 		WingShapes.Sprite sp = WingShapes.get(id);
 		if (sp == null) {
 			return;
 		}
-		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho") || CosmeticsRealm.realm(id) >= 0;
+		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
 		boolean membrane = id.equals("dragon") || id.equals("bat");
 		boolean hover = id.equals("crystal") || id.equals("mecha");
 		boolean fairy = id.equals("fairy_wings");
@@ -970,7 +974,6 @@ public final class Cosmetics {
 		float scale = switch (id) {
 			case "bat" -> 0.72f;
 			case "blue_morpho" -> 1.12f;
-			case "overworld_wings", "nether_wings", "end_wings" -> 0.94f;
 			case "celestial_wings" -> 0.84f;
 			case "fairy_wings" -> 0.9f;
 			case "butterfly" -> 0.98f;
@@ -979,7 +982,6 @@ public final class Cosmetics {
 		};
 		float drop = switch (id) {
 			case "blue_morpho" -> 2.2f;
-			case "overworld_wings", "nether_wings", "end_wings" -> 3.4f;
 			case "butterfly" -> 1.6f;
 			case "angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings" -> 4.5f;
 			case "fairy_wings" -> 1.2f;
@@ -1087,7 +1089,6 @@ public final class Cosmetics {
 		for (int i = 0; i < 7; i++) {
 			float life = (t * 0.035f + rnd(i + 3)) % 1f;
 			switch (id) {
-				case "overworld_wings", "nether_wings", "end_wings" -> CosmeticsRealm.spark(CosmeticsRealm.realm(id), fx, i, life);
 				case "sakura_wings" -> {
 					float x = 3 + rnd(i * 7) * 16;
 					fx.dot(x + wave(t * 0.08f + i, 1f) * 1.5f, -4 + life * 20, 0.6f + (i % 3) * 0.3f, 0.32f,
@@ -1221,6 +1222,9 @@ public final class Cosmetics {
 	private static int capeInner(String id) {
 		return switch (id) {
 			case "sakura" -> 0xFF3A1E36;
+			case "overworld_cape" -> 0xFF6B3A1E;
+			case "nether_cape" -> 0xFF150C24;
+			case "end_cape" -> 0xFF10171A;
 			case "butterfly_cape" -> 0xFF0E1A3A;
 			case "frost_cape" -> 0xFF0A1A2A;
 			case "comet_cape", "celestial_cape" -> 0xFF080A1A;
@@ -1239,8 +1243,8 @@ public final class Cosmetics {
 	private static int capePixel(String id, int cx, int cy, float t) {
 		int realm = CosmeticsRealm.realm(id);
 		if (realm >= 0) {
-			int c = CosmeticsRealm.cape(realm, cx, cy, t);
-			lastGlow = CosmeticsRealm.glow;
+			int c = RealmArt.cape(realm, cx, cy, t);
+			lastGlow = RealmArt.glow;
 			return c;
 		}
 		lastGlow = false;
