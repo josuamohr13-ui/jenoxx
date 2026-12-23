@@ -95,6 +95,7 @@ public class JenoXxClient implements ClientModInitializer {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Look.update());
 		WorldRenderEvents.AFTER_ENTITIES.register(HitboxRenderer::render);
+		WorldRenderEvents.AFTER_ENTITIES.register(PetWorld::render);
 		WorldRenderEvents.BLOCK_OUTLINE.register(BlockOverlay::onOutline);
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(LightOverlay::render);
 
@@ -145,9 +146,11 @@ public class JenoXxClient implements ClientModInitializer {
 			if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) {
 				ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
 					ChatPick.update(mx, my);
+					ChatWindows.renderOpen(g, mx, my);
 					ChatMenu.render(g, mx, my);
 				});
 				ScreenEvents.remove(screen).register(s -> ChatMenu.close());
+				ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, h2, v) -> !ChatWindows.scroll(mx, my, v));
 			}
 		});
 		ScreenEvents.BEFORE_INIT.register((client, screen, w, h) -> {
@@ -278,6 +281,7 @@ public class JenoXxClient implements ClientModInitializer {
 		HostWorld.tick(mc);
 		FriendClient.tick(mc);
 		Emotes.tick(mc);
+		PetWorld.tick(mc);
 		HitColor.tick(mc);
 		Pings.tick();
 		Streamer.tick(mc);

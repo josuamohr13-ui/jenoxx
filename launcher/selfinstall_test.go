@@ -88,10 +88,48 @@ func TestShortcutIconFile(t *testing.T) {
 	if err != nil || !bytes.Equal(b, iconICO) {
 		t.Fatal("Symbol-Datei fehlt oder ist falsch")
 	}
-	if exists(filepath.Join(dir, "icon-deadbeef.ico")) {
-		t.Fatal("altes Symbol nicht entfernt")
+	if !exists(filepath.Join(dir, "icon-deadbeef.ico")) {
+		t.Fatal("altes Symbol muss fuer verschobene Verknuepfungen bleiben")
 	}
 	if shortcutIcon(dir) != p {
 		t.Fatal("Name muss gleich bleiben")
+	}
+}
+
+func TestShortcutsStayWhereTheyAre(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip()
+	}
+	home, roam := t.TempDir(), t.TempDir()
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("APPDATA", roam)
+	t.Setenv("TMP", t.TempDir()) // sonst gilt alles hier als Temp-Ordner
+	t.Setenv("TEMP", os.Getenv("TMP"))
+	menu := filepath.Join(roam, "Microsoft", "Windows", "Start Menu", "Programs")
+	desk := filepath.Join(home, "Desktop")
+	for _, d := range []string{menu, desk} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := t.TempDir()
+	target, stamp := filepath.Join(app, installExeName), filepath.Join(app, "shortcut-icon.txt")
+	onDesk, inMenu := filepath.Join(desk, appName+".lnk"), filepath.Join(menu, appName+".lnk")
+
+	ensureShortcuts(target) // erste Installation
+	if exists(onDesk) || !exists(inMenu) {
+		t.Fatal("erste Installation: nur im Startmenue, nicht auf dem Desktop")
+	}
+	_ = os.Remove(inMenu)
+	_ = os.WriteFile(stamp, []byte("icon-alt.ico"), 0o644) // Update mit neuem Symbol
+	ensureShortcuts(target)
+	if exists(onDesk) || exists(inMenu) {
+		t.Fatal("geloeschte Verknuepfungen duerfen nach einem Update nicht wiederkommen")
+	}
+	_ = os.WriteFile(onDesk, []byte("alt"), 0o644) // liegt auf dem Desktop: bleibt und bekommt das neue Symbol
+	_ = os.WriteFile(stamp, []byte("icon-alt.ico"), 0o644)
+	ensureShortcuts(target)
+	if b, _ := os.ReadFile(onDesk); len(b) < 76 {
+		t.Fatal("vorhandene Verknuepfung nicht erneuert")
 	}
 }

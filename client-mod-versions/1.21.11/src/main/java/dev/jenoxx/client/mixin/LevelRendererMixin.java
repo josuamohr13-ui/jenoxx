@@ -5,6 +5,7 @@ import dev.jenoxx.client.BlockOverlay;
 import dev.jenoxx.client.HitboxRenderer;
 import dev.jenoxx.client.LightOverlay;
 import dev.jenoxx.client.WorldCtx;
+import dev.jenoxx.client.PetWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -35,6 +36,7 @@ public abstract class LevelRendererMixin {
 		Minecraft mc = Minecraft.getInstance();
 		WorldCtx ctx = new WorldCtx(new PoseStack(), mc.renderBuffers().bufferSource());
 		HitboxRenderer.render(ctx);
+		PetWorld.render(ctx);
 		LightOverlay.render(ctx);
 	}
 

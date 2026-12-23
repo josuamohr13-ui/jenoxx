@@ -63,6 +63,8 @@
 		"ClipFrameMixin",
 		"ClipSoundMixin",
 		"SkyBoxMixin",
+		"EntityCullMixin",
+		"ScreenClickInvoker",
 		"SkyBodiesMixin",
 		"SkyFogColorMixin",
 		"CloudColorMixin",

@@ -94,4 +94,32 @@ public final class Gfx {
 		draw.run();
 		g.pose().popPose();
 	}
+
+	/** Ueber den Chat und das HUD heben (nach push). */
+	public static void raise(GuiGraphics g) {
+		g.pose().translate(0, 0, 350);
+	}
+
+	/** Klick auf einen Link/Befehl in einem Text. */
+	public static void clickStyle(net.minecraft.client.gui.screens.Screen s, net.minecraft.network.chat.Style st) {
+		s.handleComponentClicked(st);
+	}
+
+	/** Tooltip eines Textes unter der Maus. */
+	public static void hoverStyle(GuiGraphics g, net.minecraft.client.gui.Font f, net.minecraft.network.chat.Style st, int mx, int my) {
+		g.renderComponentHoverEffect(f, st, mx, my);
+	}
+
+	private static final net.minecraft.client.renderer.RenderType MESH = net.minecraft.client.renderer.RenderType.entityTranslucent(
+			net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png"));
+
+	/** Art, in der die Cosmetic-Modelle gezeichnet werden. */
+	public static net.minecraft.client.renderer.RenderType meshType() {
+		return MESH;
+	}
+
+	/** Licht an einer Stelle der Welt. */
+	public static int lightAt(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.core.BlockPos pos) {
+		return net.minecraft.client.renderer.LevelRenderer.getLightColor(level, pos);
+	}
 }

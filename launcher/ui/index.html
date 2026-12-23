@@ -269,6 +269,16 @@ body.noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none 
 .capecard.hid { opacity: .55; }
 .capecard .capepic { width: 76px; margin-bottom: 12px; transition: transform .35s; transform-origin: top; }
 .capecard:hover .capepic { transform: perspective(300px) rotateX(9deg); }
+.capecard .more.wing { top: 38px; opacity: .8; }
+.capecard .more.wing.on { opacity: 1; background: var(--ink); color: var(--bg); }
+.capecard .more.wing .ic { width: 18px; height: 18px; }
+.wingpic { position: relative; display: block; height: 122px; width: 76px; margin-bottom: 12px; animation: pop .35s cubic-bezier(.2,.9,.3,1.2); }
+.wingpic canvas { position: absolute; top: 4px; width: 50px; height: 100px; image-rendering: pixelated; filter: drop-shadow(0 6px 10px rgba(0,0,0,.35)); transition: transform .6s cubic-bezier(.3,1.3,.5,1); }
+.wingpic canvas:first-child { right: 50%; margin-right: -25px; transform-origin: 0 0; transform: rotate(15deg); }
+.wingpic canvas:last-child { left: 50%; margin-left: -25px; transform-origin: 100% 0; transform: scaleX(1) rotate(-15deg); }
+.capecard:hover .wingpic canvas:first-child { transform: rotate(33deg); }
+.capecard:hover .wingpic canvas:last-child { transform: rotate(-33deg); }
+@keyframes pop { from { opacity: 0; transform: scale(.9); } }
 .capecard .n { max-width: 100%; font-size: 13.5px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .capecard .by { max-width: 100%; font-size: 11.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 9px; }
 .capecard .u { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-2); margin-bottom: 10px; }
@@ -550,6 +560,18 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 .topbar .crumb:hover { background: var(--glass-3); }
 .topbar .crumb .ct { display: none; }
 .topbar .sp { flex: 1; }
+/* Eigenes Fenster: Knoepfe und Verschieben statt der Windows-Titelleiste */
+.winctl { display: none; position: fixed; top: 21px; right: 16px; z-index: 80; gap: 2px; padding: 4px; border-radius: 22px; background: color-mix(in srgb, var(--bg) 40%, transparent); box-shadow: inset 0 0 0 1px var(--line-2), inset 0 1px 0 var(--hi); backdrop-filter: blur(22px) saturate(1.5); }
+.ownwin .winctl { display: flex; }
+.winctl button { display: grid; place-items: center; width: 32px; height: 30px; border: 0; border-radius: 16px; background: transparent; color: var(--ink-2); cursor: pointer; transition: background .18s, color .18s; }
+.winctl button:hover { background: var(--glass-3); color: var(--ink); }
+.winctl button.x:hover { background: #ff453a; color: #fff; }
+.winctl svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.winctl .re, .ownmax .winctl .mx { display: none; }
+.ownmax .winctl .re { display: block; }
+[data-corners=square] .winctl, [data-corners=square] .winctl button { border-radius: var(--r-sm); }
+.ownwin .topbar { margin-right: 134px; }
+.ownwin .lightbox, .ownwin .player { padding-top: 66px; }
 .acc { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px 0 6px; border-radius: var(--r-pill); background: var(--glass-2); cursor: pointer; transition: background .2s; backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%); }
 .acc:hover { background: var(--glass-3); }
 .acc .head { width: 32px; height: 32px; border-radius: 50%; image-rendering: pixelated; background: var(--glass-3); flex: none; object-fit: cover; }
@@ -782,6 +804,11 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
 <body data-page="home">
 <div class="bg" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="shade"></div><div class="grid"></div><div class="pat"></div><div class="orb o1"></div><div class="orb o2"></div></div>
 
+<div class="winctl" id="winCtl">
+  <button data-w="min" title="Minimieren" aria-label="Minimieren"><svg viewBox="0 0 12 12"><path d="M1.5 6h9"/></svg></button>
+  <button data-w="max" title="Maximieren" aria-label="Maximieren"><svg viewBox="0 0 12 12"><rect class="mx" x="1.7" y="1.7" width="8.6" height="8.6" rx="2"/><path class="re" d="M3.8 3.6V3a1.3 1.3 0 0 1 1.3-1.3H9A1.3 1.3 0 0 1 10.3 3v3.9A1.3 1.3 0 0 1 9 8.2h-.6M3 3.8h3.9a1.3 1.3 0 0 1 1.3 1.3V9a1.3 1.3 0 0 1-1.3 1.3H3A1.3 1.3 0 0 1 1.7 9V5.1A1.3 1.3 0 0 1 3 3.8z"/></svg></button>
+  <button data-w="close" class="x" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+</div>
 <div class="app">
   <aside class="rail glass">
     <button class="brand" data-go="home" title="Start"><img src="icon.png" alt="JenoXx"></button>
@@ -1335,6 +1362,7 @@ const ICONS = {
   wrench: '<path d="M14.5 5.5a4.5 4.5 0 0 0 5.6 5.6L11 20.2a2.1 2.1 0 0 1-3-3L17.1 8a4.5 4.5 0 0 1-2.6-2.5z"/>',
   power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
   logout: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+  wings: '<path d="M12 8C9.5 5 5.5 3.5 1.5 4.5c.2 3 1.3 5.2 3.2 6.6-.2 2.2.7 4 2.5 5-.1 1.7.8 3 2.3 3.9C11.3 17 12 13 12 8zM12 8c2.5-3 6.5-4.5 10.5-3.5-.2 3-1.3 5.2-3.2 6.6.2 2.2-.7 4-2.5 5 .1 1.7-.8 3-2.3 3.9C12.7 17 12 13 12 8z"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   dup: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
   ms: '<rect x="3" y="3" width="8.2" height="8.2" fill="#f25022" stroke="none"/><rect x="12.8" y="3" width="8.2" height="8.2" fill="#7fba00" stroke="none"/><rect x="3" y="12.8" width="8.2" height="8.2" fill="#00a4ef" stroke="none"/><rect x="12.8" y="12.8" width="8.2" height="8.2" fill="#ffb900" stroke="none"/>',
@@ -1392,6 +1420,7 @@ const ICONS = {
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />',
   power: '<path d="M12 2v10" /> <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /> <polyline points="16 17 21 12 16 7" /> <line x1="21" x2="9" y1="12" y2="12" />',
+  wings: '<path d="M12 8C9.5 5 5.5 3.5 1.5 4.5c.2 3 1.3 5.2 3.2 6.6-.2 2.2.7 4 2.5 5-.1 1.7.8 3 2.3 3.9C11.3 17 12 13 12 8zM12 8c2.5-3 6.5-4.5 10.5-3.5-.2 3-1.3 5.2-3.2 6.6.2 2.2-.7 4-2.5 5 .1 1.7-.8 3-2.3 3.9C12.7 17 12 13 12 8z"/>',
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /> <line x1="4" x2="4" y1="22" y2="15" />',
   dup: '<line x1="15" x2="15" y1="12" y2="18" /> <line x1="12" x2="18" y1="15" y2="15" /> <rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />',
   swap: '<path d="M8 3 4 7l4 4" /> <path d="M4 7h16" /> <path d="m16 21 4-4-4-4" /> <path d="M20 17H4" />',
@@ -3027,9 +3056,58 @@ $("logFilter").oninput = renderLog;
 $("logCopy").onclick = async () => toast((await copyText(LOG.filter(logMatch).join("\n"))) ? "Protokoll kopiert" : "Kopieren nicht möglich", "ok");
 $("logClear").onclick = () => { LOG = []; renderLog(); };
 
+/* ---------- Eigenes Fenster (window_windows.go) ---------- */
+(function ownWindow(tries) {
+  const host = window.chrome && window.chrome.webview;
+  if (!host) { if (tries) setTimeout(ownWindow, 60, tries - 1); return; } // beim ersten Laden kommt die Verbindung etwas spaeter
+  const root = document.documentElement, say = m => host.postMessage(m); root.classList.add("ownwin");
+  host.addEventListener("message", e => { const m = e.data === "max"; root.classList.toggle("ownmax", m); const b = document.querySelector('#winCtl [data-w=max]'); b.title = m ? "Verkleinern" : "Maximieren"; b.setAttribute("aria-label", b.title); });
+  $("winCtl").onclick = e => { const b = e.target.closest("button"); if (b) say(b.dataset.w); };
+  const busy = t => t.closest && t.closest("button, a, input, select, textarea, label, canvas, video, [role=button], .dd, .menu, .modal, .winctl, .rail .nav");
+  const edge = e => e.clientY > 4 || root.classList.contains("ownmax") || document.fullscreenElement ? "" : e.clientX < 14 ? "size-topleft" : e.clientX > innerWidth - 14 ? "size-topright" : "size-top";
+  const grab = e => e.clientY < 74 * uiZ() && !document.fullscreenElement && !busy(e.target);
+  let from = null;
+  addEventListener("mousedown", e => {
+    if (e.button) return;
+    const s = edge(e); if (s) { e.preventDefault(); e.stopPropagation(); say(s); return; }
+    from = grab(e) ? [e.clientX, e.clientY] : null;
+  }, true);
+  addEventListener("mousemove", e => {
+    root.style.cursor = e.buttons ? "" : { "size-top": "ns-resize", "size-topleft": "nwse-resize", "size-topright": "nesw-resize" }[edge(e)] || "";
+    if (!from) return;
+    if (!(e.buttons & 1)) { from = null; return; }
+    if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 3) { from = null; say("drag"); }
+  }, true);
+  addEventListener("mouseup", () => { from = null; }, true);
+  addEventListener("dblclick", e => { if (grab(e)) say("max"); });
+})(100);
+
 /* ---------- Community-Umhaenge ---------- */
 const CP = { me: null, tab: "popular", page: 0, pages: 0, list: [], total: 0, seq: 0 };
 const capePic = id => h("span", { class: "capepic", style: 'background-image:url("api/capes/img?id=' + enc(id) + '")' });
+/* So sieht der Umhang als Elytra aus: im Umhang-Bild (64 x 32) liegt die Aussenseite des linken Fluegels bei 36,2 (10 x 20).
+   Ohne eigenes Fluegel-Bild zeigt das Spiel die normalen grauen Elytren - die sind hier nur angedeutet. */
+const WINGS = new Set();
+function wingPic(id) {
+  const box = h("span", { class: "wingpic" }), l = h("canvas", { width: 10, height: 20 }), r = h("canvas", { width: 10, height: 20 }); box.append(l, r);
+  loadImg("api/capes/img?id=" + enc(id)).then(img => {
+    const k = Math.max(1, Math.round(img.naturalWidth / 64)); l.width = r.width = 10 * k; l.height = r.height = 20 * k;
+    const a = l.getContext("2d"), b = r.getContext("2d", { willReadFrequently: true }); a.imageSmoothingEnabled = b.imageSmoothingEnabled = false;
+    b.drawImage(img, 36 * k, 2 * k, 10 * k, 20 * k, 0, 0, 10 * k, 20 * k);
+    const d = b.getImageData(0, 0, 10 * k, 20 * k).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 127) n++;
+    b.clearRect(0, 0, 10 * k, 20 * k);
+    if (n > 40 * k * k) a.drawImage(img, 36 * k, 2 * k, 10 * k, 20 * k, 0, 0, 10 * k, 20 * k);
+    else {
+      box.title = "Dieser Umhang hat kein eigenes Elytra-Bild. Im Spiel siehst du dann die normalen grauen Elytren.";
+      for (let y = 0; y < 20; y++) for (let x = 0; x < 10; x++) {
+        if (y > 13 && x > 9 - (y - 13) * .9 || y > 17 && x < (y - 17) * 1.2) continue;
+        const v = 132 + ((x * 7 + y * 3) % 5) * 7 - (x % 3 === 0 ? 24 : 0) - y; a.fillStyle = "rgb(" + v + "," + v + "," + (v + 12) + ")"; a.fillRect(x * k, y * k, k, k);
+      }
+    }
+    b.translate(10 * k, 0); b.scale(-1, 1); b.drawImage(l, 0, 0);
+  }).catch(() => {});
+  return box;
+}
 async function loadCapesPage() {
   if (A.loggedIn) { try { CP.me = await api("capes/me"); } catch (e) { CP.me = null; CP.why = e.message; } } else CP.me = null;
   renderCapeHead(); loadCapeList(false);
@@ -3073,7 +3151,9 @@ function capeCard(c) {
   if (owner && CP.tab === "reported") acts.push(h("button", { class: "more", style: "right:36px;opacity:1", title: "Ist in Ordnung - Meldungen verwerfen", onclick: () => capeDo("allow", c, "Freigegeben") }, icon("check")));
   if (mine || owner) acts.push(h("button", { class: "more", title: "Umhang löschen", onclick: async () => { if (await confirmBox("„" + c.name + "“ löschen?", "Der Umhang verschwindet für alle" + (c.users ? " (" + c.users + " tragen ihn gerade)" : "") + ".")) capeDo("delete", c, "Umhang gelöscht"); } }, icon("trash")));
   else if (CP.me) acts.push(h("button", { class: "more", title: "Umhang melden", onclick: async () => { if (await confirmBox("„" + c.name + "“ melden?", "Melde nur Bilder, die beleidigend oder nicht jugendfrei sind.", "Melden")) capeDo("report", c, "Danke, der Umhang wird geprüft"); } }, icon("flag")));
-  return h("div", { class: "capecard" + (on ? " on" : "") + (c.hidden ? " hid" : "") }, capePic(c.id), h("div", { class: "n", title: c.name }, c.name), h("div", { class: "by" }, "von " + c.by),
+  const wing = WINGS.has(c.id);
+  acts.push(h("button", { class: "more wing" + (wing ? " on" : ""), title: wing ? "Als Umhang zeigen" : "So sieht es als Elytra aus", "aria-pressed": String(wing), onclick: e => { wing ? WINGS.delete(c.id) : WINGS.add(c.id); e.currentTarget.closest(".capecard").replaceWith(capeCard(c)); } }, icon("wings")));
+  return h("div", { class: "capecard" + (on ? " on" : "") + (c.hidden ? " hid" : "") }, wing ? wingPic(c.id) : capePic(c.id), h("div", { class: "n", title: c.name }, c.name), h("div", { class: "by" }, "von " + c.by),
     h("div", { class: "u", title: "So viele Spieler tragen ihn" }, icon("users"), c.users === 1 ? "1 Spieler" : c.users + " Spieler"),
     h("button", { class: "btn sm" + (on ? " primary" : ""), disabled: c.hidden, onclick: () => A.loggedIn ? wearCape(on ? "" : c.id) : startLogin() }, on ? "Wird getragen" : "Tragen"), ...acts);
 }

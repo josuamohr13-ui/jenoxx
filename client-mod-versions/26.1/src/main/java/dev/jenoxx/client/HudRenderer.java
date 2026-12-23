@@ -24,6 +24,20 @@ public final class HudRenderer {
 		}
 	}
 
+	/**
+	 * Zeilen eines HUDs, hoechstens so oft neu berechnet wie eingestellt (Uhr, Koordinaten, ... aendern sich nicht
+	 * hunderte Male je Sekunde). Gezeichnet wird natuerlich weiter in jedem Bild.
+	 */
+	static List<Line> cached(HudSettings h, java.util.function.Supplier<List<Line>> make) {
+		long now = System.nanoTime();
+		int rate = Settings.FPS_BOOST.enabled ? Settings.FB_HUD_RATE.get() : 20;
+		if (h.kept == null || rate == 0 || HudEditorScreen.active || Minecraft.getInstance().screen != null || now - h.keptAt >= 1_000_000_000L / rate) {
+			h.kept = make.get();
+			h.keptAt = now;
+		}
+		return h.kept;
+	}
+
 	public static void drawLines(GuiGraphicsExtractor g, Minecraft mc, HudSettings h, List<Line> lines) {
 		drawLines(g, mc, h, lines, 0);
 	}

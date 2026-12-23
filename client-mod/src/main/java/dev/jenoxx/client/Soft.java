@@ -9,6 +9,12 @@ final class Soft {
 	private int[] c = new int[512];
 	private int n;
 	private final int light;
+	/** Feinheit runder Formen: 1 = alle Flaechen, kleiner = weniger (fuer Figuren, die weiter weg stehen). */
+	static float detail = 1;
+
+	private static int fine(int parts, int least) {
+		return detail == 1 || parts <= least ? parts : Math.max(least, Math.round(parts * detail));
+	}
 
 	Soft(int light) {
 		this.light = light;
@@ -104,6 +110,8 @@ final class Soft {
 
 	/** Kuppel: Ellipsoid nur bis zum Anteil part (0..1) von oben. */
 	Soft dome(float x, float y, float z, float rx, float ry, float rz, int around, int rings, float part, boolean glow, Colour col) {
+		around = fine(around, 6);
+		rings = fine(rings, 4);
 		float[] ca = new float[around + 1], sa = new float[around + 1], cb = new float[rings + 1], sb = new float[rings + 1];
 		for (int i = 0; i <= around; i++) {
 			ca[i] = (float) Math.cos(i * Math.PI * 2 / around);
@@ -128,6 +136,7 @@ final class Soft {
 
 	/** Schlauch entlang der Punkte (x, y, z je Punkt) mit eigenem Radius und eigener Farbe je Punkt. */
 	Soft tube(float[] pts, float[] radius, int[] col, int sides, boolean glow) {
+		sides = fine(sides, 6);
 		int m = radius.length;
 		float[] ring = new float[m * (sides + 1) * 6];
 		float[] cos = new float[sides + 1], sin = new float[sides + 1];
@@ -193,15 +202,12 @@ final class Soft {
 		float[] up = Cosmetics.glowUp();
 		sink.submit(pose, (p, vc) -> {
 			float[] shine = Cosmetics.local(p, up);
+			Emit to = new Emit(vc, p);
 			for (int k = 0; k < count; k++) {
 				int i = k ^ turn, o = i * 6;
-				vc.addVertex(p, vv[o] / 16f, vv[o + 1] / 16f, vv[o + 2] / 16f)
-						.setColor(cc[i * 2])
-						.setUv(0.5f, 0.5f)
-						.setOverlay(OverlayTexture.NO_OVERLAY)
-						.setLight(cc[i * 2 + 1] != 0 ? Cosmetics.FULL_BRIGHT : light)
-						.setNormal(p, shine != null && cc[i * 2 + 1] != 0 ? shine[0] : vv[o + 3], shine != null && cc[i * 2 + 1] != 0 ? shine[1] : vv[o + 4],
-								shine != null && cc[i * 2 + 1] != 0 ? shine[2] : vv[o + 5]);
+				boolean glow = cc[i * 2 + 1] != 0, up1 = glow && shine != null;
+				to.put(vv[o] / 16f, vv[o + 1] / 16f, vv[o + 2] / 16f, cc[i * 2], 0.5f, 0.5f, OverlayTexture.NO_OVERLAY, glow ? Cosmetics.FULL_BRIGHT : light,
+						up1 ? shine[0] : vv[o + 3], up1 ? shine[1] : vv[o + 4], up1 ? shine[2] : vv[o + 5]);
 			}
 		});
 	}

@@ -61,9 +61,15 @@ public final class ChatMenu {
 				info = ChatFeatures.infoFor(all.get(msg).content());
 			}
 		}
-		if (info == null) {
+		return info != null && open(info, x, y);
+	}
+
+	/** Menue zu einer bekannten Nachricht (auch aus den Chat-Fenstern). */
+	static boolean open(ChatFeatures.Info info, double x, double y) {
+		if (!Settings.CHAT_UTILS.bool()) {
 			return false;
 		}
+		Minecraft mc = Minecraft.getInstance();
 		final ChatFeatures.Info fInfo = info;
 		entries = new ArrayList<>();
 		String sender = Nick.realName(info.sender);

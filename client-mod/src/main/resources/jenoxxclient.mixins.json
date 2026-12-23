@@ -18,6 +18,7 @@
 		"ClientLevelDataMixin",
 		"CreativeModeInventoryScreenMixin",
 		"DebugScreenOverlayMixin",
+		"EntityCullMixin",
 		"EntityMixin",
 		"EntityRendererMixin",
 		"EquipmentLayerRendererMixin",

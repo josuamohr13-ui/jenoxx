@@ -1130,12 +1130,15 @@ public final class Settings {
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_G));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
+	public static final Setting CO_PET_FP = CLIENT.toggle("pet_first_person", "Show my pet in first person", true);
 	public static final Setting CO_RANGE = CLIENT.slider("cosmetics_range", "Show them up to", 8, 128, 8, 64, v -> v == 128 ? "Unlimited" : v + " blocks").visibleIf(() -> CO_OTHERS.bool());
 	public static final Setting CO_COMMUNITY = CLIENT.toggle("community_capes", "Show community capes (choose yours in the launcher)", true);
 	public static final Setting CO_MINE = CLIENT.toggle("cosmetics_mine", "Show my own cosmetics", true);
 	public static final Setting CO_PARTICLES = CLIENT.toggle("cosmetics_particles", "Cosmetic particles (petals, sparks, smoke)", true);
 	public static final Setting CO_ARM_FP = CLIENT.toggle("armband_first_person", "Show my armband in first person", true);
-	public static final Setting CO_KEEP_CAPES = CLIENT.toggle("keep_other_capes", "Keep capes from other clients (NoRisk, OptiFine, Minecraft)", true);
+	public static final Setting CO_CAPE_FIRST = CLIENT.choice("cape_first", "If a player has two capes, show", 0, "JenoXx cape", "The other cape");
+	/** Community-Cape, das man zuletzt trug ("?" = noch nie nachgesehen) - ein neu gewaehltes loest den Cosmetic-Umhang ab. */
+	public static final Setting CO_COMMUNITY_LAST = CLIENT.data("community_last", "?");
 	public static final Setting CO_ELYTRA = CLIENT.toggle("hide_with_elytra", "Hide wings and cape while wearing an Elytra", true);
 	public static final Setting CO_EMOTES_OTHERS = CLIENT.toggle("emotes_others", "Show emotes of other players", true);
 	public static final Setting CO_EMOTE_FX = CLIENT.toggle("emote_fx", "Emote effects (hearts, confetti, props)", true);
@@ -1337,9 +1340,14 @@ public final class Settings {
 
 	// ===================== Chat =====================
 	public static final ClientModule CHAT = new ClientModule(
-			"chat", "Chat", "Aliases, stacked duplicates, heads, history & more.",
+			"chat", "Chat", "Chat windows with tabs and filters, aliases, heads, history & more.",
 			false, ClientModule.none())
 			.needsHook(() -> Hooks.chat, "receive a chat message");
+	public static final Setting CHAT_H_WINDOWS = CHAT.header("Chat Windows");
+	public static final Setting CHAT_WINDOWS = CHAT.toggle("windows", "Own chat windows with tabs and filters", true);
+	public static final Setting CHAT_WINDOWS_EDIT = CHAT.button("Your chat windows", "Set up...", () -> ChatWindowScreen.openFirst())
+			.visibleIf(() -> CHAT_WINDOWS.bool());
+	public static final Setting CHAT_WINDOW_DATA = CHAT.data("window_list", "").maxLength(20000);
 	public static final Setting CHAT_H_ALIAS = CHAT.header("Command Alias");
 	public static final Setting CHAT_ALIAS = CHAT.toggle("alias", "Command aliases", true);
 	public static final Setting CHAT_ALIAS_EDIT = CHAT.button("Your aliases", "Edit aliases...", () -> ChatAliases.openEditor())
@@ -1394,13 +1402,20 @@ public final class Settings {
 	// ===================== JenoXx 2.0 (beta.75): neue Mods =====================
 	public static final ClientModule FPS_BOOST = new ClientModule(
 			"fps_boost", "FPS Boost",
-			"More FPS: lowers the frame rate while the game is in the background and applies optimized video settings with one click.",
+			"More FPS: skips small things that are far away, refreshes the HUD less often and applies optimized video settings with one click.",
 			false, ClientModule.none());
 	public static final Setting FB_H_BG = FPS_BOOST.header("Background");
 	public static final Setting FB_BACKGROUND = FPS_BOOST.toggle("background", "Lower FPS when the game is not focused", true);
 	public static final Setting FB_BG_FPS = FPS_BOOST.slider("background_fps", "FPS in the background", 10, 60, 10, 20, v -> v + " FPS")
 			.visibleIf(() -> FB_BACKGROUND.bool());
 	public static final Setting FB_MENU = FPS_BOOST.slider("menu_fps", "FPS while I am idle in a menu", 0, 120, 10, 0, v -> v == 0 ? "No limit" : v + " FPS");
+	public static final Setting FB_H_HUD = FPS_BOOST.header("HUD");
+	public static final Setting FB_HUD_RATE = FPS_BOOST.slider("hud_rate", "Refresh HUD values", 0, 60, 5, 20, v -> v == 0 ? "Every frame" : v + "x per second");
+	public static final Setting FB_H_FAR = FPS_BOOST.header("Do not draw things that are far away");
+	public static final Setting FB_FAR_ITEMS = FPS_BOOST.slider("far_items", "Dropped items", 0, 128, 8, 48, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_ORBS = FPS_BOOST.slider("far_orbs", "Experience orbs", 0, 128, 8, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_FRAMES = FPS_BOOST.slider("far_frames", "Item frames and paintings", 0, 128, 8, 64, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_STANDS = FPS_BOOST.slider("far_stands", "Armor stands", 0, 128, 8, 64, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_H_VIDEO = FPS_BOOST.header("Video settings");
 	public static final Setting FB_P_CLOUDS = FPS_BOOST.toggle("p_clouds", "Turn clouds off", true);
 	public static final Setting FB_P_SHADOWS = FPS_BOOST.toggle("p_shadows", "Turn entity shadows off", true);

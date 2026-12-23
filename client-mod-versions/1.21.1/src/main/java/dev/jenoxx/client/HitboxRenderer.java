@@ -114,6 +114,7 @@ public final class HitboxRenderer {
 		pose.pushPose();
 		pose.translate(-cam.x, -cam.y, -cam.z);
 		boolean any = false;
+		Vec3 look = Vec3.directionFromRotation(ctx.camera().getXRot(), ctx.camera().getYRot());
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e == mc.player && (first || !Settings.HB_SELF.bool())) {
 				continue;
@@ -125,8 +126,12 @@ public final class HitboxRenderer {
 			double dx = Mth.lerp(pt, e.xOld, e.getX());
 			double dy = Mth.lerp(pt, e.yOld, e.getY());
 			double dz = Mth.lerp(pt, e.zOld, e.getZ());
-			if (cam.distanceToSqr(dx, dy, dz) > range2) {
-				continue;
+			double ox = dx - cam.x, oy = dy - cam.y, oz = dz - cam.z, far = ox * ox + oy * oy + oz * oz;
+			if (far > range2 || far > 256 && !e.shouldRenderAtSqrDistance(far)) {
+				continue; // zu weit weg - auch Minecraft selbst zeichnet das Wesen dort nicht mehr
+			}
+			if (far > 64 && ox * look.x + oy * look.y + oz * look.z < 0.1 * Math.sqrt(far) - e.getBbWidth() - e.getBbHeight()) {
+				continue; // hinter der Kamera
 			}
 			AABB box = e.getBoundingBox().move(dx - e.getX(), dy - e.getY(), dz - e.getZ());
 			float[] c = baseColor(cat);
@@ -144,12 +149,11 @@ public final class HitboxRenderer {
 			// erst nach der Flaeche holen: die Flaeche beendet den Linien-Puffer (sonst Absturz ab dem 2. Wesen)
 			VertexConsumer lines = src.getBuffer(RenderType.lines());
 			if (style != 1) {
-				Shapes.renderLineBox(pose, lines, box, c[0], c[1], c[2], alpha);
+				LineBox.draw(pose.last(), lines, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, LineBox.argb(c[0], c[1], c[2], alpha));
 			}
 			if (Settings.HB_EYE.bool() && e instanceof LivingEntity) {
 				double eye = box.minY + e.getEyeHeight();
-				Shapes.renderLineBox(pose, lines, box.minX, eye - 0.01, box.minZ, box.maxX, eye + 0.01, box.maxZ,
-						1f, 0.1f, 0.1f, alpha);
+				LineBox.draw(pose.last(), lines, box.minX, eye - 0.01, box.minZ, box.maxX, eye + 0.01, box.maxZ, LineBox.argb(1f, 0.1f, 0.1f, alpha));
 			}
 			if (Settings.HB_LOOK.bool() && e instanceof LivingEntity) {
 				Vec3 view = e.getViewVector(pt);

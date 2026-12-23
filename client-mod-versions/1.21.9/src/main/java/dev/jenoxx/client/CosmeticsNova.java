@@ -778,7 +778,7 @@ final class CosmeticsNova {
 	}
 
 	private static void duckling(PoseStack pose, Cosmetics.Sink sink, float t, int light, float move) {
-		float step = t * 0.62f, flap = (t % 120) < 20 || move > 0.8f ? Math.abs(s(t * 1.1)) : 0.04f;
+		float step = Cosmetics.petStep(t), flap = (t % 120) < 20 || move > 0.8f ? Math.abs(s(t * 1.1)) : 0.04f;
 		Soft m = new Soft(light);
 		for (int k = -1; k <= 1; k += 2) { // Fuesse patschen
 			float lift = Math.max(0, s(step + (k > 0 ? Math.PI : 0))) * move, z = c(step + (k > 0 ? Math.PI : 0)) * 0.7f * move;
@@ -808,7 +808,7 @@ final class CosmeticsNova {
 
 	private static void corgi(PoseStack pose, Cosmetics.Sink sink, float t, int light, float move) {
 		int o = 0xFFE09347, oD = 0xFFC57A32, wh = 0xFFFFFAF2;
-		float g = t * 0.62f, amp = 0.15f + 0.85f * move, bob = 0.25f * Math.abs(s(g)) * move;
+		float g = Cosmetics.petStep(t), amp = 0.15f + 0.85f * move, bob = 0.25f * Math.abs(s(g)) * move;
 		Soft m = new Soft(light);
 		for (int k = 0; k < 4; k++) { // kurze Beine
 			int sd = k % 2 == 0 ? -1 : 1;

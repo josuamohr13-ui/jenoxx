@@ -64,6 +64,17 @@ final class Motion {
 		}
 	}
 
+	/** Eigene Bewegung eines Haustiers in der Welt (gefuettert von PetWorld). */
+	static Motion forPet(int owner) {
+		return new Motion(owner, false);
+	}
+
+	void drive(float x, float y, float z) {
+		tX = x;
+		tY = y;
+		tZ = z;
+	}
+
 	/** Zustand eines Spielers, auf das aktuelle Bild weitergerechnet. Menue-Vorschauen haben einen eigenen. */
 	static Motion of(int entityId, int light) {
 		if (PreviewExport.exporting) {
@@ -139,7 +150,7 @@ final class Motion {
 		return Math.max(-40, Math.min(40, d));
 	}
 
-	private void advance() {
+	void advance() {
 		long now = System.nanoTime();
 		used = now;
 		float dt = last == 0 ? 0 : (now - last) / 5e7f;

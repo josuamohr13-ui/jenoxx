@@ -31,6 +31,7 @@ var bundledMods = []bundledMod{
 	{Slug: "ferrite-core", ModID: "ferritecore", Title: "FerriteCore", Desc: "Weniger Arbeitsspeicher"},
 	{Slug: "entityculling", ModID: "entityculling", Title: "Entity Culling", Desc: "Versteckte Mobs und Kisten werden nicht gezeichnet"},
 	{Slug: "immediatelyfast", ModID: "immediatelyfast", Title: "ImmediatelyFast", Desc: "Schnelleres HUD, Text und Items"},
+	{Slug: "badoptimizations", ModID: "badoptimizations", Title: "BadOptimizations", Desc: "Spart Rechenzeit bei Licht, Himmel und HUD"},
 	{Slug: "moreculling", ModID: "moreculling", Title: "More Culling", Desc: "Noch weniger unnoetige Bloecke zeichnen"},
 	{Slug: "modernfix", ModID: "modernfix", Title: "ModernFix", Desc: "Schnellerer Start, weniger RAM"},
 	{Slug: "ukus-armor-hud", ModID: "ukus-armor-hud", Title: "Uku's Armor HUD", Desc: "Ruestung und Haltbarkeit neben der Hotbar"},

@@ -1,7 +1,7 @@
 package dev.jenoxx.client.mixin;
 
 import dev.jenoxx.client.GlintColorizer;
-import net.minecraft.client.OptionInstance;
+import net.minecraft.client.renderer.state.OptionsRenderState;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -12,13 +12,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 @Mixin(TextureTransform.class)
 public abstract class RenderStateShardMixin {
 	@Redirect(method = "setupGlintTexturing(F)Lorg/joml/Matrix4f;",
-			at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"), require = 0)
-	private static Object jenoxx$glintSpeed(OptionInstance<?> option) {
-		Object v = option.get();
-		if (v instanceof Double d) {
-			return GlintColorizer.speed(d);
-		}
-		return v;
+			at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;glintSpeed:D"), require = 0)
+	private static double jenoxx$glintSpeed(OptionsRenderState options) {
+		return GlintColorizer.speed(options.glintSpeed);
 	}
 
 	@ModifyVariable(method = "setupGlintTexturing(F)Lorg/joml/Matrix4f;", at = @At("HEAD"), argsOnly = true, require = 0)

@@ -12,8 +12,9 @@ import (
 )
 
 // Selbst-Installation: Die heruntergeladene JenoXxClient.exe legt eine feste Kopie unter
-// %LOCALAPPDATA%\JenoXxClient\JenoXxClient.exe an und dazu eine Verknuepfung auf dem Desktop und im
-// Startmenue. So muss man nach dem Schliessen nicht wieder die Download-Datei im Browser suchen.
+// %LOCALAPPDATA%\JenoXxClient\JenoXxClient.exe an und beim ersten Mal eine Verknuepfung im
+// Startmenue. So muss man nach dem Schliessen nicht wieder die Download-Datei im Browser suchen. Auf den Desktop
+// kommt nie von selbst etwas; liegt dort schon eine Verknuepfung, bleibt sie einfach, wo sie ist.
 //
 // Bewusst schlicht, damit Virenscanner das nicht fuer Schadsoftware halten: keine Skripte, kein PowerShell,
 // kein versteckter Neustart. Der Launcher laeuft einfach weiter; ab dem naechsten Mal startet man ihn ueber
@@ -127,18 +128,13 @@ func shortcutIcon(dir string) string {
 			return ""
 		}
 	}
-	if old, err := filepath.Glob(filepath.Join(dir, "icon-*.ico")); err == nil {
-		for _, o := range old {
-			if filepath.Base(o) != name {
-				_ = os.Remove(o)
-			}
-		}
-	}
+	// Aeltere Symbole bleiben liegen: verschobene Verknuepfungen (z. B. in einem Ordner) zeigen noch darauf
 	return p
 }
 
-// ensureShortcuts legt fehlende "JenoXx Client"-Verknuepfungen an (ueber IShellLink, siehe shortcut_windows.go)
-// und erneuert vorhandene, wenn sich das Symbol geaendert hat (sonst zeigt der Desktop noch das alte).
+// ensureShortcuts legt nur beim allerersten Start eine Verknuepfung im Startmenue an (ueber IShellLink, siehe
+// shortcut_windows.go). Danach werden nur noch vorhandene erneuert, wenn sich das Symbol geaendert hat - was der
+// Spieler geloescht oder verschoben hat, kommt nach einem Update nicht wieder. Auf dem Desktop entsteht nie eine neue.
 func ensureShortcuts(target string) {
 	if inTempDir(target) {
 		return // nie auf eine Datei im Temp-Ordner zeigen (wird irgendwann geloescht)
@@ -148,7 +144,8 @@ func ensureShortcuts(target string) {
 		icon = target
 	}
 	stamp := filepath.Join(filepath.Dir(target), "shortcut-icon.txt")
-	old, _ := os.ReadFile(stamp)
+	old, readErr := os.ReadFile(stamp)
+	first := os.IsNotExist(readErr)
 	renew := string(old) != filepath.Base(icon)
 	var changed []string
 	for _, d := range shortcutDirs() {
@@ -156,7 +153,7 @@ func ensureShortcuts(target string) {
 			continue
 		}
 		lnk := filepath.Join(d, appName+".lnk")
-		if exists(lnk) && !renew {
+		if has := exists(lnk); has && !renew || !has && (!first || filepath.Base(d) == "Desktop") {
 			continue
 		}
 		if err := createShortcut(lnk, target, filepath.Dir(target), icon, appName); err != nil {

@@ -19,6 +19,9 @@ public final class ChatClicks {
 		if (ChatMenu.isOpen()) {
 			return ChatMenu.click(mx, my, button);
 		}
+		if (ChatWindows.click(screen, mx, my, button)) {
+			return true;
+		}
 		// in den allgemeinen Einstellungen ausschaltbar: dann gehen Klicks ganz normal an Minecraft (Links bleiben)
 		boolean menu = Settings.FR_PICK.bool();
 		if (button == 1) {

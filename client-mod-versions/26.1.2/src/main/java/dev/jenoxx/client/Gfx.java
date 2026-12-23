@@ -89,4 +89,39 @@ public final class Gfx {
 	public static void lift(GuiGraphicsExtractor g, int scale, Runnable draw) {
 		draw.run();
 	}
+
+	/** Ueber den Chat und das HUD heben (nach push). */
+	public static void raise(GuiGraphicsExtractor g) {
+		g.nextStratum();
+	}
+
+	/** Klick auf einen Link/Befehl in einem Text. */
+	public static void clickStyle(net.minecraft.client.gui.screens.Screen s, net.minecraft.network.chat.Style st) {
+		net.minecraft.network.chat.ClickEvent e = st.getClickEvent();
+		if (e instanceof net.minecraft.network.chat.ClickEvent.SuggestCommand c) {
+			net.minecraft.client.Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.ChatScreen(c.command(), false));
+		} else if (e != null) {
+			dev.jenoxx.client.mixin.ScreenClickInvoker.jenoxx$click(e, net.minecraft.client.Minecraft.getInstance(), s);
+		}
+	}
+
+	/** Tooltip eines Textes unter der Maus. */
+	public static void hoverStyle(GuiGraphicsExtractor g, net.minecraft.client.gui.Font f, net.minecraft.network.chat.Style st, int mx, int my) {
+		if (st.getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowText t) {
+			g.setTooltipForNextFrame(f, f.split(t.value(), Math.max(200, g.guiWidth() / 2)), mx, my);
+		}
+	}
+
+	private static final net.minecraft.client.renderer.rendertype.RenderType MESH = net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(
+			net.minecraft.resources.Identifier.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png"));
+
+	/** Art, in der die Cosmetic-Modelle gezeichnet werden. */
+	public static net.minecraft.client.renderer.rendertype.RenderType meshType() {
+		return MESH;
+	}
+
+	/** Licht an einer Stelle der Welt. */
+	public static int lightAt(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.core.BlockPos pos) {
+		return net.minecraft.client.renderer.LevelRenderer.getLightCoords(level, pos);
+	}
 }

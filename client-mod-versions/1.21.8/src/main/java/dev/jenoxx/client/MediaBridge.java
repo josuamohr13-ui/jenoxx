@@ -52,9 +52,17 @@ public final class MediaBridge {
 
 	/** Sagt der Bruecke, dass die Daten gerade gebraucht werden (wird jeden Tick erneuert). */
 	public static void want() {
-		wantedUntil = System.currentTimeMillis() + 3000;
-		ensureRunning();
+		long now = System.currentTimeMillis();
+		wantedUntil = now + 3000;
+		if (now >= nextCheck) { // einmal je Sekunde nachsehen reicht; das Starten haelt so auch kein Bild auf
+			nextCheck = now + 1000;
+			Thread t = new Thread(MediaBridge::ensureRunning, "JenoXx-Media-Start");
+			t.setDaemon(true);
+			t.start();
+		}
 	}
+
+	private static long nextCheck;
 
 	/** Hat in den letzten Sekunden jemand die Musik-Daten gebraucht? */
 	public static boolean wanted() {

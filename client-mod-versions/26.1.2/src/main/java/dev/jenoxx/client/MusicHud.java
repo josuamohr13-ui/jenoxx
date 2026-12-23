@@ -171,8 +171,32 @@ public final class MusicHud {
 		return new double[]{mx, my};
 	}
 
-	/** Zeichnet das Symbol: 0 = Zurueck, 1 = Play/Pause, 2 = Weiter. */
+	private static final Identifier[] ICONS = new Identifier[4];
+
+	/** Zeichnet das Symbol: 0 = Zurueck, 1 = Play/Pause, 2 = Weiter (einmal gemalt, danach ein fertiges Bild). */
 	private static void drawIcon(GuiGraphicsExtractor g, int which, int x, int y, boolean playing) {
+		int n = which == 1 && playing ? 3 : which;
+		if (ICONS[n] == null) {
+			DynamicTexture t = Gfx.texture(BTN, BTN);
+			paintIcon((x0, y0, x1, y1, c) -> {
+				for (int py = y0; py < y1; py++) {
+					for (int px = x0; px < x1; px++) {
+						Gfx.pixel(t.getPixels(), px, py, c);
+					}
+				}
+			}, which, 0, 0, playing);
+			t.upload();
+			ICONS[n] = Identifier.fromNamespaceAndPath(JenoXxClient.MOD_ID, "music_icon_" + n);
+			Minecraft.getInstance().getTextureManager().register(ICONS[n], t);
+		}
+		Gfx.blit(g, ICONS[n], x, y, BTN, BTN);
+	}
+
+	private interface Painter {
+		void fill(int x0, int y0, int x1, int y1, int argb);
+	}
+
+	private static void paintIcon(Painter g, int which, int x, int y, boolean playing) {
 		int c = 0xFFFFFFFF;
 		int ty = y + 2; // Dreieck (7 Zeilen hoch) mittig in 12px
 		if (which == 0) {
@@ -216,8 +240,8 @@ public final class MusicHud {
 	}
 
 	private static String fmt(long ms) {
-		long s = ms / 1000;
-		return String.format("%d:%02d", s / 60, s % 60);
+		long s = ms / 1000, r = s % 60;
+		return s / 60 + (r < 10 ? ":0" : ":") + r;
 	}
 
 	private static void updateCover(Minecraft mc, String path) {

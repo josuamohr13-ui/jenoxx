@@ -132,6 +132,7 @@ public final class HudOverlay {
 		}
 
 		if (Settings.COORDINATES.enabled && !Streamer.hideCoords()) {
+			HudRenderer.drawLines(g, mc, Settings.COORD_HUD, HudRenderer.cached(Settings.COORD_HUD, () -> {
 			int d = Settings.COORD_DECIMALS.get();
 			String f = "%." + d + "f";
 			List<HudRenderer.Line> lines = new ArrayList<>();
@@ -160,7 +161,8 @@ public final class HudOverlay {
 						.map(k -> k.identifier().getPath()).orElse("unknown").replace('_', ' ');
 				lines.add(new HudRenderer.Line("Biome: " + biome));
 			}
-			HudRenderer.drawLines(g, mc, Settings.COORD_HUD, lines);
+			return lines;
+			}));
 		}
 
 		Settings.DIR_HUD.plain = Settings.DIR_STYLE.get() == 1;
@@ -266,11 +268,16 @@ public final class HudOverlay {
 			Streamer.render(g, mc);
 		}
 		JxHuds.render(g, mc);
+		ChatWindows.renderHud(g, mc);
 		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
 		FriendToasts.render(g);
 	}
 
 	private static void renderClock(GuiGraphics g, Minecraft mc) {
+		HudRenderer.drawLines(g, mc, Settings.CLOCK_HUD, HudRenderer.cached(Settings.CLOCK_HUD, () -> clockLines(mc)));
+	}
+
+	private static List<HudRenderer.Line> clockLines(Minecraft mc) {
 		boolean h12 = Settings.CLOCK_FORMAT.get() == 1;
 		boolean sec = Settings.CLOCK_SECONDS.bool();
 		String pattern = (h12 ? "hh:mm" : "HH:mm") + (sec ? ":ss" : "") + (h12 ? " a" : "");
@@ -292,6 +299,6 @@ public final class HudOverlay {
 			long t = mc.level.getDayTime() % 24000L;
 			lines.add(new HudRenderer.Line("Game: " + Settings.formatDayTime((int) t)));
 		}
-		HudRenderer.drawLines(g, mc, Settings.CLOCK_HUD, lines);
+		return lines;
 	}
 }

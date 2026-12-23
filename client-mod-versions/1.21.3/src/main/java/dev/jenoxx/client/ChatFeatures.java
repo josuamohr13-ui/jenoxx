@@ -150,6 +150,11 @@ public final class ChatFeatures {
 		return info;
 	}
 
+	/** Absender (oder erster erwaehnter Spieler) in einem Text, sonst null. */
+	static String senderOf(String text) {
+		return analyze(text).sender;
+	}
+
 	private static Component counter(int n) {
 		String s = switch (Settings.CHAT_STACK_STYLE.get()) {
 			case 1 -> " (x" + n + ")";
@@ -161,7 +166,7 @@ public final class ChatFeatures {
 	}
 
 	/** Uhrzeit vor die Nachricht setzen (wenn eingeschaltet). */
-	private static Component stamp(Component c) {
+	static Component stamp(Component c) {
 		int mode = Settings.CHAT_TIME.get();
 		if (mode == 0) {
 			return c;

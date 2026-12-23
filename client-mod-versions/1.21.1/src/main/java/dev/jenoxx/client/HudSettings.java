@@ -30,6 +30,9 @@ public final class HudSettings {
 	public Setting after;
 	/** Zeilen beim letzten Zeichnen (Text davor/danach gibt es nur bei einzeiligen HUDs). */
 	int lines = 1;
+	/** Gemerkte Zeilen (HudRenderer.cached). */
+	java.util.List<HudRenderer.Line> kept;
+	long keptAt;
 
 	/** Zuletzt gezeichnete Position/Groesse in Bildschirm-Pixeln (fuer HUD-Editor und Klicks). */
 	public int bx, by, bw, bh;

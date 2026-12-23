@@ -43,8 +43,17 @@ function best(fr, id, slot) {
 async function render(id, slot) {
   const fr = (await JX3D.load("cosmetics/" + id + ".jxz")).frames;
   // Auren/Partikel: mehrere Bilder der Animation uebereinander, sonst sieht man nur einzelne Punkte
-  const single = ["christmas_lights", "solar_system", "storm_aura", "music_aura", "koi", "rings"].includes(id);
+  const single = ["christmas_lights", "solar_system", "storm_aura", "music_aura", "koi", "rings"].includes(id) || id.endsWith("_runes");
   const quads = (slot === "AURA" && !single ? fr.filter((f, i) => i % Math.max(1, Math.floor(fr.length / 10)) === 0) : [fr[best(fr, id, slot)] || fr[0]]).flatMap(quadsOf);
+  if (id.endsWith("_runes")) { // einzelne Zeichen vergroessern, sonst sieht man im kleinen Bild nichts
+    const mid = (q) => [0, 1, 2].map((a) => q[0].reduce((n, p) => n + p[a], 0) / q[0].length), left = quads.map((q) => ({ q, m: mid(q) }));
+    while (left.length) {
+      const g = [left.pop()];
+      for (let i = 0; i < g.length; i++) for (let k = left.length; k--;) if (Math.hypot(...left[k].m.map((n, a) => n - g[i].m[a])) < 1.2) g.push(...left.splice(k, 1));
+      const c = [0, 1, 2].map((a) => g.reduce((n, e) => n + e.m[a], 0) / g.length);
+      for (const e of g) e.q[0] = e.q[0].map((p) => p.map((n, a) => a < 3 ? c[a] * 1.05 + (n - c[a]) * 2.7 : n));
+    }
+  }
   const behind = slot === "CAPE" || slot === "BACK" && id !== "guitar" && id !== "duck_ring" && id !== "balloons" || id.endsWith("scarf");
   const ry = (behind ? 180 - 28 : id === "kitsune_mask" ? 40 : -28) * Math.PI / 180, rx = 12 * Math.PI / 180;
   // durchsichtige Flaechen (Glas) von hinten nach vorn zeichnen

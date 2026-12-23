@@ -100,6 +100,8 @@ public final class Waypoints {
 
 	private static final List<Waypoint> LIST = new ArrayList<>();
 	private static String loadedKey = "";
+	private static Object checkedLevel;
+	private static long checkedAt;
 	private static boolean wasDead = false;
 
 	private Waypoints() {}
@@ -152,6 +154,12 @@ public final class Waypoints {
 		if (mc.player == null) {
 			return;
 		}
+		long now = System.currentTimeMillis();
+		if (mc.level == checkedLevel && now - checkedAt < 500 && now >= checkedAt) {
+			return;
+		}
+		checkedLevel = mc.level;
+		checkedAt = now;
 		String key = worldKey(mc);
 		if (key.equals(loadedKey)) {
 			return;

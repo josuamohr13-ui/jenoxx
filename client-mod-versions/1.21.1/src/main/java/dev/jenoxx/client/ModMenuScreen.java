@@ -341,7 +341,7 @@ public class ModMenuScreen extends Screen {
 
 		// unten: breiter Schalter
 		int sx = x + PAD, sy = switchY(y), sw = w - 2 * PAD;
-		boolean swHover = onSwitch(mouseX, mouseY, x, y);
+		boolean swHover = hover && !gearHover && !in(mouseX, mouseY, starX(x), y + PAD, MINI, MINI);
 		String label = m.action != null ? "Open" : m.enabled ? "Enabled" : "Disabled";
 		int fill = m.action != null ? (swHover ? Ui.TILE_HOVER : Ui.FIELD) : Ui.argbMix(swHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.BLUE, on);
 		Ui.box(g, sx, sy, sw, SW_H, SW_H / 2, fill, Ui.argbMix(Ui.LINE, Ui.BLUE, m.action != null ? 0 : on));
@@ -394,12 +394,16 @@ public class ModMenuScreen extends Screen {
 		if (tab == TAB_TODO && todoTab.mouseClicked(mouseX, mouseY, button)) {
 			return true;
 		}
-		if (button == 2 && tab == TAB_MODS && inList(mouseX, mouseY)) {
+		if ((button == 1 || button == 2) && tab == TAB_MODS && inList(mouseX, mouseY)) {
 			List<ClientModule> ms = filtered();
 			for (int i = 0; i < ms.size(); i++) {
 				if (in(mouseX, mouseY, tileX(i), tileY(i), tileW(), tileH())) {
-					toggleFav(ms.get(i));
 					MenuFrame.click();
+					if (button == 1) { // Rechtsklick: Einstellungen
+						minecraft.setScreen(new ModSettingsScreen(this, ms.get(i)));
+						return true;
+					}
+					toggleFav(ms.get(i));
 					return true;
 				}
 			}
@@ -465,16 +469,17 @@ public class ModMenuScreen extends Screen {
 					MenuFrame.click();
 					return true;
 				}
-				if (onSwitch(mouseX, mouseY, x, y)) {
-					m.toggle();
-					Settings.save();
+				if (in(mouseX, mouseY, gearX(x) - 2, y + PAD - 2, MINI + 4, MINI + 4)) {
+					// nur das Zahnrad oeffnet die Einstellungen
 					MenuFrame.click();
+					minecraft.setScreen(new ModSettingsScreen(this, m));
 					return true;
 				}
 				if (in(mouseX, mouseY, x, y, w, tileH())) {
-					// Zahnrad oder Karte selbst: Einstellungen oeffnen
+					// die ganze Karte ist der Schalter
+					m.toggle();
+					Settings.save();
 					MenuFrame.click();
-					minecraft.setScreen(new ModSettingsScreen(this, m));
 					return true;
 				}
 			}

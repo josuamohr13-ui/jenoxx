@@ -1,0 +1,1015 @@
+package dev.jenoxx.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Einstellungsseite eines Moduls: Ein/Aus, Hotkey und alle modulspezifischen Einstellungen. */
+public class ModSettingsScreen extends Screen {
+	/** Menue wird auf eine feste Groesse skaliert (wirkt wie GUI-Groesse 2). */
+	float uiScale = 1f;
+	/** Zuletzt geoeffnete Mod (Links-Shift + Rechts-Shift oeffnet sie wieder). */
+	public static ClientModule lastModule;
+	int vw, vh;
+
+	private static final int ROW_H = 26;
+	private static final int HEADER_H = 24;
+
+
+	private static final int SPECIAL_NONE = 0;
+	private static final int SPECIAL_ENABLED = 1;
+	private static final int SPECIAL_KEY = 2;
+	private static final int SPECIAL_HOOK = 3;
+	private static final int SPECIAL_STATUS = 4;
+
+	/** Eine sichtbare Zeile der Liste. */
+	private static final class Row {
+		final String label;
+		final Setting setting;
+		final int special;
+		final boolean header;
+		int y; // Position relativ zum Listenanfang (ohne Scroll)
+
+		Row(String label, Setting setting, int special, boolean header) {
+			this.label = label;
+			this.setting = setting;
+			this.special = special;
+			this.header = header;
+		}
+
+		int height() {
+			if (setting == Settings.TH_PRESET) {
+				return 50;
+			}
+			return header ? HEADER_H : (special == SPECIAL_HOOK || special == SPECIAL_STATUS ? 18 : ROW_H);
+		}
+	}
+
+	private final Screen parent;
+	private final ClientModule module;
+	private int scroll = 0;
+	private boolean listeningKey = false;
+	private Setting listeningSetting;
+	private Setting editingText;
+	private Setting dragging;
+
+	// Farbwaehler (kleines Fenster ueber der Einstellungsseite)
+	private Setting colorTarget;
+	private int cpX, cpY;
+	private float cpH, cpS, cpL;
+	private int cpDrag; // 0 nichts, 1 Farbton, 2 Helligkeit
+	private static final int CP_W = 168;
+	private static final int CP_H = 112;
+
+	private int px, py, pw, ph;
+	private int listX, listY, listW, listH;
+	private MenuFrame f;
+	private boolean dragBar;
+	private int dragGrab;
+
+	// Ausklappliste fuer Auswahl-Einstellungen mit vielen / langen Optionen
+	private Setting dropFor;
+	private int dropX, dropY, dropW;
+	private static final int DROP_ROW = 16;
+
+	public ModSettingsScreen(Screen parent, ClientModule module) {
+		super(Component.literal(module.name));
+		lastModule = module;
+		this.parent = parent;
+		this.module = module;
+	}
+
+	@Override
+	protected void init() {
+		uiScale = MenuFrame.scale();
+		vw = (int) (width / uiScale);
+		vh = (int) (height / uiScale);
+		f = MenuFrame.layout(vw, vh);
+		px = f.px;
+		py = f.py;
+		pw = f.pw;
+		ph = f.ph;
+		listX = f.cx;
+		listY = f.cy + 40;
+		listW = f.cw - 8;
+		listH = py + ph - 12 - listY;
+	}
+
+	/** Baut die aktuell sichtbaren Zeilen auf (Einstellungen koennen sich gegenseitig ein-/ausblenden). */
+	private List<Row> rows() {
+		List<Row> rows = new ArrayList<>();
+		if (module.status != null) {
+			rows.add(new Row("", null, SPECIAL_STATUS, false));
+		}
+		if (module.hookCheck != null && (module.enabled || !Hooks.configOk) && !module.pageOnly) {
+			rows.add(new Row("", null, SPECIAL_HOOK, false));
+		}
+		if (!module.pageOnly) {
+			rows.add(new Row("Hotkey", null, SPECIAL_KEY, false));
+		}
+		if (module.keyMode != null) {
+			rows.add(new Row(module.keyMode.label, module.keyMode, SPECIAL_NONE, false));
+		}
+		if (!module.pageOnly) {
+			rows.add(new Row(module.notify.label, module.notify, SPECIAL_NONE, false));
+		}
+
+		Row pendingHeader = null;
+		int headerCount = 0;
+		for (Setting s : module.settings) {
+			if (s.type == Setting.Type.HEADER) {
+				pendingHeader = new Row(s.label, s, SPECIAL_NONE, true);
+				headerCount++;
+				continue;
+			}
+			if (!s.isVisible()) {
+				continue;
+			}
+			if (pendingHeader != null) {
+				rows.add(pendingHeader);
+				pendingHeader = null;
+			}
+			rows.add(new Row(s.label, s, SPECIAL_NONE, false));
+		}
+
+		int y = 0;
+		for (Row r : rows) {
+			r.y = y;
+			y += r.height();
+		}
+		return rows;
+	}
+
+	private int contentHeight(List<Row> rows) {
+		if (rows.isEmpty()) {
+			return 0;
+		}
+		Row last = rows.get(rows.size() - 1);
+		return last.y + last.height();
+	}
+
+	private int maxScroll(List<Row> rows) {
+		return Math.max(0, contentHeight(rows) - listH);
+	}
+
+	private static boolean in(double mx, double my, int x, int y, int w, int h) {
+		return mx >= x && mx < x + w && my >= y && my < y + h;
+	}
+
+	private boolean inList(double mx, double my) {
+		return in(mx, my, listX, listY, listW, listH);
+	}
+
+	// ---- Geometrie der Bedienelemente (rechts in der Zeile) ----
+
+	private int controlRight() {
+		return listX + listW - 12;
+	}
+
+	private int rowScreenY(Row r) {
+		return listY + r.y - scroll;
+	}
+
+	/** Bedienelemente in der (hoeheren) Zeile vertikal mittig. */
+	private int ctlY(int y) {
+		return y + 1;
+	}
+
+	/** Rechteck {x, y, w, h} des klickbaren Elements einer Zeile. */
+	private int[] controlRect(Row r) {
+		int y = ctlY(rowScreenY(r));
+		if (r.special == SPECIAL_ENABLED) {
+			return new int[]{controlRight() - 28, y + 5, 28, 14};
+		}
+		if (r.special == SPECIAL_KEY) {
+			return new int[]{controlRight() - 110, y + 4, 110, 16};
+		}
+		if (r.special == SPECIAL_HOOK || r.special == SPECIAL_STATUS) {
+			return new int[]{0, 0, 0, 0};
+		}
+		if (r.setting == Settings.TH_PRESET) {
+			return new int[]{listX + 8, y + 24, listW - 16, 20};
+		}
+		switch (r.setting.type) {
+			case KEY:
+				return new int[]{controlRight() - 110, y + 4, 110, 16};
+			case TEXT:
+				return new int[]{controlRight() - 160, y + 4, 160, 16};
+			case BUTTON:
+				return new int[]{controlRight() - 120, y + 4, 120, 16};
+			case BOOL:
+				return new int[]{controlRight() - 28, y + 5, 28, 14};
+			case CHOICE: {
+				int w = choiceWidth(r.setting);
+				return new int[]{controlRight() - w, y + 4, w, 16};
+			}
+			case INT:
+				return new int[]{controlRight() - 110, y + 5, 110, 14};
+			case COLOR:
+				return new int[]{controlRight() - 28, y + 4, 28, 16};
+			default:
+				return new int[]{0, 0, 0, 0};
+		}
+	}
+
+	/** Segment-Schalter, wenn alle Optionen nebeneinander passen; sonst Ausklappliste. */
+	private boolean segmentedChoice(Setting s) {
+		return s.choices.length <= 4 && Ui.segmentedWidth(font, s.choices) <= listW * 0.56;
+	}
+
+	private int choiceWidth(Setting s) {
+		if (segmentedChoice(s)) {
+			return Ui.segmentedWidth(font, s.choices);
+		}
+		int w = 0;
+		for (String c : s.choices) {
+			w = Math.max(w, Ui.width(font, c));
+		}
+		return Mth.clamp(w + 34, 110, (int) (listW * 0.5));
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		if (minecraft.level != null) {
+			if (!Liquid.on()) {
+				extractBlurredBackground(g);
+			}
+			Ui.iosBackdrop(g, width, height);
+		} else {
+			super.extractBackground(g, mouseX, mouseY, partialTick);
+		}
+	}
+
+	private boolean headerToggleHover(int mx, int my) {
+		return Ui.in(mx, my, listX + listW - 26, f.cy + 4, 26, 14);
+	}
+
+	private void renderHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		f.drawPanel(g);
+		boolean popup = colorTarget != null || dropFor != null;
+		f.drawSidebar(g, font, module == Settings.WAYPOINTS ? MenuFrame.NAV_WAYPOINTS
+						: module == Settings.CLIENT ? MenuFrame.NAV_SETTINGS
+						: module == Settings.DESIGN ? MenuFrame.NAV_DESIGN : MenuFrame.NAV_MODS,
+				module.menuHidden ? -1 : ModIcons.categoryOf(module.id),
+				popup ? -1 : mouseX, popup ? -1 : mouseY);
+		int hx = f.cx;
+		boolean backHover = !popup && Ui.in(mouseX, mouseY, hx, f.cy + 2, 20, 20);
+		Ui.iconButton(g, "chevron_left", hx, f.cy + 2, 20, backHover, Ui.TILE_HOVER, Ui.TEXT);
+		Ui.box(g, hx + 28, f.cy, 24, 24, 7, module.enabled && !module.pageOnly ? Ui.SURFACE : Ui.TILE, Ui.LINE);
+		ModIcons.draw(g, module == Settings.DESIGN ? "palette_mod" : module.id, hx + 32, f.cy + 4, 16, Ui.TEXT);
+		String sub;
+		int subColor = Ui.MUTE;
+		if (listeningKey || listeningSetting != null) {
+			sub = "Press a key or mouse button  \u00b7  ESC cancel  \u00b7  BACKSPACE clear";
+			subColor = Ui.BLUE_TEXT;
+		} else if (module == Settings.WAYPOINTS) {
+			sub = "Waypoint settings";
+		} else if (module == Settings.CLIENT) {
+			sub = "General settings of JenoXx Client";
+		} else if (module == Settings.DESIGN) {
+			sub = "Light or dark, colours and corners";
+		} else {
+			String c = ModIcons.CATEGORIES[ModIcons.categoryOf(module.id)];
+			sub = c.charAt(0) + c.substring(1).toLowerCase(java.util.Locale.ROOT) + " mod";
+		}
+		f.title(g, font, Ui.fit(font, module.name, listW - 120), sub, hx + 60, subColor);
+		if (module != Settings.WAYPOINTS && !module.pageOnly) {
+			boolean th = !popup && headerToggleHover(mouseX, mouseY);
+			Ui.right(g, font, module.enabled ? "Enabled" : "Disabled", listX + listW - 32, f.cy + 7,
+					module.enabled ? Ui.GREEN_HI : Ui.MUTE);
+			Ui.toggle(g, listX + listW - 26, f.cy + 4, 26, 14, module.enabled, th);
+		}
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		g.pose().pushMatrix();
+		g.pose().scale(uiScale, uiScale);
+		renderScaled(g, (int) (mouseX / uiScale), (int) (mouseY / uiScale), partialTick);
+		f.drawOverlay(g, font);
+		g.pose().popMatrix();
+	}
+
+	/** Inhalt in Menue-Koordinaten (unabhaengig von der GUI-Groesse). */
+	private void renderScaled(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		renderHeader(g, mouseX, mouseY);
+		boolean popup = colorTarget != null || dropFor != null || dragBar;
+		int mx = popup ? -1000 : mouseX; // hinter dem Farbwaehler keine Hover-Effekte
+		int my = popup ? -1000 : mouseY;
+
+		List<Row> rows = rows();
+		scroll = Mth.clamp(scroll, 0, maxScroll(rows));
+
+		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+		// beta.70: zusammenhaengende Zeilen liegen in einer Glas-Karte, getrennt durch feine Linien
+		java.util.Set<Row> firstInGroup = new java.util.HashSet<>();
+		Row gStart = null, gEnd = null;
+		for (int i = 0; i <= rows.size(); i++) {
+			Row r = i < rows.size() ? rows.get(i) : null;
+			boolean plain = r != null && !r.header && r.special != SPECIAL_HOOK && r.special != SPECIAL_STATUS;
+			if (plain) {
+				if (gStart == null) {
+					gStart = r;
+					firstInGroup.add(r);
+				}
+				gEnd = r;
+				continue;
+			}
+			if (gStart != null) {
+				int gy = rowScreenY(gStart);
+				int gh = rowScreenY(gEnd) + gEnd.height() - gy;
+				Ui.iosTile(g, listX, gy + 1, listW, gh - 2, 14, 0f, 0.15f);
+				gStart = null;
+			}
+		}
+		for (Row r : rows) {
+			int y = rowScreenY(r);
+			if (y + r.height() < listY || y > listY + listH) {
+				continue;
+			}
+			if (r.header) {
+				String hl = r.label.toUpperCase(java.util.Locale.ROOT);
+				Ui.spaced(g, font, hl, Ui.BOLD, listX + 12, y + 11, Ui.MUTE, 0.8f, 0.7f);
+				continue;
+			}
+			if (r.special == SPECIAL_STATUS) {
+				String st = module.status.get();
+				int sc = st.contains("failed") || st.contains("needs") ? Ui.RED : Ui.BLUE_TEXT;
+				Ui.text(g, font, Ui.fit(font, st, listW - 12), listX + 6, y + 5, sc);
+				continue;
+			}
+			if (r.special == SPECIAL_HOOK) {
+				drawHookStatus(g, y);
+				continue;
+			}
+			if (!firstInGroup.contains(r)) {
+				g.fill(listX + 12, y, listX + listW - 12, y + 1, Ui.LINE); // feine Trennlinie
+			}
+			int[] cr = controlRect(r);
+			int labelRoom = cr[0] - listX - 22 - (r.setting != null && r.setting.type == Setting.Type.INT ? 50 : 0);
+			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, Ui.TEXT);
+			drawControl(g, r, mx, my);
+		}
+		g.disableScissor();
+
+		int max = maxScroll(rows);
+		if (max > 0) {
+			Ui.scrollbar(g, barX(), listY, listH, contentHeight(rows), listH, scroll,
+					dragBar || Ui.in(mouseX, mouseY, barX() - 3, listY, 10, listH));
+		}
+
+		if (colorTarget != null) {
+			renderColorPicker(g, mouseX, mouseY);
+		}
+		if (dropFor != null) {
+			renderDropdown(g, mouseX, mouseY);
+		}
+	}
+
+	private void drawControl(GuiGraphicsExtractor g, Row r, int mouseX, int mouseY) {
+		int[] c = controlRect(r);
+		boolean hover = inList(mouseX, mouseY) && in(mouseX, mouseY, c[0], c[1], c[2], c[3]);
+
+		if (r.special == SPECIAL_ENABLED) {
+			Ui.toggle(g, c[0], c[1], c[2], c[3], module.enabled, hover);
+			return;
+		}
+		if (r.special == SPECIAL_KEY) {
+			pillField(g, c, listeningKey ? "PRESS A KEY..." : module.keyName(), hover, listeningKey,
+					listeningKey || module.isBound());
+			if (module.isBound() && !listeningKey) {
+				clearButton(g, c, mouseX, mouseY);
+			}
+			return;
+		}
+		Setting s = r.setting;
+		if (s == Settings.TH_PRESET) {
+			drawPresets(g, c, inList(mouseX, mouseY) ? mouseX : -1000, mouseY);
+			return;
+		}
+		switch (s.type) {
+			case BOOL -> Ui.toggle(g, c[0], c[1], c[2], c[3], s.bool(), hover);
+			case BUTTON -> {
+				Ui.fill(g, c[0], c[1], c[2], c[3], 8, hover ? Ui.BLUE_HI : Ui.BLUE);
+				Ui.center(g, font, Ui.fit(font, s.getText(), c[2] - 8), c[0] + c[2] / 2, c[1] + 4, Ui.ON_ACCENT);
+			}
+			case CHOICE -> {
+				if (segmentedChoice(s)) {
+					Ui.segmented(g, font, c[0], c[1], c[2], c[3], s.choices, s.get(),
+							inList(mouseX, mouseY) ? mouseX : -1, mouseY);
+				} else {
+					boolean open = dropFor == s;
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, open ? Ui.SURFACE : (hover ? Ui.TILE_HOVER : Ui.FIELD),
+							open ? Look.alpha(Ui.BLUE, 0xA0) : Ui.LINE);
+					Ui.text(g, font, Ui.fit(font, s.display(), c[2] - 26), c[0] + 9, c[1] + 4, Ui.TEXT);
+					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
+				}
+			}
+			case KEY -> {
+				boolean listening = listeningSetting == s;
+				pillField(g, c, listening ? "PRESS A KEY..." : s.display(), hover, listening, listening || s.isKeyBound());
+				if (s.isKeyBound() && !listening) {
+					clearButton(g, c, mouseX, mouseY);
+				}
+			}
+			case TEXT -> {
+				if (s.itemPicker != 0) {
+					// Item-Auswahl: wie ein Auswahlfeld, Klick oeffnet die Item-Liste
+					Ui.box(g, c[0], c[1], c[2], c[3], 8, hover ? Ui.TILE_HOVER : Ui.FIELD, Ui.LINE);
+					String v = ItemPickerScreen.summary(s);
+					Ui.text(g, font, Ui.fit(font, v, c[2] - 26), c[0] + 9, c[1] + 4, s.getText().isBlank() ? Ui.MUTE : Ui.TEXT);
+					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
+					break;
+				}
+				boolean editing = editingText == s;
+				Ui.box(g, c[0], c[1], c[2], c[3], 8, Ui.FIELD, editing ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
+				String shown = editing ? s.getText() + ((System.currentTimeMillis() / 400) % 2 == 0 ? "|" : "") : s.display();
+				while (Ui.width(font, shown) > c[2] - 12 && shown.length() > 1) {
+					shown = shown.substring(1); // lange Texte: Ende zeigen
+				}
+				Ui.text(g, font, shown, c[0] + 6, c[1] + 4, s.getText().isEmpty() && !editing ? Ui.MUTE : Ui.TEXT);
+			}
+			case COLOR -> {
+				Ui.swatch(g, c[0], c[1], c[2], c[3], s);
+				if (hover || colorTarget == s) {
+					Ui.ring(g, c[0] - 1, c[1] - 1, c[2] + 2, c[3] + 2, 5, Ui.TEXT);
+				}
+			}
+			case INT -> {
+				// Wert links neben dem Regler, Regler rechts
+				// Wert in einem kleinen Feld links, Regler rechts (duenne Spur, runder Knopf)
+				String value = s.display();
+				int vw = Math.max(36, Ui.width(font, value) + 10);
+				Ui.box(g, c[0] - vw - 10, c[1], vw, c[3], 7, Ui.FIELD, Ui.LINE);
+				Ui.center(g, font, value, c[0] - 10 - vw / 2, c[1] + 3, Ui.TEXT);
+				int trackY = c[1] + c[3] / 2 - 2;
+				Ui.fill(g, c[0], trackY, c[2], 4, 2, Ui.TRACK);
+				int filled = (int) Math.round(c[2] * s.fraction());
+				Ui.fill(g, c[0], trackY, Math.max(4, filled), 4, 2, Ui.BLUE);
+				Ui.sheen(g, c[0], trackY, Math.max(4, filled), 4, 2, 0x20);
+				boolean active = hover || dragging == s;
+				int kx = Mth.clamp(c[0] + filled - 6, c[0] - 1, c[0] + c[2] - 11);
+				Ui.fill(g, kx, c[1] + 2, 12, 12, 6, 0x30000000);
+				Ui.fill(g, kx, c[1] + 1, 12, 12, 6, active ? 0xFFFFFFFF : 0xFFF2F2F4);
+			}
+			default -> { }
+		}
+	}
+
+	/** Die zehn Design-Vorlagen + "Eigene" als Farbkreise (links Akzent im dunklen, rechts im hellen Modus). */
+	private void drawPresets(GuiGraphicsExtractor g, int[] c, int mouseX, int mouseY) {
+		int n = Look.PRESET_NAMES.length;
+		int slot = c[2] / n;
+		int d = Math.min(16, slot - 4);
+		int sel = Settings.TH_PRESET.get();
+		String name = Look.PRESET_NAMES[sel];
+		for (int i = 0; i < n; i++) {
+			int cx = c[0] + slot * i + slot / 2;
+			int x = cx - d / 2;
+			int y = c[1] + (c[3] - d) / 2;
+			boolean hov = Ui.in(mouseX, mouseY, c[0] + slot * i, c[1], slot, c[3]);
+			if (hov) {
+				name = Look.PRESET_NAMES[i];
+			}
+			if (i == sel || hov) {
+				Ui.ring(g, x - 3, y - 3, d + 6, d + 6, (d + 6) / 2, i == sel ? Ui.TEXT : Ui.LINE | 0x40000000);
+			}
+			if (i < Look.CUSTOM) {
+				Ui.fill(g, x, y, d, d, d / 2, 0xFF000000 | (Look.dark() ? Look.DARK[i] : Look.LIGHT[i]));
+				Ui.ring(g, x, y, d, d, d / 2, Ui.LINE);
+			} else {
+				Ui.box(g, x, y, d, d, d / 2, 0xFF000000 | Settings.TH_ACCENT.rgb(), Ui.LINE);
+				Ui.icon(g, "plus", x + 3, y + 3, d - 6, Look.luminance(Settings.TH_ACCENT.rgb()) > 0.42 ? 0xFF0B0B0C : 0xFFFFFFFF);
+			}
+		}
+		Ui.right(g, font, name, controlRight(), c[1] - 16, Ui.DIM);
+	}
+
+	/** Kleines X links neben einem Tasten-Feld: Taste entfernen. */
+	private void clearButton(GuiGraphicsExtractor g, int[] c, int mouseX, int mouseY) {
+		boolean h = inList(mouseX, mouseY) && Ui.in(mouseX, mouseY, c[0] - 20, c[1], 16, 16);
+		Ui.iconButton(g, "close", c[0] - 20, c[1], 16, h, Ui.TILE_HOVER, Ui.MUTE);
+	}
+
+	private int barX() {
+		return px + pw - 10;
+	}
+
+	// ---- Ausklappliste ----
+
+	private void openDropdown(Setting s, int[] c) {
+		dropFor = s;
+		dropW = c[2];
+		dropX = c[0];
+		int h = s.choices.length * DROP_ROW + 6;
+		dropY = c[1] + c[3] + 3;
+		if (dropY + h > vh - 4) {
+			dropY = c[1] - h - 3;
+		}
+		dropY = Mth.clamp(dropY, 4, Math.max(4, vh - h - 4));
+	}
+
+	private void renderDropdown(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		int h = dropFor.choices.length * DROP_ROW + 6;
+		g.pose().pushMatrix();
+		g.nextStratum();
+		Ui.shadow(g, dropX, dropY, dropW, h, 8);
+		Ui.glass(g, dropX, dropY, dropW, h, 10, Ui.PANEL);
+		for (int i = 0; i < dropFor.choices.length; i++) {
+			int iy = dropY + 3 + i * DROP_ROW;
+			boolean sel = dropFor.get() == i;
+			boolean hov = Ui.in(mouseX, mouseY, dropX + 3, iy, dropW - 6, DROP_ROW);
+			if (sel) {
+				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 7, Ui.BLUE);
+			} else if (hov) {
+				Ui.fill(g, dropX + 3, iy, dropW - 6, DROP_ROW, 6, Ui.TILE_HOVER);
+			}
+			Ui.text(g, font, Ui.fit(font, dropFor.choices[i], dropW - 30), dropX + 10, iy + 4, sel ? Ui.ON_ACCENT : hov ? Ui.TEXT : Ui.DIM);
+			if (sel) {
+				Ui.icon(g, "check", dropX + dropW - 17, iy + 4, 8, Ui.ON_ACCENT);
+			}
+		}
+		g.pose().popMatrix();
+	}
+
+	private boolean dropdownClick(double mx, double my) {
+		int h = dropFor.choices.length * DROP_ROW + 6;
+		if (Ui.in(mx, my, dropX, dropY, dropW, h)) {
+			int i = (int) ((my - dropY - 3) / DROP_ROW);
+			if (i >= 0 && i < dropFor.choices.length) {
+				dropFor.set(i);
+				Settings.save();
+				clickSound();
+			}
+		}
+		dropFor = null;
+		return true;
+	}
+
+	private void pillField(GuiGraphicsExtractor g, int[] c, String text, boolean hover, boolean active, boolean bright) {
+		Ui.box(g, c[0], c[1], c[2], c[3], 8, active ? Ui.BLUE : (hover ? Ui.TILE_HOVER : Ui.FIELD),
+				active ? 0 : Ui.LINE);
+		Ui.center(g, font, Ui.fit(font, text, c[2] - 10), c[0] + c[2] / 2, c[1] + 4, active ? Ui.ON_ACCENT : (bright ? Ui.TEXT : Ui.MUTE));
+	}
+
+	private void drawHookStatus(GuiGraphicsExtractor g, int y) {
+		String text;
+		int color;
+		if (!Hooks.configOk) {
+			text = "Mixin config MISSING - this mod does not work. Copy src/main/resources from the update.";
+			color = 0xFFFF5555;
+		} else if (module.hookCheck.getAsBoolean()) {
+			text = "Mixin hook: active";
+			color = 0xFF55E58A;
+		} else {
+			// kein Fehler: der Eingriff wurde nur noch nicht benutzt
+			text = "Not used yet - " + module.hookHint;
+			color = Ui.MUTE;
+		}
+		Ui.text(g, font, Ui.fit(font, text, listW - 12), listX + 6, y + 5, color);
+	}
+
+	// ---- Farbwaehler ----
+
+	private void openColorPicker(Setting s, int[] c) {
+		colorTarget = s;
+		float[] hsl = Draw.rgbToHsl(s.rgb());
+		cpH = hsl[0];
+		cpS = hsl[1] < 0.05f ? 1f : hsl[1];
+		cpL = hsl[2];
+		cpX = Mth.clamp(c[0] + c[2] - CP_W, 4, vw - CP_W - 4);
+		cpY = c[1] + c[3] + 6;
+		if (cpY + CP_H > vh - 4) {
+			cpY = c[1] - CP_H - 6;
+		}
+		cpY = Mth.clamp(cpY, 4, vh - CP_H - 4);
+	}
+
+	private void applyPicker() {
+		if (colorTarget != null) {
+			colorTarget.setRgb(Draw.hslToRgb(cpH, cpS, cpL));
+		}
+	}
+
+	private int hueBarX() { return cpX + 12; }
+	private int hueBarY() { return cpY + 14; }
+	private int hueBarW() { return CP_W - 24; }
+	private int lightBarY() { return cpY + 40; }
+	private int rainbowY() { return cpY + 84; }
+
+	private void renderColorPicker(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		g.pose().pushMatrix();
+		g.nextStratum();
+		Ui.shadow(g, cpX, cpY, CP_W, CP_H, 10);
+		Ui.glass(g, cpX, cpY, CP_W, CP_H, 12, Ui.PANEL);
+
+		// Farbton: Regenbogen-Leiste
+		int bx = hueBarX();
+		int bw = hueBarW();
+		for (int i = 0; i < bw; i++) {
+			g.fill(bx + i, hueBarY(), bx + i + 1, hueBarY() + 14, 0xFF000000 | Draw.hslToRgb(i / (float) bw, 1f, 0.5f));
+		}
+		Ui.ring(g, bx - 1, hueBarY() - 1, bw + 2, 16, 4, Ui.LINE);
+		int kx = bx + Math.round(cpH * (bw - 1));
+		Ui.fill(g, kx - 2, hueBarY() - 3, 5, 20, 2, 0xFFFFFFFF);
+
+		// Helligkeit: weiss -> Farbe -> schwarz (kleiner)
+		int lby = lightBarY();
+		for (int i = 0; i < bw; i++) {
+			float l = 1f - i / (float) (bw - 1);
+			g.fill(bx + i, lby, bx + i + 1, lby + 8, 0xFF000000 | Draw.hslToRgb(cpH, cpS, l));
+		}
+		Ui.ring(g, bx - 1, lby - 1, bw + 2, 10, 3, Ui.LINE);
+		int lx = bx + Math.round((1f - cpL) * (bw - 1));
+		Ui.fill(g, lx - 2, lby - 3, 5, 14, 2, 0xFFFFFFFF);
+
+		// Vorschau + Hex
+		Ui.swatch(g, bx, cpY + 58, 26, 16, colorTarget);
+		Ui.text(g, font, colorTarget.rainbow() ? "Rainbow" : String.format("#%06X", colorTarget.rgb()), bx + 34, cpY + 62, Ui.DIM);
+
+		// Rainbow-Schalter
+		Ui.text(g, font, "Rainbow", bx, rainbowY() + 3, Ui.TEXT);
+		boolean hov = in(mouseX, mouseY, cpX + CP_W - 12 - 28, rainbowY(), 28, 14);
+		Ui.toggle(g, cpX + CP_W - 12 - 28, rainbowY(), 28, 14, colorTarget.rainbow(), hov);
+		g.pose().popMatrix();
+	}
+
+	/** Klick im Farbwaehler; liefert true, wenn der Klick verbraucht wurde. */
+	private boolean colorPickerClick(double mx, double my, int button) {
+		if (!in(mx, my, cpX, cpY, CP_W, CP_H)) {
+			colorTarget = null;
+			Settings.save();
+			return true; // Klick ausserhalb schliesst nur das Fenster
+		}
+		if (button != 0) {
+			return true;
+		}
+		if (in(mx, my, hueBarX() - 3, hueBarY() - 4, hueBarW() + 6, 22)) {
+			cpDrag = 1;
+			dragPicker(mx);
+		} else if (in(mx, my, hueBarX() - 3, lightBarY() - 4, hueBarW() + 6, 16)) {
+			cpDrag = 2;
+			dragPicker(mx);
+		} else if (in(mx, my, cpX + CP_W - 12 - 28, rainbowY(), 28, 14)) {
+			colorTarget.setRainbow(!colorTarget.rainbow());
+			Settings.save();
+			clickSound();
+		}
+		return true;
+	}
+
+	private void dragPicker(double mx) {
+		float f = Mth.clamp((float) ((mx - hueBarX()) / (hueBarW() - 1)), 0f, 1f);
+		if (cpDrag == 1) {
+			cpH = f;
+		} else if (cpDrag == 2) {
+			cpL = 1f - f;
+		}
+		applyPicker();
+	}
+
+	private void clickSound() {
+		MenuFrame.click();
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent jxEvent, boolean jxDouble) {
+		In.dbl = jxDouble;
+		In.mods = jxEvent.modifiers();
+		double mouseX = jxEvent.x(), mouseY = jxEvent.y();
+		int button = jxEvent.button();
+		mouseX /= uiScale;
+		mouseY /= uiScale;
+		if (colorTarget != null) {
+			return colorPickerClick(mouseX, mouseY, button);
+		}
+		if (listeningKey) {
+			if (button >= 2) {
+				module.bind(InputConstants.Type.MOUSE.getOrCreate(button));
+			}
+			listeningKey = false;
+			return true;
+		}
+		if (listeningSetting != null) {
+			if (button >= 2) {
+				listeningSetting.setKey(InputConstants.Type.MOUSE.getOrCreate(button));
+				Settings.save();
+			}
+			listeningSetting = null;
+			return true;
+		}
+		if (editingText != null) {
+			editingText = null;
+			Settings.save();
+		}
+		if (dropFor != null) {
+			return dropdownClick(mouseX, mouseY);
+		}
+		if (button == 0 && in(mouseX, mouseY, f.cx, f.cy + 2, 20, 20)) {
+			clickSound();
+			onClose();
+			return true;
+		}
+		if (button == 0 && module != Settings.WAYPOINTS && !module.pageOnly && headerToggleHover((int) mouseX, (int) mouseY)) {
+			module.toggle();
+			Settings.save();
+			clickSound();
+			return true;
+		}
+		int nav = button == 0 ? f.sidebarHit(mouseX, mouseY) : 0;
+		if (nav != 0) {
+			boolean inMenu = nav == MenuFrame.NAV_MODS || nav == MenuFrame.NAV_WAYPOINTS || nav == MenuFrame.NAV_TODO
+					|| nav >= MenuFrame.NAV_CATEGORY;
+			if (inMenu && parent instanceof ModMenuScreen mm) {
+				clickSound();
+				Settings.save();
+				ModMenuScreen.tab = nav == MenuFrame.NAV_WAYPOINTS ? ModMenuScreen.TAB_WAYPOINTS
+						: nav == MenuFrame.NAV_TODO ? ModMenuScreen.TAB_TODO : ModMenuScreen.TAB_MODS;
+				if (nav == MenuFrame.NAV_MODS) {
+					ModMenuScreen.category = ModIcons.CAT_ALL;
+				} else if (nav >= MenuFrame.NAV_CATEGORY) {
+					ModMenuScreen.category = nav - MenuFrame.NAV_CATEGORY;
+				}
+				minecraft.gui.setScreen(mm);
+			} else if ((nav == MenuFrame.NAV_SETTINGS && module == Settings.CLIENT)
+					|| (nav == MenuFrame.NAV_DESIGN && module == Settings.DESIGN)) {
+				return true;
+			} else {
+				MenuFrame.navigate(nav, parent);
+			}
+			return true;
+		}
+		List<Row> all = rows();
+		if (button == 0 && maxScroll(all) > 0 && in(mouseX, mouseY, barX() - 3, listY, 10, listH)) {
+			int content = contentHeight(all);
+			int thumbH = Math.max(18, (int) ((long) listH * listH / Math.max(1, content)));
+			int thumbY = listY + (int) ((listH - thumbH) * (scroll / (double) Math.max(1, maxScroll(all))));
+			dragGrab = mouseY >= thumbY && mouseY < thumbY + thumbH ? (int) (mouseY - thumbY) : thumbH / 2;
+			scroll = Ui.scrollFromThumb(mouseY, listY, listH, content, listH, dragGrab);
+			dragBar = true;
+			return true;
+		}
+		if (!inList(mouseX, mouseY)) {
+			return super.mouseClicked(In.mb(mouseX, mouseY, button), In.dbl);
+		}
+		for (Row r : all) {
+			if (r.header || r.special == SPECIAL_HOOK || r.special == SPECIAL_STATUS) {
+				continue;
+			}
+			int[] c0 = controlRect(r);
+			boolean keyBound = r.special == SPECIAL_KEY ? module.isBound()
+					: (r.setting != null && r.setting.type == Setting.Type.KEY && r.setting.isKeyBound());
+			if (button == 0 && keyBound && in(mouseX, mouseY, c0[0] - 20, c0[1], 16, 16)) {
+				if (r.special == SPECIAL_KEY) {
+					module.clearKey();
+				} else {
+					r.setting.setKey(InputConstants.UNKNOWN);
+					Settings.save();
+				}
+				clickSound();
+				return true;
+			}
+		}
+		for (Row r : rows()) {
+			if (r.header) {
+				continue;
+			}
+			int[] c = controlRect(r);
+			if (!in(mouseX, mouseY, c[0], c[1], c[2], c[3])) {
+				continue;
+			}
+			if (r.special == SPECIAL_ENABLED) {
+				if (button == 0) {
+					module.toggle();
+					Settings.save();
+					clickSound();
+				}
+			} else if (r.special == SPECIAL_KEY) {
+				if (button == 0) {
+					listeningKey = true;
+					clickSound();
+				} else if (button == 1) {
+					module.clearKey();
+					clickSound();
+				}
+			} else {
+				Setting s = r.setting;
+				if (s.type == Setting.Type.KEY) {
+					if (button == 0) {
+						listeningSetting = s;
+						clickSound();
+					} else if (button == 1) {
+						s.setKey(InputConstants.UNKNOWN);
+						Settings.save();
+						clickSound();
+					}
+				} else if (s.type == Setting.Type.BUTTON) {
+					if (button == 0 && s.action != null) {
+						clickSound();
+						s.action.run();
+					}
+				} else if (s.type == Setting.Type.TEXT) {
+					if (button == 0 && s.itemPicker != 0) {
+						clickSound();
+						ItemPickerScreen.open(s);
+					} else if (button == 0) {
+						editingText = s;
+						clickSound();
+					} else if (button == 1) {
+						s.setText("");
+						Settings.save();
+					}
+				} else if (s.type == Setting.Type.COLOR) {
+					if (button == 0) {
+						openColorPicker(s, c);
+						clickSound();
+					}
+				} else if (s.type == Setting.Type.INT) {
+					if (button == 0) {
+						dragging = s;
+						s.setFraction((mouseX - c[0]) / (double) c[2]);
+					}
+				} else if (s == Settings.TH_PRESET) {
+					if (button == 0) {
+						int i = (int) ((mouseX - c[0]) / Math.max(1, c[2] / Look.PRESET_NAMES.length));
+						if (i >= 0 && i < Look.PRESET_NAMES.length && i != s.get()) {
+							s.set(i);
+							Settings.save();
+							Look.update();
+							clickSound();
+						}
+					}
+				} else if (s.type == Setting.Type.CHOICE) {
+					if (button == 0) {
+						if (segmentedChoice(s)) {
+							int i = Ui.segmentAt(font, c[0], c[1], c[2], c[3], s.choices, mouseX, mouseY);
+							if (i >= 0 && i != s.get()) {
+								s.set(i);
+								Settings.save();
+								clickSound();
+							}
+						} else {
+							openDropdown(s, c);
+							clickSound();
+						}
+					}
+				} else if (button == 0) {
+					s.cycle(1);
+					Settings.save();
+					clickSound();
+				}
+			}
+			return true;
+		}
+		return super.mouseClicked(In.mb(mouseX, mouseY, button), In.dbl);
+	}
+
+	@Override
+	public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent jxEvent, double dragX, double dragY) {
+		In.mods = jxEvent.modifiers();
+		double mouseX = jxEvent.x(), mouseY = jxEvent.y();
+		int button = jxEvent.button();
+		mouseX /= uiScale;
+		mouseY /= uiScale;
+		if (dragBar) {
+			List<Row> all = rows();
+			scroll = Ui.scrollFromThumb(mouseY, listY, listH, contentHeight(all), listH, dragGrab);
+			return true;
+		}
+		if (cpDrag != 0 && colorTarget != null) {
+			dragPicker(mouseX);
+			return true;
+		}
+		if (dragging != null) {
+			for (Row r : rows()) {
+				if (r.setting == dragging) {
+					int[] c = controlRect(r);
+					dragging.setFraction((mouseX - c[0]) / (double) c[2]);
+					return true;
+				}
+			}
+		}
+		return super.mouseDragged(In.mb(mouseX, mouseY, button), dragX, dragY);
+	}
+
+	@Override
+	public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent jxEvent) {
+		In.mods = jxEvent.modifiers();
+		double mouseX = jxEvent.x(), mouseY = jxEvent.y();
+		int button = jxEvent.button();
+		mouseX /= uiScale;
+		mouseY /= uiScale;
+		dragBar = false;
+		if (cpDrag != 0) {
+			cpDrag = 0;
+			Settings.save();
+			return true;
+		}
+		if (dragging != null) {
+			dragging = null;
+			Settings.save();
+			return true;
+		}
+		return super.mouseReleased(In.mb(mouseX, mouseY, button));
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		mouseX /= uiScale;
+		mouseY /= uiScale;
+		if (colorTarget != null || dropFor != null) {
+			return true;
+		}
+		scroll = Mth.clamp(scroll - (int) (scrollY * 20), 0, maxScroll(rows()));
+		return true;
+	}
+
+	@Override
+	public boolean charTyped(net.minecraft.client.input.CharacterEvent jxChar) {
+		char codePoint = (char) jxChar.codepoint();
+		int modifiers = 0;
+		if (editingText != null) {
+			if (codePoint >= 32 && codePoint != '|' && codePoint != 127) {
+				editingText.setText(editingText.getText() + codePoint);
+			}
+			return true;
+		}
+		return super.charTyped(new net.minecraft.client.input.CharacterEvent(codePoint));
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent jxKey) {
+		int keyCode = jxKey.key(), scanCode = jxKey.scancode(), modifiers = jxKey.modifiers();
+		if (dropFor != null) {
+			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				dropFor = null;
+			}
+			return true;
+		}
+		if (colorTarget != null) {
+			if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				colorTarget = null;
+				Settings.save();
+			}
+			return true;
+		}
+		if (editingText != null) {
+			if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+				String t = editingText.getText();
+				if (!t.isEmpty()) {
+					editingText.setText(t.substring(0, t.length() - 1));
+				}
+			} else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER
+					|| keyCode == GLFW.GLFW_KEY_ESCAPE) {
+				editingText = null;
+				Settings.save();
+			}
+			return true;
+		}
+		if (listeningSetting != null) {
+			if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
+				listeningSetting.setKey(InputConstants.UNKNOWN);
+			} else if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
+				listeningSetting.setKey(InputConstants.getKey(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0)));
+			}
+			Settings.save();
+			listeningSetting = null;
+			return true;
+		}
+		if (listeningKey) {
+			if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
+				module.clearKey();
+			} else if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
+				module.bind(InputConstants.getKey(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0)));
+			}
+			listeningKey = false;
+			return true;
+		}
+		if (JenoXxClient.menuKey != null && JenoXxClient.menuKey.matches(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0))) {
+			Settings.save();
+			minecraft.gui.setScreen(null);
+			return true;
+		}
+		return super.keyPressed(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, modifiers));
+	}
+
+	@Override
+	public void onClose() {
+		Settings.save();
+		minecraft.gui.setScreen(parent);
+	}
+
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+}

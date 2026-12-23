@@ -15,7 +15,7 @@ final class WingShapes {
 
 	// Animations-Arten (pro Pixel gespeichert)
 	static final int K_STATIC = 0, K_SHIMMER = 1, K_HUE = 2, K_FIRE = 3, K_SPARKLE = 4, K_PULSE = 5, K_TIP = 6,
-			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10, K_STARRY = 11, K_IRIDESCENT = 12;
+			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10, K_STARRY = 11, K_IRIDESCENT = 12, K_REALM = 13; // 13-15: Portal der drei Welten
 
 	/** Wird von animate() gesetzt: soll das Pixel leuchten? */
 	static boolean glow;
@@ -107,6 +107,10 @@ final class WingShapes {
 			case "mecha" -> mecha();
 			case "celestial_wings" -> plume(4);
 			case "fairy_wings" -> fairy();
+			case "overworld_wings", "nether_wings", "end_wings" -> {
+				int realm = CosmeticsRealm.realm(id);
+				yield paint(-0.5f, -16f, 16f, 14f, 0.5f, (u, v) -> CosmeticsRealm.wing(realm, u, v));
+			}
 			default -> null;
 		};
 		CACHE.put(id, s);
@@ -762,6 +766,9 @@ final class WingShapes {
 		float p = (base & 0xFF) / 255f;
 		int alpha = base >>> 24;
 		switch (kind) {
+			case K_REALM, K_REALM + 1, K_REALM + 2 -> {
+				return CosmeticsRealm.wingPixel(kind - K_REALM, base, u, v, t);
+			}
 			case K_SHIMMER -> {
 				float sh = 0.5f + 0.5f * (float) Math.sin(t * 0.12f - u * 0.35f + v * 0.2f);
 				glow = sh > 0.86f;

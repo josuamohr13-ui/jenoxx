@@ -98,6 +98,14 @@ public abstract class ChatComponentMixin implements ChatAccess {
 		return trimmedMessages;
 	}
 
+	/** Chat-Fenster: Nachricht einsortieren; auf Wunsch erscheint sie dann nur noch dort. */
+	@Inject(method = ADD, at = @At("HEAD"), cancellable = true, require = 0)
+	private void jenoxx$windows(Component message, net.minecraft.network.chat.MessageSignature signature, net.minecraft.client.GuiMessageTag tag, CallbackInfo ci) {
+		if (dev.jenoxx.client.ChatWindows.onMessage(message)) {
+			ci.cancel();
+		}
+	}
+
 	@ModifyVariable(method = ADD, at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
 	private Component jenoxx$prepare(Component message) {
 		Component m = dev.jenoxx.client.Settings.NK_CHAT.bool() ? dev.jenoxx.client.Nick.apply(message) : message;

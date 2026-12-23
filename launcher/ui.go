@@ -1036,7 +1036,7 @@ func startGUI(noOpen bool) error {
 	if noOpen {
 		fmt.Println(pageURL)
 	} else {
-		openWindow(pageURL)
+		go openWindow(pageURL)
 	}
 	srv := &http.Server{
 		Handler:           s.handler(),
@@ -1070,8 +1070,13 @@ func freshLoginProfile() string {
 	return "login-profile-" + hex.EncodeToString(b)
 }
 
-// openWindow oeffnet die Oberflaeche als App-Fenster (Edge/Chrome), sonst im Standardbrowser.
-func openWindow(u string) { openAppWindow(u, 1280, 800, "window-profile", false) }
+// openWindow oeffnet die Oberflaeche im eigenen Fenster (window_windows.go), sonst als App-Fenster (Edge/Chrome)
+// oder im Standardbrowser.
+func openWindow(u string) {
+	if !openOwnWindow(u, 1280, 800) {
+		openAppWindow(u, 1280, 800, "window-profile", false)
+	}
+}
 
 // openAppWindow oeffnet u als eigenes App-Fenster (Edge/Chrome ohne Adressleiste).
 // private = InPrivate/Inkognito: Edge meldet sonst automatisch das Windows-Microsoft-Konto an

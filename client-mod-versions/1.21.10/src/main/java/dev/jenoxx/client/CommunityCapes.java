@@ -97,6 +97,9 @@ public final class CommunityCapes {
 					String id = o.has(n) ? o.get(n).getAsString() : "";
 					ASKED.put(n, t);
 					WEARS.put(n, id);
+					if (n.equals(me)) {
+						Cosmetics.communityCape(id);
+					}
 					if (id.matches("[0-9a-f]{20}")) {
 						load(mc, base, id);
 					}

@@ -36,6 +36,19 @@ public final class Cosmetics {
 	public record Item(String id, Slot slot, String name, String desc) {}
 
 	public static final List<Item> ITEMS = List.of(
+			// ---- Welten-Sets: Overworld, Nether, End ----
+			new Item("overworld_wings", Slot.WINGS, "Overworld Wings", "Sky-blue butterfly wings in a copper frame"),
+			new Item("overworld_cape", Slot.CAPE, "Overworld Cape", "A swirling sky portal with runes"),
+			new Item("overworld_shield", Slot.ARMBAND, "Overworld Shield", "Copper diamond with a sky portal"),
+			new Item("overworld_runes", Slot.AURA, "Overworld Runes", "Sky runes rise around you"),
+			new Item("nether_wings", Slot.WINGS, "Nether Wings", "Portal wings framed in obsidian"),
+			new Item("nether_cape", Slot.CAPE, "Nether Cape", "The Nether portal on your back"),
+			new Item("nether_shield", Slot.ARMBAND, "Nether Shield", "Obsidian diamond with a living portal"),
+			new Item("nether_runes", Slot.AURA, "Nether Runes", "Portal runes rise around you"),
+			new Item("end_wings", Slot.WINGS, "End Wings", "Teal wings with ender eyes"),
+			new Item("end_cape", Slot.CAPE, "End Cape", "The void of the End, full of runes"),
+			new Item("end_shield", Slot.ARMBAND, "End Shield", "End frame with ender eyes"),
+			new Item("end_runes", Slot.AURA, "End Runes", "Ender runes rise around you"),
 			// ---- Christmas Set ----
 			// ---- Space, Storm und Rubber Duck Set, Ballons, neue Haustiere ----
 			new Item("aurora_wings", Slot.WINGS, "Aurora Wings", "Curtains of northern light"),
@@ -185,6 +198,12 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
+			new Set("overworld", "Overworld Set", "Wings, cape, shield and runes in blue sky and copper", 0xFF2F8AE6,
+					Map.of(Slot.WINGS, "overworld_wings", Slot.CAPE, "overworld_cape", Slot.ARMBAND, "overworld_shield", Slot.AURA, "overworld_runes")),
+			new Set("nether", "Nether Set", "Wings, cape, shield and runes in obsidian and portal purple", 0xFF8A3CFF,
+					Map.of(Slot.WINGS, "nether_wings", Slot.CAPE, "nether_cape", Slot.ARMBAND, "nether_shield", Slot.AURA, "nether_runes")),
+			new Set("end", "End Set", "Wings, cape, shield and runes in dark stone and ender teal", 0xFF2FB59E,
+					Map.of(Slot.WINGS, "end_wings", Slot.CAPE, "end_cape", Slot.ARMBAND, "end_shield", Slot.AURA, "end_runes")),
 			new Set("space", "Space Set", "Aurora wings and cape, helmet, rocket boots, planets and Little Earth", 0xFF6C8CFF,
 					Map.of(Slot.WINGS, "aurora_wings", Slot.CAPE, "aurora_cape", Slot.HAT, "astro_helmet", Slot.SHOES, "rocket_boots",
 							Slot.AURA, "solar_system", Slot.PET, "planet_pet")),
@@ -479,7 +498,7 @@ public final class Cosmetics {
 		return m > 0 ? m - 1 : defaultPetMode(id);
 	}
 
-	private static int defaultPetMode(String id) {
+	static int defaultPetMode(String id) {
 		return "parrot".equals(id) || "axolotl".equals(id) ? PET_SHOULDER : PET_FLY;
 	}
 
@@ -512,13 +531,28 @@ public final class Cosmetics {
 
 	/** Traegt der Spieler einen JenoXx-Umhang? Dann entfaellt der normale Minecraft-Umhang (CapeLayer-Mixin). */
 	public static boolean hidesVanillaCape(int entityId) {
-		// Capes anderer Clients (NoRisk usw.) laufen ueber denselben Layer - mit "Keep capes" nie abschalten
-		return !Settings.CO_KEEP_CAPES.bool() && loadoutFor(entityId).containsKey(Slot.CAPE);
+		return Settings.CO_CAPE_FIRST.get() == 0 && loadoutFor(entityId).containsKey(Slot.CAPE);
 	}
 
 	/** Hat der Spieler schon einen Umhang von woanders (Minecraft, NoRisk, OptiFine) und der soll bleiben? */
 	static boolean keepsOtherCape(int entityId) {
-		return Settings.CO_KEEP_CAPES.bool() && SkinSync.hasCape(entityId);
+		return Settings.CO_CAPE_FIRST.get() == 1 && SkinSync.hasCape(entityId);
+	}
+
+	/** Das eigene Community-Cape (Launcher) steht fest: ist es neu gewaehlt, gilt ab jetzt dieses statt des Cosmetic-Umhangs. */
+	static void communityCape(String id) {
+		String last = Settings.CO_COMMUNITY_LAST.getText();
+		if (id.equals(last)) {
+			return;
+		}
+		Settings.CO_COMMUNITY_LAST.setText(id);
+		if (!id.isEmpty() && !last.equals("?") && local().containsKey(Slot.CAPE)) {
+			Map<Slot, String> m = new EnumMap<>(Slot.class);
+			m.putAll(local());
+			m.remove(Slot.CAPE);
+			Settings.CO_LOADOUT.setText(encode(m));
+		}
+		Settings.save();
 	}
 
 	// ---------- Zeichnen ----------
@@ -706,7 +740,7 @@ public final class Cosmetics {
 			}
 			ModelPart part = switch (e.getKey()) {
 				case HEADBAND, HAT -> head;
-				case ARMBAND -> rightArm;
+				case ARMBAND -> CosmeticsRealm.isShield(e.getValue()) ? leftArm : rightArm;
 				case MINIME -> MiniMe.part(e.getValue(), head, rightArm, body);
 				default -> body;
 			};
@@ -724,6 +758,10 @@ public final class Cosmetics {
 				boolean me = PreviewExport.exporting || mc.player != null && entityId == mc.player.getId();
 				int mode = at > 0 ? "fws".indexOf(id.charAt(at + 1)) : me && !PreviewExport.exporting ? petMode(id) : defaultPetMode(id);
 				id = at > 0 ? id.substring(0, at) : id;
+				if (mode != PET_SHOULDER && Math.abs(pose.last().pose().determinant3x3()) < 8) {
+					pose.popPose(); // in der Welt bewegt es sich selbst (PetWorld); hier nur noch in den Menues
+					continue;
+				}
 				if (mode != PET_WALK) {
 					part.translateAndRotate(pose); // am Koerper; wer laeuft, bleibt auf dem Boden
 				}
@@ -755,7 +793,9 @@ public final class Cosmetics {
 				}
 				case HEADBAND -> headband(id, pose, sink, t, light);
 				case ARMBAND -> {
-					if (!CosmeticsXmas.armband(id, entityId, pose, sink, light)) {
+					if (CosmeticsRealm.isShield(id)) {
+						CosmeticsRealm.shield(CosmeticsRealm.realm(id), pose, sink, t, light);
+					} else if (!CosmeticsXmas.armband(id, entityId, pose, sink, light)) {
 						armband(id, pose, sink, t, light);
 					}
 				}
@@ -780,7 +820,7 @@ public final class Cosmetics {
 	/** Erste Person: Armband am rechten Arm (vom Hand-Renderer aufgerufen, Pose des Arms ist schon gesetzt). */
 	public static void firstPersonArm(PoseStack pose, Sink sink, ModelPart arm, int light) {
 		String id = local().get(Slot.ARMBAND);
-		if (id == null || arm == null || !Settings.CO_MINE.bool() || !Settings.CO_ARM_FP.bool()) {
+		if (id == null || arm == null || CosmeticsRealm.isShield(id) || !Settings.CO_MINE.bool() || !Settings.CO_ARM_FP.bool()) {
 			return;
 		}
 		pose.pushPose();
@@ -837,7 +877,7 @@ public final class Cosmetics {
 	}
 
 	/** Pseudo-Zufall 0..1 je Zahl (fuer feste Positionen). */
-	private static float rnd(int i) {
+	static float rnd(int i) {
 		int x = i * 374761393 + 668265263;
 		x = (x ^ (x >>> 13)) * 1274126177;
 		return ((x ^ (x >>> 16)) & 0xFFFF) / 65535f;
@@ -888,7 +928,7 @@ public final class Cosmetics {
 		if (sp == null) {
 			return;
 		}
-		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
+		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho") || CosmeticsRealm.realm(id) >= 0;
 		boolean membrane = id.equals("dragon") || id.equals("bat");
 		boolean hover = id.equals("crystal") || id.equals("mecha");
 		boolean fairy = id.equals("fairy_wings");
@@ -930,6 +970,7 @@ public final class Cosmetics {
 		float scale = switch (id) {
 			case "bat" -> 0.72f;
 			case "blue_morpho" -> 1.12f;
+			case "overworld_wings", "nether_wings", "end_wings" -> 0.94f;
 			case "celestial_wings" -> 0.84f;
 			case "fairy_wings" -> 0.9f;
 			case "butterfly" -> 0.98f;
@@ -938,6 +979,7 @@ public final class Cosmetics {
 		};
 		float drop = switch (id) {
 			case "blue_morpho" -> 2.2f;
+			case "overworld_wings", "nether_wings", "end_wings" -> 3.4f;
 			case "butterfly" -> 1.6f;
 			case "angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings" -> 4.5f;
 			case "fairy_wings" -> 1.2f;
@@ -1045,6 +1087,7 @@ public final class Cosmetics {
 		for (int i = 0; i < 7; i++) {
 			float life = (t * 0.035f + rnd(i + 3)) % 1f;
 			switch (id) {
+				case "overworld_wings", "nether_wings", "end_wings" -> CosmeticsRealm.spark(CosmeticsRealm.realm(id), fx, i, life);
 				case "sakura_wings" -> {
 					float x = 3 + rnd(i * 7) * 16;
 					fx.dot(x + wave(t * 0.08f + i, 1f) * 1.5f, -4 + life * 20, 0.6f + (i % 3) * 0.3f, 0.32f,
@@ -1194,6 +1237,12 @@ public final class Cosmetics {
 
 	/** Farbe eines Pixels des Umhang-Bildes (cx 0..19 von links, cy 0..31 von oben, von hinten gesehen). */
 	private static int capePixel(String id, int cx, int cy, float t) {
+		int realm = CosmeticsRealm.realm(id);
+		if (realm >= 0) {
+			int c = CosmeticsRealm.cape(realm, cx, cy, t);
+			lastGlow = CosmeticsRealm.glow;
+			return c;
+		}
 		lastGlow = false;
 		float u = cx / (float) (CW - 1), v = cy / (float) (CH - 1);
 		switch (id) {
@@ -1805,6 +1854,10 @@ public final class Cosmetics {
 		if (CosmeticsXmas.aura(id, motion, pose, sink, t) || CosmeticsNova.aura(id, motion, pose, sink, t)) {
 			return;
 		}
+		if (CosmeticsRealm.realm(id) >= 0) {
+			CosmeticsRealm.runes(CosmeticsRealm.realm(id), motion, pose, sink, t);
+			return;
+		}
 		if (id.equals("koi")) {
 			CosmeticsGlass.koi(motion, pose, sink, t);
 			return;
@@ -2144,8 +2197,9 @@ public final class Cosmetics {
 	/** Schleim-Freund: huepft, wird beim Landen platt, hat einen dunklen Kern und blinzelt. */
 	private static void slimePet(PoseStack pose, Sink sink, float t, int light) {
 		float ph = (t * 0.09f) % 1f;
-		float jump = ph < 0.6f ? (float) Math.sin(ph / 0.6f * Math.PI) : 0;
-		float land = ph >= 0.6f ? (float) Math.sin((ph - 0.6f) / 0.4f * Math.PI) : 0;
+		boolean real = !Float.isNaN(petStep);
+		float jump = real ? 0 : ph < 0.6f ? (float) Math.sin(ph / 0.6f * Math.PI) : 0;
+		float land = real ? 0.12f * (0.5f + 0.5f * wave(t, 0.1f)) : ph >= 0.6f ? (float) Math.sin((ph - 0.6f) / 0.4f * Math.PI) : 0;
 		float squash = 1 - land * 0.28f + jump * 0.12f;
 		pose.pushPose();
 		pose.translate(0, -jump * 3.2f * PX, 0);
@@ -2263,7 +2317,7 @@ public final class Cosmetics {
 	// ---- Haustiere (fliegen neben dir, laufen mit oder sitzen auf der Schulter) ----
 
 	/** Haustiere, die nicht laufen koennen: sie schweben im Lauf-Modus knapp ueber dem Boden. */
-	private static final java.util.Set<String> FLOATERS = java.util.Set.of("ghost", "bee", "spirit", "jellyfish", "ufo", "morpho",
+	static final java.util.Set<String> FLOATERS = java.util.Set.of("ghost", "bee", "spirit", "jellyfish", "ufo", "morpho",
 			"paper_crane", "moon_pet", "planet_pet", "drone_pet");
 
 	private static void pet(String id, int mode, PoseStack pose, Sink sink, float t, float walk, int light) {
@@ -2307,6 +2361,46 @@ public final class Cosmetics {
 			pose.mulPose(Axis.ZP.rotationDegrees(lim(motion.petX * 2.2f, 28)));
 			pose.mulPose(Axis.XP.rotationDegrees(lim(motion.windZ * 3 + motion.windY * 2, 22)));
 		}
+		petModel(id, pose, sink, t, light);
+	}
+
+	/** Schrittphase und Tempo (0..1) des Haustiers, das gerade in der Welt gezeichnet wird; NaN = Vorschau im Menue. */
+	private static float petStep = Float.NaN, petMove;
+
+	static float petStep(float t) {
+		return Float.isNaN(petStep) ? t * 0.62f : petStep;
+	}
+
+	private static float petMove() {
+		return Float.isNaN(petStep) ? 0.35f : petMove;
+	}
+
+	/** Licht und Ausrichtung fuer alles, was frei in der Welt steht. */
+	static void world(PoseStack pose, int light, Motion mo) {
+		baseMirror = false;
+		org.joml.Vector3f up = pose.last().normal().transform(new org.joml.Vector3f(0, 1, 0));
+		upward = new float[]{up.x, up.y, up.z};
+		motion = mo;
+		mo.advance();
+	}
+
+	static void worldPet(String id, PoseStack pose, Sink sink, float t, int light, float step, float move) {
+		petStep = step;
+		petMove = move;
+		try {
+			petModel(id, pose, sink, t, light);
+		} finally {
+			petStep = Float.NaN;
+		}
+	}
+
+	/** Pfote oder Fuss: hebt sich im Schritt und setzt vorn wieder auf. */
+	private static void paw(Mesh m, float x0, float z0, float x1, float z1, float h, int color, float t, float phase) {
+		float a = petStep(t) + phase, k = petMove(), up = Math.max(0, (float) Math.sin(a)) * 0.9f * k, z = (float) Math.cos(a) * 0.9f * k;
+		m.add(x0, -h - up, z0 + z, x1, -up, z1 + z, color);
+	}
+
+	private static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
 		if (CosmeticsPlus.standingPet(id, pose, sink, t, light) || CosmeticsNova.pet(id, motion, pose, sink, t, light)) {
 			return;
 		}
@@ -2351,8 +2445,9 @@ public final class Cosmetics {
 
 	private static void cube(PoseStack pose, Sink sink, float t, int light) {
 		// huepft: beim Landen breit gedrueckt, in der Luft gestreckt
-		float hop = Math.abs(wave(t, 0.2f));
-		float squash = 0.82f + 0.3f * hop;
+		boolean real = !Float.isNaN(petStep);
+		float hop = real ? 0 : Math.abs(wave(t, 0.2f));
+		float squash = real ? 1 + 0.03f * wave(t, 0.1f) : 0.82f + 0.3f * hop;
 		pose.pushPose();
 		pose.translate(0, -hop * 2.5f * PX, 0);
 		pose.scale(1f / (float) Math.sqrt(squash), squash, 1f / (float) Math.sqrt(squash));
@@ -2471,13 +2566,13 @@ public final class Cosmetics {
 
 	private static void penguin(PoseStack pose, Sink sink, float t, int light) {
 		pose.pushPose();
-		pose.mulPose(Axis.ZP.rotationDegrees(8 * wave(t, 0.2f))); // watscheln
+		pose.mulPose(Axis.ZP.rotationDegrees(3 + 7 * petMove() * (float) Math.sin(petStep(t)))); // watscheln
 		Mesh m = new Mesh(light);
 		m.add(-1.8f, -5.5f, -1.5f, 1.8f, -0.5f, 1.5f, 0xFF1C1E26);
 		m.add(-1.3f, -4.6f, -1.6f, 1.3f, -0.8f, -1.5f, 0xFFF2F4F8);
 		m.add(-0.4f, -4.4f, -2.4f, 0.4f, -3.9f, -1.5f, 0xFFF2A030);
-		m.add(-1.2f, -0.5f, -1.6f, -0.2f, 0, -0.2f, 0xFFF2A030);
-		m.add(0.2f, -0.5f, -1.6f, 1.2f, 0, -0.2f, 0xFFF2A030);
+		paw(m, -1.2f, -1.6f, -0.2f, -0.2f, 0.5f, 0xFFF2A030, t, 0);
+		paw(m, 0.2f, -1.6f, 1.2f, -0.2f, 0.5f, 0xFFF2A030, t, (float) Math.PI);
 		boolean closed = blink(t, 3);
 		m.add(-1.1f, closed ? -4.9f : -5.2f, -1.6f, -0.5f, -4.7f, -1.55f, 0xFF0A0A10);
 		m.add(0.5f, closed ? -4.9f : -5.2f, -1.6f, 1.1f, -4.7f, -1.55f, 0xFF0A0A10);
@@ -2499,8 +2594,8 @@ public final class Cosmetics {
 		int brown = 0xFF7A5434;
 		m.add(-1.8f, -4.5f, -1.5f, 1.8f, -0.3f, 1.5f, brown);
 		m.add(-1.3f, -3.4f, -1.6f, 1.3f, -0.6f, -1.5f, 0xFFD8C098);
-		m.add(-0.9f, -0.3f, -0.8f, -0.3f, 0.2f, 0.2f, 0xFFE0A030);
-		m.add(0.3f, -0.3f, -0.8f, 0.9f, 0.2f, 0.2f, 0xFFE0A030);
+		paw(m, -0.9f, -0.8f, -0.3f, 0.2f, 0.3f, 0xFFE0A030, t, 0);
+		paw(m, 0.3f, -0.8f, 0.9f, 0.2f, 0.3f, 0xFFE0A030, t, (float) Math.PI);
 		m.submit(sink, pose);
 		// Kopf dreht sich ab und zu zur Seite
 		pose.pushPose();
@@ -2611,8 +2706,10 @@ public final class Cosmetics {
 		boolean closed = blink(t, 6);
 		m.add(-1.1f, closed ? -4.7f : -4.9f, -2.65f, -0.5f, -4.5f, -2.6f, 0xFF2A1A20);
 		m.add(0.5f, closed ? -4.7f : -4.9f, -2.65f, 1.1f, -4.5f, -2.6f, 0xFF2A1A20);
-		m.add(-0.9f, -0.4f, -0.9f, -0.3f, 0, 0.1f, fur);                    // Pfoten
-		m.add(0.3f, -0.4f, -0.9f, 0.9f, 0, 0.1f, fur);
+		for (int i = 0; i < 4; i++) { // Pfoten, ueber Kreuz
+			float x = i % 2 == 0 ? -1.2f : 0.3f, z = i < 2 ? -1f : 0.9f;
+			paw(m, x, z, x + 0.9f, z + 0.9f, 0.7f, fur, t, i == 0 || i == 3 ? 0 : (float) Math.PI);
+		}
 		m.add(-0.5f, -6f, -2.65f, 0.5f, -5.7f, -2.6f, pink);               // kleine Bluete auf der Stirn
 		m.submit(sink, pose);
 		pose.pushPose();
@@ -2631,6 +2728,28 @@ public final class Cosmetics {
 	private static void panda(PoseStack pose, Sink sink, float t, int light) {
 		int white = 0xFFF2F2EE, black = 0xFF1E1E22, green = 0xFF6FBF3A, pad = 0xFF3A3436;
 		Mesh m = new Mesh(light);
+		if (!Float.isNaN(petStep) && petMove > 0.08f) {
+			float bob = 0.3f * Math.abs((float) Math.sin(petStep)) * petMove;
+			for (int i = 0; i < 4; i++) {
+				float x = i % 2 == 0 ? -2f : 0.5f, z = i < 2 ? -1.8f : 1.6f;
+				paw(m, x, z, x + 1.5f, z + 1.5f, 2.2f, black, t, i == 0 || i == 3 ? 0 : (float) Math.PI);
+			}
+			m.add(-2.1f, -4.8f - bob, -2.2f, 2.1f, -1.8f - bob, 3.4f, white);
+			m.add(-2.2f, -4.9f - bob, -2.0f, 2.2f, -1.7f - bob, -0.4f, black);
+			m.add(-2.1f, -7.2f - bob, -5.2f, 2.1f, -3.8f - bob, -2.0f, white);
+			m.add(-2.4f, -8.0f - bob, -3.9f, -1.3f, -6.9f - bob, -3.0f, black);
+			m.add(1.3f, -8.0f - bob, -3.9f, 2.4f, -6.9f - bob, -3.0f, black);
+			m.add(-1.6f, -6.2f - bob, -5.25f, -0.5f, -5.1f - bob, -5.2f, black);
+			m.add(0.5f, -6.2f - bob, -5.25f, 1.6f, -5.1f - bob, -5.2f, black);
+			if (!blink(t, 9)) {
+				m.add(-1.2f, -5.9f - bob, -5.3f, -0.8f, -5.5f - bob, -5.25f, 0xFFFFFFFF);
+				m.add(0.8f, -5.9f - bob, -5.3f, 1.2f, -5.5f - bob, -5.25f, 0xFFFFFFFF);
+			}
+			m.add(-0.9f, -4.9f - bob, -5.8f, 0.9f, -3.9f - bob, -5.2f, white);
+			m.add(-0.35f, -4.9f - bob, -5.9f, 0.35f, -4.5f - bob, -5.75f, black);
+			m.submit(sink, pose);
+			return;
+		}
 		m.add(-2.3f, -1.8f, -1.2f, 2.3f, 0f, 2.4f, white);                 // Po (breit auf dem Boden)
 		m.add(-2.0f, -4.6f, -0.6f, 2.0f, -1.6f, 2.2f, white);              // Bauch, aufrecht
 		m.add(-2.1f, -4.8f, -0.7f, 2.1f, -3.7f, 2.3f, black);              // schwarzes Band ueber den Schultern
@@ -2674,8 +2793,10 @@ public final class Cosmetics {
 		m.add(-1.5f, -5.4f, -2.7f, 1.5f, -2.8f, -0.2f, black);
 		m.add(-1.5f, -6.4f, -1.4f, -0.7f, -5.4f, -0.7f, black);
 		m.add(0.7f, -6.4f, -1.4f, 1.5f, -5.4f, -0.7f, black);
-		m.add(-0.9f, -0.4f, -1.2f, -0.3f, 0, -0.2f, black);
-		m.add(0.3f, -0.4f, -1.2f, 0.9f, 0, -0.2f, black);
+		for (int i = 0; i < 4; i++) {
+			float x = i % 2 == 0 ? -1.1f : 0.3f, z = i < 2 ? -1.3f : 1.1f;
+			paw(m, x, z, x + 0.8f, z + 0.9f, 0.7f, black, t, i == 0 || i == 3 ? 0 : (float) Math.PI);
+		}
 		boolean closed = blink(t, 7);
 		float pulse = 0.5f + 0.5f * wave(t, 0.15f);
 		int eye = mix(0xFF9A4DFF, 0xFFE0C0FF, pulse);

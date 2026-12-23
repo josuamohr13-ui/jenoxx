@@ -42,6 +42,9 @@ const (
 	pfSave                = 6
 )
 
+// comCall ruft Funktion index von obj auf. uintptrescapes: uebergebene Zeiger bleiben waehrend des Aufrufs gueltig.
+//
+//go:uintptrescapes
 func comCall(obj unsafe.Pointer, index int, args ...uintptr) uintptr {
 	vtbl := *(*unsafe.Pointer)(obj)
 	fn := *(*uintptr)(unsafe.Add(vtbl, uintptr(index)*unsafe.Sizeof(uintptr(0))))

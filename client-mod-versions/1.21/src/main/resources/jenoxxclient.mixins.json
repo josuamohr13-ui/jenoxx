@@ -54,6 +54,7 @@
 		"ClipFrameMixin",
 		"ClipSoundMixin",
 		"SkyBoxMixin",
+		"EntityCullMixin",
 		"SkyColorMixin",
 		"SunsetColorMixin",
 		"SkyFogColorMixin",

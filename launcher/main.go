@@ -49,7 +49,7 @@ func main() {
 		}
 		return
 	}
-	// Feste Kopie + Verknuepfungen auf Desktop und im Startmenue (im Hintergrund, ohne Neustart)
+	// Feste Kopie + Verknuepfung im Startmenue (im Hintergrund, ohne Neustart)
 	go selfInstall()
 	go cleanupOldExe()
 	if err := startGUI(*noOpen); err != nil {
