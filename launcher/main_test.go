@@ -2,10 +2,12 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestIsModJar(t *testing.T) {
@@ -85,6 +87,31 @@ func TestEmbeddedSource(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(dst, filepath.FromSlash(p))); err != nil {
 			t.Errorf("fehlt: %s", p)
 		}
+	}
+}
+
+// Die Vorschaubilder kommen beim Selberbauen aus der eingebauten Jar.
+func TestRestoreThumbs(t *testing.T) {
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, n := range []string{thumbsDir + "crown.png", thumbsDir + "../evil.png", "assets/other.png"} {
+		w, _ := zw.Create(n)
+		_, _ = w.Write([]byte("bild"))
+	}
+	_ = zw.Close()
+	dst := t.TempDir()
+	if err := restoreThumbs(fstest.MapFS{"payload/mod.jar": {Data: buf.Bytes()}}, dst); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(dst, "src", "main", "resources", filepath.FromSlash(thumbsDir))
+	if b, _ := os.ReadFile(filepath.Join(dir, "crown.png")); string(b) != "bild" {
+		t.Error("Vorschaubild fehlt")
+	}
+	if e, _ := os.ReadDir(dir); len(e) != 1 {
+		t.Errorf("unerwartete Dateien: %d", len(e))
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(dir), "evil.png")); err == nil {
+		t.Error("Datei ausserhalb des Ordners geschrieben")
 	}
 }
 

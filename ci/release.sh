@@ -18,11 +18,16 @@ printf '# Adresse des JenoXx Friend Servers (wird beim Veroeffentlichen gesetzt)
 rm -rf modsrc && mkdir modsrc && touch modsrc/.keep
 cp "$root"/client-mod/{build.gradle,gradle.properties,settings.gradle} modsrc/
 cp -r "$root/client-mod/src" modsrc/src
+# Vorschaubilder stecken schon in der eingebauten Jar (launcher/build.go holt sie von dort)
+rm -rf modsrc/src/main/resources/assets/jenoxxclient/textures/cosmetic_thumbs
 sed -i "s/^mod_version=.*/mod_version=$version/" modsrc/gradle.properties
 echo "$version" > version.txt
 go run ./tools/release prepare "$site"
 go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o "$root/dist/JenoXxClient.exe" .
+size=$(stat -c %s "$root/dist/JenoXxClient.exe")
+echo "Launcher: $((size / 1024)) KiB"
+[ "$size" -le $((25 * 1024 * 1024)) ] || { echo "Launcher ist zu gross fuer Cloudflare (hoechstens 25 MiB)"; exit 1; }
 go run ./tools/release publish "$pub" "$site" "$version" "${NOTES:-}" "$root/dist/JenoXxClient.exe" "$root/jars"
 cd "$root"
 
