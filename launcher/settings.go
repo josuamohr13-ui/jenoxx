@@ -38,7 +38,7 @@ type launcherSettings struct {
 	DownloadWorkers   int    `json:"downloadWorkers"`   // gleichzeitige Downloads
 	HidePreview       bool   `json:"hidePreview"`       // Startseite: 3D-Skin mit Cosmetics ausblenden
 	CloudOff          bool   `json:"cloudOff"`          // Cloud-Sync der Profile ausgeschaltet
-	StartPage         string `json:"startPage"`         // "" = Start, profiles, mods, skins, capes
+	StartPage         string `json:"startPage"`         // "" = Start, sonst eine Seite aus startPages
 	UIScale           int    `json:"uiScale"`           // Groesse der Oberflaeche in Prozent (0 = 100)
 	NoBlur            bool   `json:"noBlur"`            // Milchglas ohne Weichzeichnen (schwache Grafikkarten)
 	CompactLists      bool   `json:"compactLists"`      // Mods, Packs und Welten enger untereinander
@@ -46,6 +46,16 @@ type launcherSettings struct {
 	NoRunWarning      bool   `json:"noRunWarning"`      // nicht nachfragen, wenn das Profil schon laeuft
 	DefaultWidth      int    `json:"defaultWidth"`      // Fenstergroesse fuer neue Profile (0 = Minecraft-Standard)
 	DefaultHeight     int    `json:"defaultHeight"`
+	// Allgemein und Minecraft-Fenster (siehe play.go)
+	Font         string `json:"font"`         // Schrift der Oberflaeche ("" = Montserrat)
+	Language     string `json:"language"`     // "" = Deutsch, Spielsprache bleibt; sonst Launcher und Minecraft
+	LangOnlyHere bool   `json:"langOnlyHere"` // Sprache nicht ins Spiel uebernehmen
+	AfterLaunch  string `json:"afterLaunch"`  // Launcher nach dem Spielstart: "" = offen, min, close
+	ReopenAfter  bool   `json:"reopenAfter"`  // nach dem Spielen wieder oeffnen (bei close)
+	GameWindow   string `json:"gameWindow"`   // "" = wie im Profil, full, window
+	GameRatio    string `json:"gameRatio"`    // zuletzt gewaehltes Seitenverhaeltnis (nur fuer die Anzeige)
+	GameWidth    int    `json:"gameWidth"`    // Fenstergroesse bei window (0 = Minecraft-Standard)
+	GameHeight   int    `json:"gameHeight"`
 	// Hintergrund (siehe background.go)
 	BgMode         string `json:"bgMode"`         // "" = Standard, color, gradient, image
 	BgScene        string `json:"bgScene"`        // Minecraft-Szene im Modus Standard ("" = Kirschblueten, siehe bgScenes)
@@ -143,7 +153,7 @@ func (st *settingsStore) set(fn func(*launcherSettings)) (launcherSettings, erro
 	return cur, nil
 }
 
-var startPages = map[string]bool{"": true, "profiles": true, "mods": true, "skins": true, "capes": true}
+var startPages = map[string]bool{"": true, "profiles": true, "mods": true, "skins": true, "capes": true, "stats": true, "clips": true, "friends": true}
 
 var reHexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
@@ -165,6 +175,7 @@ func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	cleanBackground(&b)
 	normalizeTheme(&b)
+	cleanPlaySettings(&b)
 	if b.DefaultRAM < 1024 || b.DefaultRAM > 65536 {
 		b.DefaultRAM = 4096
 	}

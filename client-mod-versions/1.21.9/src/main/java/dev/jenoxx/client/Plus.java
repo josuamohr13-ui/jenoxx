@@ -46,8 +46,7 @@ public final class Plus {
 			"christmas_lights", "reindeer", "kitsune_mask", "glass_medallion", "glass_sneakers", "paper_crane", "ink_cape",
 			"astro_helmet", "santa_hat", "jingle_bell", "candy_cane", "santa_boots",
 			"aurora_wings", "aurora_cape", "rocket_boots", "solar_system", "planet_pet", "raven_wings", "chrome_cape", "rain_cloud", "storm_aura",
-			"duck_hat", "duck_ring", "duck_slippers", "balloons", "teddy", "music_aura", "corgi", "balloon_pet", "drone_pet",
-			"overworld_wings", "overworld_cape", "overworld_shield", "overworld_runes", "nether_wings", "nether_cape", "nether_shield", "nether_runes", "end_wings", "end_cape", "end_shield", "end_runes");
+			"duck_hat", "duck_ring", "duck_slippers", "balloons", "teddy", "music_aura", "corgi", "balloon_pet", "drone_pet");
 	/** Emotes, die etwas kosten (2,99 EUR); alle anderen sind gratis. */
 	public static final Set<String> PAID_EMOTES = Set.of("guitar_solo", "air_guitar", "dj", "rocket", "disco", "confetti", "jump_rope", "meditate", "superhero", "dodge",
 			"windmill", "bench", "anvil", "campfire", "magic", "light_blade", "basketball", "tornado", "throne");
@@ -56,8 +55,7 @@ public final class Plus {
 			"celestial_halo", "celestial_aura", "moon_pet",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
 			"christmas_lights", "reindeer",
-			"aurora_wings", "aurora_cape", "solar_system", "planet_pet", "raven_wings", "storm_aura", "balloons",
-			"overworld_wings", "overworld_cape", "overworld_shield", "nether_wings", "nether_cape", "nether_shield", "end_wings", "end_cape", "end_shield");
+			"aurora_wings", "aurora_cape", "solar_system", "planet_pet", "raven_wings", "storm_aura", "balloons");
 
 	/**
 	 * Namens- und Stern-Stil.

@@ -49,6 +49,9 @@ func main() {
 		}
 		return
 	}
+	if !*noOpen && wakeHidden() {
+		return
+	}
 	// Feste Kopie + Verknuepfung im Startmenue (im Hintergrund, ohne Neustart)
 	go selfInstall()
 	go cleanupOldExe()

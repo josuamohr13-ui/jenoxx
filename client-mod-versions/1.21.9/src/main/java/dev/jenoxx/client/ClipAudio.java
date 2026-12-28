@@ -140,8 +140,8 @@ final class ClipAudio {
 	private static final Map<String, Pcm> CACHE = new LinkedHashMap<>(64, 0.75f, true);
 	private static long cacheBytes;
 
-	/** Stereo-Spur (interleaved L/R, 44,1 kHz) fuer [t0, t0 + frames). */
-	static short[] mix(long t0, int frames) {
+	/** Spielsound als Stereo-Spur (interleaved L/R, 44,1 kHz) fuer [t0, t0 + frames). */
+	static float[] mix(long t0, int frames) {
 		List<Event> list = new ArrayList<>();
 		synchronized (EVENTS) {
 			long t1 = t0 + (long) frames * 1_000_000_000L / ClipAvi.RATE;
@@ -195,10 +195,34 @@ final class ClipAudio {
 				}
 			}
 		}
-		short[] out = new short[frames * 2];
+		float[] out = new float[frames * 2];
 		for (int i = 0; i < frames; i++) {
-			out[i * 2] = limit(l[i]);
-			out[i * 2 + 1] = limit(r[i]);
+			out[i * 2] = l[i];
+			out[i * 2 + 1] = r[i];
+		}
+		return out;
+	}
+
+	/** Spuren zusammenlegen (null = fehlt) und auf 16 Bit begrenzen; ganz ohne Spur: null. */
+	static short[] join(float vol, float[]... tracks) {
+		short[] out = null;
+		for (float[] t : tracks) {
+			if (t != null) {
+				out = new short[t.length];
+				break;
+			}
+		}
+		if (out == null) {
+			return null;
+		}
+		for (int i = 0; i < out.length; i++) {
+			float v = 0;
+			for (float[] t : tracks) {
+				if (t != null) {
+					v += t[i];
+				}
+			}
+			out[i] = limit(v * vol);
 		}
 		return out;
 	}

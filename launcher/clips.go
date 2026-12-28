@@ -1,11 +1,8 @@
 package main
 
 import (
-	"crypto/sha1"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -36,6 +33,8 @@ type clipItem struct {
 	W       int     `json:"w"`
 	H       int     `json:"h"`
 	Audio   bool    `json:"audio"`
+	Me      bool    `json:"me"` // eigene Stimme / Stimmen anderer liegen als eigene Spur vor
+	Others  bool    `json:"others"`
 }
 
 type aviChunk struct{ off, size int64 }
@@ -51,7 +50,12 @@ type aviIndex struct {
 	rate   int
 	ch     int
 	bits   int
+	game   []aviChunk // Einzelspuren (Stereo, 44,1 kHz) - nur bei Clips mit Voice Chat
+	others []aviChunk
+	me     []aviChunk
 }
+
+func (ix *aviIndex) secs() float64 { return float64(len(ix.video)) / ix.fps }
 
 var (
 	clipIdxMu sync.Mutex
@@ -178,6 +182,12 @@ func readAVI(path string) (*aviIndex, error) {
 					ix.audio = append(ix.audio, aviChunk{off, sz})
 				}
 			}
+		case "jxgm":
+			ix.game = append(ix.game, aviChunk{pos + 8, size})
+		case "jxvo":
+			ix.others = append(ix.others, aviChunk{pos + 8, size})
+		case "jxvm":
+			ix.me = append(ix.me, aviChunk{pos + 8, size})
 		}
 		pos += 8 + size + size&1
 	}
@@ -221,9 +231,10 @@ func (s *server) clipsList(w http.ResponseWriter, r *http.Request) {
 				if ix, err := readAVI(filepath.Join(dir, e.Name())); err == nil {
 					it.Frames = len(ix.video)
 					it.FPS = ix.fps
-					it.Secs = float64(it.Frames) / it.FPS
+					it.Secs = ix.secs()
 					it.W, it.H = ix.w, ix.h
-					it.Audio = len(ix.audio) > 0 && ix.bits == 16
+					it.Me, it.Others = len(ix.me) > 0, len(ix.others) > 0
+					it.Audio = ix.sound() || it.Me || it.Others
 				} else {
 					continue // noch in Arbeit (.part) oder kaputt
 				}
@@ -274,7 +285,8 @@ func (s *server) clipFrame(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(buf)
 }
 
-// clipAudio liefert die Tonspur als WAV (einmal in den Cache geschrieben, damit Spulen per Range geht).
+// clipAudio liefert den Ton des ganzen Clips als WAV (einmal in den Cache geschrieben, damit Spulen per Range
+// geht); voice: "" = alle Stimmen, me, others oder none.
 func (s *server) clipAudio(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	path, err := clipPath(q.Get("id"), q.Get("f"))
@@ -282,74 +294,27 @@ func (s *server) clipAudio(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	ix, err := readAVI(path)
-	if err != nil || len(ix.audio) == 0 || ix.bits != 16 || ix.ch < 1 || ix.rate < 8000 {
-		http.NotFound(w, r)
+	snd := editSound{Game: 1, Others: 1, Me: 1}
+	switch q.Get("voice") {
+	case "me":
+		snd.Others = 0
+	case "others":
+		snd.Me = 0
+	case "none":
+		snd.Me, snd.Others = 0, 0
+	}
+	key, err := clipWAV(r.Context(), path, nil, snd)
+	if err != nil {
+		fail(w, 500, err)
 		return
 	}
-	wd, err := workDir()
+	dir, err := clipCache()
 	if err != nil {
 		http.NotFound(w, r)
 		return
-	}
-	cache := filepath.Join(wd, "cache", "clips")
-	_ = os.MkdirAll(cache, 0o755)
-	sum := sha1.Sum([]byte(fmt.Sprintf("%s|%d|%d", path, ix.size, ix.mod.UnixNano())))
-	wav := filepath.Join(cache, hex.EncodeToString(sum[:10])+".wav")
-	if !exists(wav) {
-		if err := writeClipWAV(path, ix, wav); err != nil {
-			fail(w, 500, err)
-			return
-		}
-		pruneClipCache(cache, 12)
 	}
 	w.Header().Set("Content-Type", "audio/wav")
-	http.ServeFile(w, r, wav)
-}
-
-func writeClipWAV(src string, ix *aviIndex, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	var total int64
-	for _, c := range ix.audio {
-		total += c.size
-	}
-	tmp := dst + ".part"
-	out, err := os.Create(tmp)
-	if err != nil {
-		return err
-	}
-	h := make([]byte, 44)
-	copy(h[0:], "RIFF")
-	binary.LittleEndian.PutUint32(h[4:], uint32(36+total))
-	copy(h[8:], "WAVEfmt ")
-	binary.LittleEndian.PutUint32(h[16:], 16)
-	binary.LittleEndian.PutUint16(h[20:], 1)
-	binary.LittleEndian.PutUint16(h[22:], uint16(ix.ch))
-	binary.LittleEndian.PutUint32(h[24:], uint32(ix.rate))
-	binary.LittleEndian.PutUint32(h[28:], uint32(ix.rate*ix.ch*2))
-	binary.LittleEndian.PutUint16(h[32:], uint16(ix.ch*2))
-	binary.LittleEndian.PutUint16(h[34:], 16)
-	copy(h[36:], "data")
-	binary.LittleEndian.PutUint32(h[40:], uint32(total))
-	_, err = out.Write(h)
-	for _, c := range ix.audio {
-		if err != nil {
-			break
-		}
-		_, err = io.Copy(out, io.NewSectionReader(in, c.off, c.size))
-	}
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, dst)
+	http.ServeFile(w, r, filepath.Join(dir, key+".wav"))
 }
 
 func pruneClipCache(dir string, keep int) {

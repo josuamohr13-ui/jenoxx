@@ -559,6 +559,10 @@ public class ModMenuScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+			SearchScreen.open();
+			return true;
+		}
 		if (searchFocused && tab == TAB_MODS) {
 			if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
 				if (!searchText.isEmpty()) {

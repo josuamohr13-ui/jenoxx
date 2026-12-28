@@ -33,6 +33,10 @@ public final class Keystrokes {
 	}
 
 	public static void render(GuiGraphics g, Minecraft mc) {
+		if (Settings.KS_LAYOUT.get() != 0) {
+			KeyBoard.render(g, mc, Settings.KS_LAYOUT.get());
+			return;
+		}
 		Options o = mc.options;
 		Font font = mc.font;
 		HudSettings hud = Settings.KS_HUD;
@@ -101,7 +105,11 @@ public final class Keystrokes {
 			DOWN[id] = now;
 		}
 		int fade = Settings.KS_FADE.get();
-		float k = down ? 1f : fade == 0 ? 0f : Math.max(0f, 1f - (now - DOWN[id]) / (float) fade);
+		box(g, font, hud, x, y, w, h, label, down ? 1f : fade == 0 ? 0f : Math.max(0f, 1f - (now - DOWN[id]) / (float) fade), sub);
+	}
+
+	/** Eine Taste; k = wie stark sie gerade leuchtet (0 bis 1). */
+	static void box(GuiGraphics g, Font font, HudSettings hud, int x, int y, int w, int h, String label, float k, String sub) {
 		HudRenderer.box(g, hud, x, y, w, h);
 		int a = Math.round(Settings.KS_ALPHA.get() * 2.55f * k);
 		if (a > 3) {
@@ -109,7 +117,17 @@ public final class Keystrokes {
 		}
 		int fg = 0xFF000000 | Ui.argbMix(0xFF000000 | Settings.KS_TEXT.argb(), 0xFF000000 | Settings.KS_TEXT_DOWN.argb(), k);
 		boolean two = sub != null;
-		Txt.drawString(g, font, label, x + (w - font.width(label) + 1) / 2, two ? y + Math.max(1, h / 2 - 9) : y + (h - 7) / 2, fg, false);
+		int lw = font.width(label);
+		if (lw > w - 2 || h < 9) {
+			float s = Math.min(1f, Math.min((w - 2) / (float) lw, h / 9f));
+			Gfx.push(g);
+			Gfx.translate(g, x + (w - lw * s) / 2f, y + ((two ? h / 2f : h) - 7 * s) / 2f);
+			Gfx.scale(g, s);
+			Txt.drawString(g, font, label, 0, 0, fg, false);
+			Gfx.pop(g);
+		} else {
+			Txt.drawString(g, font, label, x + (w - lw + 1) / 2, two ? y + Math.max(1, h / 2 - 9) : y + (h - 7) / 2, fg, false);
+		}
 		if (two) {
 			Txt.drawString(g, font, sub, x + (w - font.width(sub) + 1) / 2, y + h / 2 + 1, fg, false);
 		}

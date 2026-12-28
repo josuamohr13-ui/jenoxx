@@ -5,6 +5,11 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [],
 	"client": [
+		"BlockEntityCullMixin",
+		"SignTextMixin",
+		"ItemFrameCullMixin",
+		"ClipVoiceHeardMixin",
+		"ClipVoiceSentMixin",
 		"AbstractSoundInstanceMixin",
 		"AbstractClientPlayerMixin",
 		"AbstractContainerScreenAccessor",

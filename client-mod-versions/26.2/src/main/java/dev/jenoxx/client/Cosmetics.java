@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,19 +37,6 @@ public final class Cosmetics {
 	public record Item(String id, Slot slot, String name, String desc) {}
 
 	public static final List<Item> ITEMS = List.of(
-			// ---- Welten-Sets: Overworld, Nether, End ----
-			new Item("overworld_wings", Slot.WINGS, "Overworld Wings", "Sky-blue butterfly wings in a copper frame"),
-			new Item("overworld_cape", Slot.CAPE, "Overworld Cape", "A swirling sky portal with runes"),
-			new Item("overworld_shield", Slot.ARMBAND, "Overworld Shield", "Copper diamond with a sky portal"),
-			new Item("overworld_runes", Slot.AURA, "Overworld Runes", "Sky runes rise around you"),
-			new Item("nether_wings", Slot.WINGS, "Nether Wings", "Portal wings framed in obsidian"),
-			new Item("nether_cape", Slot.CAPE, "Nether Cape", "The Nether portal on your back"),
-			new Item("nether_shield", Slot.ARMBAND, "Nether Shield", "Obsidian diamond with a living portal"),
-			new Item("nether_runes", Slot.AURA, "Nether Runes", "Portal runes rise around you"),
-			new Item("end_wings", Slot.WINGS, "End Wings", "Teal wings with ender eyes"),
-			new Item("end_cape", Slot.CAPE, "End Cape", "The void of the End, full of runes"),
-			new Item("end_shield", Slot.ARMBAND, "End Shield", "End frame with ender eyes"),
-			new Item("end_runes", Slot.AURA, "End Runes", "Ender runes rise around you"),
 			// ---- Christmas Set ----
 			// ---- Space, Storm und Rubber Duck Set, Ballons, neue Haustiere ----
 			new Item("aurora_wings", Slot.WINGS, "Aurora Wings", "Curtains of northern light"),
@@ -198,12 +186,6 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
-			new Set("overworld", "Overworld Set", "Wings, cape, shield and runes in blue sky and copper", 0xFF2F8AE6,
-					Map.of(Slot.WINGS, "overworld_wings", Slot.CAPE, "overworld_cape", Slot.ARMBAND, "overworld_shield", Slot.AURA, "overworld_runes")),
-			new Set("nether", "Nether Set", "Wings, cape, shield and runes in obsidian and portal purple", 0xFF8A3CFF,
-					Map.of(Slot.WINGS, "nether_wings", Slot.CAPE, "nether_cape", Slot.ARMBAND, "nether_shield", Slot.AURA, "nether_runes")),
-			new Set("end", "End Set", "Wings, cape, shield and runes in dark stone and ender teal", 0xFF2FB59E,
-					Map.of(Slot.WINGS, "end_wings", Slot.CAPE, "end_cape", Slot.ARMBAND, "end_shield", Slot.AURA, "end_runes")),
 			new Set("space", "Space Set", "Aurora wings and cape, helmet, rocket boots, planets and Little Earth", 0xFF6C8CFF,
 					Map.of(Slot.WINGS, "aurora_wings", Slot.CAPE, "aurora_cape", Slot.HAT, "astro_helmet", Slot.SHOES, "rocket_boots",
 							Slot.AURA, "solar_system", Slot.PET, "planet_pet")),
@@ -733,14 +715,20 @@ public final class Cosmetics {
 					}
 					leg.translateAndRotate(pose);
 					pose.scale(1.12f, 1f, 1.12f); // ueber der Hosen-Ebene des Skins (sonst flackert es)
-					shoe(e.getValue(), pose, sink, t, light, s == 0 ? 1 : -1);
+					String shoe = e.getValue();
+					int side = s == 0 ? 1 : -1;
+					if (keepSlot(Slot.SHOES)) {
+						replay(entityId, 32 + s, shoe, pose, sink, light, (p, k) -> shoe(shoe, p, k, t, light, side));
+					} else {
+						shoe(shoe, pose, sink, t, light, side);
+					}
 					pose.popPose();
 				}
 				continue;
 			}
 			ModelPart part = switch (e.getKey()) {
 				case HEADBAND, HAT -> head;
-				case ARMBAND -> CosmeticsRealm.isShield(e.getValue()) ? leftArm : rightArm;
+				case ARMBAND -> rightArm;
 				case MINIME -> MiniMe.part(e.getValue(), head, rightArm, body);
 				default -> body;
 			};
@@ -753,11 +741,12 @@ public final class Cosmetics {
 			}
 			String id = e.getValue();
 			if (e.getKey() == Slot.PET) {
+				String pid = id;
 				int at = id.indexOf('@');
 				Minecraft mc = Minecraft.getInstance();
 				boolean me = PreviewExport.exporting || mc.player != null && entityId == mc.player.getId();
 				int mode = at > 0 ? "fws".indexOf(id.charAt(at + 1)) : me && !PreviewExport.exporting ? petMode(id) : defaultPetMode(id);
-				id = at > 0 ? id.substring(0, at) : id;
+				pid = at > 0 ? id.substring(0, at) : id;
 				if (mode != PET_SHOULDER && Math.abs(pose.last().pose().determinant3x3()) < 8) {
 					pose.popPose(); // in der Welt bewegt es sich selbst (PetWorld); hier nur noch in den Menues
 					continue;
@@ -765,45 +754,104 @@ public final class Cosmetics {
 				if (mode != PET_WALK) {
 					part.translateAndRotate(pose); // am Koerper; wer laeuft, bleibt auf dem Boden
 				}
-				pet(id, mode, pose, sink, t, walk, light);
+				pet(pid, mode, pose, sink, t, walk, light);
 				pose.popPose();
 				continue;
 			}
 			part.translateAndRotate(pose);
-			switch (e.getKey()) {
-				case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
-				case CAPE -> cape(id, pose, sink, t, light);
-				case NECK -> {
-					if (!CosmeticsXmas.neck(id, motion, pose, sink, t, light) && !CosmeticsNova.neck(id, motion, pose, sink, t, light)) {
-						CosmeticsGlass.neck(id, motion, root, body, pose, sink, t, light);
-					}
-				}
-				case BACK -> {
-					if (id.equals("kitsune_tails")) {
-						CosmeticsGlass.tails(motion, root, body, pose, sink, t, light);
-					} else if (!CosmeticsNova.back(id, motion, root, body, pose, sink, t, light)) {
-						CosmeticsPlus.back(id, pose, sink, t, walk, light);
-					}
-				}
-				case HAT -> {
-					// ueber der Hut-Ebene des Skins (die steht 0,5 px ueber dem Kopf)
-					pose.translate(0, -0.5f * PX, 0);
-					pose.scale(1.08f, 1f, 1.08f);
-					hat(id, pose, sink, t, light);
-				}
-				case HEADBAND -> headband(id, pose, sink, t, light);
-				case ARMBAND -> {
-					if (CosmeticsRealm.isShield(id)) {
-						CosmeticsRealm.shield(id, motion, pose, sink, t, light);
-					} else if (!CosmeticsXmas.armband(id, entityId, pose, sink, light)) {
-						armband(id, pose, sink, t, light);
-					}
-				}
-				case AURA -> aura(id, pose, sink, t);
-				case MINIME -> MiniMe.render(entityId, id, pose, sink, t, walk, light);
-				default -> { }
+			Slot slot = e.getKey();
+			if (keepSlot(slot)) {
+				replay(entityId, slot.ordinal(), id, pose, sink, light, (p, s) -> slot(slot, entityId, id, root, body, p, s, t, walk, hasCape, light));
+			} else {
+				slot(slot, entityId, id, root, body, pose, sink, t, walk, hasCape, light);
 			}
 			pose.popPose();
+		}
+	}
+
+	private static void slot(Slot slot, int entityId, String id, ModelPart root, ModelPart body, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
+		switch (slot) {
+			case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
+			case CAPE -> cape(id, pose, sink, t, light);
+			case NECK -> {
+				if (!CosmeticsXmas.neck(id, motion, pose, sink, t, light) && !CosmeticsNova.neck(id, motion, pose, sink, t, light)) {
+					CosmeticsGlass.neck(id, motion, root, body, pose, sink, t, light);
+				}
+			}
+			case BACK -> {
+				if (id.equals("kitsune_tails")) {
+					CosmeticsGlass.tails(motion, root, body, pose, sink, t, light);
+				} else if (!CosmeticsNova.back(id, motion, root, body, pose, sink, t, light)) {
+					CosmeticsPlus.back(id, pose, sink, t, walk, light);
+				}
+			}
+			case HAT -> {
+				// ueber der Hut-Ebene des Skins (die steht 0,5 px ueber dem Kopf)
+				pose.translate(0, -0.5f * PX, 0);
+				pose.scale(1.08f, 1f, 1.08f);
+				hat(id, pose, sink, t, light);
+			}
+			case HEADBAND -> headband(id, pose, sink, t, light);
+			case ARMBAND -> {
+				if (!CosmeticsXmas.armband(id, entityId, pose, sink, light)) {
+					armband(id, pose, sink, t, light);
+				}
+			}
+			case AURA -> aura(id, pose, sink, t);
+			case MINIME -> MiniMe.render(entityId, id, pose, sink, t, walk, light);
+			default -> { }
+		}
+	}
+
+	// ---- Zwischenspeicher (FPS Boost): Form 60- oder 30-mal je Sekunde rechnen, in jedem Bild nur an den Koerper setzen ----
+
+	private interface Draw {
+		void draw(PoseStack pose, Sink sink);
+	}
+
+	private static final class Kept {
+		/** Zwei im Wechsel: ab 1.21.9 zeichnet Minecraft erst spaeter im selben Bild. */
+		final Take[] takes = {new Take(), new Take()};
+		int now;
+		long at;
+		String id;
+		int light;
+	}
+
+	private static final Map<Long, Kept> KEPT = new HashMap<>();
+	private static long keptSweep;
+
+	private static boolean keepSlot(Slot slot) {
+		return Settings.FPS_BOOST.enabled && Settings.FB_COS.get() > 0 && slot != Slot.MINIME && !PreviewExport.exporting && !motion.gui();
+	}
+
+	private static void replay(int entityId, int part, String id, PoseStack pose, Sink sink, int light, Draw shape) {
+		long now = System.nanoTime();
+		Kept k = KEPT.computeIfAbsent((long) entityId << 8 | part, x -> new Kept());
+		long wait = (Settings.FB_COS.get() == 1 ? 16_000_000L : 33_000_000L) * (motion.distance2() > 400 ? 2 : 1);
+		if (k.id == null || !k.id.equals(id) || k.light != light || now - k.at > wait) {
+			k.now ^= 1;
+			k.id = id;
+			k.light = light;
+			k.at = now;
+			Take take = k.takes[k.now];
+			take.clear();
+			boolean mirror = baseMirror;
+			float[] up = upward;
+			baseMirror = false;
+			upward = local(pose.last(), up);
+			try {
+				shape.draw(new PoseStack(), (p, geo) -> geo.draw(p.last(), take));
+			} finally {
+				baseMirror = mirror;
+				upward = up;
+			}
+		}
+		Take take = k.takes[k.now];
+		sink.submit(pose, (p, vc) -> take.play(vc, p));
+		if (now - keptSweep > 10_000_000_000L) { // wer weg ist, braucht keinen Platz mehr
+			keptSweep = now;
+			KEPT.values().removeIf(v -> now - v.at > 10_000_000_000L);
 		}
 	}
 
@@ -820,7 +868,7 @@ public final class Cosmetics {
 	/** Erste Person: Armband am rechten Arm (vom Hand-Renderer aufgerufen, Pose des Arms ist schon gesetzt). */
 	public static void firstPersonArm(PoseStack pose, Sink sink, ModelPart arm, int light) {
 		String id = local().get(Slot.ARMBAND);
-		if (id == null || arm == null || CosmeticsRealm.isShield(id) || !Settings.CO_MINE.bool() || !Settings.CO_ARM_FP.bool()) {
+		if (id == null || arm == null || !Settings.CO_MINE.bool() || !Settings.CO_ARM_FP.bool()) {
 			return;
 		}
 		pose.pushPose();
@@ -922,10 +970,6 @@ public final class Cosmetics {
 			return;
 		}
 		if (CosmeticsNova.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light)) {
-			return;
-		}
-		if (CosmeticsRealm.realm(id) >= 0) {
-			CosmeticsRealm.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
 			return;
 		}
 		WingShapes.Sprite sp = WingShapes.get(id);
@@ -1222,9 +1266,6 @@ public final class Cosmetics {
 	private static int capeInner(String id) {
 		return switch (id) {
 			case "sakura" -> 0xFF3A1E36;
-			case "overworld_cape" -> 0xFF6B3A1E;
-			case "nether_cape" -> 0xFF150C24;
-			case "end_cape" -> 0xFF10171A;
 			case "butterfly_cape" -> 0xFF0E1A3A;
 			case "frost_cape" -> 0xFF0A1A2A;
 			case "comet_cape", "celestial_cape" -> 0xFF080A1A;
@@ -1241,12 +1282,6 @@ public final class Cosmetics {
 
 	/** Farbe eines Pixels des Umhang-Bildes (cx 0..19 von links, cy 0..31 von oben, von hinten gesehen). */
 	private static int capePixel(String id, int cx, int cy, float t) {
-		int realm = CosmeticsRealm.realm(id);
-		if (realm >= 0) {
-			int c = RealmArt.cape(realm, cx, cy, t);
-			lastGlow = RealmArt.glow;
-			return c;
-		}
 		lastGlow = false;
 		float u = cx / (float) (CW - 1), v = cy / (float) (CH - 1);
 		switch (id) {
@@ -1856,10 +1891,6 @@ public final class Cosmetics {
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
 		if (CosmeticsXmas.aura(id, motion, pose, sink, t) || CosmeticsNova.aura(id, motion, pose, sink, t)) {
-			return;
-		}
-		if (CosmeticsRealm.realm(id) >= 0) {
-			CosmeticsRealm.runes(CosmeticsRealm.realm(id), motion, pose, sink, t);
 			return;
 		}
 		if (id.equals("koi")) {

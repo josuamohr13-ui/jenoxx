@@ -110,6 +110,49 @@ public final class HudOverlay {
 			ExtraMods.renderHealth(g, mc);
 		}
 
+		modules(g, mc, p, tickCounter.getGameTimeDeltaPartialTick(true));
+		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
+		FriendToasts.render(g);
+	}
+
+	/** Nur dieses eine HUD zeichnen (Vorschau in den Einstellungen). */
+	static void only(GuiGraphicsExtractor g, ClientModule m) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) {
+			return;
+		}
+		List<ClientModule> off = new ArrayList<>();
+		boolean was = m.enabled, hud = Ui.hud;
+		for (ClientModule o : ClientModule.ALL) {
+			if (o != m && o.enabled) {
+				o.enabled = false;
+				off.add(o);
+			}
+		}
+		m.enabled = true;
+		Ui.hud = true;
+		try {
+			modules(g, mc, mc.player, 1f);
+		} finally {
+			Ui.hud = hud;
+			m.enabled = was;
+			for (ClientModule o : off) {
+				o.enabled = true;
+			}
+		}
+	}
+
+	/** FPS der letzten Sekunden, die neueste zuletzt. */
+	static int[] fpsHistory() {
+		int n = Math.min(historyN, HISTORY.length);
+		int[] out = new int[n];
+		for (int i = 0; i < n; i++) {
+			out[i] = HISTORY[Math.floorMod(historyN - n + i, HISTORY.length)];
+		}
+		return out;
+	}
+
+	private static void modules(GuiGraphicsExtractor g, Minecraft mc, LocalPlayer p, float partialTick) {
 		if (Settings.FPS.enabled) {
 			String text = Settings.FPS_STYLE.get() == 0 ? fps + " FPS" : "FPS: " + fps;
 			if (Settings.FPS_FRAMETIME.bool() && fps > 0) {
@@ -167,7 +210,7 @@ public final class HudOverlay {
 
 		Settings.DIR_HUD.plain = Settings.DIR_STYLE.get() == 1;
 		if (Settings.DIRECTION.enabled && Settings.DIR_STYLE.get() == 0) {
-			CompassHud.render(g, mc, p, tickCounter.getGameTimeDeltaPartialTick(true));
+			CompassHud.render(g, mc, p, partialTick);
 		} else if (Settings.DIRECTION.enabled) {
 			String dir = p.getDirection().getName();
 			dir = Character.toUpperCase(dir.charAt(0)) + dir.substring(1);
@@ -208,6 +251,9 @@ public final class HudOverlay {
 		}
 		if (Settings.KEYSTROKES.enabled) {
 			Keystrokes.render(g, mc);
+		}
+		if (Settings.TEXT_BOX.enabled) {
+			BoxHud.render(g, mc);
 		}
 		if (Settings.ITEM_COUNTER.enabled) {
 			ItemCounterHud.render(g, mc);
@@ -268,9 +314,9 @@ public final class HudOverlay {
 			Streamer.render(g, mc);
 		}
 		JxHuds.render(g, mc);
-		ChatWindows.renderHud(g, mc);
-		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
-		FriendToasts.render(g);
+		if (Preview.hud == null) {
+			ChatWindows.renderHud(g, mc);
+		}
 	}
 
 	private static void renderClock(GuiGraphicsExtractor g, Minecraft mc) {

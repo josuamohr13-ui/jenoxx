@@ -28,6 +28,12 @@ public abstract class SkyBoxMixin {
 		jenoxx$fog = fog;
 	}
 
+	/** Nach der Himmelsscheibe, vor Abendrot, Sonne und Mond. */
+	@Inject(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/DimensionSpecialEffects;getSunriseColor(FF)[F"), require = 0)
+	private void jenoxx$horizon(Matrix4f frustum, Matrix4f projection, float partialTick, Camera camera, boolean foggy, Runnable fog, CallbackInfo ci) {
+		dev.jenoxx.client.SkyHorizon.render(frustum);
+	}
+
 	@Redirect(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getStarBrightness(F)F"), require = 0)
 	private float jenoxx$skybox(ClientLevel level, float partialTick) {
 		float b = level.getStarBrightness(partialTick);

@@ -69,6 +69,14 @@ final class Motion {
 		return new Motion(owner, false);
 	}
 
+	boolean gui() {
+		return gui;
+	}
+
+	double distance2() {
+		return far;
+	}
+
 	void drive(float x, float y, float z) {
 		tX = x;
 		tY = y;

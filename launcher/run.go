@@ -22,6 +22,8 @@ type runningGame struct {
 	profile string
 	account string // UUID des Kontos, mit dem gespielt wird
 	name    string // Spielername
+	server  string // wo gerade gespielt wird (Statistik)
+	first   string // erster Server dieser Sitzung
 }
 
 // Laufende Spiele: Schluessel = Profil-ID + "|" + Konto-UUID + "#" + Zaehler. Ein Profil kann beliebig oft
@@ -204,6 +206,10 @@ func launchGame(p Profile, account string) error {
 	if err := syncThemeToGame(gameDir, settings.get()); err != nil {
 		ui.log("Design konnte nicht ins Spiel uebernommen werden: " + err.Error())
 	}
+	if err := writeGameOptions(gameDir, gameOptions(settings.get())); err != nil {
+		ui.log("options.txt konnte nicht angepasst werden: " + err.Error())
+	}
+	p = windowed(p, settings.get())
 	if err := validateJVMArgs(p.JVMArgs); err != nil {
 		return err
 	}
@@ -222,9 +228,16 @@ func launchGame(p Profile, account string) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = gameDir
 	ring := newRing(300)
+	g := &runningGame{cmd: cmd, profile: p.ID, account: s.UUID, name: s.Name}
+	shown, ended := make(chan struct{}), make(chan struct{})
+	var once sync.Once
 	w := &prefixWriter{prefix: "[MC] ", secret: s.Token, sink: func(line string) {
 		ring.add(line)
 		noteServerLine(line, p.ID)
+		g.noteLine(line)
+		if gameShown(line) {
+			once.Do(func() { close(shown) })
+		}
 	}}
 	cmd.Stdout, cmd.Stderr = w, w
 	hideWindow(cmd)
@@ -234,8 +247,8 @@ func launchGame(p Profile, account string) error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("Java konnte nicht gestartet werden: %w", err)
 	}
-	g := &runningGame{cmd: cmd, started: time.Now(), profile: p.ID, account: s.UUID, name: s.Name}
 	games.Lock()
+	g.started = time.Now()
 	games.seq++
 	key := gameKey(p.ID, s.UUID) + "#" + strconv.Itoa(games.seq) // jede Instanz eigen (auch gleiches Konto)
 	games.m[key] = g
@@ -244,14 +257,18 @@ func launchGame(p Profile, account string) error {
 	profiles.update(p.ID, func(q *Profile) { q.LastPlayed = time.Now().Format(time.RFC3339) })
 	logln("Minecraft " + p.MC + " gestartet als " + s.Name)
 	ui.emit(event{Type: "game", State: "started", Text: p.ID})
+	go announceReady(p.ID, shown, ended)
 
 	go func() {
 		err := cmd.Wait()
+		close(ended)
 		elapsed := time.Since(g.started)
 		games.Lock()
 		stopped := g.stopped
 		delete(games.m, key)
+		lastGameEnd = time.Now()
 		games.Unlock()
+		_ = profiles.load() // ein zweites Launcher-Fenster kann inzwischen etwas geaendert haben
 		profiles.update(p.ID, func(q *Profile) { q.PlaySeconds += int64(elapsed.Seconds()) })
 		code := 0
 		if cmd.ProcessState != nil {
@@ -270,7 +287,9 @@ func launchGame(p Profile, account string) error {
 		} else {
 			logln("Minecraft wurde beendet.")
 		}
+		endSession(p, g, crashed)
 		ui.emit(event{Type: "game", State: "stopped", Text: p.ID, OK: !crashed})
+		cloud.srv.afterGame(crashed)
 		cloudNow(p.ID) // Aenderungen aus dem Spiel sichern - auf anderen PCs kommen sie dann an
 	}()
 	return nil

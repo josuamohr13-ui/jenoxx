@@ -10,6 +10,10 @@
 @font-face { font-family: "JX"; font-weight: 500; src: url("fonts/montserrat_500.ttf"); }
 @font-face { font-family: "JX"; font-weight: 600; src: url("fonts/montserrat_600.ttf"); }
 @font-face { font-family: "JX"; font-weight: 700; src: url("fonts/montserrat_700.ttf"); }
+@font-face { font-family: "JX Inter"; font-weight: 500; src: url("fonts/inter_500.ttf"); }
+@font-face { font-family: "JX Inter"; font-weight: 600 700; src: url("fonts/inter_600.ttf"); }
+@font-face { font-family: "JX Poppins"; font-weight: 500; src: url("fonts/poppins_500.ttf"); }
+@font-face { font-family: "JX Poppins"; font-weight: 600 700; src: url("fonts/poppins_700.ttf"); }
 /* Grundwerte - werden von jxApply() je nach Design (Hell/Dunkel, Farbe, Ecken) ueberschrieben */
 :root {
   --bg: #000; --bg-2: #0b0b0c; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.66); --ink-3: rgba(245,245,247,.42); --ink-4: rgba(245,245,247,.22);
@@ -120,6 +124,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 .btn.sm { height: 30px; padding: 0 12px; font-size: 12.5px; gap: 6px; }
 .btn.lg { height: 48px; padding: 0 26px; font-size: 15px; font-weight: 650; }
 .ibtn { width: 34px; height: 34px; padding: 0; }
+.ibtn .ic { width: 16px; height: 16px; }
 .ibtn.sm { width: 28px; height: 28px; }
 .ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .18; transform: scale(0); animation: rip .6s ease-out; pointer-events: none; }
 @keyframes rip { to { transform: scale(1); opacity: 0; } }
@@ -355,7 +360,7 @@ body.noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none 
 .clip .meta .s { font-size: 11.5px; color: var(--mute); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .clip .tag { font-size: 10.5px; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--dim); }
 .cliphint { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent); margin-bottom: 14px; font-size: 12.5px; color: var(--dim); }
-.cliphint kbd, .clipempty kbd { font-family: inherit; font-weight: 700; color: #fff; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line2); background: rgba(255,255,255,.08); }
+.cliphint kbd, .clipempty kbd { font-family: inherit; font-weight: 700; color: var(--ink); padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line2); background: rgba(255,255,255,.08); }
 .clipempty { padding: 60px 20px; text-align: center; color: var(--mute); border: 1px dashed var(--line2); border-radius: var(--r); line-height: 1.7; }
 .clipempty .big { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
 .player { position: fixed; inset: 0; z-index: 61; background: rgba(3,5,9,.92); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 26px 40px; gap: 12px; backdrop-filter: blur(6px); }
@@ -368,7 +373,7 @@ body.noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none 
 .player .spin { position: absolute; right: 12px; top: 12px; font-size: 11px; color: var(--mute); }
 .pbar { width: min(100%, 1100px); display: flex; align-items: center; gap: 10px; }
 .pbar .tl { flex: 1; position: relative; height: 22px; cursor: pointer; display: flex; align-items: center; }
-.pbar .tl .rail { position: absolute; left: 0; right: 0; height: 5px; border-radius: 5px; background: rgba(255,255,255,.14); overflow: hidden; }
+.pbar .tl .track { position: absolute; left: 0; right: 0; height: 5px; border-radius: 5px; background: rgba(255,255,255,.14); overflow: hidden; }
 .pbar .tl .fill { height: 100%; width: 0; background: var(--accent); border-radius: 5px; }
 .pbar .tl .knob { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: #fff; transform: translateX(-50%); left: 0; box-shadow: 0 2px 8px rgba(0,0,0,.5); transition: transform .1s; }
 .pbar .tl:hover .knob { transform: translateX(-50%) scale(1.2); }
@@ -519,6 +524,7 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 .toasts { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 70; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
 .toast { max-width: 460px; display: flex; align-items: center; gap: 10px; padding: 11px 18px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--bg-2) 86%, transparent); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi), 0 14px 40px rgba(0,0,0,.35); backdrop-filter: blur(30px) saturate(180%); animation: toastIn .45s cubic-bezier(.2,1.3,.4,1); pointer-events: auto; font-weight: 540; }
 .toast .ic { width: 17px; height: 17px; }
+.toast .fhead { width: 30px; height: 30px; border-radius: 9px; image-rendering: pixelated; flex: none; }
 .toast.ok .ic { color: var(--green); }
 .toast.err { border-color: color-mix(in srgb, var(--red) 45%, transparent); }
 .toast.err .ic { color: var(--red); }
@@ -770,6 +776,132 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 .setnav button.on { background: var(--accent); color: var(--on-accent); }
 .setnav .ic { width: 18px; height: 18px; }
 .setcards { display: grid; gap: 14px; max-width: 860px; }
+/* Freunde */
+#p-friends.on { display: flex; flex-direction: column; }
+.frwrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 14px; height: 100%; }
+.frside, .frchat { display: flex; flex-direction: column; min-height: 0; border-radius: 28px; overflow: hidden; }
+.frside { padding: 12px; }
+.frlist { flex: 1; overflow-y: auto; margin: 10px -6px; padding: 0 6px; }
+.frcap { font-size: 11.5px; font-weight: 600; color: var(--ink-3); padding: 12px 8px 5px; }
+.frcap:first-child { padding-top: 2px; }
+.fr { display: flex; align-items: center; gap: 11px; padding: 8px 9px; border-radius: 17px; cursor: pointer; transition: background .15s; }
+[data-corners=square] .fr { border-radius: var(--r-sm); }
+.fr:hover { background: var(--glass-2); }
+.fr.on { background: var(--accent-soft); }
+.fr .av { position: relative; flex: none; width: 38px; height: 38px; }
+.fr .av img, .frhead .av img { width: 100%; height: 100%; border-radius: 12px; image-rendering: pixelated; display: block; }
+.fr .av .gi, .frhead .av .gi { width: 100%; height: 100%; border-radius: 12px; display: grid; place-items: center; background: var(--glass-3); }
+.av .dot2 { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border: 2.5px solid var(--bg-2); box-shadow: none; background: #8a8a92; }
+.av .dot2.on { background: var(--green); box-shadow: none; }
+.fr.away .av img { filter: grayscale(.8) opacity(.65); }
+.fr .t { flex: 1; min-width: 0; }
+.fr .t b { display: block; font-size: 13.5px; font-weight: 600; }
+.fr .t span { display: block; font-size: 11.5px; color: var(--ink-3); }
+.fr .t b, .fr .t span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr.new .t span { color: var(--ink); font-weight: 600; }
+.fr .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.fradd { display: flex; gap: 6px; }
+.fradd .field { flex: 1; } .fradd .ibtn { width: 38px; height: 38px; }
+.frhead { display: flex; align-items: center; gap: 13px; padding: 14px 16px; border-bottom: 1px solid var(--line); min-height: 73px; }
+.frhead .av { position: relative; width: 44px; height: 44px; flex: none; }
+.frhead .t { flex: 1; min-width: 0; }
+.frhead .t b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
+.frhead .t span { font-size: 12px; color: var(--ink-2); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frmsgs { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 3px; user-select: text; }
+.frmsgs .fill { flex: 1; }
+.fday { align-self: center; font-size: 11px; font-weight: 600; color: var(--ink-3); padding: 12px 0 8px; user-select: none; }
+.bub { max-width: min(76%, 560px); padding: 9px 14px; border-radius: 20px; background: var(--glass-3); align-self: flex-start; font-size: 13.5px; line-height: 1.42; overflow-wrap: anywhere; white-space: pre-wrap; border-bottom-left-radius: 7px; }
+.bub.me { align-self: flex-end; background: var(--accent); color: var(--on-accent); border-radius: 20px 20px 7px 20px; }
+.bub.wait { opacity: .55; }
+.bub.pop { animation: bubIn .28s cubic-bezier(.2,1.2,.4,1) both; }
+@keyframes bubIn { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+.bmeta { font-size: 11px; color: var(--ink-3); padding: 7px 5px 3px; align-self: flex-start; user-select: none; }
+.bmeta.me { align-self: flex-end; }
+.frin { display: flex; gap: 8px; padding: 12px 14px 14px; }
+.frin .field { height: 44px; border-radius: 22px; padding: 0 18px; } .frin .ibtn { width: 44px; height: 44px; flex: none; border-radius: 50%; }
+.frnone { margin: auto; text-align: center; color: var(--ink-3); max-width: 300px; line-height: 1.55; }
+.frnone .ic { width: 38px; height: 38px; margin: 0 auto 12px; display: block; opacity: .6; }
+.frnone b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 3px; }
+@media (max-width: 1050px) { .frwrap { grid-template-columns: 240px minmax(0, 1fr); } }
+
+/* Stats */
+#stBody { display: grid; gap: 14px; max-width: 1180px; }
+.sthero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; }
+.sthero .card { padding: 24px 26px; }
+.stbig { font-size: 58px; font-weight: 700; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; margin: 4px 0 6px; }
+.stbig small { font-size: 21px; font-weight: 600; letter-spacing: -.02em; color: var(--ink-2); margin: 0 10px 0 4px; }
+.stlab { color: var(--ink-2); font-weight: 600; font-size: 13.5px; }
+.stlv { display: flex; align-items: center; gap: 12px; margin-top: 18px; font-size: 12.5px; color: var(--ink-2); }
+.stlv .lb { flex: 1; height: 8px; border-radius: 8px; background: var(--glass-3); overflow: hidden; }
+.stlv .lb i { display: block; height: 100%; border-radius: 8px; background: var(--accent); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.stlv b { color: var(--ink); }
+.ststreak { display: flex; flex-direction: column; }
+.stweek { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-top: auto; padding-top: 16px; }
+.stweek div { text-align: center; font-size: 11px; color: var(--ink-3); font-weight: 600; }
+.stweek i { display: grid; place-items: center; aspect-ratio: 1; max-height: 40px; margin: 0 auto 5px; border-radius: 50%; background: var(--glass-3); color: transparent; }
+.stweek i .ic { width: 15px; height: 15px; }
+.stweek .on i { background: var(--accent); color: var(--on-accent); }
+.stweek .now { color: var(--ink); } .stweek .now i { box-shadow: 0 0 0 2px var(--accent-line); }
+.stnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 22px; }
+.stnums div { padding: 9px 0; }
+.stnums b { display: block; font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stnums span { font-size: 12px; color: var(--ink-3); }
+.stcal { overflow-x: auto; padding-bottom: 2px; }
+.stcal .cg { display: grid; grid-auto-flow: column; grid-template-rows: 16px repeat(7, 13px); gap: 3px; width: max-content; margin: 0 auto; }
+.stcal .cg span { font-size: 10.5px; color: var(--ink-3); white-space: nowrap; width: 13px; overflow: visible; }
+.stcal .cg i { width: 13px; height: 13px; border-radius: 4px; background: var(--glass-2); }
+.stcal .l1 { background: color-mix(in srgb, var(--accent) 28%, transparent) !important; } .stcal .l2 { background: color-mix(in srgb, var(--accent) 50%, transparent) !important; }
+.stcal .l3 { background: color-mix(in srgb, var(--accent) 74%, transparent) !important; } .stcal .l4 { background: var(--accent) !important; }
+.st2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.sthours { display: flex; align-items: flex-end; gap: 4px; height: 128px; }
+.sthours div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; font-size: 10px; color: var(--ink-3); }
+.sthours i { width: 100%; min-height: 3px; border-radius: 5px; background: var(--glass-3); transition: height .8s cubic-bezier(.2,.8,.2,1); }
+.sthours .top i { background: var(--accent); }
+.stbar { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 5px 12px; align-items: center; padding: 8px 0; }
+.stbar .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
+.stbar .lb { height: 6px; border-radius: 6px; background: var(--glass-3); overflow: hidden; margin-top: 5px; }
+.stbar .lb i { display: block; height: 100%; border-radius: 6px; background: var(--accent); }
+.stbar .vl { font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.stbar .sic { width: 34px; height: 34px; border-radius: 11px; background: var(--glass-3); display: grid; place-items: center; color: var(--ink-2); overflow: hidden; }
+.stbar .sic img { width: 100%; height: 100%; }
+.stgoals { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 9px; }
+.stgoal { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 18px; background: var(--glass-2); }
+[data-corners=square] .stgoal { border-radius: var(--r-sm); }
+.stgoal .gi { width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--glass-3) 0); position: relative; }
+.stgoal .gi::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--bg-2); }
+.stgoal .gi .ic { position: relative; width: 17px; height: 17px; }
+.stgoal.done .gi { background: var(--accent); color: var(--on-accent); } .stgoal.done .gi::before { display: none; }
+.stgoal b { display: block; font-size: 13px; font-weight: 650; } .stgoal div span { font-size: 11.5px; color: var(--ink-3); }
+.stses { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.stses:first-of-type { border-top: 0; }
+.stses .t { flex: 1; min-width: 0; } .stses .t span { display: block; font-size: 11.5px; color: var(--ink-3); }
+.sthow { font-size: 11.5px; color: var(--ink-3); }
+@media (max-width: 1050px) { .st2, .sthero { grid-template-columns: 1fr; } }
+.setcap { padding: 12px 12px 4px; font-size: 11px; font-weight: 600; color: var(--ink-3); }
+.setcap:first-child { padding-top: 5px; }
+.setrow.col { flex-direction: column; align-items: stretch; }
+.setrow.col .seg { align-self: flex-start; }
+.langs { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; padding-bottom: 14px; }
+.pickt { position: relative; border: 1px solid transparent; background: var(--glass-2); border-radius: 18px; cursor: pointer; text-align: left; transition: background .2s, transform .2s, border-color .2s; }
+[data-corners=square] .pickt { border-radius: var(--r-sm); }
+.pickt:hover { background: var(--glass-3); }
+.pickt.on { background: var(--accent-soft); border-color: var(--accent-line); }
+.langs .pickt { display: flex; align-items: center; gap: 11px; padding: 10px 13px; }
+.langs .cc { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; background: var(--glass-3); letter-spacing: .02em; }
+.langs .on .cc { background: var(--accent); color: var(--on-accent); }
+.langs b { display: block; font-weight: 600; font-size: 13.5px; }
+.langs span span { font-size: 11.5px; color: var(--ink-3); }
+.fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.fonts .pickt { padding: 13px 15px 12px; }
+.fonts .aa { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; display: block; }
+.fonts b { display: block; font-size: 13px; font-weight: 600; margin-top: 4px; }
+.fonts i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+.ratios { display: flex; gap: 8px; flex-wrap: wrap; }
+.ratios .pickt { width: 92px; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 0 10px; font-size: 12.5px; font-weight: 600; }
+.ratios .shape { border: 2px solid var(--ink-3); border-radius: 5px; background: var(--glass-2); }
+.ratios .on .shape { border-color: var(--accent); background: var(--accent-soft); }
+.field.num { width: 84px; text-align: center; font-variant-numeric: tabular-nums; }
+body.noskin .hstage { display: none; }
 .setcards > .card { display: none; }
 .setcards > .card.show { display: block; animation: cardIn .35s cubic-bezier(.2,.8,.2,1) both; }
 .card.flash { animation: cardflash 1.4s ease-out !important; }
@@ -795,10 +927,50 @@ body[data-page=home] .dock { bottom: 112px; }
 .console { height: calc(100vh / var(--z, 1) - 170px); border-radius: 26px; }
 [data-corners=square] .console { border-radius: var(--r-lg); }
 button:focus-visible, .acc:focus-visible, .pcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 1120px) { .hbtn .hl, .hbtn .chev { display: none; } .lstat { display: none; } .setwrap { grid-template-columns: 64px minmax(0, 1fr); } .setnav button { justify-content: center; padding: 0; } .setnav .l { display: none; } .skinwrap { grid-template-columns: 1fr; } }
+@media (max-width: 1120px) { .setnav .setcap { font-size: 0; height: 9px; padding: 0; } .hbtn .hl, .hbtn .chev { display: none; } .lstat { display: none; } .setwrap { grid-template-columns: 64px minmax(0, 1fr); } .setnav button { justify-content: center; padding: 0; } .setnav .l { display: none; } .skinwrap { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .acc .txt, .acc .chev { display: none; } .acc { padding: 0 6px; } .playsel { min-width: 200px; } .playbtn { min-width: 150px; padding: 0 20px; } .pgrid { grid-template-columns: 1fr; } }
 body.short .nav button { font-size: 0; gap: 0; }
 body.tiny .newsbox, body.tiny .verline { display: none; }
+body.tiny .nav button { height: 34px; min-height: 0; padding-block: 0; }
+/* ---------- Clip-Editor ---------- */
+#editor { position: fixed; inset: 0; z-index: 45; display: none; flex-direction: column; gap: 12px; padding: 14px 16px 16px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(60px) saturate(160%); -webkit-backdrop-filter: blur(60px) saturate(160%); }
+#editor.show { display: flex; animation: fadeIn .25s; }
+.edtop { display: flex; align-items: center; gap: 8px; height: 46px; flex: none; }
+.ownwin .edtop { padding-right: 118px; }
+.edtop .ttl { flex: 1; min-width: 0; padding-left: 6px; } .edtop .ttl b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .edtop .ttl span { font-size: 12px; color: var(--ink-3); }
+.edmid { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.edview { flex: 1; min-width: 0; display: grid; place-items: center; position: relative; container-type: size; }
+.edstage { position: relative; width: min(100cqw, 100cqh * var(--ar)); aspect-ratio: var(--ar); border-radius: 18px; background: #000; box-shadow: 0 24px 70px rgba(0,0,0,.45), 0 0 0 1px var(--line); }
+.edstage canvas { width: 100%; height: 100%; display: block; border-radius: inherit; touch-action: none; }
+.edsel { position: absolute; border: 1.5px solid #fff; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.45); pointer-events: none; }
+.edsel i { position: absolute; right: -8px; bottom: -8px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.6); pointer-events: auto; cursor: nwse-resize; touch-action: none; }
+.edpan { width: 300px; flex: none; overflow-y: auto; border-radius: 26px; padding: 16px; background: var(--glass); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi); display: flex; flex-direction: column; gap: 16px; }
+[data-corners=square] .edpan, [data-corners=square] .edstage, [data-corners=square] .edtl { border-radius: var(--r-md); }
+.edpan h4 { margin: 0 0 9px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; } .edpan h4 .ic { width: 16px; height: 16px; color: var(--ink-2); } .edpan h4 .sp { flex: 1; }
+.edadd { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.edadd button { border: 0; border-radius: 16px; padding: 11px 2px 9px; background: var(--glass-2); color: var(--ink); display: grid; justify-items: center; gap: 6px; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .2s; } .edadd button:hover { background: var(--glass-3); } .edadd .ic { width: 20px; height: 20px; }
+.edrow { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 12.5px; } .edrow > span:first-child { flex: 1; color: var(--ink-2); } .edrow .range { flex: none; width: 116px; } .edrow output { width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 11.5px; }
+.edpan textarea.field { font: inherit; font-size: 13px; height: 66px; padding: 10px 13px; resize: none; line-height: 1.35; }
+.edcols { display: flex; gap: 6px; flex-wrap: wrap; } .edcols button, .edcols label { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line-2); cursor: pointer; padding: 0; position: relative; overflow: hidden; } .edcols .on { box-shadow: 0 0 0 2px var(--bg-2), 0 0 0 4px var(--ink); } .edcols input { position: absolute; inset: -8px; width: 60px; height: 60px; opacity: 0; cursor: pointer; } .edcols label { background: conic-gradient(red, #ff0, lime, cyan, blue, #f0f, red); }
+.edbar { display: flex; align-items: center; gap: 8px; flex: none; } .edbar .tm { font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; min-width: 104px; } .edbar .tm span { color: var(--ink-3); font-weight: 500; } .edbar .sp { flex: 1; } .edbar .range { width: 110px; flex: none; }
+.edtl { flex: none; max-height: 262px; overflow: auto; border-radius: 24px; background: var(--glass); border: 1px solid var(--line-2); box-shadow: inset 0 1px 0 var(--hi); padding: 0 14px 12px 0; }
+.edin { position: relative; min-width: 100%; }
+.edtr { display: flex; align-items: center; margin-top: 5px; } .edtr > b { position: sticky; left: 0; z-index: 4; width: 92px; flex: none; padding: 0 8px 0 14px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--bg-2) 92%, transparent); align-self: stretch; display: flex; align-items: center; }
+.edtr > div { flex: 1; position: relative; height: 28px; min-width: 0; overflow: hidden; }
+.edtr.rul { margin: 0; position: sticky; top: 0; z-index: 6; background: color-mix(in srgb, var(--bg-2) 92%, transparent); } .edtr.rul > div { height: 24px; cursor: pointer; } .edtr.rul span { position: absolute; top: 5px; font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; padding-left: 5px; border-left: 1px solid var(--line-2); height: 14px; line-height: 14px; }
+.edtr.vid > div { height: 56px; } .edtr canvas { width: 100%; height: 100%; display: block; }
+.edseg { position: absolute; top: 0; bottom: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: #111; box-shadow: inset 0 0 0 1px var(--line-2); display: flex; } .edseg img { height: 100%; flex: 1 1 0; min-width: 0; object-fit: cover; pointer-events: none; opacity: .85; }
+.edseg.on, .edlay.on { outline: 2px solid var(--ink); outline-offset: -2px; } .edseg em { position: absolute; left: 16px; top: 5px; font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; }
+.edh { position: absolute; top: 0; bottom: 0; width: 11px; cursor: ew-resize; z-index: 2; touch-action: none; display: grid; place-items: center; background: rgba(255,255,255,.9); opacity: 0; transition: opacity .15s; } .edh::after { content: ""; width: 2px; height: 14px; border-radius: 2px; background: #111; } .edh.l { left: 0; } .edh.r { right: 0; } .edseg:hover .edh, .edseg.on .edh, .edlay:hover .edh, .edlay.on .edh { opacity: 1; }
+.edlay { position: absolute; top: 1px; bottom: 1px; border-radius: 9px; overflow: hidden; background: color-mix(in srgb, var(--accent) 26%, transparent); cursor: grab; padding: 0 16px; font-size: 11.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; touch-action: none; } .edlay .ic { width: 13px; height: 13px; }
+.edph { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--red); z-index: 5; pointer-events: none; } .edph::before { content: ""; position: absolute; top: 2px; left: -5px; width: 12px; height: 12px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--red); }
+.edclip { position: absolute; left: 92px; right: 0; top: 0; bottom: 0; pointer-events: none; z-index: 5; }
+.edsave { position: absolute; inset: 0; z-index: 20; display: none; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(12px); } .edsave.show { display: grid; }
+.edprog { height: 10px; border-radius: 10px; background: var(--glass-3); overflow: hidden; margin: 16px 0 8px; } .edprog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 10px; transition: width .3s; }
+@media (max-width: 1000px) { .edpan { width: 258px; } .edrow .range { width: 90px; } }
+
+#mPrompt, #mConfirm { z-index: 66; } #menu { z-index: 68; }
+html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important; }
 </style>
 </head>
 <body data-page="home">
@@ -820,6 +992,8 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
       <button data-p="skins"><span class="ic" data-i="shirt"></span><span>Skins</span></button>
       <button data-p="capes"><span class="ic" data-i="flag"></span><span>Umhänge</span></button>
       <button data-p="clips"><span class="ic" data-i="film"></span><span>Clips</span><span class="badge hide" id="clipBadge"></span></button>
+      <button data-p="friends"><span class="ic" data-i="users"></span><span>Freunde</span><span class="badge hide" id="chatBadge"></span></button>
+      <button data-p="stats"><span class="ic" data-i="chart"></span><span>Stats</span></button>
       <button id="navShop" title="Cosmetics, Emotes und JenoXx+ auf der Website"><span class="ic" data-i="star"></span><span>Shop</span></button>
       <span class="sp"></span>
       <button data-p="console"><span class="ic" data-i="terminal"></span><span>Konsole</span></button>
@@ -982,7 +1156,7 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
 
     <!-- Clips -->
     <section class="page" id="p-clips">
-      <div class="cliphint"><span class="ic" data-i="film" style="width:20px;height:20px;color:var(--accent-text)"></span><div style="flex:1">Im Spiel <kbd>F8</kbd> drücken – die letzten Sekunden werden mit Spielsound gespeichert. Taste, Länge (5 Sek. bis 5 Min.), Auflösung und Bildrate stellst du im JenoXx-Menü (<kbd>Rechte Umschalttaste</kbd>) unter <b>Clips</b> ein.</div></div>
+      <div class="cliphint"><span class="ic" data-i="film" style="width:20px;height:20px;color:var(--accent-text)"></span><div style="flex:1">Im Spiel <kbd>F8</kbd> drücken – die letzten Sekunden werden mit Spielsound und Voice Chat gespeichert. Hier kannst du sie schneiden und mit Text oder Bildern versehen. Taste, Länge (5 Sek. bis 5 Min.), Auflösung und Bildrate stellst du im JenoXx-Menü (<kbd>Rechte Umschalttaste</kbd>) unter <b>Clips</b> ein.</div></div>
       <div class="toolbar">
         <b id="clipCount">Clips</b>
         <div class="sp"></div>
@@ -993,6 +1167,25 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
       <div id="clipList"></div>
     </section>
 
+    <!-- Freunde und Chat -->
+    <section class="page" id="p-friends">
+      <div class="frwrap">
+        <div class="frside glass">
+          <div class="search"><span class="ic" data-i="search"></span><input class="field" id="frQ" placeholder="Freunde suchen..." maxlength="16"></div>
+          <div class="frlist" id="frList"></div>
+          <div class="fradd"><input class="field" id="frName" placeholder="Minecraft-Name" maxlength="16"><button class="btn ibtn" id="frAdd" title="Freundschaftsanfrage senden"><span class="ic" data-i="plus"></span></button><button class="btn ibtn" id="frNewGroup" title="Neue Gruppe"><span class="ic" data-i="users"></span></button></div>
+        </div>
+        <div class="frchat glass" id="frChat">
+          <div class="frhead" id="frHead"></div>
+          <div class="frmsgs" id="frMsgs"></div>
+          <form class="frin" id="frForm"><input class="field" id="frText" maxlength="256" autocomplete="off" placeholder="Nachricht schreiben..."><button class="btn primary ibtn" title="Senden"><span class="ic" data-i="send"></span></button></form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Statistik -->
+    <section class="page" id="p-stats"><div id="stBody"></div></section>
+
     <!-- Konsole -->
     <section class="page" id="p-console">
       <div class="toolbar">
@@ -1002,21 +1195,40 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
         <button class="btn sm" id="logCopy"><span class="ic" data-i="copy" style="width:14px;height:14px"></span>Kopieren</button>
         <button class="btn sm ghost" id="logClear">Leeren</button>
       </div>
-      <div class="console" id="log"></div>
+      <div class="console" id="log" data-notr></div>
     </section>
 
     <!-- Einstellungen -->
     <section class="page" id="p-settings">
       <div class="setwrap">
       <div class="setnav glass" id="setNav">
-        <button data-s="general"><span class="ic" data-i="download"></span><span class="l">Updates</span></button>
+        <span class="setcap">Launcher</span>
+        <button data-s="general"><span class="ic" data-i="sliders"></span><span class="l">Allgemein</span></button>
         <button data-s="look"><span class="ic" data-i="palette"></span><span class="l">Aussehen</span></button>
-        <button data-s="game"><span class="ic" data-i="play"></span><span class="l">Spiel</span></button>
+        <button data-s="home"><span class="ic" data-i="home"></span><span class="l">Startseite</span></button>
+        <button data-s="updates"><span class="ic" data-i="download"></span><span class="l">Updates</span></button>
+        <span class="setcap">Minecraft</span>
+        <button data-s="window"><span class="ic" data-i="monitor"></span><span class="l">Fenster</span></button>
+        <button data-s="game"><span class="ic" data-i="play"></span><span class="l">Spielstart</span></button>
+        <button data-s="files"><span class="ic" data-i="folder"></span><span class="l">Downloads &amp; Ordner</span></button>
+        <span class="setcap">JenoXx</span>
         <button data-s="account"><span class="ic" data-i="user"></span><span class="l">Konten &amp; Cloud</span></button>
         <button data-s="about"><span class="ic" data-i="info"></span><span class="l">Über</span></button>
       </div>
       <div class="setcards">
         <div class="card" data-s="general">
+          <h3><span class="ic" data-i="globe"></span>Sprache</h3>
+          <div class="langs" id="setLangs"></div>
+          <div class="setrow"><div class="st"><b>Auch in Minecraft</b><span id="setLangTxt">Minecraft startet in derselben Sprache.</span></div><label class="sw"><input type="checkbox" id="setLangGame"><span></span></label></div>
+        </div>
+        <div class="card" data-s="general">
+          <h3><span class="ic" data-i="monitor"></span>Verhalten</h3>
+          <div class="setrow col"><div class="st"><b>Wenn Minecraft startet</b><span>Sobald das Spiel zu sehen ist. Geschlossen spart der Launcher Arbeitsspeicher; deine Spielzeit zählt trotzdem weiter.</span></div><div class="seg" id="setAfter"><button data-v="">Launcher offen lassen</button><button data-v="min">Minimieren</button><button data-v="close">Schließen</button></div></div>
+          <div class="setrow" id="setReopenRow"><div class="st"><b>Danach wieder öffnen</b><span>Der Launcher kommt zurück, wenn du Minecraft beendest.</span></div><label class="sw"><input type="checkbox" id="setReopen"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Startseite</b><span>Diese Seite ist nach dem Öffnen zu sehen.</span></div><select class="field" id="setStart" style="width:auto;min-width:150px"><option value="">Start</option><option value="profiles">Profile</option><option value="mods">Mods</option><option value="skins">Skins</option><option value="capes">Umhänge</option><option value="clips">Clips</option><option value="friends">Freunde</option><option value="stats">Stats</option></select></div>
+          <div class="setrow"><div class="st"><b>Hinweis bei Spielende</b><span>Meldung, wenn Minecraft beendet wurde.</span></div><label class="sw"><input type="checkbox" id="setNotify"><span></span></label></div>
+        </div>
+        <div class="card" data-s="updates">
           <h3><span class="ic" data-i="download"></span>Updates</h3>
           <div id="updCard"></div>
           <div class="setrow"><div class="st"><b>Update-Kanal</b><span>Beta bekommt neue Funktionen zuerst.</span></div><div class="seg" id="chanSeg"><button data-c="beta">Beta</button><button data-c="stable">Stabil</button></div></div>
@@ -1032,12 +1244,18 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
           <div class="setrow"><div class="st"><b>Design im Spiel übernehmen</b><span>Beim Start dieselben Farben und Ecken im JenoXx-Menü setzen.</span></div><label class="sw"><input type="checkbox" id="setSync"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Animationen</b><span>Bewegte Übergänge und Hintergrund.</span></div><label class="sw"><input type="checkbox" id="setAnim"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Größe der Oberfläche</b><span id="setScaleTxt">100 %</span></div><input type="range" class="range" id="setScale" min="80" max="130" step="5" style="width:180px"></div>
-          <div class="setrow"><div class="st"><b>Startseite</b><span>Diese Seite ist nach dem Öffnen zu sehen.</span></div><select class="field" id="setStart" style="width:auto;min-width:150px"><option value="">Start</option><option value="profiles">Profile</option><option value="mods">Mods</option><option value="skins">Skins</option><option value="capes">Umhänge</option></select></div>
           <div class="setrow"><div class="st"><b>Milchglas weichzeichnen</b><span>Aus = schneller auf schwachen Grafikkarten.</span></div><label class="sw"><input type="checkbox" id="setBlur"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Kompakte Listen</b><span>Mods und Packs enger untereinander.</span></div><label class="sw"><input type="checkbox" id="setCompact"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>Standard-RAM für neue Profile</b><span id="defRamTxt">4 GB</span></div><input type="range" class="range" id="setRam" min="1024" max="16384" step="512" style="width:180px"></div>
         </div>
-        <div class="card" data-s="look" id="stCard">
+        <div class="card" data-s="look">
+          <h3><span class="ic" data-i="edit"></span>Schrift</h3>
+          <div class="fonts" id="setFonts"></div>
+        </div>
+        <div class="card" data-s="home">
+          <h3><span class="ic" data-i="home"></span>Startseite</h3>
+          <div class="setrow"><div class="st"><b>Mein Skin auf der Startseite</b><span>Dein Skin in 3D mit deinen Cosmetics. Aus = mehr Platz für die Neuigkeiten.</span></div><label class="sw"><input type="checkbox" id="setPreview"><span></span></label></div>
+        </div>
+        <div class="card" data-s="home" id="stCard">
           <h3><span class="ic" data-i="user"></span>Skin-Bühne</h3>
           <div class="setrow col"><div class="st"><b>Hintergrund hinter deinem Skin</b><span>Die große Fläche auf der Startseite. Durchsichtig zeigt den Launcher-Hintergrund.</span></div><div class="seg" id="stModeSeg"><button data-m="default">Standard</button><button data-m="clear">Durchsichtig</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
           <div class="setrow col" id="stColRow"><div class="st"><b id="stColTitle">Farbe</b><span id="stColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="stSw"></div><input type="color" id="stC1" title="Farbe 1"><input type="color" id="stC2" title="Farbe 2"></div></div>
@@ -1064,23 +1282,31 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
           <div class="setrow"><div class="st"><b>Leuchten</b><span>Weiche Lichtflecken in der Akzentfarbe.</span></div><label class="sw"><input type="checkbox" id="bgGlow"><span></span></label></div>
           <input type="file" id="bgFile" accept="image/png,image/jpeg,image/gif,image/webp" class="hide" multiple>
         </div>
+        <div class="card" data-s="window">
+          <h3><span class="ic" data-i="monitor"></span>Minecraft-Fenster</h3>
+          <div class="setrow col"><div class="st"><b>So öffnet sich Minecraft</b><span id="gwTxt">Gilt für alle Profile.</span></div><div class="seg" id="gwMode"><button data-v="">Wie im Profil</button><button data-v="window">Im Fenster</button><button data-v="full">Vollbild</button></div></div>
+          <div id="gwBox">
+            <div class="setrow col"><div class="st"><b>Seitenverhältnis</b><span>Breite zu Höhe. 16:9 passt zu den meisten Bildschirmen.</span></div><div class="ratios" id="gwRatios"></div></div>
+            <div class="setrow"><div class="st"><b>Größe</b><span id="gwSizeTxt"></span></div><input type="range" class="range" id="gwSize" min="480" max="2160" step="60" style="width:240px"></div>
+            <div class="setrow"><div class="st"><b>Genaue Größe</b><span>Breite × Höhe in Pixeln.</span></div><div class="row" style="gap:8px"><input class="field num" id="gwW" inputmode="numeric" maxlength="4"><span class="muted">×</span><input class="field num" id="gwH" inputmode="numeric" maxlength="4"></div></div>
+          </div>
+        </div>
         <div class="card" data-s="game">
-          <h3><span class="ic" data-i="play"></span>Spielstart &amp; neue Profile</h3>
-          <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>3D-Skin auf der Startseite</b><span>Zeigt deinen Skin mit den getragenen Cosmetics.</span></div><label class="sw"><input type="checkbox" id="setPreview"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>Hinweis bei Spielende</b><span>Meldung, wenn Minecraft beendet wurde.</span></div><label class="sw"><input type="checkbox" id="setNotify"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>Minecraft bevorzugen</b><span>Windows gibt dem Spiel zuerst Rechenzeit. Gut, wenn nebenbei Discord oder der Browser läuft.</span></div><label class="sw"><input type="checkbox" id="setPrio"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>Nachfragen, wenn das Profil schon läuft</b><span>Verhindert, dass Minecraft aus Versehen doppelt startet.</span></div><label class="sw"><input type="checkbox" id="setRunWarn"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>Fenstergröße für neue Profile</b><span>So groß öffnet sich Minecraft.</span></div><select class="field" id="setWin" style="width:auto;min-width:150px"><option value="0x0">Standard</option><option value="1280x720">1280 × 720</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option><option value="2560x1440">2560 × 1440</option></select></div>
-          <div class="setrow"><div class="st"><b>Neue Profile im Vollbild</b><span>Gilt für ab jetzt erstellte Profile.</span></div><label class="sw"><input type="checkbox" id="setFull"><span></span></label></div>
+          <h3><span class="ic" data-i="cube"></span>Neue Profile</h3>
+          <div class="setrow"><div class="st"><b>Standard-RAM für neue Profile</b><span id="defRamTxt">4 GB</span></div><input type="range" class="range" id="setRam" min="1024" max="16384" step="512" style="width:180px"></div>
           <div class="setrow" style="flex-wrap:wrap"><div class="st"><b>JVM-Argumente für neue Profile</b><span>Standard: -XX:+UseG1GC (empfohlen).</span></div>
             <div class="row" style="gap:8px;flex:1;min-width:220px"><input class="field" id="setJvm" style="flex:1" placeholder="-XX:+UseG1GC"><button class="btn sm" id="setJvmSave">Speichern</button></div></div>
         </div>
         <div class="card" data-s="game">
+          <h3><span class="ic" data-i="play"></span>Spielstart</h3>
+          <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Minecraft bevorzugen</b><span>Windows gibt dem Spiel zuerst Rechenzeit. Gut, wenn nebenbei Discord oder der Browser läuft.</span></div><label class="sw"><input type="checkbox" id="setPrio"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Nachfragen, wenn das Profil schon läuft</b><span>Verhindert, dass Minecraft aus Versehen doppelt startet.</span></div><label class="sw"><input type="checkbox" id="setRunWarn"><span></span></label></div>
+        </div>
+        <div class="card" data-s="files">
           <h3><span class="ic" data-i="download"></span>Downloads &amp; Ordner</h3>
           <div class="setrow"><div class="st"><b>Gleichzeitige Downloads</b><span id="dlTxt">16</span></div><input type="range" class="range" id="setDl" min="2" max="32" step="2" style="width:180px"></div>
           <div class="setrow"><div class="st"><b>Ordner</b><span>Launcher-Daten oder .minecraft öffnen.</span></div><div class="row" style="gap:8px"><button class="btn sm" id="openLauncherDir">Launcher</button><button class="btn sm" id="openMcDir">.minecraft</button></div></div>
-          <div class="setrow"><div class="st"><b>Einstellungen zurücksetzen</b><span>Alles auf Standard (Konten bleiben).</span></div><button class="btn sm ghost" id="setReset">Zurücksetzen</button></div>
         </div>
         <div class="card" data-s="account">
           <h3><span class="ic" data-i="globe"></span>Cloud-Sync</h3>
@@ -1092,7 +1318,7 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
           <div class="list" id="accList"></div>
           <div class="row" style="margin-top:12px"><button class="btn sm" id="accAdd"><span class="ic" data-i="plus" style="width:14px;height:14px"></span>Konto hinzufügen</button></div>
         </div>
-        <div class="card" data-s="game">
+        <div class="card" data-s="files">
           <h3><span class="ic" data-i="cube"></span>Mod-Quellen</h3>
           <div class="setrow"><div class="st"><b>Modrinth</b><span>Immer verfügbar - keine Einrichtung nötig.</span></div><span class="chip green"><span class="dot"></span>Aktiv</span></div>
           <div class="setrow"><div class="st"><b>CurseForge</b><span id="cfState">Automatisch über JenoXx.</span></div><button class="btn sm" id="cfSetup">Einrichten</button></div>
@@ -1102,6 +1328,8 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
           <div class="row" style="gap:14px"><img src="icon.png" alt="" style="width:54px;height:54px;border-radius:var(--r-md)"><div><b style="font-size:16px">JenoXx Client</b><div class="small muted" id="aboutVer"></div></div></div>
           <div class="small dim" style="margin-top:12px">Minecraft ist eine Marke von Mojang/Microsoft. JenoXx ist nicht mit Mojang verbunden.</div>
           <div class="row" style="margin-top:14px"><button class="btn sm danger" id="btnQuit"><span class="ic" data-i="power" style="width:14px;height:14px"></span>Launcher beenden</button></div>
+          <div style="height:14px"></div>
+          <div class="setrow"><div class="st"><b>Einstellungen zurücksetzen</b><span>Alles auf Standard (Konten bleiben).</span></div><button class="btn sm ghost" id="setReset">Zurücksetzen</button></div>
         </div>
       </div>
       </div>
@@ -1198,19 +1426,48 @@ body.tiny .newsbox, body.tiny .verline { display: none; }
   <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="prOk">OK</button></div>
 </div></div>
 
+<div id="editor">
+  <div class="edtop">
+    <button class="btn ibtn ghost" id="edClose" title="Editor schließen"><span class="ic" data-i="chevL"></span></button>
+    <div class="ttl"><b id="edName" data-notr></b><span id="edInfo" data-notr></span></div>
+    <button class="btn ibtn ghost" id="edUndo" title="Rückgängig (Strg+Z)"><span class="ic" data-i="undo"></span></button>
+    <button class="btn ibtn ghost" id="edRedo" title="Wiederholen (Strg+Y)"><span class="ic" data-i="redo"></span></button>
+    <button class="btn primary" id="edSaveBtn"><span class="ic" data-i="check" style="width:16px;height:16px"></span>Speichern</button>
+  </div>
+  <div class="edmid">
+    <div class="edview"><div class="edstage" id="edStage"><canvas id="edCv"></canvas><div class="edsel hide" id="edSel"><i></i></div></div></div>
+    <div class="edpan" id="edPan"></div>
+  </div>
+  <div class="edbar">
+    <button class="btn ibtn" id="edPlay" title="Abspielen / Pause (Leertaste)"></button>
+    <div class="tm" id="edTime" data-notr></div>
+    <button class="btn sm" id="edCut" title="Clip an dieser Stelle teilen (S)"><span class="ic" data-i="scissors" style="width:15px;height:15px"></span>Schneiden</button>
+    <button class="btn sm" id="edHead" title="Alles vor der roten Linie entfernen"><span class="ic" data-i="cutL" style="width:15px;height:15px"></span>Anfang weg</button>
+    <button class="btn sm" id="edTail" title="Alles nach der roten Linie entfernen"><span class="ic" data-i="cutR" style="width:15px;height:15px"></span>Ende weg</button>
+    <button class="btn sm ghost ibtn" id="edDel" title="Ausgewähltes löschen (Entf)"><span class="ic" data-i="trash"></span></button>
+    <div class="sp"></div>
+    <span class="ic" data-i="search" style="width:15px;height:15px;color:var(--ink-3)"></span><input type="range" class="range" id="edZoom" min="1" max="12" step="0.25" value="1" title="Zeitleiste vergrößern">
+  </div>
+  <div class="edtl" id="edTl"><div class="edin" id="edIn"></div></div>
+  <div class="edsave" id="edSave"><div class="modal" id="edSaveBox"></div></div>
+  <input type="file" id="edFile" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" hidden>
+</div>
+
 <div class="player" id="player">
   <div class="vbox" id="pvBox"><canvas id="pvCanvas"></canvas><div class="big" id="pvBig"><span class="ic" data-i="play" style="width:30px;height:30px"></span></div><div class="spin hide" id="pvLoad">Lädt …</div></div>
   <div class="pbar">
     <button class="btn ibtn" id="pvPlay" title="Abspielen / Pause (Leertaste)"><span class="ic" data-i="play" style="width:16px;height:16px"></span></button>
     <div class="tm" id="pvTime">0:00 / 0:00</div>
-    <div class="tl" id="pvTl"><div class="rail"><div class="fill" id="pvFill"></div></div><div class="knob" id="pvKnob"></div><div class="tip" id="pvTip"><img id="pvTipImg" alt=""><div id="pvTipT"></div></div></div>
+    <div class="tl" id="pvTl"><div class="track"><div class="fill" id="pvFill"></div></div><div class="knob" id="pvKnob"></div><div class="tip" id="pvTip"><img id="pvTipImg" alt=""><div id="pvTipT"></div></div></div>
     <button class="btn sm ghost" id="pvSpeed" title="Geschwindigkeit">1×</button>
+    <button class="btn sm ghost hide" id="pvVoice" title="Welche Stimmen aus dem Voice Chat zu hören sind"></button>
     <button class="btn ibtn ghost" id="pvMute" title="Ton an/aus (M)"><span class="ic" data-i="volume" style="width:16px;height:16px"></span></button>
-    <input type="range" id="pvVol" min="0" max="1" step="0.05" value="1">
+    <input type="range" class="range" id="pvVol" min="0" max="1" step="0.05" value="1">
     <button class="btn ibtn ghost" id="pvFull" title="Vollbild (F)"><span class="ic" data-i="expand" style="width:16px;height:16px"></span></button>
   </div>
   <div class="pacts">
     <div class="ttl"><b id="pvName"></b><span id="pvInfo"></span></div>
+    <button class="btn sm primary" id="pvEdit"><span class="ic" data-i="scissors" style="width:14px;height:14px"></span>Bearbeiten</button>
     <button class="btn sm" id="pvRename"><span class="ic" data-i="edit" style="width:14px;height:14px"></span>Umbenennen</button>
     <button class="btn sm" id="pvShow"><span class="ic" data-i="folder" style="width:14px;height:14px"></span>Im Ordner zeigen</button>
     <button class="btn sm danger" id="pvDel"><span class="ic" data-i="trash" style="width:14px;height:14px"></span>Löschen</button>
@@ -1325,6 +1582,10 @@ const ICONS = {
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.6.1 4.4 1.8 5 4.6"/>',
+  scissors: '<circle cx="6" cy="6" r="2.8"/><circle cx="6" cy="18" r="2.8"/><path d="M8.2 7.8 20 18M8.2 16.2 20 6"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  text: '<path d="M5 7V4.5h14V7M12 4.5v15M9 19.5h6"/>', square: '<rect x="4" y="5" width="16" height="14" rx="3"/>', pixel: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16M4 12h16"/><path d="M4.8 4.8h7.2V12H4.800zM12 12h7.200v7.200H12z" fill="currentColor" stroke="none"/>',
+  cutL: '<path d="M12 3v18"/><rect x="15" y="7" width="6" height="10" rx="2"/><path d="M8 9 4.500 12 8 15" />', cutR: '<path d="M12 3v18"/><rect x="3" y="7" width="6" height="10" rx="2"/><path d="m16 9 3.500 3-3.500 3"/>',
   film: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 4.5v15M17 4.5v15M3 9h4M3 15h4M17 9h4M17 15h4"/><path d="M10.5 10v4l3.2-2z" fill="currentColor"/>',
   pause: '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/>',
   volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
@@ -1426,6 +1687,8 @@ const ICONS = {
   swap: '<path d="M8 3 4 7l4 4" /> <path d="M4 7h16" /> <path d="m16 21 4-4-4-4" /> <path d="M20 17H4" />',
   heartbeat: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />',
   sun: '<circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" />',
+  chart: '<path d="M4 20V11M10 20V4M16 20v-6M21 20H3" />',
+  send: '<path d="M5 12h13M12 5.5 18.5 12 12 18.5" />',
   monitor: '<rect width="20" height="14" x="2" y="3" rx="2" /> <line x1="8" x2="16" y1="21" y2="21" /> <line x1="12" x2="12" y1="17" y2="21" />',
   square: '<rect width="18" height="18" x="3" y="3" rx="2" />',
   squircle: '<path d="M12 3c7.2 0 9 1.8 9 9s-1.8 9-9 9-9-1.8-9-9 1.8-9 9-9" />',
@@ -1448,6 +1711,63 @@ function profileIcon(p, cls) {
   const c = PCOLORS[col !== undefined ? (+col % PCOLORS.length) : name === "bolt" ? 0 : hash(p.id) % PCOLORS.length];
   const d = h("div", { class: "picon " + (cls || "") }); d.style.background = "linear-gradient(135deg," + c[0] + "," + c[1] + ")";
   d.append(icon(name)); return d;
+}
+
+/* ---------- Sprache ----------
+   Die Oberfläche ist auf Deutsch geschrieben. Für andere Sprachen setzt der Launcher vor dieses Skript
+   window.L10N = [Sprache, Wörterbuch, Englisch] (ui/lang/*.json): Schlüssel ist der deutsche Text, {} steht für
+   einen beliebigen Teil. Ein Beobachter übersetzt jeden Text, sobald er auf der Seite landet, noch vor dem
+   Zeichnen. Was fehlt, erscheint auf Englisch. Teile mit data-notr (Chat, Namen, Konsole) bleiben, wie sie sind. */
+const LANG = window.L10N ? L10N[0] : "de";
+const LOC = { de: "de-DE", en: "en-GB", es: "es-ES", fr: "fr-FR", pt: "pt-BR", ru: "ru-RU", tr: "tr-TR", zh: "zh-CN" }[LANG] || "de-DE";
+const dec = s => LANG === "en" || LANG === "zh" ? s : s.replace(".", ",");
+const tr = LANG === "de" ? s => s : (() => {
+  const words = new Map(), pats = [], known = new Map();
+  for (const dict of [L10N[2] || {}, L10N[1] || {}]) for (const [k, v] of Object.entries(dict)) words.set(k.replace(/\s+/g, " ").trim(), v);
+  const esc = s => s.replace(/[.*+?^$()[\]\\|{}]/g, "\\$&");
+  for (const [k, v] of words) {
+    if (!/\{\}|\$\d/.test(k)) continue;
+    const parts = k.split(/(\{\}|\$\d)/), order = parts.filter((_, i) => i % 2);
+    const lit = parts.filter((_, i) => !(i % 2)).reduce((a, b) => b.length > a.length ? b : a, "");
+    pats.push({ re: new RegExp("^" + parts.map((p, i) => i % 2 ? "([\\s\\S]*?)" : esc(p)).join("") + "$"), v, order, lit, n: k.length - 2 * order.length });
+  }
+  pats.sort((a, b) => b.n - a.n);
+  const find = (s, deep) => {
+    const w = words.get(s); if (w !== undefined) return w;
+    if (deep > 3 || !/\p{L}/u.test(s)) return s;
+    for (const p of pats) {
+      if (!s.includes(p.lit)) continue;
+      const m = p.re.exec(s); if (!m) continue;
+      let i = 0; const got = m.slice(1).map(x => { const t = x.trim(); return t ? x.replace(t, () => find(t, deep + 1)) : x; });
+      return p.v.replace(/\{\}|\$(\d)/g, (_, d) => d ? got[p.order.indexOf("$" + d)] || "" : got[i++] || "");
+    }
+    return s.includes(" · ") ? s.split(" · ").map(x => find(x.trim(), deep + 1)).join(" · ") : s;
+  };
+  return s => {
+    s = String(s); const t = s.trim(); if (!t) return s;
+    let r = known.get(t); if (r === undefined) { r = find(t.replace(/\s+/g, " "), 0); if (known.size > 6000) known.clear(); known.set(t, r); }
+    return r === t ? s : s.replace(t, () => r);
+  };
+})();
+if (LANG !== "de") {
+  const ATTR = ["title", "placeholder", "aria-label", "alt", "label"], NAMES = "[data-notr], script, style, .pn, .mi .mt, .mi .md, .capecard .n", SKIP = NAMES + ", textarea", done = new WeakMap();
+  const text = n => { if (done.get(n) === n.data || !n.data.trim()) return; const t = tr(n.data); if (t !== n.data) n.data = t; done.set(n, t); };
+  const attr = (e, a) => { const v = e.getAttribute(a); if (!v) return; const d = done.get(e) || {}; if (d[a] === v) return; const t = tr(v); d[a] = t; done.set(e, d); if (t !== v) e.setAttribute(a, t); };
+  const walk = root => {
+    if (root.nodeType === 3) { if (root.parentElement && !root.parentElement.closest(SKIP)) text(root); return; }
+    if (root.nodeType !== 1 && root !== document) return;
+    if (root.closest && root.closest(NAMES)) return;
+    const w = document.createTreeWalker(root, 5, { acceptNode: n => n.nodeType === 1 && n.matches(NAMES) ? 2 : 1 });
+    for (let n = root; n; n = w.nextNode()) if (n.nodeType === 3) { if (n.parentElement.tagName !== "TEXTAREA") text(n); } else if (n.nodeType === 1) for (const a of ATTR) if (n.hasAttribute(a)) attr(n, a);
+  };
+  walk(document.documentElement);
+  new MutationObserver(list => {
+    for (const m of list) {
+      if (m.type === "childList") m.addedNodes.forEach(walk);
+      else if (m.type === "characterData") walk(m.target);
+      else if (!m.target.closest(NAMES)) attr(m.target, m.attributeName);
+    }
+  }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
 }
 
 /* ---------- Helfer ---------- */
@@ -1477,11 +1797,11 @@ async function apiUpload(path, blob) {
 }
 const enc = encodeURIComponent;
 const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
-const fmtNum = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " Mio." : n >= 1e3 ? Math.round(n / 1e3) + " Tsd." : String(n);
+const fmtNum = n => n >= 1e6 ? dec((n / 1e6).toFixed(1)) + " Mio." : n >= 1e3 ? Math.round(n / 1e3) + " Tsd." : String(n);
 const fmtTime = s => { s = s || 0; const hh = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return hh ? hh + " Std. " + m + " Min." : m + " Min."; };
-const fmtDate = s => { if (!s) return "Noch nie"; const d = new Date(s); return isNaN(d) ? "Noch nie" : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }); };
+const fmtDate = s => { if (!s) return "Noch nie"; const d = new Date(s); return isNaN(d) ? "Noch nie" : d.toLocaleString(LOC, { dateStyle: "medium", timeStyle: "short" }); };
 const fmtAgo = s => { if (!s) return "Noch nie gespielt"; const d = (Date.now() - new Date(s)) / 1000; if (d < 90) return "Gerade eben"; if (d < 3600) return "Vor " + Math.round(d / 60) + " Min."; if (d < 86400) return "Vor " + Math.round(d / 3600) + " Std."; if (d < 86400 * 30) return "Vor " + Math.round(d / 86400) + " Tagen"; return fmtDate(s); };
-const ram = mb => (mb / 1024).toFixed(mb % 1024 ? 1 : 0).replace(".", ",") + " GB";
+const ram = mb => dec((mb / 1024).toFixed(mb % 1024 ? 1 : 0)) + " GB";
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
   const ta = h("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select();
@@ -1503,6 +1823,7 @@ document.querySelectorAll(".overlay").forEach(o => {
   o.querySelectorAll("[data-close]").forEach(b => b.onclick = () => o.classList.remove("show"));
 });
 document.addEventListener("keydown", e => {
+  if ($("editor").classList.contains("show")) { edKey(e); return; }
   if ($("player").classList.contains("show")) { clipKey(e); return; }
   if (e.key === "Escape") { document.querySelectorAll(".overlay.show").forEach(o => o.classList.remove("show")); closeMenu(); $("lightbox").classList.remove("show"); }
   if ($("lightbox").classList.contains("show")) { if (e.key === "ArrowLeft") lbStep(-1); if (e.key === "ArrowRight") lbStep(1); }
@@ -1581,7 +1902,7 @@ function renderAll() {
 }
 
 /* ---------- Navigation ---------- */
-const TITLES = { home: "", profiles: "Profile", profile: "", mods: "", skins: "Skins", capes: "Umhänge", clips: "Clips", console: "Konsole", settings: "Optionen" };
+const TITLES = { home: "", profiles: "Profile", profile: "", mods: "", skins: "Skins", capes: "Umhänge", clips: "Clips", friends: "Freunde", stats: "Stats", console: "Konsole", settings: "Optionen" };
 function go(p, opts) {
   opts = opts || {};
   if (p === "mods") { if (!homeP()) { go("profiles"); toast("Lege zuerst ein Profil an.", ""); return; } if (isSub(cur())) sel = homeP().id; p = "profile"; opts.tab = "mods"; }
@@ -1597,6 +1918,8 @@ function go(p, opts) {
   if (p === "skins") loadSkins();
   if (p === "capes") loadCapesPage();
   if (p === "clips") loadClips();
+  if (p === "friends") renderFriends();
+  if (p === "stats") loadStats();
   if (p === "settings") renderSettings();
   if (p === "console") renderLog();
   if (p === "home") renderHome();
@@ -1753,8 +2076,8 @@ function showPic(src, title) { $("picImg").src = src; $("picImg").alt = title; $
 function fillNews() {
   const d = $("newsList"); d.textContent = "";
   homeNews().slice(0, 12).forEach((n, i) => d.append(h("div", { class: "nitem", style: "--i:" + i },
-    h("div", { class: "row" }, n.tag ? h("span", { class: "chip blue" }, n.tag) : null, h("span", { style: "flex:1" }), n.date ? h("span", { class: "nd" }, new Date(n.date).toLocaleDateString("de-DE", { dateStyle: "medium" })) : null),
-    h("div", { class: "nt" }, n.title), newsPic(n), h("div", { class: "nx" }, n.text))));
+    h("div", { class: "row" }, n.tag ? h("span", { class: "chip blue" }, n.tag) : null, h("span", { style: "flex:1" }), n.date ? h("span", { class: "nd" }, new Date(n.date).toLocaleDateString(LOC, { dateStyle: "medium" })) : null),
+    h("div", { class: "nt" }, LANG !== "de" && n.titleEn || n.title), newsPic(n), h("div", { class: "nx" }, LANG !== "de" && n.textEn || n.text))));
 }
 function fillPlay() {
   const d = $("playDrop"); d.textContent = ""; const p = homeP(); let i = 0;
@@ -1831,14 +2154,22 @@ async function frConnect() {
           catch (e) { FR.status = "error"; FR.msg = e.message; FR.retry = Math.max(FR.retry, 60000); renderFriendsCount(); if (openDD === "friendsDD") fillFriends(); }
           break;
         case "WELCOME": FR.status = "on"; FR.retry = 2000; FR.msg = ""; clearInterval(FR.ping); FR.ping = setInterval(() => frSend("PING"), 25000); renderFriendsCount(); break;
-        case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); if (openDD === "friendsDD") fillFriends(); break;
-        case "NOTICE": toast(b64d(p[1] || "")); break;
-        case "ERROR": FR.msg = b64d(p[1] || ""); if (openDD === "friendsDD") fillFriends(); break;
+        case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); if (openDD === "friendsDD") fillFriends(); chatSync(); break;
+        case "HIST": try { chatHist(JSON.parse(p[1])); } catch (e) {} break;
+        case "CHAT": try { chatIn(JSON.parse(p[1])); } catch (e) {} break;
+        case "NOTICE": toast(frText(b64d(p[1] || ""))); break;
+        case "ERROR": { const m = frText(b64d(p[1] || "")); if (FR.status === "on") { toast(m, "err"); chatFail(); } else FR.msg = m; if (openDD === "friendsDD") fillFriends(); break; }
       }
     }
   };
   ws.onclose = () => { if (FR.ws === ws) { FR.ws = null; clearInterval(FR.ping); if (FR.status !== "error") FR.status = "off"; renderFriendsCount(); frRetry(); } };
 }
+/* Meldungen des Freunde-Servers (englisch) */
+const FR_TEXT = [[/^(\S+) accepted your friend request\.$/, "$1 hat deine Anfrage angenommen."], [/^(\S+) sent you a friend request\.$/, "$1 möchte dein Freund sein."], [/^Friend request sent to (\S+)\.$/, "Anfrage an $1 gesendet."],
+  [/^Request already sent\.$/, "Die Anfrage ist schon gesendet."], [/^(\S+) is already your friend\.$/, "$1 ist schon dein Freund."], [/^(\S+) is not using the JenoXx friends system yet\.$/, "$1 nutzt den JenoXx Client noch nicht."],
+  [/^(\S+) does not accept friend requests\.$/, "$1 nimmt keine Anfragen an."], [/^(\S+) does not accept messages\.$/, "$1 nimmt keine Nachrichten an."], [/^You cannot add yourself\.$/, "Dich selbst kannst du nicht hinzufügen."],
+  [/^(\S+) invited you to the group (.+)\.$/, "$1 hat dich in die Gruppe $2 eingeladen."], [/^(\S+) does not accept group invites\.$/, "$1 nimmt keine Gruppen-Einladungen an."], [/^(\S+) is already in the group\.$/, "$1 ist schon in der Gruppe."], [/^The group is full\.$/, "Die Gruppe ist voll."]];
+function frText(s) { for (const [re, to] of FR_TEXT) if (re.test(s)) return s.replace(re, to); return s; }
 function frClose() { if (FR.ws) { const w = FR.ws; FR.ws = null; try { w.close(); } catch (e) {} } clearInterval(FR.ping); }
 function frRetry() { clearTimeout(FR.timer); FR.timer = setTimeout(frConnect, FR.retry); FR.retry = Math.min(FR.retry * 2, 60000); }
 function renderFriendsCount() {
@@ -1860,8 +2191,9 @@ function fillFriends() {
   list.forEach((f, k) => {
     if (k === 0 && nOn) d.append(h("div", { class: "fgrp" }, "ONLINE — " + nOn));
     if (k === nOn) d.append(h("div", { class: "fgrp" }, "OFFLINE — " + (list.length - nOn)));
-    d.append(h("div", { class: "row2", style: "--i:" + i++ }, friendHead(f.name),
-      h("div", { class: "t" }, h("b", {}, f.name), h("span", { class: f.online ? "on" : "" }, f.online ? (f.where ? "Spielt auf " + f.where : f.host ? "Hostet eine Welt" : "Online") : "Offline")), h("span", { class: "dot2" + (f.online ? " on" : "") })));
+    const un = CHAT.unread(friendConv(f.name));
+    d.append(h("div", { class: "row2", style: "--i:" + i++, onclick: () => openChat(friendConv(f.name)) }, friendHead(f.name),
+      h("div", { class: "t" }, h("b", {}, f.name), h("span", { class: f.online ? "on" : "" }, whereText(f))), un ? h("span", { class: "chip blue" }, un + " neu") : h("span", { class: "dot2" + (f.online ? " on" : "") })));
   });
   if (!list.length && !st.requests.length) d.append(h("div", { class: "empty" }, "Noch keine Freunde - schick unten eine Anfrage."));
   for (const s of st.sent || []) d.append(h("div", { class: "row2", style: "--i:" + i++ + ";opacity:.7" }, friendHead(s), h("div", { class: "t" }, h("b", {}, s), h("span", {}, "Anfrage gesendet"))));
@@ -1869,6 +2201,205 @@ function fillFriends() {
   const add = () => { const n = inp.value.trim(); if (/^[A-Za-z0-9_]{3,16}$/.test(n)) { frSend("FREQ", n); inp.value = ""; } };
   inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
   d.append(h("div", { class: "sepr" }), h("div", { class: "fadd" }, inp, h("button", { class: "btn sm primary", onclick: add }, icon("plus", 13), "Hinzufügen")));
+}
+/* ---------- Chat mit Freunden und Gruppen (Seite "Freunde") ---------- */
+const lcName = s => String(s).toLowerCase();
+const friendConv = name => "f:" + [lcName(FR.state ? FR.state.me : A.name), lcName(name)].sort().join("|");
+const CHAT = {
+  conv: null, msgs: {}, read: {}, asked: new Set(), pending: [],
+  unread(c) { const r = this.read[c] || 0, me = lcName(FR.state ? FR.state.me : ""); return (this.msgs[c] || []).filter(m => m.time > r && lcName(m.from) !== me).length; },
+  last(c) { const l = this.msgs[c]; return l && l[l.length - 1]; }
+};
+function whereText(f) {
+  if (!f.online) return "Offline";
+  const w = { "In the menu": "Im Menü", "Hosting a world": "Hostet eine Welt", "Singleplayer": "Spielt in einer eigenen Welt", "On a server": "Spielt auf einem Server" }[f.where];
+  return w || (f.where ? "Spielt auf " + f.where : f.host ? "Hostet eine Welt" : "Online");
+}
+const playsOn = f => f && f.online && /^[A-Za-z0-9][A-Za-z0-9.-]*\.[A-Za-z0-9.-]+(:\d+)?$/.test(f.where || "") ? f.where : "";
+/* Was schon gelesen ist, merkt sich der Launcher auf diesem PC (pro Konto) */
+async function chatLoadRead() { try { const s = await api("ui/state"); CHAT.read = (s.chatRead || {})[A.uuid] || {}; CHAT.first = !(s.chatRead || {})[A.uuid]; CHAT.who = A.uuid; } catch (e) {} }
+function chatSaveRead() { clearTimeout(CHAT.timer); CHAT.timer = setTimeout(() => api("ui/state", { chatRead: { [CHAT.who]: CHAT.read } }).catch(() => {}), 600); }
+function chatRead(c) { const l = CHAT.last(c); if (!l || (CHAT.read[c] || 0) >= l.time) return; CHAT.read[c] = l.time; chatSaveRead(); chatBadge(); }
+function chatSync() {
+  if (CHAT.who !== A.uuid) { CHAT.msgs = {}; CHAT.asked = new Set(); CHAT.conv = null; CHAT.who = A.uuid; chatLoadRead().then(chatSync); return; }
+  const st = FR.state; if (!st) return;
+  // Verlaeufe holen, damit ungelesene Nachrichten sofort zu sehen sind (Freunde zuerst, hoechstens 40)
+  for (const [c, to] of [...st.friends.map(f => [friendConv(f.name), f.name]), ...st.groups.map(g => ["g:" + g.id, "g:" + g.id])].slice(0, 40)) if (!CHAT.asked.has(c)) { CHAT.asked.add(c); frSend("HISTORY", to); }
+  if (page === "friends") renderFriends();
+}
+function chatHist(x) {
+  CHAT.msgs[x.conv] = x.messages || [];
+  const l = CHAT.last(x.conv); if (CHAT.first && l && !CHAT.read[x.conv]) { CHAT.read[x.conv] = l.time; chatSaveRead(); } // beim allerersten Mal gilt alles als gelesen
+  if (page === "friends") { renderFriendList(); if (CHAT.conv === x.conv) { chatRead(x.conv); renderChat(); } } chatBadge();
+}
+function chatIn(m) {
+  const c = m.conv, mine = lcName(m.from) === lcName(FR.state ? FR.state.me : A.name);
+  (CHAT.msgs[c] = CHAT.msgs[c] || []).push(m); if (CHAT.msgs[c].length > 200) CHAT.msgs[c].shift();
+  if (mine) { const i = CHAT.pending.findIndex(p => p.conv === c && p.text === m.text); if (i >= 0) CHAT.pending.splice(i, 1); }
+  const seen = page === "friends" && CHAT.conv === c && document.hasFocus();
+  if (mine || seen) { CHAT.read[c] = m.time; chatSaveRead(); }
+  if (page === "friends") { renderFriendList(); if (CHAT.conv === c) renderChat(true); }
+  if (!mine && !(page === "friends" && CHAT.conv === c)) chatToast(m);
+  chatBadge(); if (openDD === "friendsDD") fillFriends();
+}
+function chatToast(m) {
+  const t = h("div", { class: "toast", style: "cursor:pointer", "data-notr": "", onclick: () => { t.remove(); openChat(m.conv); } }, friendHead(m.from), h("span", {}, h("b", {}, m.from), h("br"), m.text.length > 90 ? m.text.slice(0, 90) + "…" : m.text));
+  $("toasts").append(t); setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 320); }, 6000);
+}
+function chatFail() { const p = CHAT.pending.pop(); if (p && page === "friends") { if (CHAT.conv === p.conv && !$("frText").value) $("frText").value = p.text; renderChat(); } }
+function chatBadge() {
+  const n = Object.keys(CHAT.msgs).reduce((s, c) => s + CHAT.unread(c), 0) + (FR.state ? FR.state.requests.length + (FR.state.groupInvites || []).length : 0);
+  $("chatBadge").textContent = n > 99 ? "99+" : n; $("chatBadge").classList.toggle("hide", !n);
+}
+function openChat(c) { CHAT.conv = c; if (page === "friends") renderFriends(); else go("friends"); setTimeout(() => $("frText").focus(), 60); }
+const chatTarget = c => { const st = FR.state; if (!st || !c) return null; const f = st.friends.find(x => friendConv(x.name) === c); if (f) return { f, name: f.name, to: f.name }; const g = st.groups.find(x => "g:" + x.id === c); return g ? { g, name: g.name, to: g.id } : null; };
+function renderFriends() {
+  if (!chatTarget(CHAT.conv)) CHAT.conv = null;
+  if (!CHAT.conv && FR.state) { // der neueste Chat zuerst
+    const all = [...FR.state.friends.map(f => friendConv(f.name)), ...FR.state.groups.map(g => "g:" + g.id)], t = c => (CHAT.last(c) || { time: 0 }).time;
+    CHAT.conv = all.sort((a, b) => t(b) - t(a))[0] || null;
+  }
+  if (CHAT.conv) chatRead(CHAT.conv);
+  renderFriendList(); renderChat(); chatBadge();
+}
+function frRow(c, name, head, online, sub) {
+  const n = CHAT.unread(c), l = CHAT.last(c), me = l && lcName(l.from) === lcName(FR.state.me);
+  return h("div", { class: "fr" + (CHAT.conv === c ? " on" : "") + (online ? "" : " away") + (n ? " new" : ""), onclick: () => openChat(c) },
+    h("span", { class: "av" }, head, h("span", { class: "dot2" + (online ? " on" : "") })), h("div", { class: "t" }, h("b", { "data-notr": "" }, name), n && l ? h("span", { "data-notr": "" }, l.text) : h("span", {}, sub)), n ? h("span", { class: "n" }, n) : null);
+}
+function renderFriendList() {
+  const box = $("frList"), st = FR.state, y = box.scrollTop; box.textContent = "";
+  if (!A.loggedIn) { box.append(h("div", { class: "frnone" }, h("b", {}, "Nicht angemeldet"), "Melde dich an, um deine Freunde zu sehen.")); return; }
+  if (!st) { box.append(h("div", { class: "frnone" }, FR.msg || (FR.status === "error" ? "Anmeldung beim Freunde-Server fehlgeschlagen." : "Verbinde mit dem Freunde-Server..."))); return; }
+  const q = lcName($("frQ").value.trim()), hit = n => !q || lcName(n).includes(q), cap = s => box.append(h("div", { class: "frcap" }, s));
+  const ask = (name, text, yes, no) => box.append(h("div", { class: "fr", style: "cursor:default" }, h("span", { class: "av" }, friendHead(name)), h("div", { class: "t" }, h("b", { "data-notr": "" }, name), h("span", {}, text)),
+    h("button", { class: "btn sm primary ibtn", title: "Annehmen", onclick: yes }, icon("check", 14)), h("button", { class: "btn sm ghost ibtn", title: "Ablehnen", onclick: no }, icon("x", 14))));
+  if (st.requests.length || (st.groupInvites || []).length) {
+    cap("Anfragen"); for (const r of st.requests) ask(r, "möchte dein Freund sein", () => frSend("FACCEPT", r), () => frSend("FDENY", r));
+    for (const g of st.groupInvites || []) ask(g.owner, "Gruppe: " + g.name, () => frSend("GACCEPT", g.id), () => frSend("GDENY", g.id));
+  }
+  const t = f => (CHAT.last(friendConv(f.name)) || { time: 0 }).time, list = st.friends.filter(f => hit(f.name)).sort((a, b) => t(b) - t(a) || a.name.localeCompare(b.name));
+  const on = list.filter(f => f.online), off = list.filter(f => !f.online), row = f => box.append(frRow(friendConv(f.name), f.name, friendHead(f.name), f.online, whereText(f)));
+  if (on.length) { cap("Online (" + on.length + ")"); on.forEach(row); }
+  const gs = st.groups.filter(g => hit(g.name));
+  if (gs.length) { cap("Gruppen"); for (const g of gs) { const n = g.members.filter(m => m.online).length; box.append(frRow("g:" + g.id, g.name, h("span", { class: "gi" }, icon("users", 18)), n > 1, g.members.length + " Mitglieder, " + n + " online")); } }
+  if (off.length) { cap("Offline (" + off.length + ")"); off.forEach(row); }
+  if (st.sent.length && !q) { cap("Gesendete Anfragen"); for (const s of st.sent) box.append(h("div", { class: "fr away", style: "cursor:default" }, h("span", { class: "av" }, friendHead(s)), h("div", { class: "t" }, h("b", { "data-notr": "" }, s), h("span", {}, "Wartet auf Antwort")), h("button", { class: "btn sm ghost ibtn", title: "Zurückziehen", onclick: () => frSend("FCANCEL", s) }, icon("x", 14)))); }
+  if (!list.length && !gs.length && !st.requests.length) box.append(h("div", { class: "frnone", style: "padding:26px 10px" }, q ? "Niemand gefunden." : "Noch keine Freunde. Gib unten einen Minecraft-Namen ein."));
+  box.scrollTop = y;
+}
+function renderChat(fresh) {
+  const head = $("frHead"), box = $("frMsgs"), x = chatTarget(CHAT.conv); head.textContent = "";
+  $("frForm").classList.toggle("hide", !x); head.classList.toggle("hide", !x);
+  if (!x) { box.replaceChildren(h("div", { class: "frnone" }, icon("users", 38), h("b", {}, "Schreib mit deinen Freunden"), "Füge links einen Freund hinzu. Nachrichten kommen im Launcher und im Spiel an.")); return; }
+  const f = x.f, g = x.g, srv = playsOn(f), p = homeP(), n = g ? g.members.filter(m => m.online).length : 0;
+  head.append(h("span", { class: "av" }, g ? h("span", { class: "gi" }, icon("users", 20)) : friendHead(f.name), h("span", { class: "dot2" + ((g ? n > 1 : f.online) ? " on" : "") })),
+    h("div", { class: "t" }, h("b", { "data-notr": "" }, x.name), g ? h("span", { "data-notr": "" }, g.members.map(m => m.name).join(", ")) : h("span", {}, whereText(f))),
+    srv && p ? h("button", { class: "btn primary", onclick: () => playProfile(p.id, srv) }, icon("play", 14), "Mitspielen") : null,
+    h("button", { class: "btn ghost ibtn", title: "Mehr", onclick: e => chatMenu(e.currentTarget, x) }, icon("more", 18)));
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 90, was = box.dataset.conv === CHAT.conv; box.dataset.conv = CHAT.conv;
+  const list = [...(CHAT.msgs[CHAT.conv] || []), ...CHAT.pending.filter(q => q.conv === CHAT.conv)], me = lcName(FR.state.me);
+  box.replaceChildren(h("div", { class: "fill" }));
+  if (!list.length) box.append(h("div", { class: "frnone" }, h("b", {}, "Noch keine Nachrichten"), "Schreib die erste."), h("div", { class: "fill" }));
+  let day = "", from = "", time = 0;
+  list.forEach((m, i) => {
+    const d = new Date(m.time), k = d.toDateString(), mine = lcName(m.from) === me;
+    if (k !== day) { box.append(h("div", { class: "fday" }, dayName(d))); day = k; from = ""; }
+    if (m.from !== from || m.time - time > 6e5) box.append(h("div", { class: "bmeta" + (mine ? " me" : ""), "data-notr": "" }, (g && !mine ? m.from + "  " : "") + d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" })));
+    from = m.from; time = m.time;
+    box.append(h("div", { class: "bub" + (mine ? " me" : "") + (m.wait ? " wait" : "") + (fresh && i === list.length - 1 ? " pop" : ""), "data-notr": "" }, m.text));
+  });
+  if (!was || near || fresh) box.scrollTop = box.scrollHeight;
+}
+function dayName(d) {
+  const n = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 864e5);
+  return n === 0 ? "Heute" : n === 1 ? "Gestern" : d.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" });
+}
+function chatMenu(el, x) {
+  const st = FR.state;
+  if (x.f) return openMenu(el, [{ icon: "copy", label: "Namen kopieren", do: () => copyText(x.name).then(() => toast("Kopiert", "ok")) }, "-",
+    { icon: "trash", label: "Freund entfernen", danger: true, do: async () => { if (await confirmBox(x.name + " entfernen?", "Ihr seht dann nicht mehr, ob der andere online ist, und könnt euch nicht mehr schreiben.", "Entfernen")) frSend("FREMOVE", x.name); } }], "right");
+  const inG = new Set([...x.g.members.map(m => lcName(m.name)), ...(x.g.invited || []).map(lcName)]);
+  openMenu(el, [{ head: "Einladen" }, ...st.friends.filter(f => !inG.has(lcName(f.name))).slice(0, 12).map(f => ({ el: friendHead(f.name), label: f.name, do: () => frSend("GINVITE", x.g.id, f.name) })), "-",
+    { icon: "logout", label: "Gruppe verlassen", danger: true, do: async () => { if (await confirmBox("Gruppe verlassen?", "Du bekommst dann keine Nachrichten mehr aus dieser Gruppe.", "Verlassen")) { CHAT.conv = null; frSend("GLEAVE", x.g.id); } } }], "right");
+  $("menu").querySelectorAll("img.fhead").forEach(i => { i.style.cssText = "width:24px;height:24px;border-radius:7px;image-rendering:pixelated"; });
+}
+const b64e = s => btoa(unescape(encodeURIComponent(s)));
+$("frForm").onsubmit = e => {
+  e.preventDefault(); const x = chatTarget(CHAT.conv), text = $("frText").value.trim(); if (!x || !text) return;
+  if (FR.status !== "on") { toast("Gerade nicht mit dem Freunde-Server verbunden.", "err"); return; }
+  frSend(x.g ? "GMSG" : "MSG", x.to, b64e(text)); CHAT.pending.push({ conv: CHAT.conv, from: FR.state.me, time: Date.now(), text, wait: true }); $("frText").value = ""; renderChat(true);
+};
+$("frQ").oninput = renderFriendList;
+function frAddName() { const n = $("frName").value.trim(); if (!n) return; if (!/^[A-Za-z0-9_]{3,16}$/.test(n)) { toast("Das ist kein gültiger Minecraft-Name.", "err"); return; } frSend("FREQ", n); $("frName").value = ""; }
+$("frAdd").onclick = frAddName; $("frName").onkeydown = e => { if (e.key === "Enter") frAddName(); };
+$("frNewGroup").onclick = async () => { const n = await promptBox("Name der Gruppe"); if (n) frSend("GCREATE", b64e(n.slice(0, 24))); };
+addEventListener("focus", () => { if (page === "friends" && CHAT.conv) { chatRead(CHAT.conv); renderFriendList(); } });
+
+/* ---------- Statistik ---------- */
+let STATS = null;
+const LEVELS = ["Neuling", "Holzfäller", "Steinmetz", "Bergarbeiter", "Eisenritter", "Goldsucher", "Redstone-Tüftler", "Diamantjäger", "Netheritritter", "Enderbezwinger", "Legende"];
+const nf = n => Math.round(n || 0).toLocaleString(LOC);
+async function loadStats() { try { STATS = await api("stats"); renderStats(); } catch (e) { toast(e.message, "err"); } }
+setInterval(() => { if (page === "stats" && !document.hidden) loadStats(); }, 30000);
+const shortTime = s => s >= 36000 ? nf(s / 3600) + " Std." : fmtTime(s);
+function mcName(id) { return id.replace(/_/g, " ").replace(/^./, c => c.toUpperCase()); }
+function renderStats() {
+  const s = STATS, box = $("stBody"), y = $("p-stats").scrollTop; box.textContent = "";
+  const card = (cls, title, ic, ...kids) => h("div", { class: "card " + cls }, title ? h("h3", {}, icon(ic), title) : null, ...kids);
+  // Spielzeit und Level (Stufe n braucht 5 * n² Stunden)
+  const hrs = s.total / 3600, lv = Math.floor(Math.sqrt(hrs / 5)), from = 5 * lv * lv, to = 5 * (lv + 1) * (lv + 1), pc = Math.min(100, (hrs - from) / (to - from) * 100);
+  const H = Math.floor(s.total / 3600), M = Math.floor(s.total % 3600 / 60);
+  const d0 = new Date(s.today + "T12:00"), key = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), back = n => { const d = new Date(d0); d.setDate(d.getDate() - n); return d; };
+  const sum = (a, b) => { let n = 0; for (let i = a; i < b; i++) n += s.days[key(back(i))] || 0; return n; };
+  const week = h("div", { class: "stweek" });
+  for (let i = 6; i >= 0; i--) { const d = back(i), on = (s.days[key(d)] || 0) >= 60; week.append(h("div", { class: (on ? "on" : "") + (i ? "" : " now"), title: d.toLocaleDateString(LOC) + ": " + fmtTime(s.days[key(d)]) }, h("i", {}, icon("flame", 15)), h("span", { "data-notr": "" }, d.toLocaleDateString(LOC, { weekday: "short" })))); }
+  box.append(h("div", { class: "sthero" },
+    card("", null, null, h("div", { class: "stlab" }, "Gesamte Spielzeit"), h("div", { class: "stbig" }, nf(H), h("small", {}, "Std."), M, h("small", {}, "Min.")),
+      h("div", { class: "muted small" }, s.running ? "Du spielst gerade seit " + fmtTime(s.running) + "." : "Das sind " + (hrs / 24).toLocaleString(LOC, { maximumFractionDigits: 1 }) + " ganze Tage in Minecraft."),
+      h("div", { class: "stlv" }, h("b", {}, "Level " + (lv + 1)), h("span", {}, LEVELS[Math.min(LEVELS.length - 1, lv)]), h("div", { class: "lb" }, h("i", { style: "width:" + pc + "%" })), h("span", {}, "noch " + nf(Math.max(1, to - hrs)) + " Std."))),
+    card("ststreak", null, null, h("div", { class: "stlab" }, "Aktuelle Serie"), h("div", { class: "stbig" }, s.streak, h("small", {}, s.streak === 1 ? "Tag" : "Tage")),
+      h("div", { class: "muted small" }, !s.streak ? "Spiel heute, um eine neue Serie zu starten." : s.playedToday ? "Heute schon gespielt. Rekord: " + s.bestStreak + (s.bestStreak === 1 ? " Tag" : " Tage") : "Spiel heute noch, sonst endet deine Serie."), week)));
+  const num = (v, k) => h("div", {}, h("b", {}, v), h("span", {}, k)), td = s.days[s.today] || 0;
+  const best = Object.entries(s.days).sort((a, b) => b[1] - a[1])[0], avgN = Object.values(s.days).filter(x => x >= 60).length;
+  box.append(card("", "Auf einen Blick", "clock", h("div", { class: "stnums" }, num(fmtTime(td), "Heute"), num(shortTime(sum(0, 7)), "Letzte 7 Tage"), num(shortTime(sum(0, 30)), "Letzte 30 Tage"),
+    num(best ? shortTime(best[1]) : "0 Min.", best ? "Längster Tag (" + new Date(best[0] + "T12:00").toLocaleDateString(LOC, { day: "numeric", month: "short" }) + ")" : "Längster Tag"), num(shortTime(s.longest), "Längste Sitzung"),
+    num(nf(avgN), "Tage gespielt"), num(nf(s.starts), "Spielstarts"), num(nf(s.shots), "Screenshots"), num(nf(s.clips), "Clips"))));
+  // Kalender: letzte 53 Wochen
+  const grid = h("div", { class: "cg" }), start = back(52 * 7 + (d0.getDay() + 6) % 7); let mon = -1;
+  for (let w = 0; w < 53; w++) {
+    const first = new Date(start); first.setDate(first.getDate() + w * 7);
+    grid.append(h("span", { "data-notr": "" }, first.getMonth() !== mon && w < 51 && (w || first.getDate() < 15) ? first.toLocaleDateString(LOC, { month: "short" }) : "")); mon = first.getMonth();
+    for (let i = 0; i < 7; i++) { const d = new Date(first); d.setDate(d.getDate() + i); const n = s.days[key(d)] || 0; grid.append(d > d0 ? h("i", { style: "visibility:hidden" }) : h("i", { class: n < 60 ? "" : n < 3600 ? "l1" : n < 7200 ? "l2" : n < 14400 ? "l3" : "l4", title: d.toLocaleDateString(LOC, { dateStyle: "medium" }) + ": " + fmtTime(n) })); }
+  }
+  const cal = h("div", { class: "stcal" }, grid); box.append(card("", "Dein Jahr", "map", cal)); cal.scrollLeft = 9999;
+  // Uhrzeit und Profile
+  const mx = Math.max(1, ...s.hours), hbox = h("div", { class: "sthours" }), top = s.hours.indexOf(mx);
+  s.hours.forEach((n, i) => hbox.append(h("div", { class: i === top && n ? "top" : "", title: i + " bis " + (i + 1) + " Uhr: " + fmtTime(n) }, h("i", { style: "height:" + n / mx * 100 + "%" }), i % 6 ? "\u00a0" : i)));
+  const bars = (list, max) => list.map(([ic, name, n]) => h("div", { class: "stbar" }, ic, h("div", {}, h("div", { class: "nm", "data-notr": "" }, name), h("div", { class: "lb" }, h("i", { style: "width:" + n / max * 100 + "%" }))), h("span", { class: "vl" }, shortTime(n))));
+  const pl = s.profiles.filter(p => p.secs > 59).slice(0, 5), sv = Object.entries(s.servers).filter(x => x[1] > 59).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const icons = Object.fromEntries((SRV.list || []).map(x => [x.address, x.icon]));
+  box.append(h("div", { class: "st2" },
+    card("", "Wann du spielst", "clock", hbox, h("div", { class: "sthow", style: "margin-top:10px" }, mx > 1 ? "Am liebsten zwischen " + top + " und " + (top + 1) + " Uhr." : "Sobald du spielst, siehst du hier deine Zeiten.")),
+    card("", "Lieblings-Profile", "layers", pl.length ? bars(pl.map(p => [profileIcon(p, "sm"), p.name, p.secs]), pl[0].secs) : h("div", { class: "muted small" }, "Noch nichts gespielt."))));
+  const w = s.world, hasW = w.worlds > 0 && w.ticks > 0;
+  box.append(h("div", { class: "st2" },
+    card("", "Server", "server", sv.length ? bars(sv.map(([a, n]) => [h("span", { class: "sic" }, a === "solo" ? icon("grass", 17) : icons[a] ? h("img", { src: icons[a], alt: "" }) : icon("server", 17)), a === "solo" ? tr("Eigene Welten") : a, n]), sv[0][1]) : h("div", { class: "muted small" }, "Ab jetzt zählt der Launcher mit, auf welchen Servern du spielst.")),
+    card("", "In deinen Welten", "pickaxe", hasW ? [h("div", { class: "stnums", style: "grid-template-columns:repeat(auto-fit,minmax(105px,1fr))" }, num(nf(w.mined), "Blöcke abgebaut"), num(nf(w.mobs), "Mobs besiegt"), num(nf(w.deaths), "Tode"), num(nf(w.jumps), "Sprünge"), num(nf(w.meters / 1000) + " km", "Unterwegs"), num(nf(w.crafted), "Hergestellt")),
+      w.topMined.length ? h("div", { class: "sthow", style: "margin-top:6px" }, "Am meisten abgebaut: ", h("span", { "data-notr": "" }, w.topMined.slice(0, 3).map(x => mcName(x.id) + " (" + nf(x.n) + ")").join(", "))) : null] : h("div", { class: "muted small" }, "Hier stehen abgebaute Blöcke, besiegte Mobs und mehr, sobald du in einer eigenen Welt gespielt hast."))));
+  // Erfolge
+  const goal = (ic, name, txt, n, max) => ({ ic, name, txt, p: Math.min(100, n / max * 100) });
+  const night = s.hours.slice(0, 5).reduce((a, b) => a + b, 0) / 3600, early = s.hours.slice(5, 8).reduce((a, b) => a + b, 0) / 3600, srvN = Object.keys(s.servers).filter(x => x !== "solo").length;
+  const goals = [goal("clock", "Aufgewärmt", "10 Stunden gespielt", hrs, 10), goal("clock", "Stammspieler", "100 Stunden gespielt", hrs, 100), goal("crown", "Veteran", "500 Stunden gespielt", hrs, 500), goal("diamond", "Unaufhaltsam", "1000 Stunden gespielt", hrs, 1000),
+    goal("flame", "Dranbleiber", "3 Tage in Folge", s.bestStreak, 3), goal("flame", "Heiße Woche", "7 Tage in Folge", s.bestStreak, 7), goal("trophy", "Eiserner Monat", "30 Tage in Folge", s.bestStreak, 30), goal("rocket", "Marathon", "4 Stunden am Stück", s.longest / 3600, 4),
+    goal("moon", "Nachteule", "10 Stunden nach Mitternacht", night, 10), goal("sun", "Frühaufsteher", "5 Stunden vor 8 Uhr", early, 5), goal("server", "Weltenbummler", "10 verschiedene Server", srvN, 10), goal("image", "Fotograf", "50 Screenshots", s.shots, 50),
+    goal("film", "Regisseur", "10 Clips gespeichert", s.clips, 10), goal("pickaxe", "Maulwurf", "10.000 Blöcke abgebaut", w.mined, 10000), goal("sword", "Monsterjäger", "1.000 Mobs besiegt", w.mobs, 1000), goal("wings", "Überflieger", "100 km geflogen", w.flown / 1000, 100)];
+  goals.sort((a, b) => (b.p >= 100) - (a.p >= 100) || b.p - a.p);
+  box.append(card("", "Erfolge (" + goals.filter(g => g.p >= 100).length + "/" + goals.length + ")", "trophy", h("div", { class: "stgoals" }, goals.map(g => h("div", { class: "stgoal" + (g.p >= 100 ? " done" : ""), style: "--p:" + g.p }, h("span", { class: "gi" }, icon(g.ic, 17)), h("div", {}, h("b", {}, g.name), h("span", {}, g.txt)))))));
+  if ((s.sessions || []).length) box.append(card("", "Letzte Sitzungen", "play", s.sessions.slice(0, 8).map(x => { const p = S.profiles.find(q => q.id === x.profile); return h("div", { class: "stses" }, profileIcon(p || { id: x.profile, mc: x.mc }, "sm"),
+    h("div", { class: "t" }, h("b", { "data-notr": "" }, x.name), h("span", { "data-notr": "" }, fmtDate(x.start) + (x.server ? "  ·  " + (x.server === "solo" ? tr("Eigene Welten") : x.server) : ""))), x.crash ? h("span", { class: "chip red" }, "Abgestürzt") : null, h("b", {}, fmtTime(x.secs))); })));
+  box.append(h("div", { class: "sthow" }, "Deine Statistik bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt."));
+  $("p-stats").scrollTop = y;
 }
 function friendHead(name) {
   const i = h("img", { class: "fhead", alt: "", src: "api/avatar?n=" + enc(name) });
@@ -2353,7 +2884,7 @@ async function versionMenu(anchor, p, m, pr, curV) {
   if (!list.length) { openMenu(anchor, [{ head: "Keine Version für Minecraft " + p.mc }]); return; }
   const typ = { release: "", beta: " · Beta", alpha: " · Alpha" };
   openMenu(anchor, [{ head: pr.title + " für " + p.mc }, ...list.slice(0, 25).map(x => ({
-    label: x.version_number, sub: new Date(x.date_published).toLocaleDateString("de-DE", { dateStyle: "medium" }) + (typ[x.version_type] || "") + (curV && x.id === curV.id ? " · installiert" : ""), sel: curV && x.id === curV.id,
+    label: x.version_number, sub: new Date(x.date_published).toLocaleDateString(LOC, { dateStyle: "medium" }) + (typ[x.version_type] || "") + (curV && x.id === curV.id ? " · installiert" : ""), sel: curV && x.id === curV.id,
     do: async () => {
       if (curV && x.id === curV.id) return;
       const f = (x.files || []).find(y => y.primary) || (x.files || [])[0]; if (!f) return;
@@ -2675,7 +3206,7 @@ async function loadClips(quiet) {
   renderClips();
   if (fresh) toast("Neuer Clip gespeichert", "ok");
   clearInterval(clipPoll);
-  clipPoll = setInterval(() => { if (page !== "clips") { clearInterval(clipPoll); return; } if (!$("player").classList.contains("show") && !document.hidden) loadClips(true); }, 4000);
+  clipPoll = setInterval(() => { if (page !== "clips") { clearInterval(clipPoll); return; } if (!$("player").classList.contains("show") && !edOpen() && !document.hidden) loadClips(true); }, 4000);
 }
 function shownClips() { return clipFilter ? clips.filter(c => c.profile === clipFilter) : clips; }
 function renderClips() {
@@ -2717,6 +3248,7 @@ function renderClips() {
 function clipMenu(anchor, c) {
   openMenu(anchor, [
     { icon: "play", label: "Abspielen", do: () => openClip(shownClips().indexOf(c)) },
+    { icon: "scissors", label: "Bearbeiten", do: () => openEditor(c) },
     { icon: "edit", label: "Umbenennen", do: () => renameClip(c) },
     { icon: "folder", label: "Im Ordner zeigen", do: () => api("clips/show", { id: c.profile, file: c.file }).catch(e => toast(e.message, "err")) },
     "-",
@@ -2748,12 +3280,17 @@ function openClip(i) {
   const cv = $("pvCanvas"); cv.width = c.w; cv.height = c.h; $("pvBox").style.aspectRatio = c.w + " / " + c.h;
   cv.getContext("2d").clearRect(0, 0, c.w, c.h);
   pvTitle();
-  if (c.audio) { pv.audio.src = "api/clips/audio?id=" + enc(c.profile) + "&f=" + enc(c.file) + "&v=" + enc(c.time); pv.audio.load(); } else pv.audio.removeAttribute("src");
+  if (c.audio) { pv.audio.src = pvSound(); pv.audio.load(); } else pv.audio.removeAttribute("src");
+  $("pvVoice").classList.toggle("hide", !(c.me || c.others)); pvVoiceUI();
   pv.audio.playbackRate = pv.speed;
   $("player").classList.add("show");
   pvPrefetch(0); pvSeek(0); pvPlay(true);
   pv.raf = requestAnimationFrame(pvLoop);
 }
+const pvSound = () => "api/clips/audio?id=" + enc(pv.c.profile) + "&f=" + enc(pv.c.file) + "&v=" + enc(pv.c.time) + "&voice=" + (pv.voice || "");
+const PV_VOICE = [["", "Alle Stimmen"], ["me", "Nur meine Stimme"], ["others", "Nur andere"], ["none", "Ohne Stimmen"]];
+function pvVoiceUI() { const b = $("pvVoice"); b.textContent = ""; b.append(icon("user", 14), PV_VOICE.find(x => x[0] === (pv.voice || ""))[1]); }
+$("pvVoice").onclick = () => openMenu($("pvVoice"), PV_VOICE.map(([k, n]) => ({ label: n, sel: k === (pv.voice || ""), do: () => { const t = pvNow(), on = pv.playing; pv.voice = k; pvVoiceUI(); pvPlay(false); pv.audio.src = pvSound(); pv.audio.load(); pvSeek(t); if (on) pvPlay(true); } })));
 function closeClip(keep) {
   cancelAnimationFrame(pv.raf); pv.playing = false; pv.audio.pause(); pv.gen++;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -2842,6 +3379,7 @@ $("pvClose").onclick = () => closeClip();
 $("player").onmousedown = e => { if (e.target === $("player")) closeClip(); };
 $("pvPrev").onclick = () => { const n = shownClips().length; if (n) openClip((clipIdx - 1 + n) % n); };
 $("pvNext").onclick = () => { const n = shownClips().length; if (n) openClip((clipIdx + 1) % n); };
+$("pvEdit").onclick = () => pv.c && openEditor(pv.c);
 $("pvRename").onclick = () => pv.c && renameClip(pv.c);
 $("pvDel").onclick = () => pv.c && deleteClip(pv.c);
 $("pvShow").onclick = () => pv.c && api("clips/show", { id: pv.c.profile, file: pv.c.file }).catch(e => toast(e.message, "err"));
@@ -2858,6 +3396,308 @@ function clipKey(e) {
   else if (k === "m") { pv.audio.muted = !pv.audio.muted; pvVolUI(); }
   else if (k === "Home") pvSeek(0);
 }
+
+/* ---------- Clip-Editor ----------
+   Eine Schnittliste (Stuecke aus dem Original mit Tempo), Ebenen mit eigener Zeit und die Lautstaerken. Der Launcher
+   mischt den Ton passend zum Schnitt (clips/mix) - er ist beim Abspielen die Uhr, die Bilder folgen ihr. */
+const ED = { c: null, segs: [], layers: [], sound: {}, sel: null, undo: [], redo: [], t: 0, playing: false, t0: 0, clock: 0, audio: new Audio(), ready: false, mixSeq: 0, mixTmr: 0, imgs: new Map(), frames: new Map(), want: new Set(), inflight: 0, gen: 0, zoom: 1, frozen: 0, peaks: {}, raf: 0, id: 1, saved: "" };
+ED.audio.preload = "auto";
+const ED_COL = ["#ffffff", "#0b0b0c", "#ff453a", "#ff9f0a", "#ffd60a", "#30d158", "#66d4ff", "#0a84ff", "#bf5af2", "#ff6fb5"];
+const ED_FONT = [["", "Montserrat", '"JX"'], ["poppins", "Poppins", '"JX Poppins"'], ["inter", "Inter", '"JX Inter"'], ["impact", "Impact", 'Impact, "Arial Black"'], ["serif", "Georgia", "Georgia"], ["mono", "Cascadia", '"Cascadia Mono", Consolas']];
+const edLen = s => (s.b - s.a) / s.speed, edDur = () => ED.segs.reduce((n, s) => n + edLen(s), 0), edOpen = () => $("editor").classList.contains("show");
+const edTm = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t % 60; return m + ":" + (s < 10 ? "0" : "") + dec(s.toFixed(1)); };
+function edAt(t) { let st = 0; for (let i = 0; i < ED.segs.length; i++) { const s = ED.segs[i], l = edLen(s); if (t < st + l || i === ED.segs.length - 1) return { i, s, st, src: Math.min(s.b, s.a + Math.max(0, t - st) * s.speed) }; st += l; } return null; }
+function edFrame(n) { const c = ED.c, p = edAt((n + .5) / c.fps); return p ? Math.max(0, Math.min(c.frames - 1, Math.floor(p.src * c.fps))) : 0; }
+const edSelLayer = () => ED.sel && ED.sel.layer ? ED.layers.find(l => l.id === ED.sel.layer) : null;
+const edSnap = () => JSON.stringify({ segs: ED.segs, layers: ED.layers, sound: ED.sound });
+
+function openEditor(c) {
+  closeClip(); ED.gen++;
+  Object.assign(ED, { c, segs: [{ a: 0, b: c.secs, speed: 1 }], layers: [], sound: { game: 1, others: 1, me: 1, in: 0, out: 0 }, sel: null, undo: [], redo: [], t: 0, playing: false, ready: false, zoom: 1, frozen: 0, peaks: {}, id: 1, want: new Set(), inflight: 0 });
+  ED.frames.forEach(b => b.close()); ED.frames.clear(); ED.imgs.clear(); ED.saved = edSnap();
+  $("edName").textContent = tr(clipName(c.file)); $("edInfo").textContent = c.w + "×" + c.h + " · " + Math.round(c.fps) + " FPS"; $("edZoom").value = 1;
+  $("edCv").width = c.w; $("edCv").height = c.h; $("edStage").style.setProperty("--ar", c.w / c.h);
+  $("editor").classList.add("show"); edIcon(); edAll(); edMix(0);
+  api("clips/peaks?id=" + enc(c.profile) + "&f=" + enc(c.file)).then(p => { if (ED.c === c) { ED.peaks = p; edTimeline(); } }).catch(() => {});
+  cancelAnimationFrame(ED.raf); ED.raf = requestAnimationFrame(edLoop);
+}
+async function closeEditor(force) {
+  if (!force && edSnap() !== ED.saved && !await confirmBox("Editor schließen?", "Deine Bearbeitung ist noch nicht gespeichert und geht dann verloren.", "Schließen")) return;
+  cancelAnimationFrame(ED.raf); ED.playing = false; ED.audio.pause(); ED.audio.removeAttribute("src"); ED.gen++; ED.c = null; clearTimeout(ED.mixTmr);
+  ED.frames.forEach(b => b.close()); ED.frames.clear(); ED.imgs.clear(); $("edSave").classList.remove("show"); $("editor").classList.remove("show");
+}
+/* Aenderung mit Rueckgaengig; tag fasst Ziehen an einem Regler zu einem Schritt zusammen */
+function edDo(fn, tag) {
+  const before = edSnap(), sig = JSON.stringify([ED.segs, ED.sound]); fn();
+  if (edSnap() === before) return;
+  if (!tag || ED.tag !== tag) { ED.undo.push(before); if (ED.undo.length > 100) ED.undo.shift(); }
+  ED.tag = tag || null; ED.redo = [];
+  if (sig !== JSON.stringify([ED.segs, ED.sound])) edMix();
+}
+function edBack(from, to) {
+  if (!ED[from].length) return; ED[to].push(edSnap()); const o = JSON.parse(ED[from].pop());
+  ED.segs = o.segs; ED.layers = o.layers; ED.sound = o.sound; ED.tag = null; if (ED.sel && (ED.sel.layer ? !edSelLayer() : !ED.segs[ED.sel.seg])) ED.sel = null;
+  edSeek(Math.min(ED.t, edDur())); edMix(); edAll();
+}
+function edMix(wait) {
+  const c = ED.c; clearTimeout(ED.mixTmr); if (!c) return; if (!c.audio) { ED.ready = false; return; }
+  const seq = ++ED.mixSeq; if (ED.ready) { ED.t = edNow(); ED.t0 = ED.t; ED.clock = performance.now(); ED.audio.pause(); ED.ready = false; }
+  ED.mixTmr = setTimeout(async () => {
+    try {
+      const r = await api("clips/mix", { id: c.profile, file: c.file, segs: ED.segs, sound: ED.sound }); if (seq !== ED.mixSeq || ED.c !== c) return;
+      ED.audio.src = "api/clips/mixed?key=" + r.key; ED.audio.load();
+      ED.audio.oncanplay = () => { if (seq !== ED.mixSeq || ED.ready) return; const t = edNow(); ED.t = ED.t0 = t; ED.clock = performance.now(); ED.ready = true; ED.audio.currentTime = t; if (ED.playing) ED.audio.play().catch(() => {}); };
+    } catch (e) { if (seq === ED.mixSeq) toast(e.message, "err"); }
+  }, wait == null ? 220 : wait);
+}
+function edNow() {
+  if (!ED.playing) return ED.t;
+  if (ED.ready && !ED.audio.paused && !ED.audio.seeking && ED.audio.readyState >= 2) return ED.audio.currentTime;
+  return ED.t0 + (performance.now() - ED.clock) / 1000;
+}
+function edPlay(on) {
+  if (!ED.c) return; if (on && edNow() >= edDur() - .05) edSeek(0);
+  ED.t = edNow(); ED.t0 = ED.t; ED.clock = performance.now(); ED.playing = on; edIcon();
+  if (ED.ready) { if (on) { ED.audio.currentTime = ED.t; ED.audio.play().catch(() => {}); } else ED.audio.pause(); }
+}
+function edIcon() { $("edPlay").textContent = ""; $("edPlay").append(icon(ED.playing ? "pause" : "play", 16)); }
+function edSeek(t) { ED.t = ED.t0 = Math.max(0, Math.min(edDur(), t)); ED.clock = performance.now(); if (ED.ready) ED.audio.currentTime = ED.t; }
+
+/* Bilder holen: etwas Vorrat ab der Abspielstelle, quer ueber die Schnitte */
+function edFetch(n0) {
+  const c = ED.c, last = Math.max(0, Math.round(edDur() * c.fps) - 1), ahead = ED.playing ? Math.round(c.fps * 1.2) : 4, keep = new Set(), gen = ED.gen;
+  for (let n = Math.max(0, n0 - 3); n <= Math.min(last, n0 + ahead); n++) keep.add(edFrame(n));
+  for (const k of ED.frames.keys()) if (!keep.has(k) && k !== ED.shown) { ED.frames.get(k).close(); ED.frames.delete(k); }
+  for (const f of [edFrame(Math.min(last, n0)), ...keep]) {
+    if (ED.inflight >= 10) break; if (ED.frames.has(f) || ED.want.has(f)) continue;
+    ED.want.add(f); ED.inflight++;
+    fetch(clipURL(c, f)).then(r => r.blob()).then(b => createImageBitmap(b)).then(b => { if (gen !== ED.gen) b.close(); else ED.frames.set(f, b); }).catch(() => {}).finally(() => { if (gen === ED.gen) { ED.inflight--; ED.want.delete(f); } });
+  }
+}
+function edLoop() {
+  if (!ED.c) return; const c = ED.c, d = edDur(); let t = edNow();
+  if (ED.playing && t >= d) { edPlay(false); t = ED.t = d; }
+  if (ED.playing) ED.t = t;
+  const n = Math.min(Math.max(0, Math.round(d * c.fps) - 1), Math.floor(t * c.fps + 1e-6)), f = edFrame(n); edFetch(n);
+  if (ED.frames.has(f)) ED.shown = f;
+  const g = $("edCv").getContext("2d"), bmp = ED.frames.get(ED.shown);
+  if (bmp) g.drawImage(bmp, 0, 0, c.w, c.h); else { g.fillStyle = "#000"; g.fillRect(0, 0, c.w, c.h); }
+  for (const l of ED.layers) if (t >= l.t0 && t < l.t1 || l === edSelLayer() && !ED.playing && t >= l.t0 && t <= l.t1) { g.save(); if (l.fade && ED.playing) g.globalAlpha = Math.max(0, Math.min(1, (t - l.t0) / .3, (l.t1 - t) / .3)); edPaint(g, l, c.w, c.h); g.restore(); }
+  const s = edSelLayer(), box = $("edSel"), vis = s && !ED.playing && t >= s.t0 && t <= s.t1; box.classList.toggle("hide", !vis);
+  if (vis) { const r = edRect(s, c.w, c.h); box.style.left = r.x / c.w * 100 + "%"; box.style.top = r.y / c.h * 100 + "%"; box.style.width = r.w / c.w * 100 + "%"; box.style.height = r.h / c.h * 100 + "%"; }
+  $("edTime").textContent = edTm(t) + " "; $("edTime").append(h("span", {}, "/ " + edTm(d)));
+  if (ED.ph) ED.ph.style.left = t / edView() * 100 + "%";
+  if (ED.playing && ED.zoom > 1) { const tl = $("edTl"), x = 92 + t / edView() * ($("edIn").clientWidth - 92); if (x > tl.scrollLeft + tl.clientWidth - 40 || x < tl.scrollLeft + 92) tl.scrollLeft = x - 120; }
+  ED.raf = requestAnimationFrame(edLoop);
+}
+
+/* Ebenen zeichnen - dieselbe Funktion fuer Vorschau und fertigen Clip */
+const edFontOf = (l, H) => (l.bold ? "700 " : "500 ") + Math.max(4, l.size * H) + "px " + (ED_FONT.find(f => f[0] === l.font) || ED_FONT[0])[2] + ', "Segoe UI", sans-serif';
+const edMeas = document.createElement("canvas").getContext("2d");
+function edRect(l, W, H) {
+  if (l.kind !== "text") return { x: (l.x - l.w / 2) * W, y: (l.y - l.h / 2) * H, w: l.w * W, h: l.h * H };
+  edMeas.font = edFontOf(l, H); const px = l.size * H, lines = l.text.split("\n"), w = Math.max(px * .5, ...lines.map(s => edMeas.measureText(s).width)), pad = px * (l.bg === "box" ? .42 : .12);
+  const r = { w: w + pad * 2, h: lines.length * px * 1.2 + pad * 1.3 }; r.x = l.x * W - r.w / 2; r.y = l.y * H - r.h / 2; r.pad = pad; return r;
+}
+const edBoxR = (l, r) => Math.min(r.w, r.h) / 2 * (l.round || 0);
+function edPaint(g, l, W, H) {
+  const r = edRect(l, W, H);
+  if (l.kind === "text") {
+    const px = l.size * H, lines = l.text.split("\n");
+    if (l.bg === "box") { g.fillStyle = l.bgColor; const a = g.globalAlpha; g.globalAlpha = a * .82; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, px * .42); g.fill(); g.globalAlpha = a; }
+    g.font = edFontOf(l, H); g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    lines.forEach((s, i) => { const y = r.y + r.pad * .65 + px * 1.2 * (i + .5) + px * .03;
+      if (l.bg === "line") { g.strokeStyle = l.bgColor; g.lineWidth = px * .16; g.strokeText(s, l.x * W, y); }
+      g.fillStyle = l.color; g.fillText(s, l.x * W, y); });
+  } else if (l.kind === "box") {
+    g.globalAlpha *= l.alpha; g.beginPath();
+    if (l.line) { const t = Math.max(2, H * .008); g.strokeStyle = l.color; g.lineWidth = t; g.roundRect(r.x + t / 2, r.y + t / 2, Math.max(1, r.w - t), Math.max(1, r.h - t), Math.max(0, edBoxR(l, r) - t / 2)); g.stroke(); }
+    else { g.fillStyle = l.color; g.roundRect(r.x, r.y, r.w, r.h, edBoxR(l, r)); g.fill(); }
+  } else if (l.kind === "img") {
+    const b = ED.imgs.get(l.id); if (!b) return; g.globalAlpha *= l.alpha; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, edBoxR(l, r)); g.clip(); g.imageSmoothingQuality = "high"; g.drawImage(b, r.x, r.y, r.w, r.h);
+  } else if (l.kind === "pix") {
+    const s = Math.max(8, Math.floor(H / 36)), nx = Math.max(1, Math.ceil(r.w / s)), ny = Math.max(1, Math.ceil(r.h / s)), t = edPaint.t || (edPaint.t = document.createElement("canvas"));
+    t.width = nx; t.height = ny; const q = t.getContext("2d"); q.imageSmoothingQuality = "high"; q.drawImage(g.canvas, r.x, r.y, nx * s, ny * s, 0, 0, nx, ny);
+    g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); g.imageSmoothingEnabled = false; g.drawImage(t, r.x, r.y, nx * s, ny * s);
+  }
+}
+
+/* Ebenen anlegen, anfassen, ziehen */
+function edAdd(l) { const d = edDur(), t = edNow(); edPlay(false); l.id = ED.id++; l.t0 = Math.min(t, Math.max(0, d - 1)); l.t1 = Math.min(d, l.t0 + 4); l.fade = l.kind !== "pix"; edDo(() => { ED.layers.push(l); ED.sel = { layer: l.id }; }); edAll(); $("edTl").scrollTop = 9999; return l; }
+function edAddText() { edAdd({ kind: "text", text: tr("Dein Text"), x: .5, y: .82, size: .085, font: "", bold: true, color: "#ffffff", bg: "line", bgColor: "#0b0b0c" }); const a = $("edPan").querySelector("textarea"); if (a) { a.focus(); a.select(); } }
+const edAddBox = () => edAdd({ kind: "box", x: .5, y: .5, w: .3, h: .3, color: "#ff453a", alpha: 1, round: .2, line: true });
+const edAddPix = () => edAdd({ kind: "pix", x: .2, y: .8, w: .34, h: .28 });
+$("edFile").onchange = async () => {
+  const f = $("edFile").files[0]; $("edFile").value = ""; if (!f || !ED.c) return;
+  try { const b = await createImageBitmap(f), c = ED.c, w = Math.min(.4, b.width / c.w), l = { kind: "img", name: f.name, x: .5, y: .5, w, h: w * c.w / c.h * b.height / b.width, alpha: 1, round: 0 }; if (l.h > .8) { l.w *= .8 / l.h; l.h = .8; } ED.imgs.set(ED.id, b); edAdd(l); }
+  catch (e) { toast("Das Bild konnte nicht gelesen werden.", "err"); }
+};
+function edDrag(e, move, done) {
+  e.preventDefault(); e.stopPropagation(); const el = e.currentTarget; el.setPointerCapture(e.pointerId); ED.tag = null;
+  const tag = "drag" + (ED.dragN = (ED.dragN || 0) + 1), x0 = e.clientX, y0 = e.clientY; let moved = false;
+  el.onpointermove = v => { if (!moved && Math.hypot(v.clientX - x0, v.clientY - y0) < 3) return; moved = true; edDo(() => move(v.clientX - x0, v.clientY - y0, v), tag); };
+  el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; ED.tag = null; if (done) done(moved); };
+}
+$("edCv").onpointerdown = e => {
+  if (!ED.c) return; const c = ED.c, q = $("edCv").getBoundingClientRect(), px = (e.clientX - q.left) / q.width * c.w, py = (e.clientY - q.top) / q.height * c.h, t = edNow();
+  if (ED.playing) { edPlay(false); return; }
+  const l = [...ED.layers].reverse().find(l => { const r = edRect(l, c.w, c.h); return t >= l.t0 && t <= l.t1 && px >= r.x && py >= r.y && px <= r.x + r.w && py <= r.y + r.h; });
+  if (!l) { if (ED.sel) { ED.sel = null; edAll(); } else edPlay(true); return; }
+  ED.sel = { layer: l.id }; edAll(); const x = l.x, y = l.y, snap = v => Math.abs(v - .5) < .012 ? .5 : v;
+  edDrag(e, (dx, dy) => { const s = edSelLayer(); s.x = Math.max(0, Math.min(1, snap(x + dx / q.width))); s.y = Math.max(0, Math.min(1, snap(y + dy / q.height))); });
+};
+$("edSel").firstElementChild.onpointerdown = e => {
+  const l = edSelLayer(); if (!l) return; const q = $("edCv").getBoundingClientRect(), o = { ...l }, r = edRect(l, q.width, q.height);
+  edDrag(e, (dx, dy) => {
+    const s = edSelLayer(), k = Math.max(.05, Math.max((r.w + dx * 2) / r.w, (r.h + dy * 2) / r.h));
+    if (o.kind === "text") s.size = Math.max(.02, Math.min(.6, o.size * k));
+    else if (o.kind === "img") { const m = Math.min(k, 3 / o.w); s.w = Math.max(.02, o.w * m); s.h = o.h * s.w / o.w; }
+    else { const w = Math.max(.02, Math.min(1.5, o.w + dx / q.width)), hh = Math.max(.02, Math.min(1.5, o.h + dy / q.height)); s.w = w; s.h = hh; s.x = o.x + (w - o.w) / 2; s.y = o.y + (hh - o.h) / 2; }
+  }, edPanel);
+};
+
+/* Zeitleiste */
+const edView = () => ED.frozen || Math.max(.1, edDur());
+function edAll() { edPanel(); edTimeline(); $("edUndo").disabled = !ED.undo.length; $("edRedo").disabled = !ED.redo.length; }
+function edTimeline() {
+  if (!ED.c) return; const c = ED.c, V = edView(), box = $("edIn"), tl = $("edTl"), wide = Math.max(200, tl.clientWidth - 14 - 92) * ED.zoom; box.style.width = 92 + wide + "px"; box.textContent = "";
+  const row = (cls, name, ...kids) => { const r = h("div", { class: "edtr " + cls }, h("b", {}, name), h("div", {}, ...kids)); box.append(r); return r.lastElementChild; };
+  const steps = [.5, 1, 2, 5, 10, 15, 30, 60], st = steps.find(s => s / V * wide > 62) || 120, marks = [];
+  for (let t = 0; t < V; t += st) marks.push(h("span", { "data-notr": "", style: "left:" + t / V * 100 + "%" }, st < 1 ? edTm(t) : fmtDur(t)));
+  const rul = row("rul", "", marks), seekTo = v => { const q = rul.getBoundingClientRect(); edSeek((v.clientX - q.left) / q.width * V); };
+  rul.onpointerdown = e => { const was = ED.playing; edPlay(false); seekTo(e); rul.setPointerCapture(e.pointerId); rul.onpointermove = seekTo; rul.onpointerup = () => { rul.onpointermove = rul.onpointerup = null; if (was) edPlay(true); }; };
+  const vid = row("vid", "Video"); let at = 0;
+  ED.segs.forEach((s, i) => {
+    const len = edLen(s), w = len / V * wide, el = h("div", { class: "edseg" + (ED.sel && ED.sel.seg === i ? " on" : ""), style: "left:" + at / V * 100 + "%;width:calc(" + len / V * 100 + "% - 2px)" }), n = Math.max(1, Math.min(40, Math.round(w / 96)));
+    for (let k = 0; k < n; k++) el.append(h("img", { src: clipURL(c, Math.min(c.frames - 1, Math.floor((s.a + (s.b - s.a) * (k + .5) / n) * c.fps))), draggable: "false", alt: "" }));
+    if (s.speed !== 1) el.append(h("em", { "data-notr": "" }, dec(String(s.speed)) + "×"));
+    const start = at, grip = side => { const g = h("div", { class: "edh " + side }); g.onpointerdown = e => {
+      const o = { ...s }, pps = vid.getBoundingClientRect().width / V; ED.frozen = V; ED.sel = { seg: i }; edPlay(false);
+      edDrag(e, dx => { const q = ED.segs[i], d = dx / pps * o.speed; if (side === "l") q.a = Math.max(0, Math.min(o.b - .1, o.a + d)); else q.b = Math.min(c.secs, Math.max(o.a + .1, o.b + d)); edSeek(side === "l" ? start : start + edLen(q) - .5 / c.fps); el.style.width = "calc(" + edLen(q) / V * 100 + "% - 2px)"; }, () => { ED.frozen = 0; edSeek(ED.t); edAll(); });
+    }; return g; };
+    el.append(grip("l"), grip("r"));
+    el.onpointerdown = e => { if (e.target.classList.contains("edh")) return; const q = vid.getBoundingClientRect(); edSeek((e.clientX - q.left) / q.width * V); ED.sel = { seg: i }; edAll(); };
+    vid.append(el); at += len;
+  });
+  for (const [k, name] of [["game", "Spiel"], ["others", "Andere"], ["me", "Ich"]]) if (ED.peaks[k]) edWave(row("", name, h("canvas", {})).firstElementChild, ED.peaks[k], ED.sound[k], wide, V);
+  for (const l of ED.layers) {
+    const ic = { text: "text", box: "square", img: "image", pix: "pixel" }[l.kind], name = l.kind === "text" ? l.text.split("\n")[0] : l.kind === "img" ? l.name : l.kind === "box" ? tr("Kasten") : tr("Verpixelt");
+    const el = h("div", { class: "edlay" + (ED.sel && ED.sel.layer === l.id ? " on" : ""), "data-notr": "" }, h("div", { class: "edh l" }), icon(ic, 13), name, h("div", { class: "edh r" })), tr0 = row("", l.kind === "text" ? "Text" : l.kind === "img" ? "Bild" : l.kind === "box" ? "Kasten" : "Verpixeln", el);
+    const put = x => { el.style.left = x.t0 / V * 100 + "%"; el.style.width = (x.t1 - x.t0) / V * 100 + "%"; }; put(l);
+    el.onpointerdown = e => {
+      const side = e.target.classList.contains("edh") ? (e.target.classList.contains("l") ? "l" : "r") : "", o = { ...l }, pps = tr0.getBoundingClientRect().width / V, D = edDur(); ED.sel = { layer: l.id }; edPanel(); box.querySelectorAll(".on").forEach(x => x.classList.remove("on")); el.classList.add("on");
+      edDrag(e, dx => { const q = ED.layers.find(x => x.id === o.id), d = dx / pps; if (side === "l") q.t0 = Math.max(0, Math.min(o.t1 - .2, o.t0 + d)); else if (side === "r") q.t1 = Math.min(D, Math.max(o.t0 + .2, o.t1 + d)); else { const m = Math.max(-o.t0, Math.min(D - o.t1, d)); q.t0 = o.t0 + m; q.t1 = o.t1 + m; } put(q); }, m => { if (!m && (ED.t < o.t0 || ED.t > o.t1)) edSeek(o.t0 + .35); edAll(); });
+    };
+  }
+  ED.ph = h("div", { class: "edph" }); box.append(h("div", { class: "edclip" }, ED.ph));
+}
+function edWave(cv, peaks, gain, wide, V) {
+  const W = cv.width = Math.min(6000, Math.round(wide * devicePixelRatio)), H = cv.height = Math.round(28 * devicePixelRatio), g = cv.getContext("2d"), st = Math.max(2, Math.round(2 * devicePixelRatio)), secs = ED.c.secs, D = edDur();
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent"); g.globalAlpha = gain > .001 ? .75 : .18;
+  for (let x = 0; x < W; x += st + 1) { const t = (x + st / 2) / W * V; if (t >= D) break; const p = edAt(t), v = peaks[Math.min(peaks.length - 1, Math.floor(p.src / secs * peaks.length))] / 100 * Math.min(1, gain > .001 ? .35 + gain * .65 : 1), hh = Math.max(devicePixelRatio, v * H * .92); g.fillRect(x, (H - hh) / 2, st, hh); }
+}
+
+/* Rechte Seite */
+function edPanel() {
+  if (!ED.c) return; const c = ED.c, p = $("edPan"), y = p.scrollTop, l = edSelLayer(), sg = ED.sel && ED.sel.seg != null ? ED.segs[ED.sel.seg] : null; p.textContent = "";
+  const upd = (fn, tag) => { edDo(fn, tag); if (!tag) edAll(); };
+  const slide = (name, v, min, max, step, fmt, set) => { const o = h("output", { "data-notr": "" }, fmt(v)), r = h("input", { type: "range", class: "range", min, max, step, value: v }); r.oninput = () => { o.textContent = fmt(+r.value); set(+r.value, true); }; r.onchange = () => { ED.tag = null; edTimeline(); $("edUndo").disabled = !ED.undo.length; }; return h("div", { class: "edrow" }, h("span", {}, name), r, o); };
+  const pct = v => Math.round(v * 100) + " %", seg = (v, opts, set) => h("div", { class: "seg sm" }, opts.map(([k, n]) => h("button", { class: k === v ? "on" : "", onclick: () => upd(() => set(k)) }, n)));
+  const cols = (v, set) => { const w = h("div", { class: "edcols" }), inp = h("input", { type: "color", value: v }); inp.oninput = () => edDo(() => set(inp.value), "col"); inp.onchange = () => { ED.tag = null; edAll(); }; ED_COL.forEach(x => w.append(h("button", { style: "background:" + x, class: x === v ? "on" : "", "aria-label": x, onclick: () => upd(() => set(x)) }))); w.append(h("label", { class: ED_COL.includes(v) ? "" : "on", title: "Eigene Farbe" }, inp)); return w; };
+  const sw = (name, v, set) => { const i = h("input", { type: "checkbox" }); i.checked = v; i.onchange = () => upd(() => set(i.checked)); return h("div", { class: "edrow" }, h("span", {}, name), h("label", { class: "sw" }, i, h("span", {}))); };
+  p.append(h("div", {}, h("h4", {}, "Hinzufügen"), h("div", { class: "edadd" }, [["text", "Text", edAddText], ["square", "Kasten", edAddBox], ["image", "Bild", () => $("edFile").click()], ["pixel", "Verpixeln", edAddPix]].map(([i, n, f]) => h("button", { onclick: f }, icon(i, 20), n)))));
+  if (l) {
+    const b = h("div", {}, h("h4", {}, icon({ text: "text", box: "square", img: "image", pix: "pixel" }[l.kind]), { text: "Text", box: "Kasten", img: "Bild", pix: "Verpixeln" }[l.kind], h("span", { class: "sp" }), h("button", { class: "btn sm ghost ibtn", title: "Verdoppeln", onclick: () => { const n = { ...l, id: ED.id++, x: Math.min(1, l.x + .04), y: Math.min(1, l.y + .04) }; if (ED.imgs.has(l.id)) ED.imgs.set(n.id, ED.imgs.get(l.id)); upd(() => { ED.layers.push(n); ED.sel = { layer: n.id }; }); } }, icon("copy")), h("button", { class: "btn sm ghost ibtn", title: "Löschen", onclick: edDelete }, icon("trash"))));
+    const L = () => edSelLayer() || l;
+    if (l.kind === "text") {
+      const a = h("textarea", { class: "field", maxlength: "300", "data-notr": "" }); a.value = l.text; a.oninput = () => { edDo(() => { L().text = a.value; }, "text"); }; a.onblur = () => { ED.tag = null; edTimeline(); };
+      const f = h("select", { class: "field", style: "width:150px;height:32px", "data-notr": "" }, ED_FONT.map(([k, n]) => h("option", { value: k }, n))); f.value = l.font; f.onchange = () => upd(() => { L().font = f.value; });
+      b.append(a, h("div", { class: "edrow", style: "margin-top:8px" }, h("span", {}, "Schrift"), f), slide("Größe", l.size, .03, .4, .005, pct, v => edDo(() => { L().size = v; }, "size")), sw("Fett", l.bold, v => { L().bold = v; }), h("div", { class: "edrow" }, h("span", {}, "Farbe")), cols(l.color, v => { L().color = v; }),
+        h("div", { class: "edrow", style: "margin-top:8px" }, h("span", {}, "Hintergrund")), seg(l.bg, [["", "Ohne"], ["line", "Umriss"], ["box", "Feld"]], v => { L().bg = v; }), l.bg ? h("div", { style: "margin-top:10px" }, cols(l.bgColor, v => { L().bgColor = v; })) : null || "");
+    } else if (l.kind === "box") b.append(seg(l.line, [[true, "Rahmen"], [false, "Gefüllt"]], v => { L().line = v; }), h("div", { style: "margin:12px 0 6px" }, cols(l.color, v => { L().color = v; })), slide("Deckkraft", l.alpha, .05, 1, .05, pct, v => edDo(() => { L().alpha = v; }, "al")), slide("Rundung", l.round, 0, 1, .05, pct, v => edDo(() => { L().round = v; }, "ro")));
+    else if (l.kind === "img") b.append(slide("Größe", l.w, .03, 1.5, .01, pct, v => edDo(() => { const q = L(); q.h = q.h * v / q.w; q.w = v; }, "w")), slide("Deckkraft", l.alpha, .05, 1, .05, pct, v => edDo(() => { L().alpha = v; }, "al")), slide("Rundung", l.round, 0, 1, .05, pct, v => edDo(() => { L().round = v; }, "ro")));
+    else b.append(h("div", { class: "muted small" }, "Zieh das Feld über alles, was niemand sehen soll, zum Beispiel Chat oder Koordinaten."));
+    if (l.kind !== "pix") b.append(sw("Weich ein- und ausblenden", l.fade, v => { L().fade = v; }));
+    b.append(h("div", { class: "edrow", style: "gap:6px;margin-top:6px" }, h("button", { class: "btn sm", onclick: () => upd(() => { const q = L(); q.t0 = Math.min(ED.t, q.t1 - .2); q.t0 = Math.max(0, q.t0); }) }, "Ab hier"), h("button", { class: "btn sm", onclick: () => upd(() => { const q = L(); q.t1 = Math.max(q.t0 + .2, ED.t); }) }, "Bis hier"), h("button", { class: "btn sm", onclick: () => upd(() => { const q = L(); q.t0 = 0; q.t1 = edDur(); }) }, "Ganzer Clip")));
+    p.append(b);
+  } else if (sg) {
+    const i = ED.sel.seg, mv = d => upd(() => { const [x] = ED.segs.splice(i, 1); ED.segs.splice(i + d, 0, x); ED.sel = { seg: i + d }; });
+    p.append(h("div", {}, h("h4", {}, icon("film"), "Ausschnitt " + (i + 1), h("span", { class: "sp" }), h("button", { class: "btn sm ghost ibtn", title: "Nach vorn", disabled: !i, onclick: () => mv(-1) }, icon("chevL")), h("button", { class: "btn sm ghost ibtn", title: "Nach hinten", disabled: i === ED.segs.length - 1, onclick: () => mv(1) }, icon("chevR")), h("button", { class: "btn sm ghost ibtn", title: "Löschen", disabled: ED.segs.length < 2, onclick: edDelete }, icon("trash"))),
+      h("div", { class: "edrow" }, h("span", {}, "Tempo")), seg(sg.speed, [[.25, "¼×"], [.5, "½×"], [1, "1×"], [2, "2×"], [4, "4×"]], v => { ED.segs[i].speed = v; })));
+  } else p.append(h("div", { class: "muted small" }, "Zieh in der Zeitleiste an den Rändern, um zu kürzen. Mit Schneiden teilst du den Clip an der roten Linie; danach kannst du einzelne Ausschnitte löschen, verschieben oder langsamer machen."));
+  if (c.audio) {
+    const s = ED.sound, both = c.me && c.others, box = h("div", {}, h("h4", {}, icon("volume"), "Ton")), vol = (k, n) => slide(n, s[k], 0, 2, .05, pct, v => edDo(() => { ED.sound[k] = v; }, "v" + k));
+    if (c.me || c.others) {
+      const m = (c.me ? s.me > 0 : true) && (c.others ? s.others > 0 : true) ? "all" : s.me > 0 && c.me ? "me" : s.others > 0 && c.others ? "others" : "none";
+      box.append(h("div", { class: "edrow" }, h("span", {}, "Stimmen aus dem Voice Chat")), seg(m, both ? [["all", "Alle"], ["me", "Nur ich"], ["others", "Andere"], ["none", "Aus"]] : [["all", "An"], ["none", "Aus"]], v => { ED.sound.me = v === "all" || v === "me" ? s.me || 1 : 0; ED.sound.others = v === "all" || v === "others" ? s.others || 1 : 0; }));
+    }
+    box.append(vol("game", c.me || c.others ? "Spiel" : "Lautstärke")); if (c.others) box.append(vol("others", "Andere")); if (c.me) box.append(vol("me", "Ich"));
+    box.append(sw("Leise anfangen", s.in > 0, v => { ED.sound.in = v ? 1 : 0; }), sw("Leise aufhören", s.out > 0, v => { ED.sound.out = v ? 1 : 0; }));
+    if (!c.me && !c.others) box.append(h("div", { class: "muted small", style: "margin-top:4px" }, "In diesem Clip ist kein Voice Chat. Neue Clips nehmen Simple Voice Chat mit auf, wenn beim Spielen jemand spricht."));
+    p.append(box);
+  }
+  p.scrollTop = ED.panFor === JSON.stringify(ED.sel) ? y : 0; ED.panFor = JSON.stringify(ED.sel);
+}
+
+/* Schneiden, Loeschen, Speichern */
+function edSplit() { const p = edAt(edNow()); if (!p || p.src - p.s.a < .05 || p.s.b - p.src < .05) return false; edDo(() => { ED.segs.splice(p.i, 1, { ...p.s, b: p.src }, { ...p.s, a: p.src }); ED.sel = { seg: p.i + 1 }; }); edAll(); return true; }
+function edTrim(head) {
+  const t = edNow(), p = edAt(t); if (!p) return; edPlay(false);
+  edDo(() => { if (head) { ED.segs.splice(0, p.i); ED.segs[0] = { ...p.s, a: Math.min(p.src, p.s.b - .1) }; for (const l of ED.layers) { l.t0 -= t; l.t1 -= t; } } else { ED.segs.length = p.i + 1; ED.segs[p.i] = { ...p.s, b: Math.max(p.src, p.s.a + .1) }; } ED.sel = null; const d = edDur(); ED.layers = ED.layers.filter(l => l.t1 > .1 && l.t0 < d - .1); for (const l of ED.layers) { l.t0 = Math.max(0, l.t0); l.t1 = Math.min(d, l.t1); } });
+  edSeek(head ? 0 : edDur()); edAll();
+}
+function edDelete() {
+  const l = edSelLayer(); if (l) { edDo(() => { ED.layers = ED.layers.filter(x => x !== l); ED.sel = null; }); edAll(); return; }
+  if (!ED.sel || ED.sel.seg == null) return; if (ED.segs.length < 2) { toast("Teile den Clip zuerst mit Schneiden, dann kannst du einen Ausschnitt löschen."); return; }
+  const i = ED.sel.seg; edPlay(false); edDo(() => { ED.segs.splice(i, 1); ED.sel = null; }); edSeek(Math.min(ED.t, edDur())); edAll();
+}
+function edKey(e) {
+  if (document.querySelector(".overlay.show") || $("edSave").classList.contains("show")) { if (e.key === "Escape") { document.querySelectorAll(".overlay.show").forEach(o => o.classList.remove("show")); if (!ED.saving) $("edSave").classList.remove("show"); } return; }
+  const k = e.key.toLowerCase(), typing = /^(TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.tagName === "INPUT" && !/range|checkbox/.test(e.target.type);
+  if (typing) { if (k === "escape") e.target.blur(); return; }
+  if (e.ctrlKey && k === "z") { e.preventDefault(); e.shiftKey ? edBack("redo", "undo") : edBack("undo", "redo"); } else if (e.ctrlKey && k === "y") { e.preventDefault(); edBack("redo", "undo"); }
+  else if (e.ctrlKey && k === "s") { e.preventDefault(); edSaveAsk(); } else if (e.ctrlKey) return;
+  else if (k === " ") { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); edPlay(!ED.playing); }
+  else if (k === "s") edSplit(); else if (k === "delete" || k === "backspace") edDelete();
+  else if (k === "arrowleft" || k === "arrowright") { e.preventDefault(); edPlay(false); edSeek(ED.t + (k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 1 : 1 / ED.c.fps)); }
+  else if (k === "home") edSeek(0); else if (k === "end") edSeek(edDur()); else if (k === "escape") { if (ED.sel) { ED.sel = null; edAll(); } else closeEditor(); }
+}
+function edLayersOut() {
+  const c = ED.c, d = edDur(), out = [];
+  for (const l of ED.layers) {
+    const r = edRect(l, c.w, c.h), m = 4 + (l.kind === "text" ? l.size * c.h * .12 : 0), x0 = Math.max(0, Math.floor(r.x - (l.kind === "pix" ? 0 : m))), y0 = Math.max(0, Math.floor(r.y - (l.kind === "pix" ? 0 : m))), x1 = Math.min(c.w, Math.ceil(r.x + r.w + (l.kind === "pix" ? 0 : m))), y1 = Math.min(c.h, Math.ceil(r.y + r.h + (l.kind === "pix" ? 0 : m)));
+    if (x1 <= x0 || y1 <= y0 || l.t0 >= d) continue; const o = { kind: l.kind === "pix" ? "pix" : "img", x: x0, y: y0, w: x1 - x0, h: y1 - y0, t0: l.t0, t1: l.t1 >= d - .02 ? d + 1 : l.t1, fade: l.fade ? .3 : 0 };
+    if (o.kind === "img") { const cv = document.createElement("canvas"); cv.width = o.w; cv.height = o.h; const g = cv.getContext("2d"); g.translate(-x0, -y0); edPaint(g, l, c.w, c.h); o.png = cv.toDataURL("image/png"); }
+    out.push(o);
+  }
+  return out;
+}
+function edSaveAsk() {
+  edPlay(false); const c = ED.c, b = $("edSaveBox"); b.textContent = "";
+  const name = h("input", { class: "field", maxlength: "80", "data-notr": "" }); name.value = c.file.replace(/\.avi$/i, "").replace(/ \(bearbeitet\)( \(\d+\))?$/, "") + " (bearbeitet)";
+  let rep = false; const sg = h("div", { class: "seg", style: "margin:14px 0" }, [[false, "Als neuer Clip"], [true, "Original ersetzen"]].map(([v, n]) => h("button", { class: v ? "" : "on", onclick: e => { rep = v; sg.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === e.currentTarget)); name.disabled = v; hint.classList.toggle("hide", !v); } }, n)));
+  const hint = h("div", { class: "muted small hide" }, "Das Original gibt es danach nicht mehr."), ok = h("button", { class: "btn primary", onclick: () => edSave(name.value.trim(), rep) }, "Speichern");
+  name.onkeydown = e => { if (e.key === "Enter") ok.click(); };
+  b.append(h("h2", { style: "margin:0 0 6px" }, "Clip speichern"), h("div", { class: "muted small" }, "Länge ", h("span", { "data-notr": "" }, edTm(edDur()))), sg, name, hint, h("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:18px" }, h("button", { class: "btn ghost", onclick: () => $("edSave").classList.remove("show") }, "Abbrechen"), ok));
+  $("edSave").classList.add("show"); setTimeout(() => name.select(), 40);
+}
+async function edSave(name, replace) {
+  const c = ED.c, b = $("edSaveBox"); if (ED.saving) return;
+  try { await api("clips/edit", { id: c.profile, file: c.file, name, replace, segs: ED.segs, sound: ED.sound, layers: edLayersOut() }); } catch (e) { toast(e.message, "err"); return; }
+  ED.saving = true; b.textContent = ""; const bar = h("i", {}), tx = h("span", { class: "muted small", "data-notr": "" }, "0 %");
+  b.append(h("h2", { style: "margin:0" }, "Dein Clip wird gespeichert"), h("div", { class: "edprog" }, bar), tx, h("div", { style: "display:flex;justify-content:flex-end;margin-top:12px" }, h("button", { class: "btn ghost", onclick: () => api("clips/edit/cancel", {}).catch(() => {}) }, "Abbrechen")));
+  let s; do { await new Promise(r => setTimeout(r, 250)); try { s = await api("clips/edit/state"); } catch (e) { s = { error: e.message }; } const p = s.total ? s.done / s.total * 100 : 0; bar.style.width = p + "%"; tx.textContent = Math.round(p) + " %"; } while (s.busy);
+  ED.saving = false; $("edSave").classList.remove("show");
+  if (s.error) { if (s.error !== "cancel") toast(s.error, "err"); return; }
+  await closeEditor(true); await loadClips(); toast("Clip gespeichert", "ok");
+  const i = shownClips().findIndex(x => x.file === s.file && x.profile === c.profile); if (i >= 0) openClip(i);
+}
+$("edClose").onclick = () => closeEditor(); $("edUndo").onclick = () => edBack("undo", "redo"); $("edRedo").onclick = () => edBack("redo", "undo"); $("edSaveBtn").onclick = edSaveAsk;
+$("edPlay").onclick = () => edPlay(!ED.playing); $("edDel").onclick = edDelete; $("edHead").onclick = () => edTrim(true); $("edTail").onclick = () => edTrim(false);
+$("edCut").onclick = () => { if (!edSplit()) toast("Setz die rote Linie zuerst an die Stelle, an der du schneiden willst."); };
+$("edZoom").oninput = () => { ED.zoom = +$("edZoom").value; edTimeline(); const tl = $("edTl"); tl.scrollLeft = 92 + ED.t / edView() * ($("edIn").clientWidth - 92) - tl.clientWidth / 2; };
+$("edTl").addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); $("edZoom").value = ED.zoom * (e.deltaY < 0 ? 1.25 : .8); $("edZoom").oninput(); }, { passive: false });
+addEventListener("resize", () => { if (edOpen()) edTimeline(); });
 
 /* ---------- Welten ---------- */
 async function loadWorlds() {
@@ -3057,6 +3897,7 @@ $("logCopy").onclick = async () => toast((await copyText(LOG.filter(logMatch).jo
 $("logClear").onclick = () => { LOG = []; renderLog(); };
 
 /* ---------- Eigenes Fenster (window_windows.go) ---------- */
+function winSend(m) { const w = window.chrome && window.chrome.webview; if (!w) return false; w.postMessage(m); return true; }
 (function ownWindow(tries) {
   const host = window.chrome && window.chrome.webview;
   if (!host) { if (tries) setTimeout(ownWindow, 60, tries - 1); return; } // beim ersten Laden kommt die Verbindung etwas spaeter
@@ -3236,8 +4077,13 @@ function applyUi() {
   const z = (CFG.uiScale || 100) / 100, st = document.documentElement.style;
   document.body.style.zoom = z === 1 ? "" : z; st.setProperty("--z", z);
   document.body.classList.toggle("noblur", !!CFG.noBlur); document.body.classList.toggle("compact", !!CFG.compactLists);
+  document.body.classList.toggle("noskin", !!CFG.hidePreview);
+  st.setProperty("--font", fontStack(CFG.font));
   uiFit();
 }
+const FONTS = [["", "Montserrat", "Standard", '"JX"'], ["inter", "Inter", "Klar und ruhig", '"JX Inter"'], ["poppins", "Poppins", "Rund", '"JX Poppins"'], ["segoe", "Segoe UI", "Wie Windows", '"Segoe UI Variable", "Segoe UI"'],
+  ["bahn", "Bahnschrift", "Technisch", 'Bahnschrift, "Segoe UI"'], ["serif", "Georgia", "Klassisch", "Georgia, serif"], ["mono", "Cascadia", "Wie im Terminal", '"Cascadia Mono", "Cascadia Code", Consolas, monospace']];
+const fontStack = id => (FONTS.find(f => f[0] === (id || "")) || FONTS[0])[3] + ', "JX", -apple-system, "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif';
 /* Niedriges Fenster (auch durch eine groessere Oberflaeche): Seitenleiste ohne Beschriftung */
 function uiFit() {
   const hh = innerHeight / uiZ();
@@ -3397,7 +4243,7 @@ for (const [id, key, txt] of [["stAngle", "stageAngle", v => v + "°"], ["stDim"
 $("stLight").onchange = () => saveCfg({ stageNoLight: !$("stLight").checked });
 $("picBox").onclick = () => $("picBox").classList.remove("show");
 $("hstageBg").onclick = () => { setSec = "look"; go("settings"); setTimeout(() => { const c = $("bgCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
-$("hstageEdit").onclick = () => { setSec = "look"; go("settings"); setTimeout(() => { const c = $("stCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
+$("hstageEdit").onclick = () => { setSec = "home"; go("settings"); setTimeout(() => { const c = $("stCard"); c.scrollIntoView({ behavior: "smooth", block: "start" }); c.classList.add("flash"); setTimeout(() => c.classList.remove("flash"), 1400); }, 60); };
 try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (CFG.themeMode === "system") applyLook(); }); } catch (e) {}
 function hexRGB(x) { const n = parseInt(x.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function mix(a, b, t) { const A1 = hexRGB(a), B1 = hexRGB(b); return "#" + A1.map((v, i) => Math.round(v + (B1[i] - v) * t).toString(16).padStart(2, "0")).join(""); }
@@ -3408,11 +4254,11 @@ function renderSettings() {
   document.querySelectorAll("#chanSeg button").forEach(b => b.classList.toggle("on", b.dataset.c === CFG.channel));
   $("setAutoL").checked = !!CFG.autoUpdateLauncher; $("setAutoM").checked = !!CFG.autoUpdateMods; $("setAnim").checked = !!CFG.animations;
   $("setRam").value = CFG.defaultRam || 4096; $("defRamTxt").textContent = ram(+$("setRam").value);
-  $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setFull").checked = !!CFG.defaultFullscreen; $("setPreview").checked = !CFG.hidePreview;
+  $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setPreview").checked = !CFG.hidePreview;
   $("setJvm").value = CFG.defaultJvmArgs || "-XX:+UseG1GC"; $("setDl").value = CFG.downloadWorkers || 16; $("dlTxt").textContent = (CFG.downloadWorkers || 16) + " gleichzeitig";
   $("setScale").value = CFG.uiScale || 100; $("setScaleTxt").textContent = (CFG.uiScale || 100) + " %"; $("setStart").value = CFG.startPage || "";
   $("setBlur").checked = !CFG.noBlur; $("setCompact").checked = !!CFG.compactLists; $("setPrio").checked = !CFG.normalPriority; $("setRunWarn").checked = !CFG.noRunWarning;
-  $("setWin").value = (CFG.defaultWidth || 0) + "x" + (CFG.defaultHeight || 0); if (!$("setWin").value) $("setWin").value = "0x0";
+  renderGeneral(); renderGameWindow();
   renderTheme(); renderUpdCard(); renderAccounts(); loadCloud(); renderStage(); renderBg();
   api("cf/status").then(r => { $("cfState").textContent = r.ownKey ? "Eigener Schlüssel verbunden." : r.hasKey ? "Automatisch über JenoXx - nichts einzurichten." : "Eigener API-Schlüssel nötig."; $("cfSetup").textContent = r.ownKey ? "Ändern" : "Eigener Schlüssel"; }).catch(() => {});
   $("aboutVer").textContent = "Version " + (S.version || U.version || "?") + " · Kanal " + (CFG.channel === "stable" ? "Stabil" : "Beta") + " · JenoXx-Mod für " + S.ownMC;
@@ -3505,10 +4351,58 @@ $("setBlur").onchange = () => saveCfg({ noBlur: !$("setBlur").checked });
 $("setCompact").onchange = () => saveCfg({ compactLists: $("setCompact").checked });
 $("setPrio").onchange = () => saveCfg({ normalPriority: !$("setPrio").checked });
 $("setRunWarn").onchange = () => saveCfg({ noRunWarning: !$("setRunWarn").checked });
-$("setWin").onchange = () => { const [w, hh] = $("setWin").value.split("x"); saveCfg({ defaultWidth: +w, defaultHeight: +hh }); };
 $("setNotify").onchange = () => saveCfg({ notifyGameEnd: $("setNotify").checked });
 $("setPreview").onchange = () => { saveCfg({ hidePreview: !$("setPreview").checked }); hmRefresh(false); };
-$("setFull").onchange = () => saveCfg({ defaultFullscreen: $("setFull").checked });
+/* Sprache, Schrift und Verhalten */
+const LANGS = [["de", "Deutsch", "Deutsch"], ["en", "English", "Englisch"], ["es", "Español", "Spanisch"], ["fr", "Français", "Französisch"], ["pt", "Português", "Portugiesisch"], ["ru", "Русский", "Russisch"], ["tr", "Türkçe", "Türkisch"], ["zh", "简体中文", "Chinesisch"]];
+function renderGeneral() {
+  const lb = $("setLangs"); lb.textContent = "";
+  for (const [id, own, de] of LANGS) lb.append(h("button", { class: "pickt" + (id === (CFG.language || "de") ? " on" : ""), type: "button", onclick: () => setLanguage(id) }, h("span", { class: "cc" }, id.toUpperCase()), h("span", {}, h("b", { "data-notr": "", lang: id }, own), h("span", {}, de))));
+  $("setLangGame").checked = !CFG.langOnlyHere;
+  $("setLangTxt").textContent = !CFG.language ? "Klick oben auf eine Sprache, dann startet auch Minecraft darin." : CFG.langOnlyHere ? "Minecraft behält seine eigene Sprache." : "Minecraft startet in derselben Sprache.";
+  const fb = $("setFonts"); fb.textContent = "";
+  for (const [id, name, txt, css] of FONTS) fb.append(h("button", { class: "pickt" + (id === (CFG.font || "") ? " on" : ""), type: "button", onclick: async () => { await saveCfg({ font: id }); renderGeneral(); } }, h("span", { class: "aa", "data-notr": "", style: "font-family:" + css }, "Aa"), h("b", { "data-notr": "" }, name), h("i", {}, txt)));
+  document.querySelectorAll("#setAfter button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.afterLaunch || "")));
+  $("setReopenRow").classList.toggle("hide", CFG.afterLaunch !== "close"); $("setReopen").checked = !!CFG.reopenAfter;
+}
+async function setLanguage(id) {
+  if (id === CFG.language) return;
+  const was = CFG.language || "de"; await saveCfg({ language: id });
+  if (id !== was) { sessionStorage.setItem("after", "settings"); location.reload(); } else renderGeneral();
+}
+$("setLangGame").onchange = async () => { await saveCfg({ langOnlyHere: !$("setLangGame").checked }); renderGeneral(); };
+$("setAfter").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ afterLaunch: b.dataset.v }); renderGeneral(); } };
+$("setReopen").onchange = () => saveCfg({ reopenAfter: $("setReopen").checked });
+/* Minecraft-Fenster: Vollbild oder Fenster mit Seitenverhaeltnis und Groesse */
+const RATIOS = [["", 0], ["16:9", 16 / 9], ["16:10", 1.6], ["21:9", 21 / 9], ["32:9", 32 / 9], ["4:3", 4 / 3], ["1:1", 1], ["9:16", 9 / 16]];
+const even = n => Math.round(n / 2) * 2;
+const gwRatio = () => (RATIOS.find(r => r[0] === CFG.gameRatio) || RATIOS[0])[1];
+function renderGameWindow() {
+  document.querySelectorAll("#gwMode button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.gameWindow || "")));
+  $("gwTxt").textContent = !CFG.gameWindow ? "Jedes Profil entscheidet selbst (Profil → Einstellungen)." : "Gilt für alle Profile.";
+  $("gwBox").classList.toggle("hide", CFG.gameWindow !== "window");
+  const box = $("gwRatios"); box.textContent = "";
+  const custom = CFG.gameWidth > 0 && !gwRatio();
+  for (const [name, r] of RATIOS) {
+    const hh = r ? Math.min(40, 58 / r) : 32, ww = r ? hh * r : 48;
+    box.append(h("button", { type: "button", class: "pickt" + ((name === (CFG.gameRatio || "")) && !(custom && !name) ? " on" : ""), onclick: async () => {
+      const height = CFG.gameHeight || 900;
+      let w = even(height * r), k = even(height); if (w > 7680) { w = 7680; k = even(w / r); }
+      await saveCfg(r ? { gameRatio: name, gameWidth: Math.max(w, 320), gameHeight: k } : { gameRatio: "", gameWidth: 0, gameHeight: 0 }); renderGameWindow();
+    } }, h("span", { class: "shape", style: "width:" + ww + "px;height:" + hh + "px" + (r ? "" : ";border-style:dashed") }), name || "Standard"));
+  }
+  const on = CFG.gameWidth > 0; $("gwSize").disabled = !gwRatio(); $("gwSize").value = CFG.gameHeight || 900;
+  $("gwSizeTxt").textContent = on ? CFG.gameWidth + " × " + CFG.gameHeight : "Minecraft entscheidet";
+  $("gwW").value = CFG.gameWidth || ""; $("gwH").value = CFG.gameHeight || "";
+}
+$("gwMode").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ gameWindow: b.dataset.v }); renderGameWindow(); } };
+$("gwSize").oninput = () => { const k = +$("gwSize").value; $("gwSizeTxt").textContent = even(k * gwRatio()) + " × " + k; };
+$("gwSize").onchange = async () => { const k = +$("gwSize").value; await saveCfg({ gameWidth: Math.max(320, Math.min(7680, even(k * gwRatio()))), gameHeight: k }); renderGameWindow(); };
+for (const id of ["gwW", "gwH"]) $(id).onchange = async () => {
+  const w = +$("gwW").value, k = +$("gwH").value; if (!w || !k) return;
+  if (w < 320 || w > 7680 || k < 240 || k > 4320) { toast("Breite 320 bis 7680, Höhe 240 bis 4320.", "err"); renderGameWindow(); return; }
+  const r = RATIOS.find(x => x[1] && Math.abs(w / k - x[1]) < .01); await saveCfg({ gameWidth: w, gameHeight: k, gameRatio: r ? r[0] : "" }); renderGameWindow();
+};
 $("setJvmSave").onclick = async () => { const v = $("setJvm").value.trim() || "-XX:+UseG1GC"; try { CFG = await api("settings/save", Object.assign({}, CFG, { defaultJvmArgs: v })); toast("Gespeichert", "ok"); renderSettings(); } catch (e) { toast(e.message, "err"); } };
 $("setDl").oninput = () => { $("dlTxt").textContent = $("setDl").value + " gleichzeitig"; };
 $("setDl").onchange = () => saveCfg({ downloadWorkers: +$("setDl").value });
@@ -3517,7 +4411,7 @@ $("openMcDir").onclick = () => api("openfolder", { which: "minecraft" }).catch((
 $("setReset").onclick = async () => {
   const keep = { selected: CFG.selected, updateUrl: CFG.updateUrl };
   try { CFG = await api("settings/save", Object.assign({ channel: "beta", autoUpdateLauncher: true, autoUpdateMods: true, accent: "#3d8bff", animations: true, defaultRam: 4096,
-    notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, defaultFullscreen: false, hidePreview: false,
+    notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, hidePreview: false, language: CFG.language || "",
     bgMode: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgDim: 0, bgBlur: 0, bgNoGlow: false, bgImage: CFG.bgImage || "" }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
   catch (e) { toast(e.message, "err"); }
 };
@@ -3834,6 +4728,7 @@ function connect() {
         if (!ready) break;
         refresh();
         if (e.state === "started" && CFG && CFG.consoleOnLaunch) go("console");
+        if (e.state === "ready" && CFG && CFG.afterLaunch) leaveForGame();
         if (e.state === "stopped") hmRefresh(true); // Cosmetics koennen sich im Spiel geaendert haben
         if (e.state === "stopped") { if (!e.ok) toast("Minecraft ist abgestürzt - Hilfe findest du im Profil.", "err"); else if (!CFG || CFG.notifyGameEnd !== false) toast("Minecraft wurde beendet."); }
         break;
@@ -3861,6 +4756,12 @@ function connect() {
   };
 }
 
+/* Minecraft ist zu sehen: Fenster wie eingestellt minimieren oder schliessen */
+function leaveForGame() {
+  if (CFG.afterLaunch === "min") winSend("min");
+  else if (CFG.afterLaunch === "close" && !installingID && !S.busy) { if (!winSend("close")) window.close(); }
+}
+
 /* ---------- Start ---------- */
 (async () => {
   hydrateIcons();
@@ -3869,7 +4770,8 @@ function connect() {
   applyLook();
   if (CFG.themeMode === "system" && CFG.themeResolved !== savedMode) saveCfg({});
   await refresh(); refreshAccount(); loadUpdate(false);
-  go((CFG && CFG.startPage) || "home"); connect();
+  const after = sessionStorage.getItem("after"); sessionStorage.removeItem("after"); if (after === "settings") setSec = "general";
+  go(after || (CFG && CFG.startPage) || "home"); connect();
   setInterval(() => { if (S.profiles.some(p => p.running)) refresh(); }, 15000);
 })();
 </script>

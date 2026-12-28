@@ -142,14 +142,17 @@ public final class Settings {
 	// ===================== Keystrokes =====================
 	public static final ClientModule KEYSTROKES = new ClientModule(
 			"keystrokes", "Keystrokes", "Visualize your keyboard and mouse inputs.", false, ClientModule.none());
-	public static final Setting KS_MOUSE = KEYSTROKES.toggle("mouse", "Show mouse buttons", true);
+	public static final Setting KS_LAYOUT = KEYSTROKES.choice("layout", "Design", 0, "Classic (WASD)", "Whole keyboard", "Only the keys I use", "My own layout");
+	public static final Setting KS_BUILD = KEYSTROKES.button("Choose the keys and move them", "Build...", KeyLayoutScreen::open).visibleIf(() -> KS_LAYOUT.get() == 3);
+	public static final Setting KS_OWN = KEYSTROKES.data("own_layout", KeyBoard.START).maxLength(4000);
+	public static final Setting KS_MOUSE = KEYSTROKES.toggle("mouse", "Show mouse buttons", true).visibleIf(() -> KS_LAYOUT.get() != 3);
 	public static final Setting KS_CPS = KEYSTROKES.toggle("cps", "Show CPS", true)
-			.visibleIf(() -> KS_MOUSE.bool());
-	public static final Setting KS_SPACE = KEYSTROKES.toggle("space", "Show spacebar", true);
+			.visibleIf(() -> KS_LAYOUT.get() == 3 || KS_MOUSE.bool());
+	public static final Setting KS_SPACE = KEYSTROKES.toggle("space", "Show spacebar", true).visibleIf(() -> KS_LAYOUT.get() == 0);
 	public static final Setting KS_PRESSED = KEYSTROKES.color("pressed_colour", "Pressed colour", 0xFFFFFF);
-	public static final Setting KS_MOVE = KEYSTROKES.toggle("move_keys", "Show movement keys", true);
-	public static final Setting KS_SNEAK = KEYSTROKES.toggle("sneak_sprint", "Show sneak and sprint", false);
-	public static final Setting KS_LABELS = KEYSTROKES.choice("labels", "Labels", 0, "Letters", "Arrows", "My real keys");
+	public static final Setting KS_MOVE = KEYSTROKES.toggle("move_keys", "Show movement keys", true).visibleIf(() -> KS_LAYOUT.get() == 0);
+	public static final Setting KS_SNEAK = KEYSTROKES.toggle("sneak_sprint", "Show sneak and sprint", false).visibleIf(() -> KS_LAYOUT.get() == 0);
+	public static final Setting KS_LABELS = KEYSTROKES.choice("labels", "Labels", 0, "Letters", "Arrows", "My real keys").visibleIf(() -> KS_LAYOUT.get() == 0);
 	public static final Setting KS_SIZE = KEYSTROKES.slider("key_size", "Key size", 14, 36, 1, 22, Setting.PX);
 	public static final Setting KS_GAP = KEYSTROKES.slider("key_gap", "Gap between keys", 0, 8, 1, 2, Setting.PX);
 	public static final Setting KS_TEXT = KEYSTROKES.color("key_text", "Text colour", 0xFFFFFF);
@@ -198,6 +201,8 @@ public final class Settings {
 			"Shows the current song and lets you control it.",
 			false, ClientModule.none())
 			.withStatus(MusicHud::statusLine);
+	public static final Setting MUSIC_STYLE = MUSIC.choice("style", "Design", 0,
+			"Classic", "Compact", "Vinyl", "Big cover", "Colour card", "Waveform", "Text only");
 	public static final Setting MUSIC_SOURCE = MUSIC.choice("source", "Music source", 0,
 			"Auto (any app)", "Spotify", "Browser (YouTube etc.)", "Amazon Music", "Apple Music", "Other (keyword)");
 	public static final Setting MUSIC_KEYWORD = MUSIC.text("keyword", "App keyword", "")
@@ -220,6 +225,23 @@ public final class Settings {
 	public static final Setting MUSIC_HIDE_PAUSED = MUSIC.toggle("hide_paused", "Hide while the music is paused", false);
 	public static final HudSettings MUSIC_HUD = HudSettings.attach(
 			MUSIC, HudSettings.BOTTOM_LEFT, 4, 22, true).own();
+
+	// ===================== HUD: Text & Picture =====================
+	public static final ClientModule TEXT_BOX = new ClientModule(
+			"text_box", "Text & Picture", "A box on your screen with your own text, a picture, a GIF or a text file.",
+			false, ClientModule.none())
+			.withStatus(BoxHud::status);
+	public static final Setting BX_KIND = TEXT_BOX.choice("kind", "Show", 0, "My own text", "A picture or file");
+	public static final Setting BX_TEXT = TEXT_BOX.text("text1", "Line 1", "My text").maxLength(100).visibleIf(() -> BX_KIND.get() == 0);
+	public static final Setting BX_TEXT2 = TEXT_BOX.text("text2", "Line 2", "").maxLength(100).visibleIf(() -> BX_KIND.get() == 0);
+	public static final Setting BX_TEXT3 = TEXT_BOX.text("text3", "Line 3", "").maxLength(100).visibleIf(() -> BX_KIND.get() == 0);
+	public static final Setting BX_TEXT4 = TEXT_BOX.text("text4", "Line 4", "").maxLength(100).visibleIf(() -> BX_KIND.get() == 0);
+	public static final Setting BX_FILE = TEXT_BOX.data("file", "").maxLength(80);
+	public static final Setting BX_CHOOSE = TEXT_BOX.button("Picture, GIF or text file", "Choose...", BoxHud::choose).visibleIf(() -> BX_KIND.get() == 1);
+	public static final Setting BX_WIDTH = TEXT_BOX.slider("width", "Width of the picture", 16, 400, 4, 120, Setting.PX).visibleIf(() -> BX_KIND.get() == 1);
+	public static final Setting BX_ALPHA = TEXT_BOX.slider("opacity", "Opacity of the picture", 10, 100, 5, 100, Setting.PCT).visibleIf(() -> BX_KIND.get() == 1);
+	public static final HudSettings BX_HUD = HudSettings.attach(
+			TEXT_BOX, HudSettings.TOP_LEFT, 8, 150, true);
 
 	// ===================== Zoom =====================
 	public static final ClientModule ZOOM = new ClientModule(
@@ -447,7 +469,7 @@ public final class Settings {
 	public static final Setting SKY_BOX_BRIGHTNESS = CUSTOM_SKY.slider("skyboxBright", "Sky brightness", 20, 200, 10, 100, Setting.PCT)
 			.visibleIf(() -> SKY_SCENE.get() > 0 || SKY_BOX.bool());
 	public static final Setting SKY_TURN = CUSTOM_SKY.slider("turn", "Turn the sky", 0, 355, 5, 0, v -> v + "\u00B0").visibleIf(() -> SKY_SCENE.get() > 0);
-	public static final Setting SKY_SPIN = CUSTOM_SKY.slider("spin", "Slow movement", 0, 20, 1, 3, v -> v == 0 ? "Off" : v * 2 + "\u00B0 per minute")
+	public static final Setting SKY_SPIN = CUSTOM_SKY.slider("spin", "Slow movement", 0, 20, 1, 3, v -> v == 0 ? "Off" : v * 2 + "\u00B0/min")
 			.visibleIf(() -> SKY_SCENE.get() > 0);
 	public static final Setting SKY_FOG = CUSTOM_SKY.toggle("fog", "Tint fog and horizon too", true);
 	public static final Setting SKY_CLOUDS = CUSTOM_SKY.toggle("clouds", "Tint clouds", true);
@@ -475,7 +497,7 @@ public final class Settings {
 
 	// ===================== Clips =====================
 	public static final ClientModule CLIPS = new ClientModule(
-			"clips", "Clips", "Keeps the last moments of your game ready all the time. Press the clip key and the last 5 seconds to 5 minutes are saved with game sound - watch, rename and delete them in the JenoXx Launcher under Clips.",
+			"clips", "Clips", "Keeps the last moments of your game ready all the time. Press the clip key and the last 5 seconds to 5 minutes are saved with game sound and voice chat - watch and edit them in the JenoXx Launcher under Clips.",
 			true, ClientModule.none());
 	public static final Setting CLIP_KEY = CLIPS.keyBind("key_save", "Save clip", Clips::save)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_F8));
@@ -483,6 +505,8 @@ public final class Settings {
 	public static final Setting CLIP_QUALITY = CLIPS.choice("quality", "Resolution", 1, "480p (light)", "720p", "1080p (sharp)");
 	public static final Setting CLIP_FPS = CLIPS.choice("fps", "Frame rate", 1, "20 FPS", "30 FPS", "60 FPS");
 	public static final Setting CLIP_SOUND = CLIPS.toggle("sound", "Game sound in clips", true);
+	public static final Setting CLIP_VOICE = CLIPS.choice("voice", "Simple Voice Chat in clips", 0, "Everyone", "Only me", "Only others", "Off");
+	public static final Setting CLIP_VOICE_VOL = CLIPS.slider("voice_volume", "Voice volume in clips", 20, 200, 10, 100, v -> v + "%").visibleIf(() -> CLIP_VOICE.get() != 3);
 
 	public static final Setting CLIP_MESSAGE = CLIPS.toggle("message", "Show messages above the hotbar", true);
 
@@ -1110,6 +1134,7 @@ public final class Settings {
 	public static final Setting CL_TILE_TEXT = CLIENT.toggle("tile_text", "Description on the mod tiles", true);
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
+	public static final Setting CL_SERVER_PREVIEW = CLIENT.toggle("server_preview", "Show which server it is when adding one", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
 	public static final Setting CL_PROFILE = CLIENT.data("profile", "Default");
@@ -1402,20 +1427,35 @@ public final class Settings {
 	// ===================== JenoXx 2.0 (beta.75): neue Mods =====================
 	public static final ClientModule FPS_BOOST = new ClientModule(
 			"fps_boost", "FPS Boost",
-			"More FPS: skips small things that are far away, refreshes the HUD less often and applies optimized video settings with one click.",
-			false, ClientModule.none());
+			"More FPS: leaves out what you cannot see anyway - sign text, far chests, frames, particles - and calculates cosmetics and the HUD less often. You decide what is changed.",
+			true, ClientModule.none());
+	/** Einmal fuer alle eingeschaltet, seit es mehr als nur den Hintergrund betrifft (wer es danach ausschaltet, behaelt das). */
+	public static final Setting FB_NEW = FPS_BOOST.data("since97", "");
 	public static final Setting FB_H_BG = FPS_BOOST.header("Background");
 	public static final Setting FB_BACKGROUND = FPS_BOOST.toggle("background", "Lower FPS when the game is not focused", true);
 	public static final Setting FB_BG_FPS = FPS_BOOST.slider("background_fps", "FPS in the background", 10, 60, 10, 20, v -> v + " FPS")
 			.visibleIf(() -> FB_BACKGROUND.bool());
 	public static final Setting FB_MENU = FPS_BOOST.slider("menu_fps", "FPS while I am idle in a menu", 0, 120, 10, 0, v -> v == 0 ? "No limit" : v + " FPS");
 	public static final Setting FB_H_HUD = FPS_BOOST.header("HUD");
-	public static final Setting FB_HUD_RATE = FPS_BOOST.slider("hud_rate", "Refresh HUD values", 0, 60, 5, 20, v -> v == 0 ? "Every frame" : v + "x per second");
+	public static final Setting FB_HUD_RATE = FPS_BOOST.slider("hud_rate", "Refresh HUD values", 0, 60, 5, 20, v -> v == 0 ? "Every frame" : v + "x / s");
+	public static final Setting FB_H_SIGNS = FPS_BOOST.header("Signs, frames and hitboxes");
+	public static final Setting FB_SIGNS = FPS_BOOST.choice("signs", "Text on signs", 1, "Always", "Only on signs near me", "Only on the sign I look at");
+	public static final Setting FB_SIGN_DIST = FPS_BOOST.slider("sign_distance", "Near = within", 4, 64, 4, 20, v -> v + " blocks").visibleIf(() -> FB_SIGNS.get() == 1);
+	public static final Setting FB_FRAMES = FPS_BOOST.choice("frames", "Items and maps in item frames", 1, "Always", "Only in frames near me", "Only in the frame I look at")
+			.visibleIf(() -> FarCull.STATES);
+	public static final Setting FB_FRAME_DIST = FPS_BOOST.slider("frame_distance", "Near = within ", 4, 64, 4, 32, v -> v + " blocks").visibleIf(() -> FarCull.STATES && FB_FRAMES.get() == 1);
+	public static final Setting FB_HITBOX = FPS_BOOST.choice("hitboxes", "Hitboxes (Hitbox mod)", 0, "All", "Only near me (24 blocks)", "Only what I look at");
+	public static final Setting FB_H_COS = FPS_BOOST.header("Cosmetics");
+	public static final Setting FB_COS = FPS_BOOST.choice("cosmetics", "Recalculate cosmetics", 1, "Every frame", "60x / s", "30x / s");
 	public static final Setting FB_H_FAR = FPS_BOOST.header("Do not draw things that are far away");
 	public static final Setting FB_FAR_ITEMS = FPS_BOOST.slider("far_items", "Dropped items", 0, 128, 8, 48, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_ORBS = FPS_BOOST.slider("far_orbs", "Experience orbs", 0, 128, 8, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_FRAMES = FPS_BOOST.slider("far_frames", "Item frames and paintings", 0, 128, 8, 64, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_STANDS = FPS_BOOST.slider("far_stands", "Armor stands", 0, 128, 8, 64, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_BLOCKS = FPS_BOOST.slider("far_blocks", "Chests, heads, banners and signs", 0, 64, 4, 48, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_MOBS = FPS_BOOST.slider("far_mobs", "Animals and monsters", 0, 128, 8, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_NAMES = FPS_BOOST.slider("far_names", "Name tags", 0, 64, 4, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks").visibleIf(() -> FarCull.STATES);
+	public static final Setting FB_FAR_PARTICLES = FPS_BOOST.slider("far_particles", "Particles", 0, 64, 4, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_H_VIDEO = FPS_BOOST.header("Video settings");
 	public static final Setting FB_P_CLOUDS = FPS_BOOST.toggle("p_clouds", "Turn clouds off", true);
 	public static final Setting FB_P_SHADOWS = FPS_BOOST.toggle("p_shadows", "Turn entity shadows off", true);
@@ -1611,6 +1651,7 @@ public final class Settings {
 		try (InputStream in = Files.newInputStream(file())) {
 			props.load(in);
 		} catch (NoSuchFileException e) {
+			FB_NEW.setText("1");
 			return; // erster Start: Standardwerte
 		} catch (IOException | IllegalArgumentException e) { // IllegalArgument = kaputte Datei, darf den Start nicht verhindern
 			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
@@ -1618,6 +1659,10 @@ public final class Settings {
 		}
 		apply(props, m -> true);
 		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
+		if (!"1".equals(props.getProperty(FPS_BOOST.id + "." + FB_NEW.id))) {
+			FPS_BOOST.enabled = true;
+		}
+		FB_NEW.setText("1");
 		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
 			HudRenderer.resetPosition(DIR_HUD);
 		}

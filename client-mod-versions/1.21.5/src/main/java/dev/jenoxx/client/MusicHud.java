@@ -44,6 +44,7 @@ public final class MusicHud {
 		boolean sample = false;
 		if (info == null) {
 			if (HudEditorScreen.active) {
+				// Beispiel fuer Editor und Vorschau
 				info = new MediaBridge.Info(4, 83_000, 215_000, "Song title", "Artist name", "sample", "", System.currentTimeMillis());
 				sample = true;
 			} else if (Settings.MUSIC_HIDE_IDLE.bool()) {
@@ -55,95 +56,390 @@ public final class MusicHud {
 			}
 		}
 
-		if (Settings.MUSIC_HIDE_PAUSED.bool() && !sample && info != null && !info.playing() && mc.screen == null) {
+		if (Settings.MUSIC_HIDE_PAUSED.bool() && !sample && !info.playing() && mc.screen == null) {
 			hasButtons = false;
 			return;
 		}
-		Font font = mc.font;
-		HudSettings hud = Settings.MUSIC_HUD;
-		boolean cover = Settings.MUSIC_COVER.bool();
-		boolean artist = Settings.MUSIC_ARTIST.bool();
-		boolean time = Settings.MUSIC_TIME.bool();
-		boolean controls = Settings.MUSIC_CONTROLS.bool();
-
-		int cardW = Settings.MUSIC_WIDTH.get();
-		int cardH = 44;
-		int textX = cover ? 3 + COVER + 5 : 6;
-		int controlsW = controls ? 3 * BTN + 2 * BTN_GAP + 6 : 0;
-		int textMaxW = cardW - textX - controlsW - 4;
-
-		HudRenderer.begin(g, hud, cardW, cardH);
-		HudRenderer.background(g, hud, cardW, cardH);
-
-		boolean shadow = hud.shadow.bool();
-		int textColor = hud.color.argb();
-		long now = System.currentTimeMillis();
-
-		// Cover
-		if (cover) {
-			if (!sample) {
-				trackChanged(mc, info);
-				updateCover(mc, info.thumbPath());
-				onlineCover(mc, info);
-			}
-			if (!sample && coverLoc != null) {
-				g.blit(RenderType::guiTextured, coverLoc, 3, 3, 0f, 0f, COVER, COVER, coverW, coverH, coverW, coverH);
-			} else {
-				g.fill(3, 3, 3 + COVER, 3 + COVER, 0xFF2A2C3A);
-				g.drawString(font, "\u266A", 3 + COVER / 2 - 3, 3 + COVER / 2 - 4, 0xFF8A8D9C, false);
-			}
-		}
-
-		// Titel (scrollt, wenn zu lang) und Kuenstler
-		String title = info.title().isEmpty() ? "Unknown title" : info.title();
-		int titleY = artist ? 5 : 7;
-		marquee(g, font, title, textX, titleY, textMaxW, textColor, shadow, now);
-		if (artist && !info.artist().isEmpty()) {
-			marquee(g, font, info.artist(), textX, 15, textMaxW, 0xFFAAAAAA, false, now + 700);
-		}
-
-		// Fortschrittsbalken
-		long pos = info.posMs();
-		if (info.playing() && !sample) {
-			pos += now - info.receivedAt();
-		}
+		Card c = new Card();
+		c.g = g;
+		c.mc = mc;
+		c.font = mc.font;
+		c.info = info;
+		c.sample = sample;
+		c.now = System.currentTimeMillis();
+		c.title = info.title().isEmpty() ? "Unknown title" : info.title();
+		c.artist = Settings.MUSIC_ARTIST.bool() ? info.artist() : "";
+		c.cover = Settings.MUSIC_COVER.bool();
+		c.controls = Settings.MUSIC_CONTROLS.bool();
+		c.width = Settings.MUSIC_WIDTH.get();
+		c.color = c.hud.color.argb();
+		c.shadow = c.hud.shadow.bool();
+		c.pos = info.posMs() + (info.playing() && !sample ? c.now - info.receivedAt() : 0);
 		if (info.durMs() > 0) {
-			pos = Math.min(pos, info.durMs());
+			c.pos = Math.min(c.pos, info.durMs());
+			c.frac = (float) Math.max(0, Math.min(1, c.pos / (double) info.durMs()));
 		}
-		double frac = info.durMs() > 0 ? Math.max(0, Math.min(1, pos / (double) info.durMs())) : 0;
-		int barY = 28;
-		if (Settings.MUSIC_BAR.bool()) {
-			g.fill(textX, barY, textX + textMaxW, barY + 3, 0x80000000);
-			g.fill(textX, barY, textX + (int) Math.round(textMaxW * frac), barY + 3, Settings.MUSIC_BAR_COLOR.argb());
+		if (!sample) {
+			trackChanged(mc, info);
+			updateCover(mc, info.thumbPath());
+			onlineCover(mc, info);
 		}
-		if (time) {
-			String left = fmt(pos);
-			String right = info.durMs() > 0 ? fmt(info.durMs()) : "--:--";
-			g.drawString(font, left, textX, barY + 5, 0xFFBBBBBB, false);
-			g.drawString(font, right, textX + textMaxW - font.width(right), barY + 5, 0xFFBBBBBB, false);
+		if (Preview.hud == null) {
+			hasButtons = false;
 		}
-
-		// Knoepfe
-		hasButtons = false;
-		if (controls) {
-			int bx0 = cardW - 4 - (3 * BTN + 2 * BTN_GAP);
-			int by0 = cardH / 2 - BTN / 2;
-			double[] mouse = mouseGui(mc);
-			for (int i = 0; i < 3; i++) {
-				int lx = bx0 + i * (BTN + BTN_GAP);
-				// Bildschirm-Rechteck fuer Klicks
-				btn[i * 4] = hud.bx + Math.round(lx * hud.bs);
-				btn[i * 4 + 1] = hud.by + Math.round(by0 * hud.bs);
-				btn[i * 4 + 2] = Math.round(BTN * hud.bs);
-				btn[i * 4 + 3] = Math.round(BTN * hud.bs);
-				boolean hover = mc.screen != null && mouse[0] >= btn[i * 4] && mouse[0] < btn[i * 4] + btn[i * 4 + 2]
-						&& mouse[1] >= btn[i * 4 + 1] && mouse[1] < btn[i * 4 + 1] + btn[i * 4 + 3];
-				Draw.roundedFill(g, lx, by0, BTN, BTN, 2, hover ? 0x90FFFFFF : 0x40FFFFFF);
-				drawIcon(g, i, lx, by0, info.playing());
-			}
-			hasButtons = true;
+		switch (Settings.MUSIC_STYLE.get()) {
+			case 1 -> compact(c);
+			case 2 -> vinyl(c);
+			case 3 -> bigCover(c);
+			case 4 -> colourCard(c);
+			case 5 -> waveform(c);
+			case 6 -> textOnly(c);
+			default -> classic(c);
 		}
 		HudRenderer.end(g);
+	}
+
+	/** Alles, was die Designs zum Zeichnen brauchen. */
+	private static final class Card {
+		GuiGraphics g;
+		Minecraft mc;
+		Font font;
+		final HudSettings hud = Settings.MUSIC_HUD;
+		MediaBridge.Info info;
+		boolean sample, cover, controls, shadow;
+		String title, artist;
+		int width, color;
+		long now, pos;
+		float frac;
+
+		void begin(int w, int h, boolean background) {
+			HudRenderer.begin(g, hud, w, h);
+			if (background) {
+				HudRenderer.background(g, hud, w, h);
+			}
+		}
+
+		void bar(int x, int y, int w, int h, int back, int front) {
+			if (Settings.MUSIC_BAR.bool()) {
+				Draw.roundedFill(g, x, y, w, h, h / 2, back);
+				int f = Math.round(w * frac);
+				if (f > 0) {
+					Draw.roundedFill(g, x, y, Math.max(h, f), h, h / 2, front);
+				}
+			}
+		}
+
+		void times(int x, int y, int w, int col) {
+			if (Settings.MUSIC_TIME.bool()) {
+				String right = info.durMs() > 0 ? fmt(info.durMs()) : "--:--";
+				g.drawString(font, fmt(pos), x, y, col, false);
+				g.drawString(font, right, x + w - font.width(right), y, col, false);
+			}
+		}
+
+		/** Titel und Kuenstler untereinander. */
+		void text(int x, int y, int w, int artistColor) {
+			marquee(g, font, title, x, artist.isEmpty() ? y + 3 : y, w, color, shadow, now);
+			if (!artist.isEmpty()) {
+				marquee(g, font, artist, x, y + 10, w, artistColor, false, now + 700);
+			}
+		}
+
+		/** Die drei Knoepfe ab (x, y). */
+		void buttons(int x, int y, int gap) {
+			if (!controls) {
+				return;
+			}
+			boolean live = Preview.hud == null;
+			double[] mouse = live && mc.screen != null ? mouseGui(mc) : null;
+			for (int i = 0; i < 3; i++) {
+				int lx = x + i * (BTN + gap);
+				boolean hover = false;
+				if (live) {
+					int s = Math.round(BTN * hud.bs), bx = hud.bx + Math.round(lx * hud.bs), by = hud.by + Math.round(y * hud.bs);
+					btn[i * 4] = bx;
+					btn[i * 4 + 1] = by;
+					btn[i * 4 + 2] = s;
+					btn[i * 4 + 3] = s;
+					hover = mouse != null && mouse[0] >= bx && mouse[0] < bx + s && mouse[1] >= by && mouse[1] < by + s;
+					hasButtons = true;
+				}
+				Draw.roundedFill(g, lx, y, BTN, BTN, 2, hover ? 0x90FFFFFF : 0x40FFFFFF);
+				drawIcon(g, i, lx, y, info.playing());
+			}
+		}
+
+		int buttonsWidth(int gap) {
+			return controls ? 3 * BTN + 2 * gap : 0;
+		}
+
+		/** Cover mit runden Ecken; ohne Bild eine Note. */
+		void picture(int x, int y, int size) {
+			Art a = sample || coverLoc == null ? null : art(mc, Math.round(size * hud.scale.get() / 100f * (float) mc.getWindow().getGuiScale()));
+			if (a != null && a.round != null) {
+				Gfx.blit(g, a.round, x, y, size, size);
+			} else {
+				Draw.roundedFill(g, x, y, size, size, Math.max(2, size / 7), 0xFF2A2C3A);
+				if (size >= 12) {
+					g.drawString(font, "\u266A", x + size / 2 - 3, y + size / 2 - 4, 0xFF8A8D9C, false);
+				}
+			}
+		}
+	}
+
+	private static void classic(Card c) {
+		int h = 44, textX = c.cover ? 3 + COVER + 5 : 6, btns = c.buttonsWidth(BTN_GAP);
+		int textW = c.width - textX - (c.controls ? btns + 6 : 0) - 4;
+		c.begin(c.width, h, true);
+		if (c.cover) {
+			if (!c.sample && coverLoc != null) {
+				c.g.blit(RenderType::guiTextured, coverLoc, 3, 3, 0f, 0f, COVER, COVER, coverW, coverH, coverW, coverH);
+			} else {
+				c.g.fill(3, 3, 3 + COVER, 3 + COVER, 0xFF2A2C3A);
+				c.g.drawString(c.font, "\u266A", 3 + COVER / 2 - 3, 3 + COVER / 2 - 4, 0xFF8A8D9C, false);
+			}
+		}
+		marquee(c.g, c.font, c.title, textX, Settings.MUSIC_ARTIST.bool() ? 5 : 7, textW, c.color, c.shadow, c.now);
+		if (!c.artist.isEmpty()) {
+			marquee(c.g, c.font, c.artist, textX, 15, textW, 0xFFAAAAAA, false, c.now + 700);
+		}
+		if (Settings.MUSIC_BAR.bool()) {
+			c.g.fill(textX, 28, textX + textW, 31, 0x80000000);
+			c.g.fill(textX, 28, textX + Math.round(textW * c.frac), 31, Settings.MUSIC_BAR_COLOR.argb());
+		}
+		c.times(textX, 33, textW, 0xFFBBBBBB);
+		c.buttons(c.width - 4 - btns, h / 2 - BTN / 2, BTN_GAP);
+	}
+
+	/** Eine schmale Zeile, der Fortschritt laeuft unten entlang. */
+	private static void compact(Card c) {
+		int h = 22, x = c.cover ? 23 : 7, btns = c.buttonsWidth(1);
+		c.begin(c.width, h, true);
+		if (c.cover) {
+			c.picture(3, 3, 16);
+		}
+		int w = c.width - x - (c.controls ? btns + 8 : 6);
+		String line = c.artist.isEmpty() ? c.title : c.title + "  \u00B7  " + c.artist;
+		marquee(c.g, c.font, line, x, 6, w, c.color, c.shadow, c.now);
+		c.bar(x, 17, w, 2, 0x50FFFFFF, Settings.MUSIC_BAR_COLOR.argb());
+		c.buttons(c.width - btns - 4, 5, 1);
+	}
+
+	private static float slide;
+	private static float turn;
+	private static long slideAt;
+
+	/** Schallplatte, die beim Abspielen aus der Huelle rutscht und sich dreht. */
+	private static void vinyl(Card c) {
+		float dt = Math.min(100, c.now - slideAt) / 1000f;
+		slideAt = c.now;
+		slide = Math.max(0, Math.min(1, slide + (c.info.playing() ? dt : -dt) * 2.5f));
+		turn = (turn + (c.info.playing() ? dt * 200 : 0)) % 360;
+		int h = 48, cs = 40, out = Math.round(18 * slide * (2 - slide)), x = c.cover ? cs + 30 : 8, btns = c.buttonsWidth(BTN_GAP);
+		c.begin(c.width, h, true);
+		if (c.cover) {
+			int cx = 4 + cs / 2 + out + 2, cy = h / 2, r = 18;
+			Draw.roundedFill(c.g, cx - r, cy - r, 2 * r, 2 * r, r, 0xFF0C0C0E);
+			Draw.roundedOutline(c.g, cx - r + 3, cy - r + 3, 2 * r - 6, 2 * r - 6, r - 3, 0x22FFFFFF);
+			Draw.roundedOutline(c.g, cx - r + 6, cy - r + 6, 2 * r - 12, 2 * r - 12, r - 6, 0x1CFFFFFF);
+			Gfx.push(c.g);
+			Gfx.translate(c.g, cx, cy);
+			Gfx.rotate(c.g, turn);
+			c.g.fill(-1, -r + 2, 1, -8, 0x30FFFFFF); // Glanz: macht die Drehung sichtbar
+			c.g.fill(-1, 8, 1, r - 2, 0x30FFFFFF);
+			Draw.roundedFill(c.g, -7, -7, 14, 14, 7, tint(c));
+			c.g.fill(-1, -5, 1, -3, 0xB0FFFFFF);
+			Gfx.pop(c.g);
+			Draw.roundedFill(c.g, cx - 1, cy - 1, 2, 2, 1, 0xFF0C0C0E);
+			c.picture(4, 4, cs);
+		}
+		int w = c.width - x - (c.controls ? btns + 8 : 6);
+		c.text(x, 6, w, 0xFFAAAAAA);
+		c.bar(x, 30, w, 3, 0x40FFFFFF, Settings.MUSIC_BAR_COLOR.argb());
+		c.times(x, 36, w, 0xFFBBBBBB);
+		c.buttons(c.width - 5 - btns, h / 2 - BTN / 2, BTN_GAP);
+	}
+
+	/** Hochkant mit grossem Cover, wie auf dem Handy. */
+	private static void bigCover(Card c) {
+		int w = Math.max(96, c.width * 6 / 10), in = w - 12, y = 6;
+		boolean bar = Settings.MUSIC_BAR.bool(), time = Settings.MUSIC_TIME.bool();
+		int h = 6 + (c.cover ? in + 5 : 0) + (c.artist.isEmpty() ? 14 : 22) + (bar ? 7 : 0) + (time ? 11 : 0) + (c.controls ? BTN + 5 : 0) + 2;
+		c.begin(w, h, true);
+		if (c.cover) {
+			c.picture(6, y, in);
+			y += in + 5;
+		}
+		middle(c, c.title, y, in, c.color, c.shadow, 0);
+		y += 10;
+		if (!c.artist.isEmpty()) {
+			middle(c, c.artist, y, in, 0xFFAAAAAA, false, 700);
+			y += 10;
+		}
+		y += 2;
+		if (bar) {
+			c.bar(6, y, in, 3, 0x40FFFFFF, Settings.MUSIC_BAR_COLOR.argb());
+			y += 7;
+		}
+		if (time) {
+			c.times(6, y, in, 0xFFBBBBBB);
+			y += 11;
+		}
+		c.buttons((w - c.buttonsWidth(8)) / 2, y, 8);
+	}
+
+	private static void middle(Card c, String s, int y, int in, int color, boolean shadow, int shift) {
+		int tw = c.font.width(s);
+		marquee(c.g, c.font, s, 6 + Math.max(0, (in - tw) / 2), y, in, color, shadow, c.now + shift);
+	}
+
+	/** Karte in der Farbe des Covers. */
+	private static void colourCard(Card c) {
+		int h = 52, x = c.cover ? 52 : 10, btns = c.buttonsWidth(BTN_GAP), col = tint(c);
+		c.begin(c.width, h, false);
+		Ui.gradient(c.g, 0, 0, c.width, h, 10, 0xF0000000 | Ui.argbMix(0xFF000000 | col, 0xFFFFFFFF, 0.06f) & 0xFFFFFF, 0xF0000000 | Ui.argbMix(0xFF000000 | col, 0xFF000000, 0.55f) & 0xFFFFFF);
+		Draw.roundedOutline(c.g, 0, 0, c.width, h, 10, 0x38FFFFFF);
+		if (c.cover) {
+			c.picture(6, 6, 40);
+		}
+		int w = c.width - x - 10;
+		c.text(x, 7, w - (c.controls ? btns + 4 : 0), 0xD0FFFFFF);
+		c.buttons(c.width - 8 - btns, 9, BTN_GAP);
+		c.bar(x, 31, w, 4, 0x48FFFFFF, 0xFFFFFFFF);
+		c.times(x, 38, w, 0xD0FFFFFF);
+	}
+
+	/** Der Fortschritt als Wellenform; jedes Lied hat sein eigenes Muster. */
+	private static void waveform(Card c) {
+		int h = 48, btns = c.buttonsWidth(BTN_GAP), w = c.width - 12, x = 6;
+		c.begin(c.width, h, true);
+		int tx = c.cover ? 28 : 6;
+		if (c.cover) {
+			c.picture(6, 5, 18);
+		}
+		c.text(tx, 5, c.width - tx - 6 - (c.controls ? btns + 4 : 0), 0xFFAAAAAA);
+		c.buttons(c.width - 6 - btns, 7, BTN_GAP);
+		int side = Settings.MUSIC_TIME.bool() ? 28 : 0, n = (w - 2 * side) / 3, seed = c.title.hashCode() * 31 + c.artist.hashCode();
+		int on = Settings.MUSIC_BAR_COLOR.argb();
+		for (int i = 0; i < n; i++) {
+			int r = seed + i * 0x9E3779B9;
+			r ^= r >>> 15;
+			r *= 0x85EBCA6B;
+			r ^= r >>> 13;
+			float v = 0.25f + 0.45f * ((r & 0xFF) / 255f) + 0.3f * Math.abs((float) Math.sin(i * 0.35 + (seed & 7)));
+			boolean past = i < n * c.frac;
+			if (past && c.info.playing() && i + 1 >= n * c.frac) {
+				v = 0.6f + 0.4f * (float) Math.sin(c.now / 90.0); // die Stelle, die gerade laeuft
+			}
+			int bh = Math.max(2, Math.round(16 * v)), by = 36 - bh / 2;
+			c.g.fill(x + side + i * 3, by, x + side + i * 3 + 2, by + bh, past ? on : 0x50FFFFFF);
+		}
+		c.times(x, 33, w, 0xFFBBBBBB);
+	}
+
+	/** Nur Text, ohne Kasten. */
+	private static void textOnly(Card c) {
+		String line = "\u266A " + (c.artist.isEmpty() ? c.title : c.title + " - " + c.artist);
+		int tw = Math.min(c.width, c.font.width(line)), btns = c.buttonsWidth(BTN_GAP);
+		String time = Settings.MUSIC_TIME.bool() ? fmt(c.pos) + (c.info.durMs() > 0 ? " / " + fmt(c.info.durMs()) : "") : "";
+		int w = Math.max(tw, 60 + btns), h = time.isEmpty() && !c.controls ? 16 : 26;
+		c.begin(w, h, false);
+		marquee(c.g, c.font, line, 0, 0, w, c.color, c.shadow, c.now);
+		c.bar(0, 10, w, 2, 0x60000000, Settings.MUSIC_BAR_COLOR.argb());
+		c.g.drawString(c.font, time, 0, 15, 0xFFCCCCCC, c.shadow);
+		c.buttons(w - btns, 14, BTN_GAP);
+	}
+
+	// ---- Bilder aus dem Cover ----
+
+	/** Cover mit runden Ecken genau in Bildschirm-Groesse, dazu seine Farbe. */
+	private static final class Art {
+		byte[] from;
+		int size, colour;
+		ResourceLocation round;
+		volatile int[] pixels;
+	}
+
+	private static byte[] coverData;
+	private static Art art;
+
+	private static Art art(Minecraft mc, int size) {
+		size = Math.max(16, Math.min(384, size));
+		byte[] data = coverData;
+		if (data == null) {
+			return null;
+		}
+		if (art == null || art.from != data || art.size != size && Preview.hud == null) {
+			Art n = new Art();
+			n.from = data;
+			n.size = size;
+			if (art != null && art.from == data) {
+				n.colour = art.colour;
+			}
+			if (art != null && art.round != null) {
+				mc.getTextureManager().release(art.round);
+			}
+			art = n;
+			Thread t = new Thread(() -> paint(n), "JenoXx-CoverArt");
+			t.setDaemon(true);
+			t.start();
+		}
+		Art a = art;
+		int[] px = a.pixels;
+		if (px != null) {
+			a.pixels = null;
+			DynamicTexture t = Gfx.texture(a.size, a.size);
+			for (int i = 0; i < px.length; i++) {
+				Gfx.pixel(t.getPixels(), i % a.size, i / a.size, px[i]);
+			}
+			t.upload();
+			a.round = ResourceLocation.fromNamespaceAndPath(JenoXxClient.MOD_ID, "music_art_" + (coverCounter++));
+			mc.getTextureManager().register(a.round, t);
+		}
+		return a;
+	}
+
+	private static void paint(Art a) {
+		try {
+			var src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(a.from));
+			if (src == null) {
+				return;
+			}
+			int n = a.size, side = Math.min(src.getWidth(), src.getHeight()), ox = (src.getWidth() - side) / 2, oy = (src.getHeight() - side) / 2;
+			var img = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			var g = img.createGraphics();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+			g.drawImage(src, 0, 0, n, n, ox, oy, ox + side, oy + side, null);
+			g.dispose();
+			int[] px = img.getRGB(0, 0, n, n, null, 0, n);
+			float r = n * 0.14f;
+			double sr = 0, sg = 0, sb = 0, sum = 1e-6;
+			for (int i = 0; i < px.length; i++) {
+				int x = i % n, y = i / n, p = px[i], pr = p >> 16 & 255, pg = p >> 8 & 255, pb = p & 255;
+				int max = Math.max(pr, Math.max(pg, pb)), min = Math.min(pr, Math.min(pg, pb));
+				double k = 0.02 + (max - min) / 255.0; // kraeftige Farben zaehlen mehr
+				sr += pr * k;
+				sg += pg * k;
+				sb += pb * k;
+				sum += k;
+				float dx = Math.max(0, Math.max(r - x - 0.5f, x + 0.5f - (n - r))), dy = Math.max(0, Math.max(r - y - 0.5f, y + 0.5f - (n - r)));
+				float cut = Math.max(0, Math.min(1, r + 0.5f - (float) Math.sqrt(dx * dx + dy * dy)));
+				px[i] = Math.round((p >>> 24) * cut) << 24 | p & 0xFFFFFF;
+			}
+			float[] hsb = java.awt.Color.RGBtoHSB((int) (sr / sum), (int) (sg / sum), (int) (sb / sum), null);
+			a.colour = 0xFF000000 | java.awt.Color.HSBtoRGB(hsb[0], Math.min(0.75f, hsb[1] * 1.25f), Math.max(0.3f, Math.min(0.62f, hsb[2])));
+			a.pixels = px;
+		} catch (Throwable e) {
+			// ohne Bild bleibt die Note stehen
+		}
+	}
+
+	/** Farbe des Covers (oder die Balkenfarbe, solange es keins gibt). */
+	private static int tint(Card c) {
+		if (!c.sample && coverLoc != null && art != null && art.from == coverData && art.colour != 0) {
+			return art.colour;
+		}
+		return 0xFF000000 | Ui.argbMix(0xFF000000 | Settings.MUSIC_BAR_COLOR.argb(), 0xFF101014, 0.45f) & 0xFFFFFF;
 	}
 
 	/** Klick auf einen der Knoepfe? (wird von Fabric fuer jeden Bildschirm abgefragt) */
@@ -232,8 +528,12 @@ public final class MusicHud {
 		int gap = 24;
 		int off = (int) ((now / 35) % (w + gap));
 		g.enableScissor(x, y - 1, x + maxW, y + 10);
-		g.drawString(font, text, x - off, y, color, shadow);
-		g.drawString(font, text, x - off + w + gap, y, color, shadow);
+		if (off < w) {
+			g.drawString(font, text, x - off, y, color, shadow);
+		}
+		if (off > w + gap - maxW) {
+			g.drawString(font, text, x - off + w + gap, y, color, shadow); // zweite Kopie nur, wenn sie schon zu sehen ist
+		}
 		g.disableScissor();
 	}
 
@@ -266,6 +566,7 @@ public final class MusicHud {
 				return;
 			}
 			byte[] data = Files.readAllBytes(p);
+			coverData = data;
 			NativeImage img = decode(data);
 			coverW = img.getWidth();
 			coverH = img.getHeight();
@@ -305,6 +606,7 @@ public final class MusicHud {
 		byte[] data = onlineBytes;
 		if (data != null && key.equals(onlineFor)) {
 			onlineBytes = null;
+			coverData = data;
 			try {
 				NativeImage img = decode(data);
 				coverW = img.getWidth();
@@ -412,6 +714,7 @@ public final class MusicHud {
 	}
 
 	private static void releaseCover(Minecraft mc) {
+		coverData = null;
 		if (coverLoc != null) {
 			mc.getTextureManager().release(coverLoc);
 			coverLoc = null;

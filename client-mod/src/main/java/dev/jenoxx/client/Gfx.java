@@ -92,6 +92,12 @@ public final class Gfx {
 		g.pose().translate(0, 0, 350);
 	}
 
+	/** Spielfigur im Bereich (Menue-Koordinaten); turn = Drehung in Grad. */
+	static void figure(GuiGraphics g, int x1, int y1, int x2, int y2, int scale, float turn, net.minecraft.world.entity.LivingEntity e) {
+		float cx = (x1 + x2) / 2f, mx = cx - 40f * (float) Math.tan(Math.max(-1.4f, Math.min(1.4f, turn / 20f)));
+		lift(g, scale, () -> PreviewDraw.draw(g, x1, y1, x2, y2, scale, 0.0625f, mx, (y1 + y2) / 2f, e));
+	}
+
 	/** Klick auf einen Link/Befehl in einem Text. */
 	public static void clickStyle(net.minecraft.client.gui.screens.Screen s, net.minecraft.network.chat.Style st) {
 		s.handleComponentClicked(st);

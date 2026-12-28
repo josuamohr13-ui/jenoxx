@@ -78,15 +78,24 @@ public final class CrosshairRenderer {
 	}
 
 	private static void draw(GuiGraphics g) {
+		draw(g, g.guiWidth() / 2f, g.guiHeight() / 2f, 1f, Settings.CH_INVERT.bool());
+	}
+
+	/** Vorschau in den Einstellungen. */
+	static void preview(GuiGraphics g, int x, int y, float zoom) {
+		draw(g, x, y, zoom, false);
+	}
+
+	private static void draw(GuiGraphics g, float x, float y, float zoom, boolean invert) {
 		ensureTexture();
-		float sc = Settings.CH_SCALE.get() / 100f;
+		float sc = zoom * Settings.CH_SCALE.get() / 100f;
 		int color = targetColor();
 		var pose = g.pose();
 		pose.pushMatrix();
-		pose.translate(g.guiWidth() / 2f, g.guiHeight() / 2f);
+		pose.translate(x, y);
 		pose.scale(sc, sc);
 		int off = -N / 2;
-		if (Settings.CH_INVERT.bool()) {
+		if (invert) {
 			g.blit(RenderPipelines.CROSSHAIR, tex(), off, off, 0f, 0f, N, N, N, N, N, N, color);
 		} else {
 			g.blit(RenderPipelines.GUI_TEXTURED, tex(), off, off, 0f, 0f, N, N, N, N, N, N, color);

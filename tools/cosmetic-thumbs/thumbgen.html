@@ -55,7 +55,7 @@ async function render(id, slot) {
     }
   }
   const behind = slot === "CAPE" || slot === "BACK" && id !== "guitar" && id !== "duck_ring" && id !== "balloons" || id.endsWith("scarf");
-  const ry = (behind ? 180 - 28 : id === "kitsune_mask" ? 40 : /^(overworld|nether|end)_shield$/.test(id) ? -68 : -28) * Math.PI / 180, rx = 12 * Math.PI / 180;
+  const ry = (behind ? 180 - 28 : id === "kitsune_mask" ? 40 : -28) * Math.PI / 180, rx = 12 * Math.PI / 180;
   // durchsichtige Flaechen (Glas) von hinten nach vorn zeichnen
   const depth = (q) => q[0].reduce((s, p) => s + view(p, ry, rx)[2], 0);
   quads.sort((a, b) => (a[1][0][3] < .99) - (b[1][0][3] < .99) || depth(a) - depth(b));

@@ -52,18 +52,25 @@ var connectRe = regexp.MustCompile(`Connecting to ([A-Za-z0-9._-]+), ?(\d{1,5})`
 
 // noteServerLine merkt sich einen Server, wenn das Spiel sich verbindet.
 func noteServerLine(line, profile string) {
+	if addr := serverInLine(line); addr != "" {
+		addRecentServer(addr, profile)
+	}
+}
+
+// serverInLine: Adresse aus "Connecting to ..." ("" = keine oder Welt-Hosting auf diesem PC).
+func serverInLine(line string) string {
 	m := connectRe.FindStringSubmatch(line)
 	if m == nil {
-		return
+		return ""
 	}
 	addr := strings.ToLower(m[1])
 	if m[2] != "25565" {
 		addr += ":" + m[2]
 	}
 	if addr == "localhost" || strings.HasPrefix(addr, "127.") || strings.HasPrefix(addr, "localhost:") || strings.HasPrefix(addr, "127.0.0.1:") {
-		return // Welt-Hosting / Relay, kein richtiger Server
+		return "" // Welt-Hosting / Relay, kein richtiger Server
 	}
-	addRecentServer(addr, profile)
+	return addr
 }
 
 func recentPath() (string, error) {

@@ -3,17 +3,30 @@
   "message": "",
   "news": [
     {
+      "title": "Clips schneiden, Freunde-Chat und Statistiken",
+      "titleEn": "Clip editor, friends chat and stats",
+      "tag": "Update",
+      "date": "2026-12-28",
+      "image": "clips.webp",
+      "text": "Schneide deine Clips direkt im Launcher, mit Text, Bildern und den Stimmen aus Simple Voice Chat. Schreib mit deinen Freunden, sieh dir deine Spielzeit und Streaks an und stell den Launcher auf eine von 8 Sprachen.",
+      "textEn": "Cut your clips right in the launcher, with text, pictures and the voices from Simple Voice Chat. Chat with your friends, look at your playtime and streaks, and switch the launcher to one of 8 languages."
+    },
+    {
       "title": "Das neue JenoXx Client Design",
       "tag": "Design",
       "date": "2026-12-22",
       "image": "design.webp",
-      "text": "Launcher, Mod-Menü und Website sind jetzt aus schwebendem Glas. Neu dazu: Such dir unter Optionen → Aussehen deinen Hintergrund aus, zum Beispiel Dschungel, Dorf oder Höhle."
+      "text": "Launcher, Mod-Menü und Website sind jetzt aus schwebendem Glas. Neu dazu: Such dir unter Optionen → Aussehen deinen Hintergrund aus, zum Beispiel Dschungel, Dorf oder Höhle.",
+      "titleEn": "The new JenoXx Client design",
+      "textEn": "Launcher, mod menu and website are now made of floating glass. Also new: pick your background under Options → Appearance, for example Jungle, Village or Cave."
     },
     {
       "title": "JenoXx Client Beta 1.0",
       "tag": "Release",
       "date": "2026-11-26",
-      "text": "Der neue Launcher ist da: Profile, Mod-Browser, Shader, Ressourcenpakete, Skins mit 3D-Vorschau, mehrere Konten und automatische Updates."
+      "text": "Der neue Launcher ist da: Profile, Mod-Browser, Shader, Ressourcenpakete, Skins mit 3D-Vorschau, mehrere Konten und automatische Updates.",
+      "titleEn": "JenoXx Client Beta 1.0",
+      "textEn": "The new launcher is here: profiles, mod browser, shaders, resource packs, skins with 3D preview, several accounts and automatic updates."
     }
   ],
   "servers": []

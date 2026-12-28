@@ -9,6 +9,7 @@ import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Schreibt einen Clip als AVI: Motion-JPEG-Video + 16-Bit-Stereo-PCM. Laeuft in VLC, im Windows-Medienplayer
@@ -56,8 +57,10 @@ final class ClipAvi {
 
 	/**
 	 * frames: JPEG je Bild in Ausgabereihenfolge (Wiederholungen erlaubt), audio: interleaved L/R (darf null sein).
+	 * stems: Einzelspuren (Spiel, andere, ich) fuer den Editor im Launcher - eigene Bloecke am Ende der Datei, die
+	 * jeder andere Player einfach ueberspringt.
 	 */
-	static void write(File file, List<byte[]> frames, int fps, int w, int h, short[] audio) throws IOException {
+	static void write(File file, List<byte[]> frames, int fps, int w, int h, short[] audio, Map<String, short[]> stems) throws IOException {
 		int n = frames.size();
 		boolean hasAudio = audio != null && audio.length > 0;
 		int maxFrame = 0;
@@ -226,6 +229,18 @@ final class ClipAvi {
 				o.i32(0x10);
 				o.i32(idxOff[i]);
 				o.i32(idxSize[i]);
+			}
+			for (Map.Entry<String, short[]> e : stems.entrySet()) {
+				short[] s = e.getValue();
+				o.fourcc(e.getKey());
+				o.i32(s.length * 2L);
+				byte[] b = new byte[1 << 16];
+				for (int i = 0; i < s.length; ) {
+					int k = Math.min(b.length / 2, s.length - i);
+					ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(s, i, k);
+					o.bytes(b, 0, k * 2);
+					i += k;
+				}
 			}
 			o.os.flush();
 			total = o.pos;

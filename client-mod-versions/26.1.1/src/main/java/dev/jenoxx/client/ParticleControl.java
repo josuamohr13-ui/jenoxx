@@ -137,6 +137,9 @@ public final class ParticleControl {
 	/** Vor ParticleEngine.createParticle: -1 = normal weiter, 0 = verwerfen, n = so oft erzeugen. */
 	public static int before(ParticleOptions options, double x, double y, double z) {
 		Hooks.particles = true;
+		if (FarCull.hideParticle(x, y, z)) {
+			return 0;
+		}
 		if (!Settings.PARTICLES.enabled || INSIDE.get()) {
 			return -1;
 		}

@@ -525,7 +525,6 @@ func cloudGet(id string) (cloudEntry, error) {
 
 // cloudLoop laeuft im Hintergrund, solange der Launcher offen ist.
 func cloudLoop(s *server) {
-	cloud.srv = s
 	if settings.get().CloudOff { // alter Schalter (beta.48) -> Datei
 		if setCloudEnabled(false) == nil {
 			_, _ = settings.set(func(l *launcherSettings) { l.CloudOff = false })

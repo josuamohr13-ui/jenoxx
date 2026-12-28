@@ -85,7 +85,26 @@ public final class CustomSky {
 
 	/** Horizont/Nebel (RGB). */
 	public static int fog(int rgb) {
-		return recolor(rgb, true);
+		return horizon = recolor(rgb, true);
+	}
+
+	/** Himmel, Horizont und Sonnenuntergang fuer die Vorschau - ohne die Werte der echten Welt zu veraendern. */
+	static int[] preview(int sky, int fog, int sunset) {
+		float light = daylight;
+		int was = horizon;
+		try {
+			return new int[] {tint(sky, false), Settings.SKY_FOG.bool() ? tint(fog, true) : fog, scene() == null ? sunset(sunset) : sunset};
+		} finally {
+			daylight = light;
+			horizon = was;
+		}
+	}
+
+	private static int horizon = 0xC0D8FF;
+
+	/** Zuletzt gezeichnete Farbe des Horizonts (RGB) - gleich der Farbe hinter der Welt. */
+	static int horizon() {
+		return horizon;
 	}
 
 	private static int recolor(int rgb, boolean fog) {

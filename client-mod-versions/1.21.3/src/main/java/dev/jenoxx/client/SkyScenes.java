@@ -38,9 +38,9 @@ public final class SkyScenes {
 		void paint(float[] d, float[] out);
 	}
 
-	static int[] generate(int scene) {
+	private static Painter painter(int scene) {
 		SkyBox.Noise n = new SkyBox.Noise(4711L + scene * 97L);
-		Painter p = switch (scene) {
+		return switch (scene) {
 			case 1 -> galaxy(n);
 			case 2 -> aurora(n);
 			case 3 -> planets(n);
@@ -49,6 +49,54 @@ public final class SkyScenes {
 			case 6 -> clouds(n, true);
 			default -> clouds(n, false);
 		};
+	}
+
+	/** Kleines Bild (ARGB) dieses Himmels, wie man ihn vom Boden aus sieht. turn = gedreht in Grad. */
+	static int[] preview(int scene, int w, int h, int turn, float bright) {
+		Painter p = painter(scene);
+		Scene sc = ALL[scene];
+		double yaw = Math.toRadians(turn + 200), cy = Math.cos(yaw), sy = Math.sin(yaw), pitch = Math.toRadians(26), cp = Math.cos(pitch), sp = Math.sin(pitch);
+		float[] light = new float[w * h * 3];
+		double f = w * 0.62;
+		for (SkyBox.Star s : stars(new Random(99L + scene), sc.stars())) {
+			double x = s.x() * cy + s.z() * sy, z = -s.x() * sy + s.z() * cy, y = s.y() * cp - z * sp, d = s.y() * sp + z * cp;
+			int px = (int) (w / 2.0 + x / d * f), py = (int) (h / 2.0 - y / d * f);
+			if (d > 0.1 && px >= 0 && py >= 0 && px < w && py < h) {
+				int k = (py * w + px) * 3;
+				light[k] += s.r();
+				light[k + 1] += s.g();
+				light[k + 2] += s.b();
+			}
+		}
+		int[] out = new int[w * h];
+		int r = Look.r(14) * w / 176;
+		IntStream.range(0, h).parallel().forEach(j -> {
+			float[] c = new float[4];
+			for (int i = 0; i < w; i++) {
+				double x = (i + 0.5 - w / 2.0) / f, y = (h / 2.0 - j - 0.5) / f, ry = y * cp + sp, rz = -y * sp + cp;
+				float[] d = SkyBox.norm((float) (x * cy - rz * sy), (float) ry, (float) (x * sy + rz * cy));
+				c[0] = c[1] = c[2] = 0;
+				c[3] = 1;
+				float fade = SkyBox.smooth(-0.03f, 0.17f, d[1]);
+				if (fade > 0) {
+					p.paint(d, c);
+				}
+				int base = CustomSky.mix(sc.horizon(), sc.zenith(), SkyBox.smooth(0f, 0.7f, d[1])), argb = 0;
+				for (int q = 0; q < 3; q++) {
+					float l = c[q] + light[(j * w + i) * 3 + q] * c[3];
+					float v = (1 - (float) Math.exp(-Math.max(0, l) * 1.6f)) * fade * bright + ((base >> (16 - 8 * q)) & 255) / 255f;
+					argb = argb << 8 | ch(v);
+				}
+				int ex = Math.max(0, r - Math.min(i, w - 1 - i)), ey = Math.max(0, r - Math.min(j, h - 1 - j));
+				double edge = r + 0.5 - Math.sqrt(ex * ex + ey * ey);
+				out[j * w + i] = (ex > 0 && ey > 0 ? (int) (255 * Math.max(0, Math.min(1, edge))) : 255) << 24 | argb;
+			}
+		});
+		return out;
+	}
+
+	static int[] generate(int scene) {
+		Painter p = painter(scene);
 		int div = scene == 3 || scene == 4 ? 1 : 2; // weiche Himmel in halber Aufloesung, Sterne immer scharf
 		SkyBox.Star[] stars = stars(new Random(99L + scene), ALL[scene].stars());
 		int cell = SkyBox.CELL, pad = SkyBox.PAD, face = SkyBox.FACE;

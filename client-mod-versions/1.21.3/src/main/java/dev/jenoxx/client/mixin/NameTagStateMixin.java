@@ -27,6 +27,10 @@ public abstract class NameTagStateMixin {
 		if (state.nameTag == null) {
 			return;
 		}
+		if (dev.jenoxx.client.FarCull.hideName(entity)) {
+			state.nameTag = null;
+			return;
+		}
 		var c = NameIcon.apply(state.nameTag);
 		state.nameTag = Settings.NK_TAGS.bool() ? Nick.apply(c) : c;
 	}

@@ -572,6 +572,10 @@ public class ModMenuScreen extends Screen {
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyEvent jxKey) {
 		int keyCode = jxKey.key(), scanCode = jxKey.scancode(), modifiers = jxKey.modifiers();
+		if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+			SearchScreen.open();
+			return true;
+		}
 		if (searchFocused && tab == TAB_MODS) {
 			if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
 				if (!searchText.isEmpty()) {

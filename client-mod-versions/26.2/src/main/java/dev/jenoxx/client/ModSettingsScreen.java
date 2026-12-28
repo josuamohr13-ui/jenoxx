@@ -20,6 +20,14 @@ public class ModSettingsScreen extends Screen {
 	public static ClientModule lastModule;
 	int vw, vh;
 
+	/** Datei auf das Fenster gezogen (Text & Picture). */
+	@Override
+	public void onFilesDrop(List<java.nio.file.Path> files) {
+		if (module == Settings.TEXT_BOX && !files.isEmpty()) {
+			BoxHud.use(files.get(0));
+		}
+	}
+
 	private static final int ROW_H = 26;
 	private static final int HEADER_H = 24;
 
@@ -80,6 +88,54 @@ public class ModSettingsScreen extends Screen {
 	private int dropX, dropY, dropW;
 	private static final int DROP_ROW = 16;
 
+	/** Von der Suche: zu dieser Einstellung rollen und sie kurz aufleuchten lassen. */
+	private Setting focus;
+	private long focusAt;
+
+	void focus(Setting s) {
+		focus = s;
+		focusAt = 0;
+	}
+
+	/** Vorschau eingeblendet? (gemerkt, bis das Spiel beendet wird) */
+	private static boolean previewOn = true;
+
+	private boolean hasPreview() {
+		return Preview.has(module) && f.cw >= 400 && minecraft.level != null;
+	}
+
+	private int previewW() {
+		return Mth.clamp(f.cw * 34 / 100, 150, 220);
+	}
+
+	private void layoutList() {
+		listW = f.cw - 8 - (hasPreview() && previewOn ? previewW() + 12 : 0);
+	}
+
+	private int previewX() {
+		return f.cx + f.cw - previewW();
+	}
+
+	/** Kleiner Knopf (Auge) im Kopf: Vorschau zeigen oder verstecken. */
+	private int eyeX() {
+		return f.cx + f.cw - 8 - (module.pageOnly || module == Settings.WAYPOINTS ? 18 : 108);
+	}
+
+	private void drawPreview(GuiGraphicsExtractor g, int mx, int my) {
+		if (!hasPreview()) {
+			return;
+		}
+		Ui.iconButton(g, previewOn ? "eye" : "eye_off", eyeX(), f.cy + 2, 18, Ui.in(mx, my, eyeX(), f.cy + 2, 18, 18), Ui.TILE_HOVER, Ui.DIM);
+		if (!previewOn) {
+			return;
+		}
+		int x = previewX(), w = previewW(), h = Math.min(w * 3 / 4, listH - 22);
+		Ui.iosTile(g, x, listY + 1, w, h + 24, 18, 0f, 0.3f);
+		Preview.draw(g, font, module, x + 5, listY + 6, w - 10, h - 4);
+		Ui.fill(g, x + 12, listY + h + 10, 5, 5, 2, Ui.GREEN);
+		Ui.textScaled(g, font, "Live preview", Ui.REG, x + 21, listY + h + 9.5f, Ui.DIM, 0.8f);
+	}
+
 	public ModSettingsScreen(Screen parent, ClientModule module) {
 		super(Component.literal(module.name));
 		lastModule = module;
@@ -99,7 +155,7 @@ public class ModSettingsScreen extends Screen {
 		ph = f.ph;
 		listX = f.cx;
 		listY = f.cy + 40;
-		listW = f.cw - 8;
+		layoutList();
 		listH = py + ph - 12 - listY;
 	}
 
@@ -212,7 +268,8 @@ public class ModSettingsScreen extends Screen {
 				return new int[]{controlRight() - w, y + 4, w, 16};
 			}
 			case INT:
-				return new int[]{controlRight() - 110, y + 5, 110, 14};
+				int sw = listW < 300 ? 72 : 110; // neben der Vorschau ist weniger Platz
+				return new int[]{controlRight() - sw, y + 5, sw, 14};
 			case COLOR:
 				return new int[]{controlRight() - 28, y + 4, 28, 16};
 			default:
@@ -249,7 +306,7 @@ public class ModSettingsScreen extends Screen {
 	}
 
 	private boolean headerToggleHover(int mx, int my) {
-		return Ui.in(mx, my, listX + listW - 26, f.cy + 4, 26, 14);
+		return Ui.in(mx, my, f.cx + f.cw - 34, f.cy + 4, 26, 14);
 	}
 
 	private void renderHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -280,12 +337,12 @@ public class ModSettingsScreen extends Screen {
 			String c = ModIcons.CATEGORIES[ModIcons.categoryOf(module.id)];
 			sub = c.charAt(0) + c.substring(1).toLowerCase(java.util.Locale.ROOT) + " mod";
 		}
-		f.title(g, font, Ui.fit(font, module.name, listW - 120), sub, hx + 60, subColor);
+		f.title(g, font, Ui.fit(font, module.name, f.cw - 200), sub, hx + 60, subColor);
 		if (module != Settings.WAYPOINTS && !module.pageOnly) {
 			boolean th = !popup && headerToggleHover(mouseX, mouseY);
-			Ui.right(g, font, module.enabled ? "Enabled" : "Disabled", listX + listW - 32, f.cy + 7,
+			Ui.right(g, font, module.enabled ? "Enabled" : "Disabled", f.cx + f.cw - 40, f.cy + 7,
 					module.enabled ? Ui.GREEN_HI : Ui.MUTE);
-			Ui.toggle(g, listX + listW - 26, f.cy + 4, 26, 14, module.enabled, th);
+			Ui.toggle(g, f.cx + f.cw - 34, f.cy + 4, 26, 14, module.enabled, th);
 		}
 	}
 
@@ -306,8 +363,18 @@ public class ModSettingsScreen extends Screen {
 		int mx = popup ? -1000 : mouseX; // hinter dem Farbwaehler keine Hover-Effekte
 		int my = popup ? -1000 : mouseY;
 
+		layoutList();
 		List<Row> rows = rows();
+		if (focus != null && focusAt == 0) {
+			focusAt = System.currentTimeMillis();
+			for (Row r : rows) {
+				if (r.setting == focus) {
+					scroll = r.y - listH / 2 + 13;
+				}
+			}
+		}
 		scroll = Mth.clamp(scroll, 0, maxScroll(rows));
+		drawPreview(g, mx, my);
 
 		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
 		// beta.70: zusammenhaengende Zeilen liegen in einer Glas-Karte, getrennt durch feine Linien
@@ -354,8 +421,16 @@ public class ModSettingsScreen extends Screen {
 			if (!firstInGroup.contains(r)) {
 				g.fill(listX + 12, y, listX + listW - 12, y + 1, Ui.LINE); // feine Trennlinie
 			}
+			if (focus != null && r.setting == focus) {
+				float k = 1 - (System.currentTimeMillis() - focusAt) / 2600f;
+				if (k > 0) {
+					float a = Math.min(1, k * 2) * (0.65f + 0.35f * (float) Math.cos((1 - k) * 18));
+					Ui.fill(g, listX + 4, y + 2, listW - 8, r.height() - 4, 10, Ui.fade(Look.alpha(Ui.BLUE, 0x48), a));
+					Ui.ring(g, listX + 4, y + 2, listW - 8, r.height() - 4, 10, Ui.fade(Ui.BLUE, a));
+				}
+			}
 			int[] cr = controlRect(r);
-			int labelRoom = cr[0] - listX - 22 - (r.setting != null && r.setting.type == Setting.Type.INT ? 50 : 0);
+			int labelRoom = cr[0] - listX - 22 - (r.setting != null && r.setting.type == Setting.Type.INT ? Math.max(50, Ui.width(font, r.setting.display()) + 18) : 0);
 			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, Ui.TEXT);
 			drawControl(g, r, mx, my);
 		}
@@ -725,6 +800,11 @@ public class ModSettingsScreen extends Screen {
 			clickSound();
 			return true;
 		}
+		if (button == 0 && hasPreview() && in(mouseX, mouseY, eyeX(), f.cy + 2, 18, 18)) {
+			previewOn = !previewOn;
+			clickSound();
+			return true;
+		}
 		int nav = button == 0 ? f.sidebarHit(mouseX, mouseY) : 0;
 		if (nav != 0) {
 			boolean inMenu = nav == MenuFrame.NAV_MODS || nav == MenuFrame.NAV_WAYPOINTS || nav == MenuFrame.NAV_TODO
@@ -992,6 +1072,10 @@ public class ModSettingsScreen extends Screen {
 				module.bind(InputConstants.getKey(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0)));
 			}
 			listeningKey = false;
+			return true;
+		}
+		if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+			SearchScreen.open();
 			return true;
 		}
 		if (JenoXxClient.menuKey != null && JenoXxClient.menuKey.matches(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0))) {

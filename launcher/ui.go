@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
@@ -24,6 +25,9 @@ import (
 //go:embed ui/index.html
 var indexHTML []byte
 
+//go:embed ui/lang
+var uiLang embed.FS
+
 //go:embed ui/glyph.svg
 var glyphSVG []byte
 
@@ -46,6 +50,28 @@ var iconPNG []byte
 
 //go:embed assets/icon.ico
 var iconICO []byte
+
+// indexFor liefert die Oberflaeche in der gewaehlten Sprache: index.html ist deutsch, fuer andere Sprachen kommt
+// das Woerterbuch aus ui/lang dazu (plus Englisch fuer Texte, die dort fehlen).
+func indexFor(lang string) []byte {
+	if lang == "" || lang == "de" {
+		return indexHTML
+	}
+	en, err := uiLang.ReadFile("ui/lang/en.json")
+	if err != nil {
+		return indexHTML
+	}
+	own := []byte("null")
+	if lang != "en" {
+		if own, err = uiLang.ReadFile("ui/lang/" + lang + ".json"); err != nil {
+			return indexHTML
+		}
+	}
+	js := "<script>window.L10N=[\"" + lang + "\"," + string(own) + "," + string(en) + "]</script>\n</head>"
+
+	out := bytes.Replace(indexHTML, []byte("</head>"), []byte(js), 1)
+	return bytes.Replace(out, []byte("<html lang=\"de\">"), []byte("<html lang=\""+lang+"\">"), 1)
+}
 
 // ---------- Ereignis-Hub (Log/Schritte/Fortschritt -> Browserfenster) ----------
 
@@ -188,13 +214,20 @@ func (s *server) connChange(delta int) {
 
 // watchdog beendet das Programm, wenn das Fenster geschlossen wurde.
 func (s *server) watchdog(started time.Time) {
+	hidden := false
 	for range time.Tick(2 * time.Second) {
 		s.mu.Lock()
+		closed := s.everConn && s.subCount == 0
 		idle := s.subCount == 0 && !s.busy
 		gone := s.everConn && idle && time.Since(s.zeroAt) > 8*time.Second
 		never := !s.everConn && time.Since(started) > 2*time.Minute
 		s.mu.Unlock()
-		if gone || never {
+		need := stillNeeded()
+		if h := closed && need; h != hidden {
+			hidden = h
+			markHidden(h)
+		}
+		if (gone || never) && !need {
 			os.Exit(0)
 		}
 	}
@@ -233,8 +266,13 @@ func (s *server) handler() http.Handler {
 		"api/content":           s.contentList,
 		"api/screenshots":       s.screenshots,
 		"api/clips":             s.clipsList,
+		"api/stats":             s.statsGet,
+		"api/ui/state":          s.uiStateGet,
 		"api/clips/frame":       s.clipFrame,
 		"api/clips/audio":       s.clipAudio,
+		"api/clips/peaks":       s.clipPeaks,
+		"api/clips/mixed":       s.clipMixed,
+		"api/clips/edit/state":  s.clipEditState,
 		"api/screenshot":        s.screenshotFile,
 		"api/worlds":            s.worlds,
 		"api/world/icon":        s.worldIcon,
@@ -265,6 +303,9 @@ func (s *server) handler() http.Handler {
 		"api/mods/upload":       s.modsUpload,
 		"api/openfolder":        s.openFolder,
 		"api/clips/delete":      s.clipDelete,
+		"api/clips/mix":         s.clipMix,
+		"api/clips/edit":        s.clipEdit,
+		"api/clips/edit/cancel": s.clipEditCancel,
 		"api/clips/rename":      s.clipRename,
 		"api/clips/show":        s.clipShow,
 		"api/crash/clear":       s.crashClear,
@@ -275,6 +316,8 @@ func (s *server) handler() http.Handler {
 		"api/modpack/upload":    s.modpackUpload,
 		"api/import/local/run":  s.importLocalRun,
 		"api/quit":              s.quit,
+		"api/window/show":       s.windowShow,
+		"api/ui/state/save":     s.uiStateSet,
 		"api/account/switch":    s.accountSwitch,
 		"api/account/remove":    s.accountRemove,
 		"api/account/reopen":    s.accountReopen,
@@ -315,7 +358,7 @@ func (s *server) handler() http.Handler {
 		case rel == "":
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
-			_, _ = w.Write(indexHTML)
+			_, _ = w.Write(indexFor(settings.get().Language))
 		case rel == "favicon.ico":
 			w.Header().Set("Content-Type", "image/x-icon")
 			w.Header().Set("Cache-Control", "max-age=86400")
@@ -359,12 +402,15 @@ func (s *server) handler() http.Handler {
 				h(w, r)
 				return
 			}
+			if rel == "api/ui/state" && r.Method == http.MethodPost {
+				rel = "api/ui/state/save"
+			}
 			if h, ok := post[rel]; ok {
 				if r.Method != http.MethodPost {
 					http.Error(w, "POST erforderlich", http.StatusMethodNotAllowed)
 					return
 				}
-				if rel != "api/mods/upload" && rel != "api/modpack/upload" && rel != "api/content/upload" {
+				if rel != "api/mods/upload" && rel != "api/modpack/upload" && rel != "api/content/upload" && rel != "api/clips/edit" {
 					r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 				}
 				h(w, r)
@@ -1032,7 +1078,10 @@ func startGUI(noOpen bool) error {
 	if b, bl, err := startBridge(); err == nil {
 		go func() { _ = b.serve(bl) }()
 	}
+	uiURL = pageURL
+	cloud.srv = s
 	go cloudLoop(s)
+	go statsLoop()
 	if noOpen {
 		fmt.Println(pageURL)
 	} else {

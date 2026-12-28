@@ -117,6 +117,9 @@ public class JenoXxClient implements ClientModInitializer {
 		// Freunde-Meldungen auch in Menues ausserhalb einer Welt (in der Welt zeichnet sie das HUD)
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
 			Brand.render(s, g);
+			if (ServerPreview.wants(s)) {
+				ServerPreview.render(s, g);
+			}
 			if (client.level == null) {
 				FriendToasts.render(g);
 			}

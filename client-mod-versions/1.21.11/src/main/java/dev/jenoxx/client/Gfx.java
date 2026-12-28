@@ -90,6 +90,13 @@ public final class Gfx {
 		draw.run();
 	}
 
+	/** Spielfigur im Bereich (Menue-Koordinaten); turn = Drehung in Grad. */
+	static void figure(GuiGraphics g, int x1, int y1, int x2, int y2, int scale, float turn, net.minecraft.world.entity.LivingEntity e) {
+		float cx = (x1 + x2) / 2f, mx = cx - 40f * (float) Math.tan(Math.max(-1.4f, Math.min(1.4f, turn / 20f)));
+		float k = MenuFrame.scale(); // Figuren im Menue kennen hier die Vergroesserung der Oberflaeche nicht
+		PreviewDraw.draw(g, Math.round(x1 * k), Math.round(y1 * k), Math.round(x2 * k), Math.round(y2 * k), Math.round(scale * k), 0.0625f, mx * k, (y1 + y2) / 2f * k, e);
+	}
+
 	/** Ueber den Chat und das HUD heben (nach push). */
 	public static void raise(GuiGraphics g) {
 		g.nextStratum();

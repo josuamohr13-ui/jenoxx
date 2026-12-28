@@ -1,3 +1,11 @@
 Montserrat (Medium, SemiBold, Bold), auf die benoetigten Zeichen gekuerzt.
 Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)
 Lizenz: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+Inter (Medium, SemiBold)
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Lizenz: SIL Open Font License 1.1 (https://openfontlicense.org)
+
+Poppins (Medium, Bold)
+Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+Lizenz: SIL Open Font License 1.1 (https://openfontlicense.org)

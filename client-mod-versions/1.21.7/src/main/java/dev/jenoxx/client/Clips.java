@@ -12,7 +12,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -109,6 +111,7 @@ public final class Clips {
 		if (!recording()) {
 			if (fbo != 0) {
 				release();
+				ClipVoice.clear();
 			}
 			return;
 		}
@@ -155,6 +158,10 @@ public final class Clips {
 		int prevPack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
 		int prevRbo = GL11.glGetInteger(GL30.GL_RENDERBUFFER_BINDING);
 		int prevAlign = GL11.glGetInteger(GL11.GL_PACK_ALIGNMENT);
+		// Minecraft laesst nach Screenshots seine Zeilenlaenge stehen - damit waere das Clip-Bild zerstueckelt
+		int prevRow = GL11.glGetInteger(GL11.GL_PACK_ROW_LENGTH);
+		int prevSkipR = GL11.glGetInteger(GL11.GL_PACK_SKIP_ROWS);
+		int prevSkipP = GL11.glGetInteger(GL11.GL_PACK_SKIP_PIXELS);
 		boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
 		try {
 			if (ow != pboW || oh != pboH || fbo == 0) {
@@ -169,6 +176,9 @@ public final class Clips {
 			GL30.glBlitFramebuffer(0, 0, w, h, 0, 0, ow, oh, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
 			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, fbo);
 			GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, 4);
+			GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, 0);
+			GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, 0);
+			GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, 0);
 
 			// aeltesten Slot abholen (ist inzwischen fertig), dann neu fuellen
 			int s = slot;
@@ -186,6 +196,9 @@ public final class Clips {
 			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
 			GL30.glBindRenderbuffer(GL30.GL_RENDERBUFFER, prevRbo);
 			GL11.glPixelStorei(GL11.GL_PACK_ALIGNMENT, prevAlign);
+			GL11.glPixelStorei(GL11.GL_PACK_ROW_LENGTH, prevRow);
+			GL11.glPixelStorei(GL11.GL_PACK_SKIP_ROWS, prevSkipR);
+			GL11.glPixelStorei(GL11.GL_PACK_SKIP_PIXELS, prevSkipP);
 			if (scissor) {
 				GL11.glEnable(GL11.GL_SCISSOR_TEST);
 			}
@@ -366,15 +379,34 @@ public final class Clips {
 			}
 			out.add(cur.jpg);
 		}
-		short[] audio = null;
-		if (Settings.CLIP_SOUND.bool()) {
-			int frames = (int) ((long) n * ClipAvi.RATE / fps);
-			audio = ClipAudio.mix(start, frames);
+		int frames = (int) ((long) n * ClipAvi.RATE / fps);
+		float[] game = Settings.CLIP_SOUND.bool() ? ClipAudio.mix(start, frames) : null;
+		float[] others = ClipVoice.mix(start, frames, false);
+		float[] me = ClipVoice.mix(start, frames, true);
+		float loud = Settings.CLIP_VOICE_VOL.get() / 100f;
+		for (float[] v : new float[][] {others, me}) {
+			for (int i = 0; v != null && loud != 1f && i < v.length; i++) {
+				v[i] *= loud;
+			}
+		}
+		short[] audio = ClipAudio.join(1f, game, others, me);
+		// Mit Stimmen: alle Spuren auch einzeln ablegen, dann kann man sie im Launcher getrennt regeln
+		Map<String, short[]> stems = new LinkedHashMap<>();
+		if (others != null || me != null) {
+			if (game != null) {
+				stems.put("jxgm", ClipAudio.join(1f, game));
+			}
+			if (others != null) {
+				stems.put("jxvo", ClipAudio.join(1f, others));
+			}
+			if (me != null) {
+				stems.put("jxvm", ClipAudio.join(1f, me));
+			}
 		}
 		dir.mkdirs();
 		String name = "clip_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date()) + ".avi";
 		File file = new File(dir, name);
-		ClipAvi.write(file, out, fps, w, h, audio);
+		ClipAvi.write(file, out, fps, w, h, audio, stems);
 		float secs = n / (float) fps;
 		return "✔ Clip saved (" + fmtLength(Math.max(1, Math.round(secs))) + ") - find it in the JenoXx Launcher under \"Clips\"";
 	}

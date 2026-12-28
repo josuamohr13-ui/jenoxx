@@ -430,7 +430,7 @@ all("#petSeg button").forEach((b) => b.onclick = () => { all("#petSeg button").f
 
 // ---------- Cosmetics und Emotes ----------
 let CAT = null, PRICES = {}, stage = null;
-const FAV = ["overworld_wings", "nether_wings", "end_wings", "aurora_wings", "corgi", "duck_hat", "balloons", "rain_cloud", "teddy", "raven_wings", "rocket_boots", "planet_pet", "aurora_cape", "propeller_cap", "duckling", "solar_system", "sakura_wings", "kitsune_mask", "santa_hat", "star_chain", "glass_wings", "phoenix"];
+const FAV = ["aurora_wings", "corgi", "duck_hat", "balloons", "rain_cloud", "teddy", "raven_wings", "rocket_boots", "planet_pet", "aurora_cape", "propeller_cap", "duckling", "solar_system", "sakura_wings", "kitsune_mask", "santa_hat", "star_chain", "glass_wings", "phoenix"];
 const price = (key, paid) => { const s = el("small", paid ? "p" : ""); s.textContent = !paid ? "Gratis" : PRICES[key] ? euro(PRICES[key]) : ""; return s; };
 function drawItems() {
   const g = $("items"); g.textContent = "";
@@ -449,7 +449,7 @@ function openStage() {
   if (stage || !CAT) return;
   stage = JX3D.stage($("cv"), { zoom: 118 }); if (!stage) return;
   JX3D.steve(stage);
-  for (const id of ["overworld_wings", "rocket_boots", "corgi"]) { const it = CAT.items.find((x) => x.id === id); if (it) wear(it); }
+  for (const id of ["aurora_wings", "rocket_boots", "corgi"]) { const it = CAT.items.find((x) => x.id === id); if (it) wear(it); }
   mark();
 }
 function drawEmotes() {

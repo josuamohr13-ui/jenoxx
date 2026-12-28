@@ -24,4 +24,18 @@ public abstract class SkyBodiesMixin {
 			ci.cancel();
 		}
 	}
+
+	/** Weicher Uebergang zum Horizont, gleich nach der Himmelsscheibe. */
+	@Inject(method = "renderSkyDisc", at = @At("RETURN"), require = 0)
+	private void jenoxx$horizon(CallbackInfo ci) {
+		dev.jenoxx.client.SkyHorizon.render();
+	}
+
+	/** Die schwarze Scheibe unter dem Horizont wuerde ohne Nebel genauso hart abschneiden. */
+	@Inject(method = "renderDarkDisc", at = @At("HEAD"), cancellable = true, require = 0)
+	private void jenoxx$dark(CallbackInfo ci) {
+		if (CustomSky.active()) {
+			ci.cancel();
+		}
+	}
 }

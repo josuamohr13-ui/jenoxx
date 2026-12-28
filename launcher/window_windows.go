@@ -403,7 +403,7 @@ func (w *ownWindow) createWindow(width, height int32) bool {
 	cursor, _, _ := procLoadCursor.Call(0, 32512)
 	wc := winClass{proc: syscall.NewCallback(windowProc), instance: inst, cursor: cursor, background: brush, name: cls}
 	wc.size = uint32(unsafe.Sizeof(wc))
-	if r, _, _ := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
+	if r, _, err := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc))); r == 0 && err != syscall.Errno(1410) { // 1410: gibt es schon (Fenster zum zweiten Mal)
 		return false
 	}
 	dpi := dpiOf(0)

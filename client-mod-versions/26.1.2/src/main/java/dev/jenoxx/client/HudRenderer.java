@@ -84,6 +84,14 @@ public final class HudRenderer {
 
 	/** Verschiebt/skaliert das Zeichnen an die eingestellte Position. Muss mit end() beendet werden. */
 	public static void begin(GuiGraphicsExtractor g, HudSettings h, int w, int hgt) {
+		if (Preview.hud != null) {
+			// Vorschau in den Einstellungen: mittig in das kleine Bild
+			float k = Math.min(h.scale.get() / 100f, Math.min(Preview.bw / (float) Math.max(1, w), Preview.bh / (float) Math.max(1, hgt)));
+			Gfx.push(g);
+			Gfx.translate(g, h == Preview.hud ? Preview.bx + (Preview.bw - w * k) / 2 : -20000, Preview.by + (Preview.bh - hgt * k) / 2);
+			Gfx.scale(g, k);
+			return;
+		}
 		float s = h.scale.get() / 100f;
 		int sw = Math.round(w * s);
 		int sh = Math.round(hgt * s);

@@ -20,7 +20,7 @@ public final class MenuFrame {
 	public static final int NAV_FRIENDS = 5;
 	public static final int NAV_SETTINGS = 6;
 	public static final int NAV_DESIGN = 7;
-	public static final int NAV_CLOSE = 8;
+	public static final int NAV_SEARCH = 8;
 	public static final int NAV_COSMETICS = 9;
 	public static final int NAV_STORY = 10;
 	public static final int NAV_EMOTES = 11;
@@ -36,9 +36,9 @@ public final class MenuFrame {
 	private static final int SIDE_GAP = 10;
 	private static final int CHIP_H = 17;
 	private static final String[] CAT_NAMES = {"All", "HUD", "Camera", "Visual", "Gameplay", "Chat", "Performance", "Enabled", "Favorites"};
-	private static final String[] NAV_NAMES = {"Mods", "Cosmetics", "Emotes", "Friends", "MCStory", "JenoXx+", "Edit HUD", "Design", "Settings"};
-	private static final String[] NAV_ICONS = {"grid", "shirt", "emote", "friends", "camera", "star", "layout", "palette", "gear"};
-	private static final int[] NAV_IDS = {NAV_MODS, NAV_COSMETICS, NAV_EMOTES, NAV_FRIENDS, NAV_STORY, NAV_PLUS, NAV_HUD, NAV_DESIGN, NAV_SETTINGS};
+	private static final String[] NAV_NAMES = {"Mods", "Cosmetics", "Emotes", "Friends", "MCStory", "JenoXx+", "Edit HUD", "Design", "Settings", "Search all"};
+	private static final String[] NAV_ICONS = {"grid", "shirt", "emote", "friends", "camera", "star", "layout", "palette", "gear", "search"};
+	private static final int[] NAV_IDS = {NAV_MODS, NAV_COSMETICS, NAV_EMOTES, NAV_FRIENDS, NAV_STORY, NAV_PLUS, NAV_HUD, NAV_DESIGN, NAV_SETTINGS, NAV_SEARCH};
 	/** Vor diesem Eintrag ist eine kleine Luecke mit Strich. */
 	private static final int NAV_GROUP = 6;
 	/** Reiter der Mod-Seite. */
@@ -59,7 +59,6 @@ public final class MenuFrame {
 	/** Hoehe, die die Kategorien unter den Reitern brauchen. */
 	public static final int CHIPS_H = CHIP_H + 8;
 	private boolean compact;
-	private int screenW;
 
 	// ---- Animation (gemeinsam fuer alle Seiten, damit die Auswahl beim Seitenwechsel weitergleitet) ----
 	private static float navAnim = -1;
@@ -88,7 +87,6 @@ public final class MenuFrame {
 		MenuFrame f = new MenuFrame();
 		int total = Math.min(Mth.clamp((int) (width * 0.8), 480, 760), width - 12);
 		f.ph = Math.min(Mth.clamp((int) (height * 0.84), 280, 440), height - 12);
-		f.screenW = width;
 		f.compact = total < 540;
 		f.sw = f.compact ? SIDE_SMALL : SIDE_WIDE;
 		f.sx = (width - total) / 2;
@@ -152,7 +150,7 @@ public final class MenuFrame {
 	}
 
 	private int rowH() {
-		return Mth.clamp((railH() - brandH() - 16) / NAV_IDS.length, 15, 37);
+		return Mth.clamp((railH() - brandH() - 16) / NAV_IDS.length, 13, 37);
 	}
 
 	/** Namen unter den Symbolen nur, wenn genug Platz ist (sonst Hinweis beim Drueberfahren). */
@@ -234,11 +232,6 @@ public final class MenuFrame {
 			tip = "Switch account";
 			tipY = accY() + accH() / 2;
 		}
-		if (closeFits()) {
-			boolean ch2 = Ui.in(mx, my, closeX(), py, 22, 22);
-			Ui.iosGlass(g, closeX(), py, 22, 22, 11);
-			Ui.icon(g, "close", closeX() + 7, py + 7, 8, ch2 ? Ui.TEXT : Ui.DIM);
-		}
 		if (tip != null) {
 			int w = Ui.width(font, tip) + 16;
 			Ui.box(g, sx - w - 6, tipY - 9, w, 18, 9, Ui.PANEL | 0xFF000000, Ui.LINE);
@@ -275,15 +268,6 @@ public final class MenuFrame {
 			String n = Ui.fit(font, name, (int) ((sw - 8) / s) + 1);
 			Ui.textScaled(g, font, n, Ui.REG, sx + (sw - Ui.width(font, n) * s) / 2f, hy + hs + 5, Ui.argbMix(Ui.DIM, Ui.TEXT, accHover), s);
 		}
-	}
-
-	/** Runder Schliessen-Knopf rechts neben dem Fenster (nur wenn dort Platz ist). */
-	private boolean closeFits() {
-		return px + pw + 34 <= screenW;
-	}
-
-	private int closeX() {
-		return px + pw + 8;
 	}
 
 	/** Fruehere Overlay-Ebene (Hinweise); die Leiste zeichnet ihre Hinweise selbst. */
@@ -409,9 +393,6 @@ public final class MenuFrame {
 		if (Ui.in(mx, my, sx, accY(), sw, accH())) {
 			return NAV_ACCOUNT;
 		}
-		if (closeFits() && Ui.in(mx, my, closeX(), py, 22, 22)) {
-			return NAV_CLOSE;
-		}
 		if (pages) {
 			int[] e = pageEdges(font);
 			for (int i = 0; i < PAGE_IDS.length; i++) {
@@ -436,10 +417,8 @@ public final class MenuFrame {
 		Minecraft mc = Minecraft.getInstance();
 		click();
 		Settings.save();
-		if (nav == NAV_CLOSE) {
-			if (mc.gui.screen() != null) {
-				mc.gui.screen().onClose();
-			}
+		if (nav == NAV_SEARCH) {
+			SearchScreen.open();
 		} else if (nav == NAV_HUD) {
 			mc.gui.setScreen(new HudEditorScreen(null));
 		} else if (nav == NAV_COSMETICS) {

@@ -120,7 +120,7 @@ public final class HitboxRenderer {
 				continue;
 			}
 			int cat = category(e);
-			if (!wanted(cat)) {
+			if (!wanted(cat) || FarCull.hideHitbox(e)) {
 				continue;
 			}
 			double dx = Mth.lerp(pt, e.xOld, e.getX());
