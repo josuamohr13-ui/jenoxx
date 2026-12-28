@@ -18,10 +18,14 @@ import java.util.concurrent.CompletableFuture;
  */
 final class Preview {
 	private static final Set<String> OWN = Set.of("custom_sky", "time_changer", "weather_changer", "crosshair", "hitbox", "block_overlay",
-			"nametags", "glint", "low_fire", "low_shield", "fps_boost", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright");
+			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "fps_boost", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright");
 	/** HUD, das gerade als Vorschau gezeichnet wird (alle anderen landen ausserhalb des Bildes). */
 	static HudSettings hud;
 	static int bx, by, bw, bh;
+	/** Kleine Bilder in der Auswahl: ohne Beschriftung, jeder Himmel mit eigenem Bild. */
+	static boolean small;
+	/** Einstellung, deren Moeglichkeiten gerade gezeigt werden (oder null). */
+	static Setting picking;
 
 	private Preview() {}
 
@@ -73,10 +77,22 @@ final class Preview {
 		}
 		int cx = x + w / 2, cy = y + h / 2;
 		switch (m.id) {
-			case "crosshair" -> CrosshairRenderer.preview(g, cx, cy, 2.2f);
+			case "crosshair" -> CrosshairRenderer.preview(g, cx, cy, small ? 1.6f : 2.2f);
 			case "nametags" -> {
 				figure(g, cx, y + h - 6, Math.round(h * 0.3f), now);
 				nametag(g, font, cx, y + 16);
+			}
+			case "tier_tagger" -> {
+				figure(g, cx, y + h - 6, Math.round(h * 0.3f), now);
+				var c = TierTagger.join(TierTagger.example(), net.minecraft.network.chat.Component.literal(Minecraft.getInstance().getUser().getName()));
+				float s = Math.min(1.3f, (w - 12) / (float) (font.width(c) + 4));
+				int tw = font.width(c);
+				Gfx.push(g);
+				Gfx.translate(g, cx - tw * s / 2, y + 16);
+				Gfx.scale(g, s);
+				g.fill(-2, -2, tw + 2, 10, 0x50000000);
+				Gfx.text(g, font, c, 0, 0, 0xFFFFFFFF, false);
+				Gfx.pop(g);
 			}
 			case "hitbox" -> {
 				int s = Math.round(h * 0.34f);
@@ -133,6 +149,9 @@ final class Preview {
 	}
 
 	private static void label(GuiGraphicsExtractor g, Font font, String s, int x, int y, int w) {
+		if (small) {
+			return;
+		}
 		int lw = Math.round(Ui.width(font, s) * 0.8f) + 12;
 		Ui.fill(g, x + w - lw - 6, y + 6, lw, 13, 6, 0x70000000);
 		Ui.textScaled(g, font, s, Ui.REG, x + w - lw, y + 9.5f, 0xFFFFFFFF, 0.8f);
@@ -225,7 +244,14 @@ final class Preview {
 			label(g, font, night ? "Night" : t > 10800 || t > 23000 ? "Sunset" : "Day", x, y, w);
 			return;
 		}
-		if (picture(Settings.SKY_SCENE.get(), Settings.SKY_TURN.get(), Settings.SKY_BOX_BRIGHTNESS.get())) {
+		if (small) {
+			Identifier pic = thumb(Settings.SKY_SCENE.get());
+			if (pic != null) {
+				Gfx.blit(g, pic, x, y, w, h);
+			} else {
+				Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | sc.zenith(), 0xFF000000 | sc.horizon());
+			}
+		} else if (picture(Settings.SKY_SCENE.get(), Settings.SKY_TURN.get(), Settings.SKY_BOX_BRIGHTNESS.get())) {
 			Gfx.blit(g, tex(), x, y, w, h);
 		} else {
 			Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | sc.zenith(), 0xFF000000 | sc.horizon());
@@ -245,6 +271,36 @@ final class Preview {
 			tex = Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/sky_preview");
 		}
 		return tex;
+	}
+
+	private static final java.util.Map<Integer, CompletableFuture<int[]>> THUMB_JOBS = new java.util.HashMap<>();
+	private static final java.util.Map<Integer, Identifier> THUMBS = new java.util.HashMap<>();
+	private static final java.util.concurrent.ExecutorService ONE = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "JenoXx-SkyThumbs");
+		t.setDaemon(true);
+		return t;
+	});
+
+	/** Kleines Bild eines Himmels fuer die Auswahl; null = wird noch berechnet. */
+	private static Identifier thumb(int scene) {
+		Identifier done = THUMBS.get(scene);
+		if (done != null) {
+			return done;
+		}
+		var j = THUMB_JOBS.computeIfAbsent(scene, s -> CompletableFuture.supplyAsync(() -> SkyScenes.preview(s, 128, 72, 0, 1f), ONE));
+		if (!j.isDone() || j.isCompletedExceptionally()) {
+			return null;
+		}
+		int[] px = j.join();
+		DynamicTexture t = Gfx.texture(128, 72);
+		for (int i = 0; i < px.length; i++) {
+			Gfx.pixel(t.getPixels(), i % 128, i / 128, px[i]);
+		}
+		t.upload();
+		done = Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/sky_thumb_" + scene);
+		Minecraft.getInstance().getTextureManager().register(done, t);
+		THUMBS.put(scene, done);
+		return done;
 	}
 
 	/** Bild der Himmel-Welt; wird nebenbei berechnet. false = noch keins da. */

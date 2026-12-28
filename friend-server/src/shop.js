@@ -201,18 +201,16 @@ export async function verifyStripe(secret, header, body, now = Date.now()) {
 
 function payError(e) {
 	console.error("Stripe: " + e.message);
-	return html("Payment is not available right now", "The shop could not start the payment. Nothing was charged. Please try again later.", 502);
+	return { title: "Payment is not available right now", text: "The shop could not start the payment. Nothing was charged. Please try again later.", status: 502 };
 }
 
 async function checkout(request, env, url) {
-	if (!env.STRIPE_SECRET_KEY) return html("Payments are not set up yet", "The owner has not connected the payment provider yet. Please try again later.", 503);
+	const done = (r) => (r.url ? Response.redirect(r.url, 303) : html(r.title, r.text, r.status));
+	if (!env.STRIPE_SECRET_KEY) return done(NOT_READY);
 	const token = url.searchParams.get("t") || "";
 	const item = url.searchParams.get("item") || "";
 	let forName = (url.searchParams.get("for") || "").trim();
 	const webName = (url.searchParams.get("name") || "").trim();
-	const c = CATALOG[item];
-	if (!c) return html("Unknown item", "This item does not exist.", 400);
-	if (forName && !/^[A-Za-z0-9_]{1,16}$/.test(forName)) return html("Invalid name", "That is not a valid Minecraft name.", 400);
 	let who;
 	if (token) {
 		who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(token));
@@ -224,7 +222,17 @@ async function checkout(request, env, url) {
 		who = { uid: webName.toLowerCase(), plus: !!(info && info.plus) };
 		forName = forName || webName;
 	}
-	const site = url.origin;
+	return done(await startCheckout(env, url.origin, item, who, forName));
+}
+
+const NOT_READY = { title: "Payments are not set up yet", text: "The owner has not connected the payment provider yet. Please try again later.", status: 503 };
+
+/** Bezahlung bei Stripe anlegen. who = Kaeufer { uid, plus }, forName = Geschenk ("" = fuer sich). -> { url } oder { title, text, status } */
+export async function startCheckout(env, site, item, who, forName) {
+	if (!env.STRIPE_SECRET_KEY) return NOT_READY;
+	const c = Object.hasOwn(CATALOG, item) ? CATALOG[item] : null;
+	if (!c) return { title: "Unknown item", text: "This item does not exist.", status: 400 };
+	if (forName && !/^[A-Za-z0-9_]{1,16}$/.test(forName)) return { title: "Invalid name", text: "That is not a valid Minecraft name.", status: 400 };
 	const target = forName ? forName.toLowerCase() : who.uid;
 	const price = priceFor(item, !!who.plus);
 	const form = {
@@ -252,7 +260,7 @@ async function checkout(request, env, url) {
 			return payError(e2);
 		}
 	}
-	return Response.redirect(session.url, 303);
+	return { url: session.url };
 }
 
 async function webhook(request, env) {

@@ -216,7 +216,11 @@ const JX3D = (() => {
     if (slim == null) { // ohne Angabe: schmale Arme erkennt man an der leeren Spalte neben dem rechten Arm
       try { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.drawImage(img, 0, 0); slim = img.naturalHeight === 64 && x.getImageData(54, 20, 1, 1).data[3] === 0 ? "1" : "0"; } catch (e) { slim = "0"; }
     }
-    st.setSkin(img, slim === "1"); st.own = true;
+    // Alte Skins haben eine komplett gefuellte Hut-Flaeche; die zeigt auch Minecraft nicht an
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0); const k = c.width / 64, d = g.getImageData(32 * k, 0, 32 * k, 16 * k).data;
+    let full = true; for (let i = 3; i < d.length && full; i += 4) full = d[i] > 127; if (full) g.clearRect(32 * k, 0, 32 * k, 16 * k);
+    st.setSkin(c, slim === "1"); st.own = true; st.skinImg = c;
     return true;
   }
   /** Steve (Standard-Skin von Minecraft, direkt von Mojangs Textur-Server), solange kein eigener Skin geladen ist */

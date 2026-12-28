@@ -131,9 +131,60 @@ public class ModSettingsScreen extends Screen {
 		}
 		int x = previewX(), w = previewW(), h = Math.min(w * 3 / 4, listH - 22);
 		Ui.iosTile(g, x, listY + 1, w, h + 24, 18, 0f, 0.3f);
-		Preview.draw(g, font, module, x + 5, listY + 6, w - 10, h - 4);
-		Ui.fill(g, x + 12, listY + h + 10, 5, 5, 2, Ui.GREEN);
-		Ui.textScaled(g, font, "Live preview", Ui.REG, x + 21, listY + h + 9.5f, Ui.DIM, 0.8f);
+		// Maus ueber einer Auswahl: gleich zeigen, wie sie aussehen wuerde
+		Setting s = hoverSetting;
+		int keep = s == null ? 0 : s.get();
+		if (s != null) {
+			s.set(hoverOption);
+			Preview.picking = s;
+		}
+		try {
+			Preview.draw(g, font, module, x + 5, listY + 6, w - 10, h - 4);
+		} finally {
+			if (s != null) {
+				s.set(keep);
+				Preview.picking = null;
+			}
+		}
+		Ui.fill(g, x + 12, listY + h + 10, 5, 5, 2, s != null ? Ui.BLUE : Ui.GREEN);
+		String what = s != null ? s.type == Setting.Type.BOOL ? s.label + ": " + (hoverOption == 1 ? "on" : "off") : s.choices[hoverOption] : "Live preview";
+		Ui.textScaled(g, font, Ui.fit(font, what, (int) ((w - 30) / 0.8f)), Ui.REG, x + 21, listY + h + 9.5f, s != null ? Ui.TEXT : Ui.DIM, 0.8f);
+	}
+
+	/** Moeglichkeit unter der Maus (Schalter mit mehreren Feldern oder Ausklappliste); null = keine. */
+	private Setting hoverSetting;
+	private int hoverOption;
+
+	private void findHover(List<Row> rows, int mx, int my) {
+		hoverSetting = null;
+		if (dropFor != null) {
+			int i = dropFor.pictures ? -1 : dropAt(mx, my);
+			if (i >= 0) {
+				hoverSetting = dropFor;
+				hoverOption = i;
+			}
+			return;
+		}
+		if (colorTarget != null || dragBar || !inList(mx, my)) {
+			return;
+		}
+		for (Row r : rows) {
+			if (r.setting != null && !r.header && r.setting.type == Setting.Type.CHOICE && r.setting != Settings.TH_PRESET && segmentedChoice(r.setting)) {
+				int[] c = controlRect(r);
+				int i = in(mx, my, c[0], c[1], c[2], c[3]) ? Ui.segmentAt(font, c[0], c[1], c[2], c[3], r.setting.choices, mx, my) : -1;
+				if (i >= 0 && i != r.setting.get()) {
+					hoverSetting = r.setting;
+					hoverOption = i;
+					return;
+				}
+			}
+		}
+	}
+
+	/** Zeile der Ausklappliste an dieser Stelle, sonst -1. */
+	private int dropAt(double mx, double my) {
+		int i = (int) Math.floor((my - dropY - 3) / DROP_ROW);
+		return mx >= dropX && mx < dropX + dropW && i >= 0 && i < dropFor.choices.length ? i : -1;
 	}
 
 	public ModSettingsScreen(Screen parent, ClientModule module) {
@@ -279,14 +330,14 @@ public class ModSettingsScreen extends Screen {
 
 	/** Segment-Schalter, wenn alle Optionen nebeneinander passen; sonst Ausklappliste. */
 	private boolean segmentedChoice(Setting s) {
-		return s.choices.length <= 4 && Ui.segmentedWidth(font, s.choices) <= listW * 0.56;
+		return !s.pictures && s.choices.length <= 4 && Ui.segmentedWidth(font, s.choices) <= listW * 0.56;
 	}
 
 	private int choiceWidth(Setting s) {
 		if (segmentedChoice(s)) {
 			return Ui.segmentedWidth(font, s.choices);
 		}
-		int w = 0;
+		int w = s.pictures ? 14 : 0;
 		for (String c : s.choices) {
 			w = Math.max(w, Ui.width(font, c));
 		}
@@ -374,6 +425,7 @@ public class ModSettingsScreen extends Screen {
 			}
 		}
 		scroll = Mth.clamp(scroll, 0, maxScroll(rows));
+		findHover(rows, mouseX, mouseY);
 		drawPreview(g, mx, my);
 
 		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
@@ -486,7 +538,7 @@ public class ModSettingsScreen extends Screen {
 					Ui.box(g, c[0], c[1], c[2], c[3], 8, open ? Ui.SURFACE : (hover ? Ui.TILE_HOVER : Ui.FIELD),
 							open ? Look.alpha(Ui.BLUE, 0xA0) : Ui.LINE);
 					Ui.text(g, font, Ui.fit(font, s.display(), c[2] - 26), c[0] + 9, c[1] + 4, Ui.TEXT);
-					Ui.icon(g, "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
+					Ui.icon(g, s.pictures ? "grid" : "chevron_down", c[0] + c[2] - 15, c[1] + 4, 8, Ui.DIM);
 				}
 			}
 			case KEY -> {
@@ -581,8 +633,77 @@ public class ModSettingsScreen extends Screen {
 
 	// ---- Ausklappliste ----
 
+	// ---- Auswahl mit Bildern ----
+
+	private int pickScroll;
+
+	private int pickCols() {
+		return dropFor.choices.length == 4 ? 2 : 3;
+	}
+
+	/** x, y, Breite, sichtbare Hoehe, Kachelbreite, Kachelhoehe, ganze Hoehe des Inhalts. */
+	private int[] pickBox() {
+		int cols = pickCols(), n = dropFor.choices.length, rows = (n + cols - 1) / cols;
+		int w = Math.min(vw - 24, cols == 2 ? 330 : 420), tw = (w - 16 - (cols - 1) * 6) / cols, th = tw * 9 / 16 + 17;
+		int all = rows * th + (rows - 1) * 6, h = Math.min(all, vh - 74);
+		return new int[]{(vw - w) / 2, Math.max(8, (vh - h - 40) / 2), w, h, tw, th, all};
+	}
+
+	private int pickAt(double mx, double my) {
+		int[] b = pickBox();
+		double x = mx - b[0] - 8, y = my - b[1] - 30;
+		if (x < 0 || y < 0 || y >= b[3]) {
+			return -1;
+		}
+		y += pickScroll;
+		int c = (int) (x / (b[4] + 6)), r = (int) (y / (b[5] + 6)), i = r * pickCols() + c;
+		return c < pickCols() && x - c * (b[4] + 6) < b[4] && y - r * (b[5] + 6) < b[5] && i < dropFor.choices.length ? i : -1;
+	}
+
+	private void renderPictures(GuiGraphics g, int mouseX, int mouseY) {
+		int[] b = pickBox();
+		pickScroll = Mth.clamp(pickScroll, 0, Math.max(0, b[6] - b[3]));
+		int hov = pickAt(mouseX, mouseY), now = dropFor.get();
+		g.pose().pushPose();
+		g.pose().translate(0, 0, 300);
+		g.fill(0, 0, vw, vh, 0x70000000);
+		Ui.glass(g, b[0], b[1], b[2], b[3] + 40, 18, Ui.PANEL);
+		Ui.text(g, font, dropFor.label, Ui.BOLD, b[0] + 14, b[1] + 11, Ui.TEXT);
+		Ui.right(g, font, hov >= 0 ? dropFor.choices[hov] : dropFor.display(), b[0] + b[2] - 14, b[1] + 11, Ui.DIM);
+		g.enableScissor(b[0] + 2, b[1] + 28, b[0] + b[2] - 2, b[1] + 32 + b[3]);
+		Preview.small = true;
+		Preview.picking = dropFor;
+		try {
+			for (int i = 0; i < dropFor.choices.length; i++) {
+				int x = b[0] + 8 + i % pickCols() * (b[4] + 6), y = b[1] + 30 + i / pickCols() * (b[5] + 6) - pickScroll, ph = b[5] - 17;
+				if (y + b[5] < b[1] + 28 || y > b[1] + 32 + b[3]) {
+					continue;
+				}
+				Ui.fill(g, x, y, b[4], b[5], 12, i == now ? Ui.BLUE : i == hov ? Ui.TILE_HOVER : Ui.TILE);
+				dropFor.set(i);
+				Preview.draw(g, font, module, x + 2, y + 2, b[4] - 4, ph);
+				Ui.center(g, font, Ui.fit(font, dropFor.choices[i], b[4] - 12), x + b[4] / 2, y + ph + 5, i == now ? Ui.ON_ACCENT : i == hov ? Ui.TEXT : Ui.DIM);
+			}
+		} finally {
+			dropFor.set(now);
+			Preview.small = false;
+			Preview.picking = null;
+			g.disableScissor();
+		}
+		if (b[6] > b[3]) {
+			Ui.scrollbar(g, b[0] + b[2] - 6, b[1] + 30, b[3], b[6], b[3], pickScroll, false);
+		}
+		g.pose().popPose();
+	}
+
 	private void openDropdown(Setting s, int[] c) {
 		dropFor = s;
+		if (s.pictures) {
+			pickScroll = 0;
+			int[] b = pickBox();
+			pickScroll = Math.max(0, s.get() / pickCols() * (b[5] + 6) - b[3] / 2); // die gewaehlte ist gleich zu sehen
+			return;
+		}
 		dropW = c[2];
 		dropX = c[0];
 		int h = s.choices.length * DROP_ROW + 6;
@@ -594,6 +715,10 @@ public class ModSettingsScreen extends Screen {
 	}
 
 	private void renderDropdown(GuiGraphics g, int mouseX, int mouseY) {
+		if (dropFor.pictures) {
+			renderPictures(g, mouseX, mouseY);
+			return;
+		}
 		int h = dropFor.choices.length * DROP_ROW + 6;
 		g.pose().pushPose();
 		g.pose().translate(0, 0, 300);
@@ -617,13 +742,15 @@ public class ModSettingsScreen extends Screen {
 	}
 
 	private boolean dropdownClick(double mx, double my) {
-		int h = dropFor.choices.length * DROP_ROW + 6;
-		if (Ui.in(mx, my, dropX, dropY, dropW, h)) {
-			int i = (int) ((my - dropY - 3) / DROP_ROW);
-			if (i >= 0 && i < dropFor.choices.length) {
-				dropFor.set(i);
-				Settings.save();
-				clickSound();
+		int i = dropFor.pictures ? pickAt(mx, my) : dropAt(mx, my);
+		if (i >= 0) {
+			dropFor.set(i);
+			Settings.save();
+			clickSound();
+		} else if (dropFor.pictures) {
+			int[] b = pickBox();
+			if (Ui.in(mx, my, b[0], b[1], b[2], b[3] + 40)) {
+				return true; // zwischen den Bildern: offen lassen
 			}
 		}
 		dropFor = null;
@@ -996,6 +1123,10 @@ public class ModSettingsScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		mouseX /= uiScale;
 		mouseY /= uiScale;
+		if (dropFor != null && dropFor.pictures) {
+			pickScroll -= (int) (scrollY * 24); // begrenzt wird beim Zeichnen
+			return true;
+		}
 		if (colorTarget != null || dropFor != null) {
 			return true;
 		}

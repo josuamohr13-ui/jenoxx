@@ -261,6 +261,9 @@ func (s *server) handler() http.Handler {
 		"api/background/image":  s.backgroundImage,
 		"api/servers/recent":    s.serversRecent,
 		"api/friends/info":      s.friendsInfo,
+		"api/fonts":             s.fontsList,
+		"api/fpscap":            s.fpsCapGet,
+		"api/web/ask":           s.webAskGet,
 		"api/wardrobe":          s.wardrobeList,
 		"api/wardrobe/file":     s.wardrobeFile,
 		"api/content":           s.contentList,
@@ -294,6 +297,10 @@ func (s *server) handler() http.Handler {
 		"api/cloud/sync":        s.cloudSyncNow,
 		"api/profile/export":    s.profileExport,
 		"api/friends/auth":      s.friendsAuth,
+		"api/web/ask":           s.webAskSet,
+		"api/web/approve":       s.webApprove,
+		"api/fpscap/open":       s.fpsCapOpen,
+		"api/shop":              s.shopOpen,
 		"api/account/login":     s.accountLogin,
 		"api/account/logout":    s.accountLogout,
 		"api/openurl":           s.openURL,
@@ -1079,6 +1086,7 @@ func startGUI(noOpen bool) error {
 		go func() { _ = b.serve(bl) }()
 	}
 	uiURL = pageURL
+	markOpen()
 	cloud.srv = s
 	go cloudLoop(s)
 	go statsLoop()

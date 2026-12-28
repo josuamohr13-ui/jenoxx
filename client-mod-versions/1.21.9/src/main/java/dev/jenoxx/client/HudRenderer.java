@@ -109,6 +109,9 @@ public final class HudRenderer {
 			case HudSettings.BOTTOM_RIGHT -> { x = gw - sw - ox; y = gh - sh - oy; }
 			default -> { x = ox; y = oy; }
 		}
+		// nie ausserhalb des Bildes (z. B. nach einem kleineren Fenster)
+		x = Math.max(0, Math.min(Math.max(0, gw - sw), x));
+		y = Math.max(0, Math.min(Math.max(0, gh - sh), y));
 		h.bx = x;
 		h.by = y;
 		h.bw = sw;
@@ -117,7 +120,7 @@ public final class HudRenderer {
 		h.boundsFrame = frame;
 		var pose = g.pose();
 		pose.pushMatrix();
-		pose.translate(h.shown() ? x : x - 20000, y); // ausgeblendet: ausserhalb des Bildes
+		pose.translate(x, y);
 		pose.scale(s, s);
 	}
 

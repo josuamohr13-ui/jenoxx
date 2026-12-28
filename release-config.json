@@ -3,6 +3,15 @@
   "message": "",
   "news": [
     {
+      "title": "Neue Musik-Designs, Tier Tagger und Anmeldung im Shop",
+      "titleEn": "New music designs, Tier Tagger and shop sign-in",
+      "tag": "Update",
+      "date": "2026-12-28",
+      "image": "music.webp",
+      "text": "Das Musik-Overlay hat drei neue Designs, auf Wunsch mit dem Cover als Hintergrund. Der Tier Tagger zeigt PvP-Tiers neben dem Namen. Im Shop meldest du dich jetzt über den Launcher an, und Schriften wählst du wie in Word.",
+      "textEn": "The music overlay has three new designs, with the cover as background if you like. Tier Tagger shows PvP tiers next to names. You can now sign in to the shop through the launcher and pick fonts like in Word."
+    },
+    {
       "title": "Clips schneiden, Freunde-Chat und Statistiken",
       "titleEn": "Clip editor, friends chat and stats",
       "tag": "Update",

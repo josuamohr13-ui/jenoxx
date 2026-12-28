@@ -84,7 +84,24 @@ public final class CrosshairRenderer {
 
 	/** Vorschau in den Einstellungen. */
 	static void preview(GuiGraphics g, int x, int y, float zoom) {
-		draw(g, x, y, zoom, false);
+		// Pixel fuer Pixel: so koennen auch mehrere Formen gleichzeitig zu sehen sein
+		boolean target = Preview.picking == Settings.CH_IND_SHAPE;
+		int shape = target ? targetShape(Settings.CH_IND_SHAPE.get()) : shapeOf(Settings.CH_PRESET.get());
+		boolean[][] p = pattern(shape, Settings.CH_SIZE.get(), Settings.CH_GAP.get(), Settings.CH_THICK.get(), dataFor(shape));
+		boolean outline = Settings.CH_OUTLINE.bool() && !vanillaShape(shape);
+		int color = target && Settings.CH_IND_MODE.get() == 2 ? Settings.CH_IND_COLOR.argb() : Settings.CH_COLOR.argb();
+		Gfx.push(g);
+		Gfx.translate(g, x, y);
+		Gfx.scale(g, zoom * Settings.CH_SCALE.get() / 100f);
+		for (int py = 0; py < N; py++) {
+			for (int px = 0; px < N; px++) {
+				int c = p[px][py] ? color : outline && neighbour(p, px, py) ? 0xA0000000 : 0;
+				if (c != 0) {
+					g.fill(px - N / 2, py - N / 2, px - N / 2 + 1, py - N / 2 + 1, c);
+				}
+			}
+		}
+		Gfx.pop(g);
 	}
 
 	private static void draw(GuiGraphics g, float x, float y, float zoom, boolean invert) {

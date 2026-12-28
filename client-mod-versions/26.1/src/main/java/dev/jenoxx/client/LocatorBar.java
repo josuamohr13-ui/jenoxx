@@ -10,31 +10,24 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Locator Bar: eine schmale Leiste, auf der man sieht, in welcher Richtung andere Spieler und die eigenen Waypoints
- * liegen. Nahe Spieler als Kopf, weit entfernte als Punkt (blasser, je weiter weg). Ausserhalb des Sichtfelds klebt
- * das Ziel halb durchsichtig am Rand. Pfeile zeigen, ob das Ziel ueber oder unter einem ist; in der Mitte (oder
- * immer) stehen Name und Entfernung darunter.
+ * Locator Bar: eine schmale Leiste mit den Koepfen der anderen Spieler - und nur mit ihnen. Sie zeigt, in welcher
+ * Richtung jeder ist. Wer weiter weg ist, hat einen kleineren und blasseren Kopf; wer ausserhalb des Sichtfelds ist,
+ * klebt halb durchsichtig am Rand.
  */
 public final class LocatorBar {
 	private LocatorBar() {}
 
-	private static final int BAR_Y = 7;
-	private static final int H = 30;
+	private static final int BAR_Y = 8;
+	private static final int H = 32;
 
-	private record Target(float angle, double dist, double dy, int color, UUID face, String label, String abbr) {}
+	record Target(float angle, double dist, double dy, UUID face, String label) {}
 
-	/** Farbe eines Spielers: Team-Farbe, sonst aus dem Namen (immer gleich fuer denselben Spieler). */
-	private static int playerColor(AbstractClientPlayer p) {
-		var team = p.getTeam();
-		if (team != null && team.getColor() != null && team.getColor().getColor() != null) {
-			return team.getColor().getColor();
-		}
-		float hue = (p.getName().getString().hashCode() & 0xFFFF) / 65535f;
-		return Draw.hslToRgb(hue, 0.65f, 0.62f);
+	/** Liegt unsere Leiste gerade genau auf der von Minecraft? Dann zeichnet Minecraft dort keine Punkte. */
+	public static boolean covers() {
+		return Settings.LOCATOR.enabled && Settings.LB_STYLE.get() == 0 && Settings.LB_POS.get() == 0;
 	}
 
 	private static List<Target> targets(Minecraft mc) {
@@ -42,30 +35,17 @@ public final class LocatorBar {
 		Vec3 me = Gfx.camPos(mc);
 		float yaw = Gfx.camYaw(mc);
 		int range = Settings.LB_RANGE.get();
-		if (Settings.LB_PLAYERS.bool()) {
-			for (AbstractClientPlayer p : mc.level.players()) {
-				if (p == mc.player || p.isSpectator() || p.isInvisibleTo(mc.player)) {
-					continue;
-				}
-				Vec3 pos = p.getEyePosition();
-				double d = pos.distanceTo(me);
-				if (d > range) {
-					continue;
-				}
-				out.add(new Target(angleTo(me, pos, yaw), d, pos.y - me.y, playerColor(p), p.getUUID(),
-						p.getName().getString(), null));
+		for (AbstractClientPlayer p : mc.level.players()) {
+			if (p == mc.player || p.isSpectator() || p.isInvisibleTo(mc.player)) {
+				continue;
+			}
+			Vec3 pos = p.getEyePosition();
+			double d = pos.distanceTo(me);
+			if (d <= range) {
+				out.add(new Target(angleTo(me, pos, yaw), d, pos.y - me.y, p.getUUID(), p.getName().getString()));
 			}
 		}
-		if (Settings.LB_WAYPOINTS.bool() && Settings.WAYPOINTS.enabled) {
-			for (Waypoints.Waypoint w : Waypoints.inDim(Waypoints.currentDim(mc))) {
-				if (!w.visible) {
-					continue;
-				}
-				Vec3 pos = new Vec3(w.x + 0.5, w.y + 1, w.z + 0.5);
-				out.add(new Target(angleTo(me, pos, yaw), pos.distanceTo(me), pos.y - me.y, Waypoints.COLORS[Math.floorMod(w.color, Waypoints.COLORS.length)], null, w.name,
-						Waypoints.abbrOf(w)));
-			}
-		}
+		FarPlayers.add(mc, out, range);
 		// weit entfernte zuerst zeichnen, nahe liegen oben
 		out.sort(Comparator.comparingDouble((Target t) -> -t.dist()));
 		return out;
@@ -84,18 +64,15 @@ public final class LocatorBar {
 			return;
 		}
 		List<Target> list = targets(mc);
-		boolean preview = false;
 		if (list.isEmpty()) {
 			if (!HudEditorScreen.active) {
 				return;
 			}
-			preview = true;
-			list = List.of(new Target(-35, 40, 0, 0x5DE37A, null, "Steve", null),
-					new Target(12, 180, 20, 0x55AAFF, null, "Base", "B"),
-					new Target(3, 12, -8, 0xFFB347, mc.player.getUUID(), mc.player.getName().getString(), null));
+			UUID id = mc.player.getUUID(); // Beispiel fuer Editor und Vorschau
+			list = List.of(new Target(-38, 150, 0, id, "Steve"), new Target(30, 60, 20, id, "Alex"), new Target(3, 12, -8, id, mc.player.getName().getString()));
 		}
 		if (Settings.LB_STYLE.get() == 0) {
-			renderHotbar(g, mc, list, Settings.LB_POS.get() == 1);
+			onXpBar(g, list, Settings.LB_POS.get() == 1 || Preview.hud != null);
 			return;
 		}
 		Font font = mc.font;
@@ -113,36 +90,10 @@ public final class LocatorBar {
 		g.fill(half - 1, BAR_Y - 2, half + 1, BAR_Y + 4, 0xC0FFFFFF);
 
 		float fov = Settings.LB_FOV.get();
-		int range = Settings.LB_RANGE.get();
 		Target center = null;
 		for (Target t : list) {
-			boolean outside = Math.abs(t.angle()) > fov / 2f;
-			float a = Mth.clamp(t.angle(), -fov / 2f, fov / 2f);
-			int x = Math.round(half + a / (fov / 2f) * (half - 6));
-			float near = (float) Mth.clamp(1.0 - t.dist() / Math.max(1, range), 0, 1);
-			float alpha = outside ? 0.35f : 0.5f + 0.5f * near;
-			int size = t.dist() < 48 ? 9 : t.dist() < 160 ? 7 : 5;
-			int iy = BAR_Y + 1 - size / 2;
-			int col = 0xFF000000 | t.color();
-			if (t.abbr() != null) {
-				// Waypoint: Raute in seiner Farbe
-				diamond(g, x, BAR_Y + 1, size / 2 + 1, Draw.withAlpha(col, alpha));
-			} else if (Settings.LB_HEADS.bool() && t.dist() < 160 && t.face() != null) {
-				g.fill(x - size / 2 - 1, iy - 1, x - size / 2 + size + 1, iy + size + 1, Draw.withAlpha(col, alpha));
-				if (!Gfx.face(g, t.face(), x - size / 2, iy, size)) {
-					g.fill(x - size / 2, iy, x - size / 2 + size, iy + size, Draw.withAlpha(col, alpha));
-				}
-				if (alpha < 0.99f) {
-					g.fill(x - size / 2, iy, x - size / 2 + size, iy + size, ((int) ((1 - alpha) * 200) << 24));
-				}
-			} else {
-				dot(g, x, BAR_Y + 1, size / 2 + 1, Draw.withAlpha(col, alpha));
-			}
-			if (Settings.LB_ARROWS.bool() && Math.abs(t.dy()) > 4) {
-				int ay = t.dy() > 0 ? iy - 4 : iy + size + 2;
-				arrow(g, x, ay, t.dy() > 0, Draw.withAlpha(0xFFFFFFFF, alpha));
-			}
-			if (!outside && (center == null || Math.abs(t.angle()) < Math.abs(center.angle()))) {
+			head(g, t, xOf(t, half), BAR_Y + 1);
+			if (Math.abs(t.angle()) <= fov / 2f && (center == null || Math.abs(t.angle()) < Math.abs(center.angle()))) {
 				center = t;
 			}
 		}
@@ -153,17 +104,15 @@ public final class LocatorBar {
 				if (!show || mode == 1 && list.size() > 6 && t != center) {
 					continue;
 				}
-				float a = Mth.clamp(t.angle(), -fov / 2f, fov / 2f);
-				int x = Math.round(half + a / (fov / 2f) * (half - 6));
 				String name = t.label();
-				if (Settings.LB_DISTANCE.bool()) {
+				if (Settings.LB_DISTANCE.bool() && t.dist() < 100_000) {
 					name += "  " + Math.round(t.dist()) + "m";
 				}
 				float s = 0.72f;
 				int tw = Math.round(font.width(name) * s);
-				int tx = Mth.clamp(x - tw / 2, 0, w - tw);
+				int tx = Mth.clamp(xOf(t, half) - tw / 2, 0, Math.max(0, w - tw));
 				Gfx.push(g);
-				Gfx.translate(g, tx, BAR_Y + 9);
+				Gfx.translate(g, tx, BAR_Y + 10);
 				Gfx.scale(g, s);
 				Gfx.text(g, font, name, 0, 0, 0xFFFFFFFF, true);
 				Gfx.pop(g);
@@ -172,80 +121,60 @@ public final class LocatorBar {
 		HudRenderer.end(g);
 	}
 
-	/**
-	 * Stil "Hotbar": liegt wie die Locator Bar von Minecraft genau auf der Erfahrungsleiste (dunkelgruene Leiste,
-	 * bunte Quadrate mit dunklem Rand). Die Levelzahl darueber bleibt sichtbar.
-	 */
-	private static void renderHotbar(GuiGraphicsExtractor g, Minecraft mc, List<Target> list, boolean custom) {
+	/** Mitte des Kopfes auf einer Leiste mit dieser halben Breite. */
+	private static int xOf(Target t, int half) {
+		float f = Settings.LB_FOV.get() / 2f;
+		return Math.round(half + Mth.clamp(t.angle(), -f, f) / f * (half - 6));
+	}
+
+	/** Kopf eines Spielers, mittig auf (cx, cy). */
+	private static void head(GuiGraphicsExtractor g, Target t, int cx, int cy) {
+		boolean outside = Math.abs(t.angle()) > Settings.LB_FOV.get() / 2f;
+		float near = (float) Mth.clamp(1.0 - t.dist() / Math.max(1, Settings.LB_RANGE.get()), 0, 1);
+		float alpha = outside ? 0.45f : 0.65f + 0.35f * near;
+		int big = Settings.LB_HEAD.get(), size = Math.max(5, t.dist() < 48 ? big : t.dist() < 160 ? big - 1 : big - 2);
+		int x = cx - size / 2, y = cy - size / 2;
+		g.fill(x - 1, y - 1, x + size + 1, y + size + 1, Draw.withAlpha(0xFF0A0A0A, alpha));
+		if (!Gfx.face(g, t.face(), x, y, size)) {
+			g.fill(x, y, x + size, y + size, Draw.withAlpha(0xFF8A8F99, alpha)); // Skin noch unbekannt
+		}
+		if (alpha < 0.99f) {
+			g.fill(x, y, x + size, y + size, (int) ((1 - alpha) * 200) << 24);
+		}
+		if (Settings.LB_ARROWS.bool() && Math.abs(t.dy()) > 4) {
+			boolean up = t.dy() > 0;
+			int ay = up ? y - 5 : y + size + 2;
+			for (int i = 0; i < 3; i++) {
+				int row = up ? ay + i : ay + 2 - i;
+				g.fill(cx - i, row, cx + i + 1, row + 1, Draw.withAlpha(0xFFFFFFFF, alpha));
+			}
+		}
+	}
+
+	/** Stil "XP bar": liegt wie die Locator Bar von Minecraft genau auf der Erfahrungsleiste. */
+	private static void onXpBar(GuiGraphicsExtractor g, List<Target> list, boolean custom) {
 		int w = custom ? Settings.LB_WIDTH.get() : 182;
 		int x0 = custom ? 0 : (g.guiWidth() - w) / 2;
-		int y = custom ? 3 : g.guiHeight() - 29;
+		int y = custom ? 4 : g.guiHeight() - 29;
 		if (custom) {
 			// eigene Position: im HUD-Editor verschiebbar
-			HudRenderer.begin(g, Settings.LB_HUD, w, 11);
+			HudRenderer.begin(g, Settings.LB_HUD, w, 13);
+		} else {
+			Gfx.push(g);
+			Gfx.raise(g); // bis 1.21.5 liegt die XP-Leiste sonst davor
+			Gfx.translate(g, x0, 0);
 		}
-		g.fill(x0 - 1, y - 1, x0 + w + 1, y + 6, 0xFF050805);
-		g.fill(x0, y, x0 + w, y + 5, 0xFF1F2E22);
-		g.fill(x0, y, x0 + w, y + 1, 0xFF2D4232);
-		g.fill(x0, y + 4, x0 + w, y + 5, 0xFF16211A);
-		float fov = Settings.LB_FOV.get();
-		int range = Settings.LB_RANGE.get();
-		int half = w / 2;
-		Target center = null;
+		g.fill(-1, y - 1, w + 1, y + 6, 0xFF050805);
+		g.fill(0, y, w, y + 5, 0xFF1F2E22);
+		g.fill(0, y, w, y + 1, 0xFF2D4232);
+		g.fill(0, y + 4, w, y + 5, 0xFF16211A);
 		for (Target t : list) {
-			boolean outside = Math.abs(t.angle()) > fov / 2f;
-			float a = Mth.clamp(t.angle(), -fov / 2f, fov / 2f);
-			int cx = x0 + Math.round(half + a / (fov / 2f) * (half - 5));
-			float near = (float) Mth.clamp(1.0 - t.dist() / Math.max(1, range), 0, 1);
-			float alpha = outside ? 0.45f : 0.6f + 0.4f * near;
-			int size = t.dist() < 160 ? 7 : 5;
-			int sx = cx - size / 2;
-			int sy = y + 2 - size / 2;
-			int col = 0xFF000000 | t.color();
-			g.fill(sx - 1, sy - 1, sx + size + 1, sy + size + 1, Draw.withAlpha(0xFF0A0A0A, alpha));
-			boolean head = t.abbr() == null && Settings.LB_HEADS.bool() && t.face() != null && t.dist() < 48;
-			if (!head || !Gfx.face(g, t.face(), sx, sy, size)) {
-				g.fill(sx, sy, sx + size, sy + size, Draw.withAlpha(col, alpha));
-				// heller Rand oben links wie ein kleiner Block
-				g.fill(sx, sy, sx + size, sy + 1, Draw.withAlpha(0xFFFFFFFF, alpha * 0.35f));
-				g.fill(sx, sy, sx + 1, sy + size, Draw.withAlpha(0xFFFFFFFF, alpha * 0.2f));
-				g.fill(sx, sy + size - 1, sx + size, sy + size, Draw.withAlpha(0xFF000000, alpha * 0.3f));
-			}
-			if (Settings.LB_ARROWS.bool() && Math.abs(t.dy()) > 4) {
-				int ay = t.dy() > 0 ? sy - 5 : sy + size + 2;
-				arrow(g, cx, ay, t.dy() > 0, Draw.withAlpha(0xFFFFFFFF, alpha));
-			}
-			if (!outside && (center == null || Math.abs(t.angle()) < Math.abs(center.angle()))) {
-				center = t;
-			}
+			head(g, t, xOf(t, w / 2), y + 2);
 		}
 		if (custom) {
 			HudRenderer.end(g);
+		} else {
+			Gfx.pop(g);
 		}
-	}
-
-	private static void dot(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {
-		for (int dy = -r; dy <= r; dy++) {
-			int dx = (int) Math.round(Math.sqrt(r * r - dy * dy + 0.3));
-			g.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, argb);
-		}
-	}
-
-	private static void diamond(GuiGraphicsExtractor g, int cx, int cy, int r, int argb) {
-		for (int dy = -r; dy <= r; dy++) {
-			int dx = r - Math.abs(dy);
-			g.fill(cx - dx, cy + dy, cx + dx + 1, cy + dy + 1, argb);
-		}
-	}
-
-	private static void arrow(GuiGraphicsExtractor g, int cx, int y, boolean up, int argb) {
-		for (int i = 0; i < 3; i++) {
-			int row = up ? y + i : y + 2 - i;
-			g.fill(cx - i, row, cx + i + 1, row + 1, argb);
-		}
-	}
-
-	static String fmt(double d) {
-		return String.format(Locale.ROOT, "%.0f", d);
 	}
 }

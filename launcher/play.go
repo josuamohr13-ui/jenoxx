@@ -19,7 +19,7 @@ var gameLangs = map[string]string{"de": "de_de", "en": "en_us", "es": "es_es", "
 var uiFontNames = map[string]bool{"": true, "inter": true, "poppins": true, "segoe": true, "bahn": true, "serif": true, "mono": true}
 
 func cleanPlaySettings(b *launcherSettings) {
-	if !uiFontNames[b.Font] {
+	if !validFont(b.Font) {
 		b.Font = ""
 	}
 	if _, ok := gameLangs[b.Language]; !ok {

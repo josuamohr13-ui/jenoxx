@@ -5,9 +5,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import java.nio.file.Files;
@@ -20,10 +17,6 @@ public final class MusicHud {
 	private static final int BTN_GAP = 2;
 
 	private static String loadedThumb = "";
-	private static Identifier coverLoc;
-	private static int coverW = 1;
-	private static int coverH = 1;
-	private static int coverCounter = 0;
 	private static String coverStatus = "waiting";
 
 	// Online-Cover (iTunes-Suche), falls die Musik-App selbst kein Cover liefert
@@ -73,6 +66,7 @@ public final class MusicHud {
 		c.artist = Settings.MUSIC_ARTIST.bool() ? info.artist() : "";
 		c.cover = Settings.MUSIC_COVER.bool();
 		c.controls = Settings.MUSIC_CONTROLS.bool();
+		c.data = info.title().equals("Nothing playing") && sample ? null : sample ? CoverArt.sample() : coverData;
 		c.width = Settings.MUSIC_WIDTH.get();
 		c.color = c.hud.color.argb();
 		c.shadow = c.hud.shadow.bool();
@@ -89,14 +83,18 @@ public final class MusicHud {
 		if (Preview.hud == null) {
 			hasButtons = false;
 		}
+		c.accent = Settings.MUSIC_TINT.bool() ? bright(tint(c)) : Settings.MUSIC_BAR_COLOR.argb();
 		switch (Settings.MUSIC_STYLE.get()) {
-			case 1 -> compact(c);
-			case 2 -> vinyl(c);
-			case 3 -> bigCover(c);
-			case 4 -> colourCard(c);
-			case 5 -> waveform(c);
-			case 6 -> textOnly(c);
-			default -> classic(c);
+			case 1 -> capsule(c);
+			case 2 -> poster(c);
+			case 3 -> classic(c);
+			case 4 -> compact(c);
+			case 5 -> vinyl(c);
+			case 6 -> bigCover(c);
+			case 7 -> colourCard(c);
+			case 8 -> waveform(c);
+			case 9 -> textOnly(c);
+			default -> player(c);
 		}
 		HudRenderer.end(g);
 	}
@@ -110,15 +108,44 @@ public final class MusicHud {
 		MediaBridge.Info info;
 		boolean sample, cover, controls, shadow;
 		String title, artist;
-		int width, color;
+		int width, color, accent;
 		long now, pos;
 		float frac;
+		/** Bild-Datei des Covers (Beispiel in Editor und Vorschau); null = keins. */
+		byte[] data;
 
 		void begin(int w, int h, boolean background) {
 			HudRenderer.begin(g, hud, w, h);
-			if (background) {
+			if (background && !backdrop(w, h, hud.cornerRadius())) {
 				HudRenderer.background(g, hud, w, h);
 			}
+		}
+
+		/** Karte der neuen Designs mit runderen Ecken; r = Vorgabe, die sich mit "Corner radius" mitaendert. */
+		void card(int w, int h, int r) {
+			HudRenderer.begin(g, hud, w, h);
+			r = hud.shape.get() == 0 ? 0 : Math.min(Math.min(w, h) / 2, Math.max(2, r + (hud.radius.get() - 3) * 2));
+			if (!backdrop(w, h, r) && hud.background.bool()) {
+				Ui.fillRaw(g, 0, 0, w, h, r, hud.backgroundColor());
+				Ui.ringRaw(g, 0, 0, w, h, r, hud.border.bool() ? hud.borderColor.argb() : 0x26FFFFFF);
+			}
+		}
+
+		/** Verschwommenes Cover als Hintergrund; false = aus oder noch keins da. */
+		boolean backdrop(int w, int h, int r) {
+			Identifier t = Settings.MUSIC_BACK.bool() ? art(w, h, r, CoverArt.BLUR, Settings.MUSIC_BACK_DARK.get()) : null;
+			if (t == null) {
+				return false;
+			}
+			Gfx.blit(g, t, 0, 0, w, h);
+			Ui.ringRaw(g, 0, 0, w, h, r, hud.border.bool() ? hud.borderColor.argb() : 0x30FFFFFF);
+			return true;
+		}
+
+		/** Bild aus dem Cover in w x h (HUD-Einheiten), gerechnet in echten Pixeln. */
+		Identifier art(int w, int h, int r, int kind, int dark) {
+			double px = Ui.pixelScale(g);
+			return CoverArt.get(mc, data, (int) Math.round(w * px), (int) Math.round(h * px), (int) Math.round(r * px), kind, dark);
 		}
 
 		void bar(int x, int y, int w, int h, int back, int front) {
@@ -149,25 +176,58 @@ public final class MusicHud {
 
 		/** Die drei Knoepfe ab (x, y). */
 		void buttons(int x, int y, int gap) {
-			if (!controls) {
-				return;
-			}
-			boolean live = Preview.hud == null;
-			double[] mouse = live && mc.gui.screen() != null ? mouseGui(mc) : null;
-			for (int i = 0; i < 3; i++) {
+			for (int i = 0; controls && i < 3; i++) {
 				int lx = x + i * (BTN + gap);
-				boolean hover = false;
-				if (live) {
-					int s = Math.round(BTN * hud.bs), bx = hud.bx + Math.round(lx * hud.bs), by = hud.by + Math.round(y * hud.bs);
-					btn[i * 4] = bx;
-					btn[i * 4 + 1] = by;
-					btn[i * 4 + 2] = s;
-					btn[i * 4 + 3] = s;
-					hover = mouse != null && mouse[0] >= bx && mouse[0] < bx + s && mouse[1] >= by && mouse[1] < by + s;
-					hasButtons = true;
-				}
-				Draw.roundedFill(g, lx, y, BTN, BTN, 2, hover ? 0x90FFFFFF : 0x40FFFFFF);
-				drawIcon(g, i, lx, y, info.playing());
+				boolean hover = hit(i, lx, y, BTN);
+				Ui.fillRaw(g, lx, y, BTN, BTN, 4, hover ? 0x90FFFFFF : 0x40FFFFFF);
+				symbol(i, lx + 1.5f, y + 1.5f, BTN - 3, 0xFFFFFFFF);
+			}
+		}
+
+		/** Klickflaeche des Knopfs merken (0 zurueck, 1 Play, 2 weiter); true = Maus darueber. */
+		boolean hit(int i, int lx, int ly, int size) {
+			if (Preview.hud != null) {
+				return false;
+			}
+			int s = Math.round(size * hud.bs), bx = hud.bx + Math.round(lx * hud.bs), by = hud.by + Math.round(ly * hud.bs);
+			btn[i * 4] = bx;
+			btn[i * 4 + 1] = by;
+			btn[i * 4 + 2] = s;
+			btn[i * 4 + 3] = s;
+			hasButtons = true;
+			double[] mouse = mc.gui.screen() != null ? mouseGui(mc) : null;
+			return mouse != null && mouse[0] >= bx && mouse[0] < bx + s && mouse[1] >= by && mouse[1] < by + s;
+		}
+
+		void symbol(int i, float x, float y, int size, int argb) {
+			Identifier t = CoverArt.icon(mc, i == 1 && info.playing() ? 3 : i, (int) Math.round(size * Ui.pixelScale(g)), argb);
+			Gfx.push(g);
+			Gfx.translate(g, x, y);
+			Gfx.blit(g, t, 0, 0, size, size);
+			Gfx.pop(g);
+		}
+
+		/** Runder Play-Knopf in der Hauptfarbe, Mitte (cx, cy). */
+		void play(int cx, int cy, int size) {
+			boolean hover = hit(1, cx - size / 2, cy - size / 2, size);
+			Ui.fillRaw(g, cx - size / 2, cy - size / 2, size, size, size / 2, hover ? 0xFFFFFFFF : accent);
+			int s = size * 6 / 10;
+			symbol(1, cx - s / 2f, cy - s / 2f, s, 0xFF101014);
+		}
+
+		/** Zurueck oder Weiter ohne Kasten, Mitte (cx, cy). */
+		void skip(int i, int cx, int cy, int size) {
+			boolean hover = hit(i, cx - size / 2, cy - size / 2, size);
+			symbol(i, cx - size / 2f, cy - size / 2f, size, hover ? 0xFFFFFFFF : 0xD8FFFFFF);
+		}
+
+		/** Balken mit Knopf an der Stelle, die gerade laeuft. */
+		void slider(int x, int cy, int w) {
+			if (Settings.MUSIC_BAR.bool()) {
+				int at = Math.round((w - 6) * frac);
+				Ui.fillRaw(g, x, cy - 1, w, 3, 1, 0x50FFFFFF);
+				Ui.fillRaw(g, x, cy - 1, at + 3, 3, 1, accent);
+				Ui.fillRaw(g, x + at, cy - 3, 7, 7, 3, 0xFFFFFFFF);
 			}
 		}
 
@@ -177,15 +237,122 @@ public final class MusicHud {
 
 		/** Cover mit runden Ecken; ohne Bild eine Note. */
 		void picture(int x, int y, int size) {
-			Art a = sample || coverLoc == null ? null : art(mc, Math.round(size * hud.scale.get() / 100f * (float) mc.getWindow().getGuiScale()));
-			if (a != null && a.round != null) {
-				Gfx.blit(g, a.round, x, y, size, size);
+			picture(x, y, size, Math.max(2, size / 7));
+		}
+
+		void picture(int x, int y, int size, int r) {
+			Identifier t = art(size, size, r, CoverArt.PLAIN, 0);
+			if (t != null) {
+				Gfx.blit(g, t, x, y, size, size);
 			} else {
-				Draw.roundedFill(g, x, y, size, size, Math.max(2, size / 7), 0xFF2A2C3A);
+				Ui.fillRaw(g, x, y, size, size, r, 0xFF2A2C3A);
 				if (size >= 12) {
 					Txt.drawString(g, font, "\u266A", x + size / 2 - 3, y + size / 2 - 4, 0xFF8A8D9C, false);
 				}
 			}
+		}
+	}
+
+	/** Karte wie ein kleiner Musikspieler: Cover, runder Play-Knopf und eine Leiste mit den Zeiten daneben. */
+	private static void player(Card c) {
+		boolean low = Settings.MUSIC_BAR.bool() || Settings.MUSIC_TIME.bool();
+		int w = c.width, h = low ? 70 : 56, x = c.cover ? 57 : 11, tw = w - x - 9;
+		c.card(w, h, 12);
+		if (c.cover) {
+			c.picture(8, 8, 40, 7);
+		}
+		int ty = c.controls ? 9 : 16;
+		marquee(c.g, c.font, c.title, x, c.artist.isEmpty() ? ty + 4 : ty, tw, c.color, c.shadow, c.now);
+		if (!c.artist.isEmpty()) {
+			marquee(c.g, c.font, c.artist, x, ty + 11, tw, 0xFFB9BCC6, false, c.now + 700);
+		}
+		if (c.controls) {
+			int cx = x + tw / 2 - 2;
+			c.skip(0, cx - 25, 39, 12);
+			c.play(cx, 39, 18);
+			c.skip(2, cx + 25, 39, 12);
+		}
+		if (low) {
+			int l = 9, r = w - 9;
+			if (Settings.MUSIC_TIME.bool()) {
+				String right = c.info.durMs() > 0 ? fmt(c.info.durMs()) : "--:--";
+				Txt.drawString(c.g, c.font, fmt(c.pos), l, 56, 0xFFC8CBD4, false);
+				Txt.drawString(c.g, c.font, right, r - c.font.width(right), 56, 0xFFC8CBD4, false);
+				l += Math.max(26, c.font.width(fmt(c.pos)) + 6);
+				r -= c.font.width(right) + 6;
+			}
+			c.slider(l, 59, r - l);
+		}
+	}
+
+	private static final int RING = 56;
+
+	/** Kapsel: rundes Cover, um das der Fortschritt als Ring laeuft. */
+	private static void capsule(Card c) {
+		int w = c.width, h = 40, x = c.cover ? 43 : 16, right = c.controls ? 50 : 14;
+		c.card(w, h, 20);
+		if (c.cover) {
+			c.picture(6, 6, 28, 14);
+			if (Settings.MUSIC_BAR.bool()) {
+				for (int i = 0; i < RING; i++) {
+					boolean on = i < RING * c.frac;
+					Gfx.push(c.g);
+					Gfx.translate(c.g, 20, 20);
+					Gfx.rotate(c.g, i * 360f / RING);
+					Gfx.scale(c.g, 0.5f);
+					c.g.fill(-2, -35, 2, on ? -31 : -32, on ? c.accent : 0x40FFFFFF);
+					Gfx.pop(c.g);
+				}
+			}
+		}
+		int tw = w - x - right;
+		marquee(c.g, c.font, c.title, x, 10, tw, c.color, c.shadow, c.now);
+		String low = Settings.MUSIC_TIME.bool() ? fmt(c.pos) + (c.info.durMs() > 0 ? " / " + fmt(c.info.durMs()) : "") : "";
+		low = c.artist.isEmpty() ? low : low.isEmpty() ? c.artist : c.artist + "  \u00B7  " + low;
+		marquee(c.g, c.font, low, x, 22, tw, 0xFFB9BCC6, false, c.now + 700);
+		if (c.controls) {
+			c.play(w - 34, 20, 18);
+			c.skip(2, w - 15, 20, 11);
+		}
+	}
+
+	/** Das Cover ist die ganze Karte, der Text steht unten darauf. */
+	private static void poster(Card c) {
+		int n = Math.max(96, c.width * 6 / 10), r = c.hud.shape.get() == 0 ? 0 : 14 + (c.hud.radius.get() - 3) * 2;
+		HudRenderer.begin(c.g, c.hud, n, n);
+		Identifier t = c.art(n, n, r, CoverArt.POSTER, 0);
+		if (t != null) {
+			Gfx.blit(c.g, t, 0, 0, n, n);
+		} else {
+			Ui.gradient(c.g, 0, 0, n, n, r, 0xFF3A3D4C, 0xFF15161C);
+			Txt.drawString(c.g, c.font, "\u266A", n / 2 - 3, n / 3, 0xFF8A8D9C, false);
+		}
+		Ui.ringRaw(c.g, 0, 0, n, n, r, c.hud.border.bool() ? c.hud.borderColor.argb() : 0x38FFFFFF);
+		int in = n - 18, y = n - 11;
+		if (Settings.MUSIC_BAR.bool()) {
+			c.bar(9, y, in, 3, 0x50FFFFFF, c.accent);
+			y -= 4;
+		} else {
+			y += 2;
+		}
+		// Knoepfe nur, wenn man sie auch anklicken kann - beim Spielen bleibt das Bild frei
+		boolean keys = c.controls && (net.minecraft.client.Minecraft.getInstance().gui.screen() != null || Preview.hud != null);
+		if (Settings.MUSIC_TIME.bool()) {
+			y -= 8;
+			c.times(9, y, in, 0xFFC8CBD4);
+			y -= 2;
+		}
+		if (!c.artist.isEmpty()) {
+			y -= 9;
+			marquee(c.g, c.font, c.artist, 9, y, in, 0xFFD5D7DE, false, c.now + 700);
+		}
+		y -= 10;
+		marquee(c.g, c.font, c.title, 9, y, in, c.color, c.shadow, c.now);
+		if (keys) {
+			int cy = Math.max(14, y / 2 + 2);
+			c.skip(0, n / 2 - 27, cy, 14);
+			c.play(n / 2, cy, 22);
+			c.skip(2, n / 2 + 27, cy, 14);
 		}
 	}
 
@@ -194,12 +361,7 @@ public final class MusicHud {
 		int textW = c.width - textX - (c.controls ? btns + 6 : 0) - 4;
 		c.begin(c.width, h, true);
 		if (c.cover) {
-			if (!c.sample && coverLoc != null) {
-				c.g.blit(RenderPipelines.GUI_TEXTURED, coverLoc, 3, 3, 0f, 0f, COVER, COVER, coverW, coverH, coverW, coverH);
-			} else {
-				c.g.fill(3, 3, 3 + COVER, 3 + COVER, 0xFF2A2C3A);
-				Txt.drawString(c.g, c.font, "\u266A", 3 + COVER / 2 - 3, 3 + COVER / 2 - 4, 0xFF8A8D9C, false);
-			}
+			c.picture(3, 3, COVER, 2);
 		}
 		marquee(c.g, c.font, c.title, textX, Settings.MUSIC_ARTIST.bool() ? 5 : 7, textW, c.color, c.shadow, c.now);
 		if (!c.artist.isEmpty()) {
@@ -207,7 +369,7 @@ public final class MusicHud {
 		}
 		if (Settings.MUSIC_BAR.bool()) {
 			c.g.fill(textX, 28, textX + textW, 31, 0x80000000);
-			c.g.fill(textX, 28, textX + Math.round(textW * c.frac), 31, Settings.MUSIC_BAR_COLOR.argb());
+			c.g.fill(textX, 28, textX + Math.round(textW * c.frac), 31, c.accent);
 		}
 		c.times(textX, 33, textW, 0xFFBBBBBB);
 		c.buttons(c.width - 4 - btns, h / 2 - BTN / 2, BTN_GAP);
@@ -223,7 +385,7 @@ public final class MusicHud {
 		int w = c.width - x - (c.controls ? btns + 8 : 6);
 		String line = c.artist.isEmpty() ? c.title : c.title + "  \u00B7  " + c.artist;
 		marquee(c.g, c.font, line, x, 6, w, c.color, c.shadow, c.now);
-		c.bar(x, 17, w, 2, 0x50FFFFFF, Settings.MUSIC_BAR_COLOR.argb());
+		c.bar(x, 17, w, 2, 0x50FFFFFF, c.accent);
 		c.buttons(c.width - btns - 4, 5, 1);
 	}
 
@@ -257,7 +419,7 @@ public final class MusicHud {
 		}
 		int w = c.width - x - (c.controls ? btns + 8 : 6);
 		c.text(x, 6, w, 0xFFAAAAAA);
-		c.bar(x, 30, w, 3, 0x40FFFFFF, Settings.MUSIC_BAR_COLOR.argb());
+		c.bar(x, 30, w, 3, 0x40FFFFFF, c.accent);
 		c.times(x, 36, w, 0xFFBBBBBB);
 		c.buttons(c.width - 5 - btns, h / 2 - BTN / 2, BTN_GAP);
 	}
@@ -280,7 +442,7 @@ public final class MusicHud {
 		}
 		y += 2;
 		if (bar) {
-			c.bar(6, y, in, 3, 0x40FFFFFF, Settings.MUSIC_BAR_COLOR.argb());
+			c.bar(6, y, in, 3, 0x40FFFFFF, c.accent);
 			y += 7;
 		}
 		if (time) {
@@ -298,9 +460,11 @@ public final class MusicHud {
 	/** Karte in der Farbe des Covers. */
 	private static void colourCard(Card c) {
 		int h = 52, x = c.cover ? 52 : 10, btns = c.buttonsWidth(BTN_GAP), col = tint(c);
-		c.begin(c.width, h, false);
-		Ui.gradient(c.g, 0, 0, c.width, h, 10, 0xF0000000 | Ui.argbMix(0xFF000000 | col, 0xFFFFFFFF, 0.06f) & 0xFFFFFF, 0xF0000000 | Ui.argbMix(0xFF000000 | col, 0xFF000000, 0.55f) & 0xFFFFFF);
-		Draw.roundedOutline(c.g, 0, 0, c.width, h, 10, 0x38FFFFFF);
+		HudRenderer.begin(c.g, c.hud, c.width, h);
+		if (!c.backdrop(c.width, h, 10)) {
+			Ui.gradient(c.g, 0, 0, c.width, h, 10, 0xF0000000 | Ui.argbMix(0xFF000000 | col, 0xFFFFFFFF, 0.06f) & 0xFFFFFF, 0xF0000000 | Ui.argbMix(0xFF000000 | col, 0xFF000000, 0.55f) & 0xFFFFFF);
+			Draw.roundedOutline(c.g, 0, 0, c.width, h, 10, 0x38FFFFFF);
+		}
 		if (c.cover) {
 			c.picture(6, 6, 40);
 		}
@@ -322,7 +486,7 @@ public final class MusicHud {
 		c.text(tx, 5, c.width - tx - 6 - (c.controls ? btns + 4 : 0), 0xFFAAAAAA);
 		c.buttons(c.width - 6 - btns, 7, BTN_GAP);
 		int side = Settings.MUSIC_TIME.bool() ? 28 : 0, n = (w - 2 * side) / 3, seed = c.title.hashCode() * 31 + c.artist.hashCode();
-		int on = Settings.MUSIC_BAR_COLOR.argb();
+		int on = c.accent;
 		for (int i = 0; i < n; i++) {
 			int r = seed + i * 0x9E3779B9;
 			r ^= r >>> 15;
@@ -339,109 +503,35 @@ public final class MusicHud {
 		c.times(x, 33, w, 0xFFBBBBBB);
 	}
 
-	/** Nur Text, ohne Kasten. */
+	/** Nur Text, ohne Kasten (mit "Cover als Hintergrund" auf einer Karte). */
 	private static void textOnly(Card c) {
 		String line = "\u266A " + (c.artist.isEmpty() ? c.title : c.title + " - " + c.artist);
 		int tw = Math.min(c.width, c.font.width(line)), btns = c.buttonsWidth(BTN_GAP);
 		String time = Settings.MUSIC_TIME.bool() ? fmt(c.pos) + (c.info.durMs() > 0 ? " / " + fmt(c.info.durMs()) : "") : "";
 		int w = Math.max(tw, 60 + btns), h = time.isEmpty() && !c.controls ? 16 : 26;
-		c.begin(w, h, false);
-		marquee(c.g, c.font, line, 0, 0, w, c.color, c.shadow, c.now);
-		c.bar(0, 10, w, 2, 0x60000000, Settings.MUSIC_BAR_COLOR.argb());
-		Txt.drawString(c.g, c.font, time, 0, 15, 0xFFCCCCCC, c.shadow);
-		c.buttons(w - btns, 14, BTN_GAP);
-	}
-
-	// ---- Bilder aus dem Cover ----
-
-	/** Cover mit runden Ecken genau in Bildschirm-Groesse, dazu seine Farbe. */
-	private static final class Art {
-		byte[] from;
-		int size, colour;
-		Identifier round;
-		volatile int[] pixels;
+		int p = Settings.MUSIC_BACK.bool() && c.data != null ? 6 : 0;
+		HudRenderer.begin(c.g, c.hud, w + 2 * p, h + 2 * p);
+		if (p > 0) {
+			c.backdrop(w + 2 * p, h + 2 * p, 8);
+		}
+		marquee(c.g, c.font, line, p, p, w, c.color, c.shadow, c.now);
+		c.bar(p, p + 10, w, 2, 0x60000000, c.accent);
+		Txt.drawString(c.g, c.font, time, p, p + 15, 0xFFCCCCCC, c.shadow);
+		c.buttons(p + w - btns, p + 14, BTN_GAP);
 	}
 
 	private static byte[] coverData;
-	private static Art art;
 
-	private static Art art(Minecraft mc, int size) {
-		size = Math.max(16, Math.min(384, size));
-		byte[] data = coverData;
-		if (data == null) {
-			return null;
-		}
-		if (art == null || art.from != data || art.size != size && Preview.hud == null) {
-			Art n = new Art();
-			n.from = data;
-			n.size = size;
-			if (art != null && art.from == data) {
-				n.colour = art.colour;
-			}
-			if (art != null && art.round != null) {
-				mc.getTextureManager().release(art.round);
-			}
-			art = n;
-			Thread t = new Thread(() -> paint(n), "JenoXx-CoverArt");
-			t.setDaemon(true);
-			t.start();
-		}
-		Art a = art;
-		int[] px = a.pixels;
-		if (px != null) {
-			a.pixels = null;
-			DynamicTexture t = Gfx.texture(a.size, a.size);
-			for (int i = 0; i < px.length; i++) {
-				Gfx.pixel(t.getPixels(), i % a.size, i / a.size, px[i]);
-			}
-			t.upload();
-			a.round = Identifier.fromNamespaceAndPath(JenoXxClient.MOD_ID, "music_art_" + (coverCounter++));
-			mc.getTextureManager().register(a.round, t);
-		}
-		return a;
-	}
-
-	private static void paint(Art a) {
-		try {
-			var src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(a.from));
-			if (src == null) {
-				return;
-			}
-			int n = a.size, side = Math.min(src.getWidth(), src.getHeight()), ox = (src.getWidth() - side) / 2, oy = (src.getHeight() - side) / 2;
-			var img = new java.awt.image.BufferedImage(n, n, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-			var g = img.createGraphics();
-			g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-			g.drawImage(src, 0, 0, n, n, ox, oy, ox + side, oy + side, null);
-			g.dispose();
-			int[] px = img.getRGB(0, 0, n, n, null, 0, n);
-			float r = n * 0.14f;
-			double sr = 0, sg = 0, sb = 0, sum = 1e-6;
-			for (int i = 0; i < px.length; i++) {
-				int x = i % n, y = i / n, p = px[i], pr = p >> 16 & 255, pg = p >> 8 & 255, pb = p & 255;
-				int max = Math.max(pr, Math.max(pg, pb)), min = Math.min(pr, Math.min(pg, pb));
-				double k = 0.02 + (max - min) / 255.0; // kraeftige Farben zaehlen mehr
-				sr += pr * k;
-				sg += pg * k;
-				sb += pb * k;
-				sum += k;
-				float dx = Math.max(0, Math.max(r - x - 0.5f, x + 0.5f - (n - r))), dy = Math.max(0, Math.max(r - y - 0.5f, y + 0.5f - (n - r)));
-				float cut = Math.max(0, Math.min(1, r + 0.5f - (float) Math.sqrt(dx * dx + dy * dy)));
-				px[i] = Math.round((p >>> 24) * cut) << 24 | p & 0xFFFFFF;
-			}
-			float[] hsb = java.awt.Color.RGBtoHSB((int) (sr / sum), (int) (sg / sum), (int) (sb / sum), null);
-			a.colour = 0xFF000000 | java.awt.Color.HSBtoRGB(hsb[0], Math.min(0.75f, hsb[1] * 1.25f), Math.max(0.3f, Math.min(0.62f, hsb[2])));
-			a.pixels = px;
-		} catch (Throwable e) {
-			// ohne Bild bleibt die Note stehen
-		}
+	/** Helle, gut sichtbare Fassung einer Farbe (fuer Balken und Play-Knopf). */
+	private static int bright(int c) {
+		float[] h = Draw.rgbToHsl(c);
+		return 0xFF000000 | Draw.hslToRgb(h[0], Math.min(0.9f, h[1] * 1.15f), Math.max(0.68f, h[2]));
 	}
 
 	/** Farbe des Covers (oder die Balkenfarbe, solange es keins gibt). */
 	private static int tint(Card c) {
-		if (!c.sample && coverLoc != null && art != null && art.from == coverData && art.colour != 0) {
-			return art.colour;
-		}
-		return 0xFF000000 | Ui.argbMix(0xFF000000 | Settings.MUSIC_BAR_COLOR.argb(), 0xFF101014, 0.45f) & 0xFFFFFF;
+		int col = CoverArt.colour(c.data);
+		return col != 0 ? col : 0xFF000000 | Ui.argbMix(0xFF000000 | Settings.MUSIC_BAR_COLOR.argb(), 0xFF101014, 0.45f) & 0xFFFFFF;
 	}
 
 	/** Klick auf einen der Knoepfe? (wird von Fabric fuer jeden Bildschirm abgefragt) */
@@ -465,59 +555,6 @@ public final class MusicHud {
 		double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
 		double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
 		return new double[]{mx, my};
-	}
-
-	private static final Identifier[] ICONS = new Identifier[4];
-
-	/** Zeichnet das Symbol: 0 = Zurueck, 1 = Play/Pause, 2 = Weiter (einmal gemalt, danach ein fertiges Bild). */
-	private static void drawIcon(GuiGraphicsExtractor g, int which, int x, int y, boolean playing) {
-		int n = which == 1 && playing ? 3 : which;
-		if (ICONS[n] == null) {
-			DynamicTexture t = Gfx.texture(BTN, BTN);
-			paintIcon((x0, y0, x1, y1, c) -> {
-				for (int py = y0; py < y1; py++) {
-					for (int px = x0; px < x1; px++) {
-						Gfx.pixel(t.getPixels(), px, py, c);
-					}
-				}
-			}, which, 0, 0, playing);
-			t.upload();
-			ICONS[n] = Identifier.fromNamespaceAndPath(JenoXxClient.MOD_ID, "music_icon_" + n);
-			Minecraft.getInstance().getTextureManager().register(ICONS[n], t);
-		}
-		Gfx.blit(g, ICONS[n], x, y, BTN, BTN);
-	}
-
-	private interface Painter {
-		void fill(int x0, int y0, int x1, int y1, int argb);
-	}
-
-	private static void paintIcon(Painter g, int which, int x, int y, boolean playing) {
-		int c = 0xFFFFFFFF;
-		int ty = y + 2; // Dreieck (7 Zeilen hoch) mittig in 12px
-		if (which == 0) {
-			g.fill(x + 3, y + 3, x + 4, y + 9, c);
-			for (int r = 0; r < 7; r++) {
-				int w = 4 - Math.abs(r - 3);
-				g.fill(x + 8 - w, ty + r, x + 8, ty + r + 1, c);
-			}
-		} else if (which == 1) {
-			if (playing) {
-				g.fill(x + 3, y + 3, x + 5, y + 9, c);
-				g.fill(x + 7, y + 3, x + 9, y + 9, c);
-			} else {
-				for (int r = 0; r < 7; r++) {
-					int w = 4 - Math.abs(r - 3);
-					g.fill(x + 4, ty + r, x + 4 + w, ty + r + 1, c);
-				}
-			}
-		} else {
-			for (int r = 0; r < 7; r++) {
-				int w = 4 - Math.abs(r - 3);
-				g.fill(x + 3, ty + r, x + 3 + w, ty + r + 1, c);
-			}
-			g.fill(x + 8, y + 3, x + 9, y + 9, c);
-		}
 	}
 
 	private static void marquee(GuiGraphicsExtractor g, Font font, String text, int x, int y, int maxW,
@@ -549,7 +586,7 @@ public final class MusicHud {
 			if (!loadedThumb.isEmpty()) {
 				releaseCover(mc);
 			}
-			if (coverLoc == null && !coverStatus.startsWith("search") && !coverStatus.startsWith("no cover")
+			if (coverData == null && !coverStatus.startsWith("search") && !coverStatus.startsWith("no cover")
 					&& !coverStatus.startsWith("online")) {
 				coverStatus = "waiting - the app has not provided a cover (yet)";
 			}
@@ -569,12 +606,7 @@ public final class MusicHud {
 			}
 			byte[] data = Files.readAllBytes(p);
 			coverData = data;
-			NativeImage img = decode(data);
-			coverW = img.getWidth();
-			coverH = img.getHeight();
-			coverLoc = Identifier.fromNamespaceAndPath(JenoXxClient.MOD_ID, "music_cover_" + (coverCounter++));
-			mc.getTextureManager().register(coverLoc, new DynamicTexture(() -> "jenoxx_music_cover", img));
-			coverStatus = "loaded (" + coverW + "x" + coverH + ")";
+			coverStatus = "loaded";
 			try {
 				Files.deleteIfExists(p);
 			} catch (Exception ignored) {
@@ -583,7 +615,7 @@ public final class MusicHud {
 		} catch (Throwable e) {
 			coverStatus = "failed: " + e.getClass().getSimpleName() + " - see config/jenoxx-media/media.log";
 			JenoXxClient.LOGGER.warn("Cover konnte nicht geladen werden", e);
-			coverLoc = null;
+			coverData = null;
 		}
 	}
 
@@ -601,7 +633,7 @@ public final class MusicHud {
 
 	/** Liefert die App nach 2,5 s kein Cover, wird es online gesucht (iTunes, ohne Konto). */
 	private static void onlineCover(Minecraft mc, MediaBridge.Info info) {
-		if (!Settings.MUSIC_ONLINE.bool() || coverLoc != null || info.title().isBlank()) {
+		if (!Settings.MUSIC_ONLINE.bool() || coverData != null || info.title().isBlank()) {
 			return;
 		}
 		String key = trackKey;
@@ -609,17 +641,8 @@ public final class MusicHud {
 		if (data != null && key.equals(onlineFor)) {
 			onlineBytes = null;
 			coverData = data;
-			try {
-				NativeImage img = decode(data);
-				coverW = img.getWidth();
-				coverH = img.getHeight();
-				coverLoc = Identifier.fromNamespaceAndPath(JenoXxClient.MOD_ID, "music_cover_" + (coverCounter++));
-				mc.getTextureManager().register(coverLoc, new DynamicTexture(() -> "jenoxx_music_cover", img));
-				coverOnline = true;
-				coverStatus = "loaded from the internet (" + coverW + "x" + coverH + ")";
-			} catch (Throwable e) {
-				coverStatus = "online cover failed: " + e.getClass().getSimpleName();
-			}
+			coverOnline = true;
+			coverStatus = "loaded from the internet";
 			return;
 		}
 		if (System.currentTimeMillis() - trackSince < 2500 || key.equals(onlineRequested)) {
@@ -716,11 +739,8 @@ public final class MusicHud {
 	}
 
 	private static void releaseCover(Minecraft mc) {
+		CoverArt.forget(mc, coverData);
 		coverData = null;
-		if (coverLoc != null) {
-			mc.getTextureManager().release(coverLoc);
-			coverLoc = null;
-		}
 		loadedThumb = "";
 	}
 }

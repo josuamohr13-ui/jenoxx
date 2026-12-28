@@ -15,6 +15,13 @@
 .head h1{font-size:clamp(40px,5vw,68px);letter-spacing:-.05em}.head p{color:var(--ink-2);margin-top:10px;max-width:56ch}
 .name{margin-left:auto;width:min(380px,100%)}
 .name form{display:flex;gap:8px}.name .txt{flex:1}
+.nav #acct{padding:0 16px;gap:9px}#acct canvas,.acc canvas{width:24px;height:24px;border-radius:7px;image-rendering:pixelated;margin-left:-6px}
+.acc{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:var(--r-lg);background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}.acc canvas{width:44px;height:44px;border-radius:13px;margin:0}.acc>div{flex:1;min-width:0}.acc b{display:block;font-size:16px}.acc small{font-size:13px;color:var(--ink-3)}.acc small .plus{color:var(--gold);font-weight:600}
+.opt{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:16px 18px;border-radius:var(--r-lg);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);margin-top:10px;transition:background .2s}.opt:hover{background:var(--fill-2)}.opt img,.opt svg.ms{width:36px;height:36px;flex:none}.opt svg.ms{padding:4px}.opt b{display:block;font-size:16px}.opt small{font-size:13px;color:var(--ink-2);line-height:1.4;display:block;margin-top:2px}
+.code{font:700 40px/1 ui-monospace,Consolas,monospace;letter-spacing:.2em;text-indent:.2em;text-align:center;padding:22px;border-radius:var(--r-lg);background:var(--fill);margin:18px 0 14px}
+.waits{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}.waits::before{content:"";width:16px;height:16px;border-radius:50%;border:2.4px solid var(--line-2);border-top-color:var(--ink);animation:rot .8s linear infinite}@keyframes rot{to{transform:rotate(1turn)}}
+.box a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+[hidden]{display:none!important}
 .who{min-height:21px;margin:8px 4px 0;font-size:13.5px;color:var(--ink-3)}.who .ok{color:var(--green)}.who .plus{color:var(--gold);font-weight:600}
 
 /* Kategorien links, Kacheln in der Mitte, Figur rechts - wie im Spiel */
@@ -75,7 +82,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   .shop{grid-template-columns:minmax(0,1fr)}.stagebox{position:static;order:-1}.stage{height:400px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr))}.grid.sets{grid-template-columns:1fr}.plusbox{grid-template-columns:1fr;padding:26px}.name{margin-left:0}.it .row{flex-wrap:wrap}
 }
-@media(max-width:480px){.plans{grid-template-columns:1fr}}
+@media(max-width:480px){.plans{grid-template-columns:1fr}.nav .btn.solid{display:none}}
 </style>
 </head>
 <body>
@@ -91,13 +98,14 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   <a class="brand" href="./"><img src="img/icon.png" alt="">JenoXx</a>
   <div class="links"><a href="./#neu">Funktionen</a><a class="on" href="shop.html">Shop</a><a href="#plus">JenoXx+</a><a href="./#faq">FAQ</a></div>
   <button class="mode" id="modeBtn" aria-label="Hell oder dunkel"></button>
+  <button class="btn clear" id="acct">Anmelden</button>
   <a class="btn solid" href="./#laden">Download</a>
 </nav>
 
 <main class="wide">
   <div class="head">
     <div><h1>Shop</h1><p>Klick auf ein Teil, um es anzuprobieren. Was gratis ist, wählst du direkt im Spiel aus.</p></div>
-    <div class="name"><form id="nameForm"><input class="txt" id="name" maxlength="16" placeholder="Dein Minecraft-Name" aria-label="Dein Minecraft-Name" autocomplete="off" spellcheck="false"><button class="btn clear">Skin laden</button></form><div class="who" id="who">Zeigt deinen Skin und deinen Rabatt.</div></div>
+    <div class="name"><div class="acc" id="accBox" hidden></div><form id="nameForm"><input class="txt" id="name" maxlength="16" placeholder="Dein Minecraft-Name" aria-label="Dein Minecraft-Name" autocomplete="off" spellcheck="false"><button class="btn clear">Skin laden</button></form><div class="who" id="who">Zum Anprobieren reicht dein Name. <a href="#" id="whoLogin" style="font-weight:600;color:var(--ink)">Anmelden</a> zeigt, was dir gehört.</div></div>
   </div>
 
   <div class="shop">
@@ -128,11 +136,26 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   <div id="bPic"></div>
   <h3 id="bTitle">Kaufen</h3><div class="small" id="bDesc"></div>
   <div id="bForm">
-    <label for="bName">Dein Minecraft-Name</label><input class="txt" id="bName" maxlength="16" spellcheck="false" autocomplete="off">
+    <div id="bWho"><label for="bName">Dein Minecraft-Name</label><input class="txt" id="bName" maxlength="16" spellcheck="false" autocomplete="off"></div>
     <label for="bFor">Verschenken an (optional)</label><input class="txt" id="bFor" maxlength="16" placeholder="Name eines Freundes" spellcheck="false" autocomplete="off">
     <div class="sum"><span>Preis</span><span class="price" id="bPrice"></span></div><div class="small" id="bNote"></div>
   </div>
   <div class="acts"><button class="btn clear" id="bCancel">Abbrechen</button><button class="btn solid" id="bGo">Zur Bezahlung</button></div>
+</div></dialog>
+
+<dialog id="login"><div class="box">
+  <div id="lPick">
+    <h3>Anmelden</h3><div class="small">Dann siehst du, was dir gehört, und kaufst gleich für dein Konto.</div>
+    <button class="opt" id="lLauncher" style="margin-top:20px"><img src="img/icon.png" alt=""><span><b>Mit dem JenoXx Launcher</b><small>Du bist dort schon angemeldet? Dann reicht ein Klick.</small></span></button>
+    <button class="opt" id="lMs"><svg class="ms" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f25022" d="M2 2h9.5v9.5H2z"/><path fill="#7fba00" d="M12.5 2H22v9.5h-9.5z"/><path fill="#00a4ef" d="M2 12.5h9.5V22H2z"/><path fill="#ffb900" d="M12.5 12.5H22V22h-9.5z"/></svg><span><b>Mit Microsoft</b><small>Der Launcher öffnet sich, dort wählst du dein Microsoft-Konto.</small></span></button>
+    <div class="acts"><button class="btn clear" data-shut>Abbrechen</button></div>
+  </div>
+  <div id="lWait" hidden>
+    <h3>Im Launcher bestätigen</h3><div class="small">Dort steht derselbe Code. Klick im Launcher auf Anmelden.</div>
+    <div class="code" id="lCode"></div><div class="waits">Wartet auf den Launcher</div>
+    <div class="small" style="margin-top:18px">Der Launcher geht nicht auf? Öffne ihn selbst und klick links auf <b>Shop</b>, dann bist du hier sofort angemeldet. Noch kein Launcher? <a href="./#laden">Hier laden</a>.</div>
+    <div class="acts"><button class="btn clear" data-shut>Abbrechen</button><button class="btn solid" id="lAgain">Launcher öffnen</button></div>
+  </div>
 </div></dialog>
 
 <script src="viewer.js"></script>
@@ -229,6 +252,7 @@ function wearSet(s) {
 /* ---------- Name, Skin, JenoXx+ ---------- */
 const okName = (n) => /^[A-Za-z0-9_]{3,16}$/.test(n);
 async function loadName() {
+  if (SES) return loadMe();
   const n = $("name").value.trim();
   if (!okName(n)) { $("who").textContent = "Ein Minecraft-Name hat 3 bis 16 Zeichen: Buchstaben, Zahlen und _."; return; }
   $("who").textContent = "Lädt " + n + " …";
@@ -238,6 +262,52 @@ async function loadName() {
   $("who").innerHTML = (skin ? '<span class="ok">Skin geladen</span>' : "Skin nicht gefunden") + (ME.plus ? ' · <span class="plus">JenoXx+ aktiv' + (ME.discount ? ", " + ME.discount + " % Rabatt" : "") + "</span>" : "");
   renderList();
 }
+/* ---------- Anmeldung (ueber den Launcher) ---------- */
+let SES = ""; try { SES = localStorage.getItem("jxSession") || ""; } catch (e) {}
+const keep = (s) => { SES = s; try { s ? localStorage.setItem("jxSession", s) : localStorage.removeItem("jxSession"); } catch (e) {} };
+async function web(path, body) {
+  const r = await fetch("web/" + path, { method: body ? "POST" : "GET", headers: SES ? { authorization: "Bearer " + SES } : {}, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || "Fehler " + r.status), { status: r.status }); return j;
+}
+function face(c) { // Kopf aus dem geladenen Skin
+  const g = c.getContext("2d"), s = ST && ST.own && ST.skinImg; c.width = c.height = 8; if (!s) { g.fillStyle = "#8a8f9a"; g.fillRect(0, 0, 8, 8); return c; }
+  g.imageSmoothingEnabled = false; const k = s.width / 64; g.drawImage(s, 8 * k, 8 * k, 8 * k, 8 * k, 0, 0, 8, 8); g.drawImage(s, 40 * k, 8 * k, 8 * k, 8 * k, 0, 0, 8, 8); return c;
+}
+function showAccount() {
+  const on = !!SES && !!ME, a = $("acct"), box = $("accBox"); box.hidden = !on; $("nameForm").hidden = $("who").hidden = on;
+  a.textContent = on ? ME.name : "Anmelden"; if (!on) return;
+  a.prepend(face(document.createElement("canvas")));
+  box.textContent = ""; const d = document.createElement("div"), n = (ME.items || []).length, until = ME.plusUntil > Date.now() ? " bis " + new Date(ME.plusUntil).toLocaleDateString("de") : "";
+  d.innerHTML = "<b>" + esc(ME.name) + "</b><small>" + (ME.plus ? '<span class="plus">JenoXx+' + until + "</span>" + (ME.discount ? " · " + ME.discount + " % Rabatt" : "") : n === 1 ? "1 gekauftes Teil" : n + " gekaufte Teile") + "</small>";
+  const out = document.createElement("button"); out.className = "btn clear sm"; out.textContent = "Abmelden"; out.onclick = signOut; box.append(face(document.createElement("canvas")), d, out);
+}
+async function loadMe() {
+  try { ME = await web("me"); } catch (e) { if (e.status === 401) { keep(""); ME = null; } showAccount(); renderList(); return; }
+  $("name").value = ME.name; try { localStorage.setItem("jxName", ME.name); } catch (e) {}
+  showAccount(); renderList(); if (ST && await JX3D.playerSkin(ST, ME.name)) showAccount();
+}
+async function signOut() { web("logout", {}).catch(() => {}); keep(""); ME = null; showAccount(); renderList(); }
+let ask = null;
+async function signIn(ms) {
+  ask = null; const w = (ask = {}); $("lCode").textContent = "····"; $("lPick").hidden = true; $("lWait").hidden = false;
+  try { Object.assign(w, await web("start", {})); } catch (e) { $("lCode").textContent = "–"; return; }
+  if (ask !== w) return;
+  $("lCode").textContent = w.code; const open = () => { location.href = "jenoxx://login?id=" + w.id + (ms ? "&ms=1" : ""); }; $("lAgain").onclick = open; open();
+  while (ask === w) {
+    await new Promise((r) => setTimeout(r, 1500)); if (ask !== w) return;
+    let r; try { r = await web("poll", { id: w.id, key: w.key }); } catch (e) { if (e.status) { shut(); return; } continue; }
+    if (r.session) { keep(r.session); shut(); await loadMe(); if (after) { const f = after; after = null; f(); } return; }
+  }
+}
+let after = null;
+const shut = () => { ask = null; if ($("login").open) $("login").close(); };
+function openLogin(then) { after = typeof then === "function" ? then : null; $("lPick").hidden = false; $("lWait").hidden = true; $("login").showModal(); }
+$("login").onclose = () => { ask = null; };
+$("login").onclick = (e) => { if (e.target === $("login")) shut(); };
+document.querySelectorAll("[data-shut]").forEach((b) => b.onclick = shut);
+$("lLauncher").onclick = () => signIn(false); $("lMs").onclick = () => signIn(true);
+$("acct").onclick = () => SES && ME ? $("accBox").scrollIntoView({ block: "center", behavior: "smooth" }) : openLogin();
+$("whoLogin").onclick = (e) => { e.preventDefault(); openLogin(); };
 $("nameForm").onsubmit = (e) => { e.preventDefault(); loadName(); };
 
 /* ---------- Kaufen ---------- */
@@ -250,17 +320,23 @@ function openBuy(key, has) {
   const P = $("bPic"); P.textContent = "";
   if (emo) { const d = document.createElement("div"); d.className = "pv play"; jxStrip(d, it); P.append(d); } else if (it && key.startsWith("item:")) P.innerHTML = thumb(id).replace("<img", '<img class="pv"');
   $("bForm").hidden = $("bGo").hidden = !!has; $("bCancel").textContent = has ? "Schließen" : "Abbrechen";
+  $("bWho").hidden = !!SES;
   $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = ""; $("bPrice").innerHTML = priceHtml(key);
-  $("bNote").textContent = SHOP.shop ? "Du bezahlst sicher über Stripe. Es wird im Spiel freigeschaltet, sobald du online bist." : "Der Shop wird gerade eingerichtet. Bald geht es los.";
+  $("bNote").textContent = SHOP.shop ? "Du bezahlst sicher über Stripe. " + (SES && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") : "Der Shop wird gerade eingerichtet. Bald geht es los.";
   $("bGo").disabled = !SHOP.shop;
   $("buy").showModal();
 }
 $("bCancel").onclick = () => $("buy").close();
 $("buy").onclick = (e) => { if (e.target === $("buy")) $("buy").close(); };
-$("bGo").onclick = () => {
+$("bGo").onclick = async () => {
   const n = $("bName").value.trim(), f = $("bFor").value.trim();
   if (!okName(n)) { $("bName").focus(); $("bNote").textContent = "Bitte gib deinen Minecraft-Namen ein."; return; }
   if (f && !okName(f)) { $("bFor").focus(); $("bNote").textContent = "Der Name zum Verschenken stimmt nicht."; return; }
+  if (SES) {
+    $("bGo").disabled = true;
+    try { location.href = (await web("checkout", { item: buyKey, for: f })).url; } catch (e) { if (e.status === 401) { keep(""); ME = null; showAccount(); $("bWho").hidden = false; } $("bNote").textContent = e.status === 401 ? "Deine Anmeldung ist abgelaufen. Gib deinen Namen ein oder melde dich neu an." : "Die Bezahlung lässt sich gerade nicht starten. Es wurde nichts abgebucht."; }
+    $("bGo").disabled = false; return;
+  }
   location.href = "pay/checkout?item=" + encodeURIComponent(buyKey) + "&name=" + encodeURIComponent(n) + (f ? "&for=" + encodeURIComponent(f) : "");
 };
 document.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => openBuy(b.dataset.buy));
@@ -270,6 +346,7 @@ $("clearBtn").onclick = () => { if (ST) { ST.clear(); mark(); } };
 $("spinBtn").onclick = () => { if (ST) { ST.spin = !ST.spin; $("spinBtn").classList.toggle("on", ST.spin); } };
 ["Unbegrenzt viele Freunde und 75 Gruppen", "15 % Rabatt im ganzen Shop", "50 Outfit-Plätze statt 10", "33 Namens-Effekte und eigene Farben", "Eigener Stern mit Farbe, Verlauf oder Regenbogen", "Musik-Schild mit Cover über deinem Kopf", "JenoXx+ Rolle auf Discord"].forEach((t) => { const l = document.createElement("li"); l.innerHTML = ico("check") + "<span>" + t + "</span>"; $("perks").append(l); });
 
+const ticket = location.hash; if (ticket.startsWith("#ticket=")) history.replaceState(null, "", location.pathname); // einmaliger Schluessel vom Launcher, sofort aus der Adresse nehmen
 (async () => {
   ST = JX3D.stage($("cv"), { zoom: 112 });
   if (ST) JX3D.steve(ST);
@@ -284,7 +361,9 @@ $("spinBtn").onclick = () => { if (ST) { ST.spin = !ST.spin; $("spinBtn").classL
   const first = CAT.sets[0]; if (first) wearSet(first); // schoenes Start-Outfit
   mark();
   let saved = ""; try { saved = localStorage.getItem("jxName") || ""; } catch (e) {}
-  if (saved) { $("name").value = saved; loadName(); }
+  const t = /^#ticket=([a-f0-9]{32})$/.exec(ticket);
+  if (t) try { SES = ""; keep((await web("use", { ticket: t[1] })).session); } catch (e) {}
+  if (SES) await loadMe(); else if (saved) { $("name").value = saved; loadName(); }
 })();
 </script>
 </body>

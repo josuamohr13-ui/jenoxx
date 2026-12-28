@@ -7,13 +7,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
- * Tastatur-Ansichten fuer Keystrokes: ganze Tastatur, nur belegte Tasten oder eine selbst gebaute Anordnung.
+ * Tastatur-Ansichten fuer Keystrokes: ganze Tastatur, Hotbar und wichtige Tasten oder eine selbst gebaute Anordnung.
  * Masse in Tasten-Breiten; Tasten ab MOUSE sind Maustasten.
  */
 final class KeyBoard {
@@ -29,6 +27,7 @@ final class KeyBoard {
 	private static final long[] DOWN = new long[1100];
 	private static List<Key> bound = List.of(), own = List.of();
 	private static long boundAt;
+	private static int boundLook = -1;
 	private static String ownFrom;
 
 	private KeyBoard() {}
@@ -67,7 +66,7 @@ final class KeyBoard {
 		return List.of(new Key(MOUSE, x, y, 1.4f, 1.9f), new Key(MOUSE + 1, x + 1.6f, y, 1.4f, 1.9f));
 	}
 
-	/** Tasten der gewaehlten Ansicht (1 = ganze Tastatur, 2 = nur belegte, 3 = eigene). */
+	/** Tasten der gewaehlten Ansicht (1 = ganze Tastatur, 2 = Hotbar und wichtige, 3 = eigene). */
 	static List<Key> keys(Minecraft mc, int layout) {
 		if (layout == 3) {
 			return own();
@@ -79,33 +78,53 @@ final class KeyBoard {
 			}
 			return out;
 		}
-		if (System.currentTimeMillis() - boundAt > 1000) {
+		int look = (Settings.KS_MOUSE.bool() ? 1 : 0) + (Settings.KS_HOTBAR.bool() ? 2 : 0) + (Settings.KS_EXTRA.bool() ? 4 : 0);
+		if (look != boundLook || System.currentTimeMillis() - boundAt > 1000) {
 			boundAt = System.currentTimeMillis();
-			Set<String> names = new HashSet<>();
-			for (KeyMapping k : mc.options.keyMappings) {
-				names.add(k.saveString());
-			}
-			for (ClientModule m : ClientModule.ALL) {
-				if (m.isBound()) {
-					names.add(m.key.getName());
-				}
-			}
-			List<Key> out = new ArrayList<>();
-			for (Key k : FULL) {
-				if (names.contains(input(k.code).getName())) {
-					out.add(k);
-				}
-			}
-			if (Settings.KS_MOUSE.bool()) {
-				float right = 0;
-				for (Key k : out) {
-					right = Math.max(right, k.x + k.w);
-				}
-				out.addAll(mouse(right + 0.4f, 1.2f));
-			}
-			bound = out;
+			boundLook = look;
+			bound = important(mc.options, Settings.KS_HOTBAR.bool(), Settings.KS_EXTRA.bool(), Settings.KS_MOUSE.bool());
 		}
 		return bound;
+	}
+
+	/** Oben die neun Hotbar-Tasten, darunter Laufen, Springen und was man im Kampf braucht - mit der eigenen Belegung. */
+	private static List<Key> important(net.minecraft.client.Options o, boolean hotbar, boolean extra, boolean mouse) {
+		List<Key> out = new ArrayList<>();
+		float y = 0, right = hotbar ? 9 : mouse ? 7 : 4;
+		if (hotbar) {
+			for (int i = 0; i < 9; i++) {
+				put(out, o.keyHotbarSlots[i], i, 0, 1, 1);
+			}
+			y = 1.2f;
+		}
+		float x = hotbar && !mouse ? 2.5f : 0; // ohne Maustasten in die Mitte
+		if (extra) {
+			put(out, o.keyDrop, x, y, 1, 1);
+			put(out, o.keyInventory, x + 2, y, 1, 1);
+			put(out, o.keySwapOffhand, x + 3, y, 1, 1);
+		}
+		put(out, o.keyUp, x + 1, y, 1, 1);
+		put(out, o.keyLeft, x, y + 1, 1, 1);
+		put(out, o.keyDown, x + 1, y + 1, 1, 1);
+		put(out, o.keyRight, x + 2, y + 1, 1, 1);
+		put(out, o.keySprint, x + 3, y + 1, 1, 1);
+		put(out, o.keyShift, 0, y + 2, 2, 1);
+		put(out, o.keyJump, 2, y + 2, right - 2, 1);
+		if (mouse) {
+			float w = (right - 4.2f) / 2;
+			put(out, o.keyAttack, 4.2f, y, w, 2);
+			put(out, o.keyUse, 4.2f + w, y, w, 2);
+		}
+		return out;
+	}
+
+	/** Eine Taste mit der Belegung aus den Minecraft-Einstellungen; nicht belegte fehlen. */
+	private static void put(List<Key> out, KeyMapping k, float x, float y, float w, float h) {
+		var key = com.mojang.blaze3d.platform.InputConstants.getKey(k.saveString());
+		int code = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE ? MOUSE + key.getValue() : key.getValue();
+		if (code > 0 && code < DOWN.length) {
+			out.add(new Key(code, x, y, w, h));
+		}
 	}
 
 	static boolean down(Minecraft mc, int code) {

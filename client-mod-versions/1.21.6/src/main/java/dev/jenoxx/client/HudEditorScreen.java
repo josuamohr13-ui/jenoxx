@@ -29,6 +29,7 @@ public class HudEditorScreen extends Screen {
 	private final Screen parent;
 	private ClientModule dragging;
 	private ClientModule resizing;
+	private int dragButton;
 	private int grabX;
 	private int grabY;
 	private float resizeW0;
@@ -215,9 +216,9 @@ public class HudEditorScreen extends Screen {
 
 		// Logo + Name ueber dem Mods-Button
 		ModIcons.draw(g, "logo", width / 2 - 17, height / 2 - 58, 34, 0xFFFFFFFF);
-		int tw = Ui.width(font, "JenoXx", Ui.BOLD) + 5 + Ui.width(font, "HUD Editor", Ui.LIGHT);
+		int tw = Ui.width(font, "JenoXx", Ui.BOLD) + 5 + Ui.width(font, "Client", Ui.LIGHT);
 		Ui.text(g, font, "JenoXx", Ui.BOLD, width / 2 - tw / 2, height / 2 - 20, 0xFFFFFFFF);
-		Ui.text(g, font, "HUD Editor", Ui.LIGHT, width / 2 - tw / 2 + Ui.width(font, "JenoXx", Ui.BOLD) + 5, height / 2 - 20, 0xFFE0E0E6);
+		Ui.text(g, font, "Client", Ui.LIGHT, width / 2 - tw / 2 + Ui.width(font, "JenoXx", Ui.BOLD) + 5, height / 2 - 20, 0xFFE0E0E6);
 		if (!Hooks.configOk) {
 			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, height / 2 + 30, Ui.RED);
 		}
@@ -253,13 +254,12 @@ public class HudEditorScreen extends Screen {
 		}
 		ClientModule m = hit(mouseX, mouseY);
 		if (m != null) {
-			if (button == 0) {
+			// links und rechts: beides verschiebt
+			if (button <= 1 && dragging == null) {
 				dragging = m;
+				dragButton = button;
 				grabX = (int) mouseX - m.hud.bx;
 				grabY = (int) mouseY - m.hud.by;
-			} else if (button == 1) {
-				HudRenderer.resetPosition(m.hud);
-				Settings.save();
 			}
 			return true;
 		}
@@ -284,7 +284,7 @@ public class HudEditorScreen extends Screen {
 			HudRenderer.moveTo(h, topLeftX, topLeftY, width, height);
 			return true;
 		}
-		if (dragging != null && button == 0) {
+		if (dragging != null && button == dragButton) {
 			HudSettings h = dragging.hud;
 			int x = Math.max(0, Math.min(width - h.bw, (int) mouseX - grabX));
 			int y = Math.max(0, Math.min(height - h.bh, (int) mouseY - grabY));

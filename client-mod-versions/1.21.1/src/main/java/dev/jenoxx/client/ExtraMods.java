@@ -19,7 +19,7 @@ public final class ExtraMods {
 	private ExtraMods() {}
 
 	/** Mods, die im Menue ein "NEW"-Abzeichen bekommen. */
-	public static final Set<String> NEW = Set.of("locator_bar", "voice_overlay", "action_bar", "shiny_pots");
+	public static final Set<String> NEW = Set.of("tier_tagger", "text_box");
 
 	/** Ohne JenoXx-Launcher gestartet (JenoXx Mod in einem anderen Client, z. B. NoRisk)? */
 	public static boolean standalone() {
@@ -51,6 +51,7 @@ public final class ExtraMods {
 	private static long idleAt;
 
 	private static void tickBoost(Minecraft mc) {
+		syncVideo(mc);
 		boolean away = Settings.FB_BACKGROUND.bool() && !mc.isWindowActive();
 		double mx = mc.mouseHandler.xpos() + mc.mouseHandler.ypos();
 		if (mx != idleMouse || mc.screen == null) {
@@ -81,43 +82,63 @@ public final class ExtraMods {
 		}
 	}
 
-	/** Optimierte Grafik-Einstellungen: Wolken aus, Schatten aus, Biom-Uebergang 0 (alte Werte werden gemerkt). */
-	public static void applyPreset() {
-		Minecraft mc = Minecraft.getInstance();
-		var o = mc.options;
-		if (Settings.FB_BACKUP.getText().isEmpty()) {
-			Settings.FB_BACKUP.setText(o.cloudStatus().get().name() + "," + o.entityShadows().get() + "," + o.biomeBlendRadius().get()
-					+ "," + o.particles().get().name() + "," + o.renderDistance().get());
-		}
-		if (Settings.FB_P_CLOUDS.bool()) {
-			o.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
-		}
-		if (Settings.FB_P_SHADOWS.bool()) {
-			o.entityShadows().set(false);
-		}
-		if (Settings.FB_P_BIOME.bool()) {
-			o.biomeBlendRadius().set(0);
-		}
-		if (Settings.FB_P_PARTICLES.bool()) {
-			o.particles().set(net.minecraft.client.ParticleStatus.DECREASED);
-		}
-		if (Settings.FB_P_DISTANCE.bool() && o.renderDistance().get() > 8) {
-			o.renderDistance().set(8);
-		}
-		o.save();
-		mc.levelRenderer.allChanged();
-		Settings.save();
-		message(mc, "FPS Boost: optimized video settings applied");
+	/** Welche Video-Einstellungen gerade gelten sollen; leer = die eigenen. */
+	private static String wanted() {
+		int level = Settings.FPS_BOOST.enabled ? Settings.FB_LEVEL.get() : 0;
+		return level == 0 ? "" : level < 3 ? "" + level : "3" + Settings.FB_P_CLOUDS.get() + Settings.FB_P_SHADOWS.get() + Settings.FB_P_BIOME.get()
+				+ Settings.FB_P_PARTICLES.get() + Settings.FB_P_DISTANCE.get();
 	}
 
-	public static void undoPreset() {
-		Minecraft mc = Minecraft.getInstance();
-		String[] p = Settings.FB_BACKUP.getText().split(",");
-		if (p.length < 3) {
-			message(mc, "FPS Boost: nothing to undo");
+	/** Stufe geaendert oder Mod aus: erst die eigenen Video-Einstellungen zurueck, dann die neue Stufe. */
+	private static void syncVideo(Minecraft mc) {
+		String want = wanted(), done = Settings.FB_DONE.getText();
+		if (done.isEmpty() && !Settings.FB_BACKUP.getText().isEmpty()) {
+			// bis beta.97 per Knopf eingeschaltet: als eigene Auswahl weiterfuehren
+			Settings.FB_LEVEL.set(3);
+			Settings.FB_DONE.setText(wanted());
+			return;
+		}
+		if (want.equals(done)) {
 			return;
 		}
 		var o = mc.options;
+		undoVideo(o);
+		if (!want.isEmpty()) {
+			int level = Settings.FB_LEVEL.get();
+			boolean own = level == 3;
+			Settings.FB_BACKUP.setText(o.cloudStatus().get().name() + "," + o.entityShadows().get() + "," + o.biomeBlendRadius().get()
+					+ "," + o.particles().get().name() + "," + o.renderDistance().get() + "," + o.entityDistanceScaling().get());
+			if (!own || Settings.FB_P_CLOUDS.bool()) {
+				o.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+			}
+			if (!own || Settings.FB_P_SHADOWS.bool()) {
+				o.entityShadows().set(false);
+			}
+			if (!own || Settings.FB_P_BIOME.bool()) {
+				o.biomeBlendRadius().set(0);
+			}
+			if (level == 2) {
+				o.particles().set(net.minecraft.client.ParticleStatus.MINIMAL);
+				o.entityDistanceScaling().set(Math.min(0.5, o.entityDistanceScaling().get()));
+			} else if ((!own || Settings.FB_P_PARTICLES.bool()) && o.particles().get() == net.minecraft.client.ParticleStatus.ALL) {
+				o.particles().set(net.minecraft.client.ParticleStatus.DECREASED);
+			}
+			if (level == 2 || own && Settings.FB_P_DISTANCE.bool()) {
+				o.renderDistance().set(Math.min(8, o.renderDistance().get()));
+			}
+		}
+		Settings.FB_DONE.setText(want);
+		o.save();
+		mc.levelRenderer.allChanged();
+		Settings.save();
+	}
+
+	private static void undoVideo(net.minecraft.client.Options o) {
+		String[] p = Settings.FB_BACKUP.getText().split(",");
+		Settings.FB_BACKUP.setText("");
+		if (p.length < 3) {
+			return;
+		}
 		try {
 			o.cloudStatus().set(net.minecraft.client.CloudStatus.valueOf(p[0]));
 			o.entityShadows().set(Boolean.parseBoolean(p[1]));
@@ -126,14 +147,47 @@ public final class ExtraMods {
 				o.particles().set(net.minecraft.client.ParticleStatus.valueOf(p[3]));
 				o.renderDistance().set(Integer.parseInt(p[4]));
 			}
+			if (p.length >= 6) {
+				o.entityDistanceScaling().set(Double.parseDouble(p[5]));
+			}
 		} catch (RuntimeException ignored) {
 			// alte Sicherung unlesbar: einfach verwerfen
 		}
-		o.save();
-		mc.levelRenderer.allChanged();
-		Settings.FB_BACKUP.setText("");
-		Settings.save();
-		message(mc, "FPS Boost: your old video settings are back");
+	}
+
+	/** Grenze des Grafiktreibers, vom Launcher gelesen (0 = keine bekannt). */
+	private static final int DRIVER_CAP = Integer.getInteger("jenoxx.fpscap", 0);
+
+	private static int gameLimit() {
+		int l = savedLimit >= 0 ? savedLimit : Minecraft.getInstance().options.framerateLimit().get();
+		return l >= 260 ? 0 : l;
+	}
+
+	/** Begrenzt Minecraft selbst die FPS (VSync oder Regler)? */
+	static boolean limited() {
+		return Minecraft.getInstance().options.enableVsync().get() || gameLimit() > 0;
+	}
+
+	/** Was die FPS gerade nach oben begrenzt. */
+	static String boostStatus() {
+		if (Minecraft.getInstance().options.enableVsync().get()) {
+			return "VSync is on: your FPS cannot go above your monitor";
+		}
+		if (gameLimit() > 0) {
+			return "Minecraft is set to at most " + gameLimit() + " FPS";
+		}
+		return DRIVER_CAP > 0 ? "Your AMD driver stops at " + DRIVER_CAP + " FPS (help: launcher)" : "No FPS limit is active";
+	}
+
+	/** VSync aus und Regler auf "Unbegrenzt". */
+	public static void unlimit() {
+		Minecraft mc = Minecraft.getInstance();
+		mc.options.enableVsync().set(false);
+		mc.options.framerateLimit().set(260);
+		if (savedLimit >= 0) {
+			savedLimit = 260;
+		}
+		mc.options.save();
 	}
 
 	private static void message(Minecraft mc, String text) {

@@ -46,8 +46,8 @@ public abstract class EntityRendererMixin {
 
 	/** Setzt das JenoXx-Icon vor den Namen. */
 	@ModifyVariable(method = "renderNameTag", at = @At("HEAD"), argsOnly = true, require = 0)
-	private Component jenoxx$nameIcon(Component name) {
+	private Component jenoxx$nameIcon(Component name, net.minecraft.world.entity.Entity entity) {
 		Component c = NameIcon.apply(name);
-		return dev.jenoxx.client.Settings.NK_TAGS.bool() ? dev.jenoxx.client.Nick.apply(c) : c;
+		return dev.jenoxx.client.TierTagger.nameTag(dev.jenoxx.client.Settings.NK_TAGS.bool() ? dev.jenoxx.client.Nick.apply(c) : c, entity);
 	}
 }

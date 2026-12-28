@@ -57,6 +57,7 @@ var (
 	procKillTimer                             = user32w.NewProc("KillTimer")
 	procSetForegroundWindow                   = user32w.NewProc("SetForegroundWindow")
 	procDwmSetWindowAttribute                 = syscall.NewLazyDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	procIsIconic                              = user32w.NewProc("IsIconic")
 	procCreateSolidBrush                      = syscall.NewLazyDLL("gdi32.dll").NewProc("CreateSolidBrush")
 	procGetModuleHandle                       = syscall.NewLazyDLL("kernel32.dll").NewProc("GetModuleHandleW")
 	procCoTaskMemAlloc                        = ole32.NewProc("CoTaskMemAlloc")
@@ -447,6 +448,7 @@ func (w *ownWindow) createWindow(width, height int32) bool {
 	}
 	procShowWindow.Call(w.hwnd, show)
 	procSetForegroundWindow.Call(w.hwnd)
+	mainWindow.Store(w.hwnd)
 	return true
 }
 

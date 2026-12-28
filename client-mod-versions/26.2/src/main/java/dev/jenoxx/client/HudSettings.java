@@ -21,7 +21,6 @@ public final class HudSettings {
 	public Setting scale;
 	public Setting border;
 	public Setting borderColor;
-	public Setting when;
 	public Setting textOpacity; // ab hier nur bei Text-HUDs
 	public Setting padding;
 	public Setting spacing;
@@ -81,19 +80,12 @@ public final class HudSettings {
 			h.before = m.text("before", "Text in front", "").maxLength(24).visibleIf(() -> h.plain && h.lines <= 1);
 			h.after = m.text("after", "Text behind", "").maxLength(24).visibleIf(() -> h.plain && h.lines <= 1);
 		}
-		m.header("Position");
-		h.when = m.choice("when_shown", "Show it", 0, "Always", "Only while playing (no menu or chat)", "Only while the player list (Tab) is open");
-		h.anchor = m.choice("anchor", "Anchor", defAnchor, ANCHORS);
-		h.offX = m.slider("off_x", "Offset X", -400, 600, 1, defX, Setting.PX);
-		h.offY = m.slider("off_y", "Offset Y", -300, 400, 1, defY, Setting.PX);
-		h.scale = m.slider("scale", "Scale", 50, 250, 5, 100, Setting.PCT);
+		// Ort und Groesse stellt man nur noch im HUD-Editor ein; hier werden sie nur gespeichert
+		h.anchor = m.choice("anchor", "Anchor", defAnchor, ANCHORS).visibleIf(() -> false);
+		h.offX = m.slider("off_x", "Offset X", -2000, 2000, 1, defX, Setting.PX).visibleIf(() -> false);
+		h.offY = m.slider("off_y", "Offset Y", -2000, 2000, 1, defY, Setting.PX).visibleIf(() -> false);
+		h.scale = m.slider("scale", "Scale", 50, 250, 5, 100, Setting.PCT).visibleIf(() -> false);
 		return h;
-	}
-
-	/** Soll dieses HUD gerade zu sehen sein? (im HUD-Editor immer) */
-	boolean shown() {
-		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-		return HudEditorScreen.active || when.get() == 0 || (when.get() == 1 ? mc.gui.screen() == null : mc.options.keyPlayerList.isDown());
 	}
 
 	/** Ecken-Radius in Pixeln (0 = eckig). */

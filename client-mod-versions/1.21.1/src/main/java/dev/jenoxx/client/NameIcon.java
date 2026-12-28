@@ -57,6 +57,11 @@ public final class NameIcon {
 		return info.getProfile().getName();
 	}
 
+	/** UUID des Spielers aus PlayerInfo (je nach Version getId() oder id()). */
+	public static java.util.UUID profileId(net.minecraft.client.multiplayer.PlayerInfo info) {
+		return info.getProfile().getId();
+	}
+
 	/**
 	 * Tab-Liste: Spezialname (JenoXx+) und JenoXx-Icon vor den Namen. Laeuft in getNameForDisplay, damit auch
 	 * andere Tab-Mods (die diese Methode benutzen) beides zeigen.

@@ -172,6 +172,9 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	if wd, err := workDir(); err == nil {
 		args = append(args, "-Djenoxx.home="+wd) // Launcher-Ordner fuer den Mod (Cloud-Sync-Schalter im Spiel)
 	}
+	if c := driverFpsCap(); c > 0 {
+		args = append(args, fmt.Sprintf("-Djenoxx.fpscap=%d", c)) // FPS Boost zeigt im Spiel, dass der Treiber bremst
+	}
 	args = append(args, v.MainClass)
 	args = append(args, game...)
 	args = append(args, extraGameArgs(p)...)

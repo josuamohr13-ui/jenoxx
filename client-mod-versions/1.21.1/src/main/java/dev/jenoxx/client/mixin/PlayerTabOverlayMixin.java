@@ -36,6 +36,7 @@ public abstract class PlayerTabOverlayMixin {
 		if (Settings.NICK.enabled && Settings.NK_TAB.bool()) {
 			name = Nick.apply(name);
 		}
+		name = dev.jenoxx.client.TierTagger.tab(name, dev.jenoxx.client.NameIcon.profileId(info));
 		if (name != cir.getReturnValue()) {
 			cir.setReturnValue(name);
 		}

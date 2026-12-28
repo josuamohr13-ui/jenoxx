@@ -31,6 +31,9 @@ public final class NewMods {
 		if (Settings.LOCATOR.enabled) {
 			LocatorBar.render(g, mc);
 		}
+		if (Settings.TIER_TAGGER.enabled) {
+			TierTagger.render(g, mc);
+		}
 		if (Settings.VOICE.enabled) {
 			VoiceHud.render(g, mc);
 		}

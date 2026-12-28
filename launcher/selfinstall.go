@@ -60,6 +60,7 @@ func selfInstall() {
 		}
 	}
 	ensureShortcuts(target)
+	registerLinks(target)
 }
 
 func sameFile(a, b string) bool {

@@ -32,6 +32,6 @@ public abstract class NameTagStateMixin {
 			return;
 		}
 		var c = NameIcon.apply(state.nameTag);
-		state.nameTag = Settings.NK_TAGS.bool() ? Nick.apply(c) : c;
+		state.nameTag = dev.jenoxx.client.TierTagger.nameTag(Settings.NK_TAGS.bool() ? Nick.apply(c) : c, entity);
 	}
 }

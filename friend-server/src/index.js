@@ -20,6 +20,7 @@ import { capesRoute } from "./capes.js";
 export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
+import { WEB_TABLES, webHub, webRoute } from "./weblogin.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -118,6 +119,8 @@ export default {
 		if (cloud) return cloud;
 		const capes = await capesRoute(request, env, url, path);
 		if (capes) return capes;
+		const web = await webRoute(request, env, url, path);
+		if (web) return web;
 		const shop = await shopRoute(request, env, url, path);
 		if (shop) return shop;
 		return text("Nicht gefunden", 404);
@@ -200,7 +203,7 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		`);
+		` + WEB_TABLES);
 	}
 
 	// ---------- Hilfen fuer Verbindungen (ueberleben das Ruhen des Objekts ueber die Attachments) ----------
@@ -369,6 +372,17 @@ export class FriendHub {
 		return JSON.stringify({ conv, from: sender, time, text: msg });
 	}
 
+	shopInfo(uid) {
+		const owner = uid === this.ownerId();
+		return {
+			known: !!this.perkRow(uid) || owner,
+			plus: this.hasPlus(uid),
+			discount: this.hasPlus(uid) && !owner ? PLUS_DISCOUNT : 0,
+			items: owner ? [...PAID_ITEMS] : [...this.ownedItems(uid)],
+			free: [...this.freeItems()],
+		};
+	}
+
 	// ---------- HTTP ----------
 	async fetch(request) {
 		const url = new URL(request.url);
@@ -394,15 +408,12 @@ export class FriendHub {
 		}
 		if (url.pathname === "/shopinfo") {
 			// Fuer den Website-Shop: hat der Spieler JenoXx+, was besitzt er schon (kein Login - nur oeffentliche Infos)
-			const uid = lc(url.searchParams.get("name") || "");
-			const owner = uid === this.ownerId();
-			return Response.json({
-				known: !!this.perkRow(uid) || owner,
-				plus: this.hasPlus(uid),
-				discount: this.hasPlus(uid) && !owner ? PLUS_DISCOUNT : 0,
-				items: owner ? [...PAID_ITEMS] : [...this.ownedItems(uid)],
-				free: [...this.freeItems()],
-			});
+			return Response.json(this.shopInfo(lc(url.searchParams.get("name") || "")));
+		}
+		if (url.pathname.startsWith("/web/") && request.method === "POST") {
+			// Anmeldung im Website-Shop (src/weblogin.js)
+			const plusUntil = (uid) => (this.perkRow(uid) || {}).plus_until || 0;
+			return Response.json(webHub(this.sql, url.pathname.slice(5), await request.json(), (uid) => ({ ...this.shopInfo(uid), owner: uid === this.ownerId(), plusUntil: plusUntil(uid) })));
 		}
 		if (url.pathname === "/tokeninfo") {
 			const t = url.searchParams.get("t") || "";

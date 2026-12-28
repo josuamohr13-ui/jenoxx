@@ -96,6 +96,14 @@ public final class Setting {
 		return this;
 	}
 
+	/** Auswahl mit Bildern: jede Moeglichkeit wird als kleine Vorschau gezeigt statt nur als Wort. */
+	public boolean pictures;
+
+	public Setting pictures() {
+		this.pictures = true;
+		return this;
+	}
+
 	/** Laengere Texte erlauben (z. B. Namenslisten). */
 	public Setting maxLength(int n) {
 		this.maxLen = n;

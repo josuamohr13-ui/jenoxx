@@ -42,12 +42,19 @@ func main() {
 	noOpen := flag.Bool("no-open", false, "Fenster nicht automatisch oeffnen (URL wird ausgegeben)")
 	flag.Bool("updated", false, "nach einem Update gestartet")
 	onlyBridge := flag.Bool("bridge", false, "nur den Konto-Wechsel fuer das Spiel bereitstellen, ohne Fenster")
+	webLink := flag.String("web", "", "Link jenoxx://... von der Website")
 	flag.Parse()
 	if *onlyBridge {
 		if err := runBridge(); err != nil {
 			os.Exit(1)
 		}
 		return
+	}
+	if a := parseWebLink(*webLink); a != nil {
+		if handWebAsk(a) {
+			return
+		}
+		setWebAsk(a)
 	}
 	if !*noOpen && wakeHidden() {
 		return

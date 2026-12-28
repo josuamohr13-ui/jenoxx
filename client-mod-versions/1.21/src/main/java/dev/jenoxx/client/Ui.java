@@ -113,7 +113,7 @@ public final class Ui {
 	// ---- Formen ----
 
 	/** Echte Pixel pro GUI-Einheit an dieser Stelle (GUI-Skalierung x aktuelle Pose-Skalierung). */
-	private static double pixelScale(GuiGraphics g) {
+	static double pixelScale(GuiGraphics g) {
 		double gui = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScale();
 		var m = g.pose().last().pose();
 		double ps = Math.sqrt(m.m00() * m.m00() + m.m01() * m.m01());

@@ -699,6 +699,8 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 .hdd { position: relative; }
 .hbtn { display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--glass-2); backdrop-filter: blur(24px) saturate(170%); -webkit-backdrop-filter: blur(24px) saturate(170%); color: var(--ink); font-weight: 600; font-size: 13px; cursor: pointer; transition: background .2s; }
 .hbtn:hover, .hdd.open .hbtn { background: var(--glass-3); }
+.hbtn.on { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px rgba(0,0,0,.22); }
+.hbtn.on .hcount:not(.green) { background: var(--on-accent); color: var(--accent); }
 .hbtn .chev { color: var(--ink-3); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
 .hdd.open .hbtn .chev { transform: rotate(180deg); }
 .hcount { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 700; display: grid; place-items: center; }
@@ -891,11 +893,19 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 .langs .on .cc { background: var(--accent); color: var(--on-accent); }
 .langs b { display: block; font-weight: 600; font-size: 13.5px; }
 .langs span span { font-size: 11.5px; color: var(--ink-3); }
-.fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.fonts .pickt { padding: 13px 15px 12px; }
-.fonts .aa { font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; display: block; }
-.fonts b { display: block; font-size: 13px; font-weight: 600; margin-top: 4px; }
-.fonts i { font-style: normal; font-size: 11.5px; color: var(--ink-3); }
+/* Schriftauswahl wie in Word: jeder Name in seiner eigenen Schrift */
+.fontbox { display: flex; align-items: center; gap: 10px; width: 250px; height: 42px; padding: 0 12px 0 16px; border: 1px solid var(--line-2); border-radius: var(--r-pill); background: var(--glass-2); color: var(--ink); cursor: pointer; text-align: left; flex: none; }
+.fontbox:hover { background: var(--glass-3); }
+.fontbox span:first-child { flex: 1; min-width: 0; font-size: 16px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fontbox.sm { width: 170px; height: 34px; } .fontbox.sm span:first-child { font-size: 14px; }
+.fontshow { margin-top: 6px; font-size: 34px; line-height: 1.35; letter-spacing: -.02em; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fontPop { z-index: 68; width: 320px; padding: 0; overflow: hidden; }
+#fontPop.show { display: flex; flex-direction: column; }
+#fontPop .field { margin: 8px; height: 38px; flex: none; }
+#fontPop .fl { overflow-y: auto; padding: 0 6px 8px; min-height: 0; flex: 1; }
+#fontPop .mi { height: 38px; content-visibility: auto; contain-intrinsic-size: 300px 38px; }
+#fontPop .mi span { flex: 1; min-width: 0; font-size: 17px; line-height: 1.6; letter-spacing: 0; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fontPop .mi.at { background: var(--glass-3); }
 .ratios { display: flex; gap: 8px; flex-wrap: wrap; }
 .ratios .pickt { width: 92px; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 0 10px; font-size: 12.5px; font-weight: 600; }
 .ratios .shape { border: 2px solid var(--ink-3); border-radius: 5px; background: var(--glass-2); }
@@ -969,6 +979,16 @@ body.tiny .nav button { height: 34px; min-height: 0; padding-block: 0; }
 .edprog { height: 10px; border-radius: 10px; background: var(--glass-3); overflow: hidden; margin: 16px 0 8px; } .edprog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 10px; transition: width .3s; }
 @media (max-width: 1000px) { .edpan { width: 258px; } .edrow .range { width: 90px; } }
 
+.fcnow { display: flex; align-items: center; gap: 12px; margin: 14px 0; } .fcnow b { font-size: 34px; line-height: 1; } .fcnow span { color: var(--dim); }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
+.webacc { display: grid; gap: 4px; margin-top: 14px; }
+.webacc .mi { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink); cursor: pointer; text-align: left; }
+.webacc .mi:hover { background: var(--glass-2); }
+.webacc .mi.sel { background: var(--glass-3); }
+.webacc .mi b { flex: 1; font-weight: 600; }
+.webacc img { width: 30px; height: 30px; border-radius: 9px; image-rendering: pixelated; }
+.webacc .mi > .ic:first-child { width: 30px; }
+#mLogin { z-index: 52; }
 #mPrompt, #mConfirm { z-index: 66; } #menu { z-index: 68; }
 html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important; }
 </style>
@@ -992,7 +1012,6 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
       <button data-p="skins"><span class="ic" data-i="shirt"></span><span>Skins</span></button>
       <button data-p="capes"><span class="ic" data-i="flag"></span><span>Umhänge</span></button>
       <button data-p="clips"><span class="ic" data-i="film"></span><span>Clips</span><span class="badge hide" id="clipBadge"></span></button>
-      <button data-p="friends"><span class="ic" data-i="users"></span><span>Freunde</span><span class="badge hide" id="chatBadge"></span></button>
       <button data-p="stats"><span class="ic" data-i="chart"></span><span>Stats</span></button>
       <button id="navShop" title="Cosmetics, Emotes und JenoXx+ auf der Website"><span class="ic" data-i="star"></span><span>Shop</span></button>
       <span class="sp"></span>
@@ -1014,10 +1033,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
           <div class="srvlist" id="srvList"></div>
         </div>
       </div>
-      <div class="hdd" id="friendsDD">
-        <button class="hbtn" id="friendsBtn"><span class="ic" data-i="users" style="width:17px;height:17px"></span><span class="hl">Freunde</span><span class="hcount green hide" id="friendsCount"></span><span class="ic chev" data-i="chevD" style="width:14px;height:14px"></span></button>
-        <div class="dd" id="friendsDrop"></div>
-      </div>
+      <button class="hbtn" id="friendsBtn" title="Freunde und Chat"><span class="ic" data-i="users" style="width:17px;height:17px"></span><span class="hl">Freunde</span><span class="hcount green hide" id="friendsCount"></span></button>
       <div class="acc" id="acc" role="button" tabindex="0"></div>
     </div>
 
@@ -1249,7 +1265,8 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
         </div>
         <div class="card" data-s="look">
           <h3><span class="ic" data-i="edit"></span>Schrift</h3>
-          <div class="fonts" id="setFonts"></div>
+          <div class="setrow"><div class="st"><b>Schrift des Launchers</b><span>Fahr über eine Schrift, dann siehst du sie sofort überall.</span></div><button class="fontbox" id="setFont" type="button"></button></div>
+          <div class="fontshow" id="setFontShow">JenoXx Client 0123456789</div>
         </div>
         <div class="card" data-s="home">
           <h3><span class="ic" data-i="home"></span>Startseite</h3>
@@ -1381,6 +1398,23 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
   <div class="acts"><button class="btn ghost" data-close>Schließen</button></div>
 </div></div>
 
+<div class="overlay" id="mWeb"><div class="modal">
+  <h2><span class="ic" data-i="star" style="width:22px;height:22px"></span>Im Shop anmelden?</h2>
+  <p id="webText">Die JenoXx Website möchte dich anmelden. Steht dort derselbe Code?</p>
+  <div class="code" id="webCode" data-notr>-</div>
+  <div class="webacc" id="webAcc"></div>
+  <div class="small muted" style="margin-top:12px">Hast du auf der Website nicht auf Anmelden geklickt? Dann brich ab.</div>
+  <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="webOk">Anmelden</button></div>
+</div></div>
+
+<div class="overlay" id="mFps"><div class="modal">
+  <h2><span class="ic" data-i="info" style="width:22px;height:22px"></span>Mehr FPS erlauben</h2>
+  <p>In deiner AMD Software ist eine feste Grenze für alle Spiele eingestellt. So schaltest du sie aus:</p>
+  <div class="fcnow"><b id="fcCap" data-notr></b><span>FPS sind gerade das Höchste</span></div>
+  <ol class="steps"><li>Beende Minecraft.</li><li>Öffne die AMD Software und dort „Gaming“, dann „Grafik“.</li><li>Schalte „Frame Rate Target Control“ aus. Es steht meistens weiter unten bei „Erweitert“.</li><li>Schau auch bei „Radeon Chill“ nach und im Spielprofil von Minecraft, falls du eins hast.</li><li>Starte Minecraft neu.</li></ol>
+  <div class="acts"><button class="btn ghost" data-close>Schließen</button><button class="btn primary" id="fcOpen">AMD Software öffnen</button></div>
+</div></div>
+
 <div class="overlay" id="mUpd"><div class="modal">
   <h2>Update verfügbar <span class="sp"></span><span class="beta" id="mUpdVer"></span></h2>
   <p id="mUpdNotes">Neue Funktionen und Verbesserungen.</p>
@@ -1486,6 +1520,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
 </div>
 
 <div class="menu" id="menu"></div>
+<div class="menu" id="fontPop"></div>
 <div class="toasts" id="toasts"></div>
 <div class="drop" id="drop">Datei hier ablegen</div>
 <input type="file" id="anyFile" class="hide">
@@ -1910,6 +1945,7 @@ function go(p, opts) {
   page = p; document.body.dataset.page = p; closeDD();
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.p === p || (p === "profile" && b.dataset.p === (opts.tab === "mods" ? "mods" : "profiles"))));
   document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === "p-" + p));
+  $("friendsBtn").classList.toggle("on", p === "friends");
   $("crumb").classList.toggle("hide", p !== "profile");
   const pr = cur();
   $("title").textContent = p === "profile" ? "Profil" : TITLES[p];
@@ -1936,7 +1972,7 @@ addEventListener("resize", uiFit);
 $("nav").onclick = e => { const b = e.target.closest("button[data-p]"); if (b) go(b.dataset.p); };
 document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
 $("crumb").onclick = () => go("profiles");
-$("navShop").onclick = () => api("openurl", { url: "https://client.jenoxx-client.workers.dev/shop.html" }).catch(e => toast(e.message, "err"));
+$("navShop").onclick = async () => { try { const r = await api("shop", {}); if (r.signedIn) toast("Der Shop öffnet sich. Du bist dort als " + A.name + " angemeldet.", "ok"); } catch (e) { toast(e.message, "err"); } };
 for (const id of ["crumb", "acc"]) $(id).onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(id).click(); } };
 $("homeLogin").onclick = () => startLogin();
 /* Bereich in den Einstellungen */
@@ -1971,6 +2007,7 @@ $("acc").onclick = () => {
   openMenu($("acc"), items);
   $("menu").querySelectorAll("img.head").forEach(i => { i.style.cssText = "width:24px;height:24px;border-radius:6px;image-rendering:pixelated"; });
 };
+$("fcOpen").onclick = () => api("fpscap/open", {}).catch(e => toast(e.message, "err"));
 async function refreshAccount() { try { A = await api("account"); } catch (e) {} renderAccount(); frConnect(); }
 async function switchAccount(uuid) { try { A = await api("account/switch", { uuid }); renderAccount(); toast("Angemeldet als " + A.name, "ok"); } catch (e) { toast(e.message, "err"); } }
 async function logout() { try { A = await api("account/logout", {}); renderAccount(); toast(A.loggedIn ? "Gewechselt zu " + A.name : "Abgemeldet"); } catch (e) { toast(e.message, "err"); } }
@@ -1992,6 +2029,26 @@ $("loginOpen").onclick = () => api("account/reopen", {}).catch(e => toast(e.mess
 $("loginAgain").onclick = e => { e.preventDefault(); api("account/reopen", {}).catch(err => toast(err.message, "err")); };
 $("loginUseCode").onclick = e => { e.preventDefault(); startLogin(null, true); };
 
+/* ---------- Anmeldung im Website-Shop ---------- */
+let WEB = null;
+async function webAsk() {
+  let r; try { r = await api("web/ask"); } catch (e) { toast(e.message, "err"); return; }
+  if (r && r.id) { WEB = r; webShow(); }
+}
+function webShow() {
+  if (!WEB) return;
+  $("webCode").textContent = WEB.code; const l = $("webAcc"); l.textContent = "";
+  for (const a of A.accounts || []) l.append(h("button", { class: "mi" + (a.active ? " sel" : ""), onclick: async () => { if (!a.active) await switchAccount(a.uuid); webShow(); } }, headImg(a.uuid, ""), h("b", { "data-notr": "" }, a.name), a.active ? icon("check", 16) : null));
+  l.append(h("button", { class: "mi", onclick: () => startLogin() }, icon("ms", 18), h("b", {}, A.loggedIn ? "Anderes Microsoft-Konto" : "Mit Microsoft anmelden")));
+  $("webOk").disabled = !A.loggedIn; $("webOk").textContent = A.loggedIn ? "Als " + A.name + " anmelden" : "Anmelden";
+  showModal("mWeb");
+}
+$("webOk").onclick = async () => {
+  const b = $("webOk"); b.disabled = true;
+  try { const r = await api("web/approve", { id: WEB.id }); WEB = null; hideModal("mWeb"); toast("Fertig. Du bist auf der Website als " + r.name + " angemeldet.", "ok"); } catch (e) { toast(e.message, "err"); }
+  b.disabled = false;
+};
+
 /* ---------- Start ---------- */
 function statusChips(p) {
   const out = [];
@@ -2009,6 +2066,8 @@ function typeChips(p) {
   if (p.ownMod) out.push(h("span", { class: "chip blue" }, "JenoXx" + (p.ownVersion ? " " + p.ownVersion : "")));
   return out;
 }
+const FPSCAP = { cap: 0, amd: false, hide: false };
+async function fpsCapLoad() { try { const c = await api("fpscap"), st = await api("ui/state"); FPSCAP.cap = c.cap; FPSCAP.amd = c.amd; FPSCAP.hide = st.fpsCapHide === c.cap; if (c.cap) renderHome(); } catch (e) {} }
 function renderHome() {
   hmRefresh(false);
   $("homeEmpty").classList.toggle("hide", !!A.loggedIn);
@@ -2035,6 +2094,9 @@ function renderHome() {
   if (p && p.crash && !p.running) hc.append(crashCard(p));
   const mb = $("msgbar"); mb.textContent = "";
   if (U.available) mb.append(h("div", { class: "msgbar" }, icon("download"), h("div", { class: "t" }, h("b", {}, "Update " + U.latest + " verfügbar. "), U.notes || "Neue Funktionen und Verbesserungen."), h("button", { class: "btn sm primary", onclick: installLauncherUpdate }, "Jetzt aktualisieren")));
+  if (FPSCAP.cap && !FPSCAP.hide) mb.append(h("div", { class: "msgbar" }, icon("info"), h("div", { class: "t" }, h("b", {}, "Dein AMD-Treiber begrenzt Spiele auf " + FPSCAP.cap + " FPS. "), "Mehr schafft Minecraft erst, wenn du das dort ausschaltest."),
+    h("button", { class: "btn sm primary", onclick: () => { $("fcCap").textContent = FPSCAP.cap; $("fcOpen").classList.toggle("hide", !FPSCAP.amd); showModal("mFps"); } }, "So geht es"),
+    h("button", { class: "btn sm ghost", onclick: () => { FPSCAP.hide = true; api("ui/state", { fpsCapHide: FPSCAP.cap }).catch(() => {}); renderHome(); } }, "Ausblenden")));
   if (U.message) mb.append(h("div", { class: "msgbar" }, icon("info"), h("div", { class: "t" }, U.message)));
   const news = homeNews();
   $("newsCount").textContent = news.length; $("newsCount").classList.toggle("hide", !news.length);
@@ -2063,7 +2125,7 @@ document.addEventListener("mousedown", e => { if (openDD && !e.target.closest("#
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeDD(); });
 $("srvBtn").onclick = () => toggleDD("srvDD", () => { if (!SRV.loaded) loadServers(false); else renderServers(); });
 $("picker").onclick = () => { if (!S.profiles.length) { openNew(); return; } toggleDD("playDD", fillPlay); };
-$("friendsBtn").onclick = () => toggleDD("friendsDD", fillFriends);
+$("friendsBtn").onclick = () => go("friends");
 /* Bild zu einer Neuigkeit: im Launcher eingebaut, Klick zeigt es gross */
 function newsPic(n) {
   if (!/^[a-z0-9_]+\.webp$/.test(n.image || "")) return null;
@@ -2151,14 +2213,14 @@ async function frConnect() {
       switch (p[0]) {
         case "CHALLENGE":
           try { const r = await api("friends/auth", { challenge: p[1] }); frSend(...r.fields); }
-          catch (e) { FR.status = "error"; FR.msg = e.message; FR.retry = Math.max(FR.retry, 60000); renderFriendsCount(); if (openDD === "friendsDD") fillFriends(); }
+          catch (e) { FR.status = "error"; FR.msg = e.message; FR.retry = Math.max(FR.retry, 60000); renderFriendsCount(); }
           break;
         case "WELCOME": FR.status = "on"; FR.retry = 2000; FR.msg = ""; clearInterval(FR.ping); FR.ping = setInterval(() => frSend("PING"), 25000); renderFriendsCount(); break;
-        case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); if (openDD === "friendsDD") fillFriends(); chatSync(); break;
+        case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); chatSync(); break;
         case "HIST": try { chatHist(JSON.parse(p[1])); } catch (e) {} break;
         case "CHAT": try { chatIn(JSON.parse(p[1])); } catch (e) {} break;
         case "NOTICE": toast(frText(b64d(p[1] || ""))); break;
-        case "ERROR": { const m = frText(b64d(p[1] || "")); if (FR.status === "on") { toast(m, "err"); chatFail(); } else FR.msg = m; if (openDD === "friendsDD") fillFriends(); break; }
+        case "ERROR": { const m = frText(b64d(p[1] || "")); if (FR.status === "on") { toast(m, "err"); chatFail(); } else FR.msg = m; break; }
       }
     }
   };
@@ -2173,34 +2235,10 @@ function frText(s) { for (const [re, to] of FR_TEXT) if (re.test(s)) return s.re
 function frClose() { if (FR.ws) { const w = FR.ws; FR.ws = null; try { w.close(); } catch (e) {} } clearInterval(FR.ping); }
 function frRetry() { clearTimeout(FR.timer); FR.timer = setTimeout(frConnect, FR.retry); FR.retry = Math.min(FR.retry * 2, 60000); }
 function renderFriendsCount() {
-  const c = $("friendsCount"), st = FR.state, on = st ? st.friends.filter(f => f.online).length : 0, req = st ? st.requests.length : 0;
-  c.textContent = req ? req + " neu" : on; c.classList.toggle("hide", !(on || req)); c.classList.toggle("green", !req);
-}
-function fillFriends() {
-  const d = $("friendsDrop"); d.textContent = ""; let i = 0;
-  if (!A.loggedIn) { d.append(h("div", { class: "empty" }, "Melde dich an, um deine Freunde zu sehen.")); return; }
-  const st = FR.state;
-  d.append(h("div", { class: "ddh" }, "FREUNDE", h("span", { class: "sp" }), FR.status === "on" ? h("span", { class: "dot2 on" }) : h("span", { class: "dot2" }), FR.status === "on" ? "verbunden" : FR.status === "connecting" ? "verbinde..." : "getrennt"));
-  if (FR.msg) d.append(h("div", { class: "empty", style: "color:#ffb84d;padding:6px 12px" }, FR.msg));
-  if (!st) { d.append(h("div", { class: "empty" }, FR.status === "error" ? "Anmeldung beim Freunde-Server fehlgeschlagen." : "Lädt...")); return; }
-  for (const r of st.requests) d.append(h("div", { class: "row2", style: "--i:" + i++ }, friendHead(r), h("div", { class: "t" }, h("b", {}, r), h("span", {}, "möchte dein Freund sein")),
-    h("button", { class: "btn sm primary", onclick: e => { e.stopPropagation(); frSend("FACCEPT", r); } }, "Annehmen"), h("button", { class: "btn sm ghost ibtn", title: "Ablehnen", onclick: e => { e.stopPropagation(); frSend("FDENY", r); } }, icon("x", 13))));
-  if (st.requests.length) d.append(h("div", { class: "sepr" }));
-  const list = [...st.friends].sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
-  const nOn = list.filter(f => f.online).length;
-  list.forEach((f, k) => {
-    if (k === 0 && nOn) d.append(h("div", { class: "fgrp" }, "ONLINE — " + nOn));
-    if (k === nOn) d.append(h("div", { class: "fgrp" }, "OFFLINE — " + (list.length - nOn)));
-    const un = CHAT.unread(friendConv(f.name));
-    d.append(h("div", { class: "row2", style: "--i:" + i++, onclick: () => openChat(friendConv(f.name)) }, friendHead(f.name),
-      h("div", { class: "t" }, h("b", {}, f.name), h("span", { class: f.online ? "on" : "" }, whereText(f))), un ? h("span", { class: "chip blue" }, un + " neu") : h("span", { class: "dot2" + (f.online ? " on" : "") })));
-  });
-  if (!list.length && !st.requests.length) d.append(h("div", { class: "empty" }, "Noch keine Freunde - schick unten eine Anfrage."));
-  for (const s of st.sent || []) d.append(h("div", { class: "row2", style: "--i:" + i++ + ";opacity:.7" }, friendHead(s), h("div", { class: "t" }, h("b", {}, s), h("span", {}, "Anfrage gesendet"))));
-  const inp = h("input", { class: "field", placeholder: "Minecraft-Name", maxlength: 16 });
-  const add = () => { const n = inp.value.trim(); if (/^[A-Za-z0-9_]{3,16}$/.test(n)) { frSend("FREQ", n); inp.value = ""; } };
-  inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
-  d.append(h("div", { class: "sepr" }), h("div", { class: "fadd" }, inp, h("button", { class: "btn sm primary", onclick: add }, icon("plus", 13), "Hinzufügen")));
+  // Neues (Nachrichten und Anfragen) hat Vorrang, sonst steht hier, wie viele Freunde online sind
+  const c = $("friendsCount"), st = FR.state, on = st ? st.friends.filter(f => f.online).length : 0;
+  const n = Object.keys(CHAT.msgs).reduce((s, c) => s + CHAT.unread(c), 0) + (st ? st.requests.length + (st.groupInvites || []).length : 0);
+  c.textContent = n ? (n > 99 ? "99+" : n) + " neu" : on; c.classList.toggle("hide", !(on || n)); c.classList.toggle("green", !n);
 }
 /* ---------- Chat mit Freunden und Gruppen (Seite "Freunde") ---------- */
 const lcName = s => String(s).toLowerCase();
@@ -2240,17 +2278,14 @@ function chatIn(m) {
   if (mine || seen) { CHAT.read[c] = m.time; chatSaveRead(); }
   if (page === "friends") { renderFriendList(); if (CHAT.conv === c) renderChat(true); }
   if (!mine && !(page === "friends" && CHAT.conv === c)) chatToast(m);
-  chatBadge(); if (openDD === "friendsDD") fillFriends();
+  chatBadge();
 }
 function chatToast(m) {
   const t = h("div", { class: "toast", style: "cursor:pointer", "data-notr": "", onclick: () => { t.remove(); openChat(m.conv); } }, friendHead(m.from), h("span", {}, h("b", {}, m.from), h("br"), m.text.length > 90 ? m.text.slice(0, 90) + "…" : m.text));
   $("toasts").append(t); setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 320); }, 6000);
 }
 function chatFail() { const p = CHAT.pending.pop(); if (p && page === "friends") { if (CHAT.conv === p.conv && !$("frText").value) $("frText").value = p.text; renderChat(); } }
-function chatBadge() {
-  const n = Object.keys(CHAT.msgs).reduce((s, c) => s + CHAT.unread(c), 0) + (FR.state ? FR.state.requests.length + (FR.state.groupInvites || []).length : 0);
-  $("chatBadge").textContent = n > 99 ? "99+" : n; $("chatBadge").classList.toggle("hide", !n);
-}
+const chatBadge = () => renderFriendsCount();
 function openChat(c) { CHAT.conv = c; if (page === "friends") renderFriends(); else go("friends"); setTimeout(() => $("frText").focus(), 60); }
 const chatTarget = c => { const st = FR.state; if (!st || !c) return null; const f = st.friends.find(x => friendConv(x.name) === c); if (f) return { f, name: f.name, to: f.name }; const g = st.groups.find(x => "g:" + x.id === c); return g ? { g, name: g.name, to: g.id } : null; };
 function renderFriends() {
@@ -2295,7 +2330,7 @@ function renderChat(fresh) {
   const f = x.f, g = x.g, srv = playsOn(f), p = homeP(), n = g ? g.members.filter(m => m.online).length : 0;
   head.append(h("span", { class: "av" }, g ? h("span", { class: "gi" }, icon("users", 20)) : friendHead(f.name), h("span", { class: "dot2" + ((g ? n > 1 : f.online) ? " on" : "") })),
     h("div", { class: "t" }, h("b", { "data-notr": "" }, x.name), g ? h("span", { "data-notr": "" }, g.members.map(m => m.name).join(", ")) : h("span", {}, whereText(f))),
-    srv && p ? h("button", { class: "btn primary", onclick: () => playProfile(p.id, srv) }, icon("play", 14), "Mitspielen") : null,
+    ...(srv && p ? [h("button", { class: "btn primary", onclick: () => playProfile(p.id, srv) }, icon("play", 14), "Mitspielen")] : []),
     h("button", { class: "btn ghost ibtn", title: "Mehr", onclick: e => chatMenu(e.currentTarget, x) }, icon("more", 18)));
   const near = box.scrollHeight - box.scrollTop - box.clientHeight < 90, was = box.dataset.conv === CHAT.conv; box.dataset.conv = CHAT.conv;
   const list = [...(CHAT.msgs[CHAT.conv] || []), ...CHAT.pending.filter(q => q.conv === CHAT.conv)], me = lcName(FR.state.me);
@@ -3403,7 +3438,6 @@ function clipKey(e) {
 const ED = { c: null, segs: [], layers: [], sound: {}, sel: null, undo: [], redo: [], t: 0, playing: false, t0: 0, clock: 0, audio: new Audio(), ready: false, mixSeq: 0, mixTmr: 0, imgs: new Map(), frames: new Map(), want: new Set(), inflight: 0, gen: 0, zoom: 1, frozen: 0, peaks: {}, raf: 0, id: 1, saved: "" };
 ED.audio.preload = "auto";
 const ED_COL = ["#ffffff", "#0b0b0c", "#ff453a", "#ff9f0a", "#ffd60a", "#30d158", "#66d4ff", "#0a84ff", "#bf5af2", "#ff6fb5"];
-const ED_FONT = [["", "Montserrat", '"JX"'], ["poppins", "Poppins", '"JX Poppins"'], ["inter", "Inter", '"JX Inter"'], ["impact", "Impact", 'Impact, "Arial Black"'], ["serif", "Georgia", "Georgia"], ["mono", "Cascadia", '"Cascadia Mono", Consolas']];
 const edLen = s => (s.b - s.a) / s.speed, edDur = () => ED.segs.reduce((n, s) => n + edLen(s), 0), edOpen = () => $("editor").classList.contains("show");
 const edTm = t => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t % 60; return m + ":" + (s < 10 ? "0" : "") + dec(s.toFixed(1)); };
 function edAt(t) { let st = 0; for (let i = 0; i < ED.segs.length; i++) { const s = ED.segs[i], l = edLen(s); if (t < st + l || i === ED.segs.length - 1) return { i, s, st, src: Math.min(s.b, s.a + Math.max(0, t - st) * s.speed) }; st += l; } return null; }
@@ -3492,7 +3526,7 @@ function edLoop() {
 }
 
 /* Ebenen zeichnen - dieselbe Funktion fuer Vorschau und fertigen Clip */
-const edFontOf = (l, H) => (l.bold ? "700 " : "500 ") + Math.max(4, l.size * H) + "px " + (ED_FONT.find(f => f[0] === l.font) || ED_FONT[0])[2] + ', "Segoe UI", sans-serif';
+const edFontOf = (l, H) => (l.bold ? "700 " : "500 ") + Math.max(4, l.size * H) + "px " + fontCss(l.font) + ', "Segoe UI", sans-serif';
 const edMeas = document.createElement("canvas").getContext("2d");
 function edRect(l, W, H) {
   if (l.kind !== "text") return { x: (l.x - l.w / 2) * W, y: (l.y - l.h / 2) * H, w: l.w * W, h: l.h * H };
@@ -3611,7 +3645,8 @@ function edPanel() {
     const L = () => edSelLayer() || l;
     if (l.kind === "text") {
       const a = h("textarea", { class: "field", maxlength: "300", "data-notr": "" }); a.value = l.text; a.oninput = () => { edDo(() => { L().text = a.value; }, "text"); }; a.onblur = () => { ED.tag = null; edTimeline(); };
-      const f = h("select", { class: "field", style: "width:150px;height:32px", "data-notr": "" }, ED_FONT.map(([k, n]) => h("option", { value: k }, n))); f.value = l.font; f.onchange = () => upd(() => { L().font = f.value; });
+      const f = h("button", { class: "fontbox sm", type: "button" }); fontBox(f, l.font);
+      f.onclick = () => { const was = L().font; fontPick(f, was, id => { L().font = id == null ? was : id; }, id => { L().font = was; upd(() => { L().font = id; }); }); };
       b.append(a, h("div", { class: "edrow", style: "margin-top:8px" }, h("span", {}, "Schrift"), f), slide("Größe", l.size, .03, .4, .005, pct, v => edDo(() => { L().size = v; }, "size")), sw("Fett", l.bold, v => { L().bold = v; }), h("div", { class: "edrow" }, h("span", {}, "Farbe")), cols(l.color, v => { L().color = v; }),
         h("div", { class: "edrow", style: "margin-top:8px" }, h("span", {}, "Hintergrund")), seg(l.bg, [["", "Ohne"], ["line", "Umriss"], ["box", "Feld"]], v => { L().bg = v; }), l.bg ? h("div", { style: "margin-top:10px" }, cols(l.bgColor, v => { L().bgColor = v; })) : null || "");
     } else if (l.kind === "box") b.append(seg(l.line, [[true, "Rahmen"], [false, "Gefüllt"]], v => { L().line = v; }), h("div", { style: "margin:12px 0 6px" }, cols(l.color, v => { L().color = v; })), slide("Deckkraft", l.alpha, .05, 1, .05, pct, v => edDo(() => { L().alpha = v; }, "al")), slide("Rundung", l.round, 0, 1, .05, pct, v => edDo(() => { L().round = v; }, "ro")));
@@ -4081,9 +4116,57 @@ function applyUi() {
   st.setProperty("--font", fontStack(CFG.font));
   uiFit();
 }
-const FONTS = [["", "Montserrat", "Standard", '"JX"'], ["inter", "Inter", "Klar und ruhig", '"JX Inter"'], ["poppins", "Poppins", "Rund", '"JX Poppins"'], ["segoe", "Segoe UI", "Wie Windows", '"Segoe UI Variable", "Segoe UI"'],
-  ["bahn", "Bahnschrift", "Technisch", 'Bahnschrift, "Segoe UI"'], ["serif", "Georgia", "Klassisch", "Georgia, serif"], ["mono", "Cascadia", "Wie im Terminal", '"Cascadia Mono", "Cascadia Code", Consolas, monospace']];
-const fontStack = id => (FONTS.find(f => f[0] === (id || "")) || FONTS[0])[3] + ', "JX", -apple-system, "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif';
+/* Schriften: die ersten drei bringt der Launcher mit, der Rest sind die auf dem PC installierten ("sys:Name") */
+const FONTS = [["", "Montserrat", '"JX"'], ["inter", "Inter", '"JX Inter"'], ["poppins", "Poppins", '"JX Poppins"']];
+const FONT_OLD = { segoe: "Segoe UI Variable", bahn: "Bahnschrift", serif: "Georgia", mono: "Consolas", impact: "Impact" };
+let PCFONTS = null, FONTPOP = null;
+const fontName = id => (FONTS.find(f => f[0] === (id || "")) || [0, FONT_OLD[id] || String(id).replace(/^sys:/, "")])[1];
+function fontCss(id) {
+  const f = FONTS.find(f => f[0] === (id || "")); if (f) return f[2];
+  // Einzelne Schnitte wie "Rockwell Extra Bold" kennt der Browser nur unter ihrem vollen Namen: dafuer local()
+  const n = fontName(id).replace(/["\\<>]/g, "");
+  if (!fontCss.done.has(n)) { fontCss.done.add(n); document.head.append(h("style", {}, '@font-face { font-family: "pc ' + n + '"; src: local("' + n + '"); font-weight: 100 900; }')); }
+  return '"' + n + '", "' + n + ' Text", "pc ' + n + '"';
+}
+fontCss.done = new Set();
+function fontBox(b, id) { b.replaceChildren(h("span", { "data-notr": "", style: "font-family:" + fontCss(id) + ",var(--font)" }, fontName(id)), icon("chevD", 15)); }
+/* try(id) zeigt eine Schrift nur an (id = null: wieder zurueck), pick(id) waehlt sie aus */
+async function fontPick(anchor, cur, tryIt, pick) {
+  if (FONTPOP) { FONTPOP(); return; }
+  if (!PCFONTS) try { PCFONTS = await api("fonts"); } catch (e) { PCFONTS = []; }
+  let recent = []; try { recent = ((await api("ui/state")).fonts || {}).recent || []; } catch (e) {}
+  const m = $("fontPop"), q = h("input", { class: "field", placeholder: "Schrift suchen...", spellcheck: "false" }), box = h("div", { class: "fl" });
+  let rows = [], at = -1;
+  const own = new Set(FONTS.map(f => f[1])), pc = PCFONTS.filter(n => !own.has(n)).map(n => "sys:" + n), same = (a, b) => fontName(a) === fontName(b);
+  const close = () => { m.classList.remove("show"); document.removeEventListener("mousedown", away, true); FONTPOP = null; };
+  const cancel = () => { close(); tryIt(null); };
+  const away = e => { if (!e.target.closest("#fontPop") && !anchor.contains(e.target)) cancel(); };
+  const take = id => { close(); recent = [id, ...recent.filter(x => !same(x, id))].slice(0, 5); api("ui/state", { fonts: { recent } }).catch(() => {}); pick(id); };
+  const mark = (i, scroll) => { if (rows[at]) rows[at].e.classList.remove("at"); at = i; if (!rows[at]) return; rows[at].e.classList.add("at"); if (scroll) rows[at].e.scrollIntoView({ block: "nearest" }); tryIt(rows[at].id); };
+  const fill = () => {
+    const t = q.value.trim().toLowerCase(); box.textContent = ""; rows = []; at = -1;
+    const group = (title, ids) => {
+      ids = ids.filter(id => fontName(id).toLowerCase().includes(t)); if (!ids.length) return;
+      box.append(h("div", { class: "mh" }, title));
+      for (const id of ids) {
+        const i = rows.length, e = h("button", { class: "mi" + (same(id, cur) ? " sel" : ""), type: "button", onclick: () => take(id), onmousemove: () => { if (at !== i) mark(i); } }, h("span", { "data-notr": "", style: "font-family:" + fontCss(id) + ",var(--font)" }, fontName(id)), same(id, cur) ? icon("check", 15) : null);
+        rows.push({ id, e }); box.append(e);
+      }
+    };
+    if (!t) group("Zuletzt benutzt", recent);
+    group("Vom JenoXx Client", FONTS.map(f => f[0])); group("Auf deinem PC", pc);
+    if (!rows.length) box.append(h("div", { class: "empty", style: "padding:20px" }, "Keine Schrift gefunden."));
+  };
+  q.oninput = () => { fill(); if (q.value.trim() && rows.length) mark(0); };
+  m.onkeydown = e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mark(Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))), true); } else if (e.key === "Enter" && rows[at]) { e.preventDefault(); take(rows[at].id); } else if (e.key === "Escape") { e.stopPropagation(); cancel(); } };
+  box.onmouseleave = () => { if (rows[at]) rows[at].e.classList.remove("at"); at = -1; tryIt(null); };
+  fill(); m.replaceChildren(q, box); m.classList.add("show"); FONTPOP = cancel; document.addEventListener("mousedown", away, true);
+  const r = anchor.getBoundingClientRect(), z = uiZ(), below = innerHeight - r.bottom - 16, above = r.top - 16, up = below < 300 && above > below, H = Math.min(440 * z, up ? above : below);
+  m.style.height = H / z + "px"; m.style.maxHeight = "none"; m.style.left = Math.max(10, Math.min(r.right - 320 * z, innerWidth - 320 * z - 10)) / z + "px"; m.style.top = (up ? r.top - H - 6 : r.bottom + 6) / z + "px";
+  q.focus();
+  const sel = box.querySelector(".mi.sel"); if (sel) box.scrollTop = Math.max(0, sel.offsetTop - H / z / 2);
+}
+const fontStack = id => fontCss(id) + ', "JX", -apple-system, "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif';
 /* Niedriges Fenster (auch durch eine groessere Oberflaeche): Seitenleiste ohne Beschriftung */
 function uiFit() {
   const hh = innerHeight / uiZ();
@@ -4360,11 +4443,11 @@ function renderGeneral() {
   for (const [id, own, de] of LANGS) lb.append(h("button", { class: "pickt" + (id === (CFG.language || "de") ? " on" : ""), type: "button", onclick: () => setLanguage(id) }, h("span", { class: "cc" }, id.toUpperCase()), h("span", {}, h("b", { "data-notr": "", lang: id }, own), h("span", {}, de))));
   $("setLangGame").checked = !CFG.langOnlyHere;
   $("setLangTxt").textContent = !CFG.language ? "Klick oben auf eine Sprache, dann startet auch Minecraft darin." : CFG.langOnlyHere ? "Minecraft behält seine eigene Sprache." : "Minecraft startet in derselben Sprache.";
-  const fb = $("setFonts"); fb.textContent = "";
-  for (const [id, name, txt, css] of FONTS) fb.append(h("button", { class: "pickt" + (id === (CFG.font || "") ? " on" : ""), type: "button", onclick: async () => { await saveCfg({ font: id }); renderGeneral(); } }, h("span", { class: "aa", "data-notr": "", style: "font-family:" + css }, "Aa"), h("b", { "data-notr": "" }, name), h("i", {}, txt)));
+  fontBox($("setFont"), CFG.font);
   document.querySelectorAll("#setAfter button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.afterLaunch || "")));
   $("setReopenRow").classList.toggle("hide", CFG.afterLaunch !== "close"); $("setReopen").checked = !!CFG.reopenAfter;
 }
+$("setFont").onclick = () => fontPick($("setFont"), CFG.font || "", id => document.documentElement.style.setProperty("--font", fontStack(id == null ? CFG.font : id)), async id => { await saveCfg({ font: id }); renderGeneral(); });
 async function setLanguage(id) {
   if (id === CFG.language) return;
   const was = CFG.language || "de"; await saveCfg({ language: id });
@@ -4709,6 +4792,7 @@ function connect() {
     const e = JSON.parse(ev.data);
     switch (e.type) {
       case "ready": ready = true; if (page === "console") renderLog(); break;
+      case "web": webAsk(); break;
       case "servers": SRV.loaded = false; if (page === "home") loadServers(false); break;
       case "reset": if (ready) { const p = S.profiles.find(x => x.name === e.text) || S.profiles.find(x => x.id === installingID); resetSteps(p); } break;
       case "log": addLog(e.text, !ready); break;
@@ -4716,7 +4800,7 @@ function connect() {
       case "progress": if (ready) setProgress(e.percent, e.text); break;
       case "account":
         if (!ready) break;
-        if (e.ok) { hideModal("mLogin"); toast(e.same ? e.text + " ist schon angemeldet. Für ein weiteres Konto im Microsoft-Fenster ein anderes Konto wählen." : "Angemeldet als " + e.text, e.same ? "" : "ok"); refreshAccount().then(() => { const a = pendingAction; pendingAction = null; if (a && a.id) playProfile(a.id, a.server); }); }
+        if (e.ok) { hideModal("mLogin"); toast(e.same ? e.text + " ist schon angemeldet. Für ein weiteres Konto im Microsoft-Fenster ein anderes Konto wählen." : "Angemeldet als " + e.text, e.same ? "" : "ok"); refreshAccount().then(() => { if (WEB && $("mWeb").classList.contains("show")) webShow(); const a = pendingAction; pendingAction = null; if (a && a.id) playProfile(a.id, a.server); }); }
         else { $("loginStatus").textContent = e.text; $("loginStatus2").textContent = "Fehlgeschlagen - bitte erneut versuchen"; toast(e.text, "err"); }
         break;
       case "cloud":
@@ -4769,7 +4853,7 @@ function leaveForGame() {
   const savedMode = CFG.themeResolved;
   applyLook();
   if (CFG.themeMode === "system" && CFG.themeResolved !== savedMode) saveCfg({});
-  await refresh(); refreshAccount(); loadUpdate(false);
+  await refresh(); refreshAccount().then(webAsk); loadUpdate(false); fpsCapLoad();
   const after = sessionStorage.getItem("after"); sessionStorage.removeItem("after"); if (after === "settings") setSec = "general";
   go(after || (CFG && CFG.startPage) || "home"); connect();
   setInterval(() => { if (S.profiles.some(p => p.running)) refresh(); }, 15000);

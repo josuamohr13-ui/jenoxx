@@ -142,7 +142,9 @@ public final class Settings {
 	// ===================== Keystrokes =====================
 	public static final ClientModule KEYSTROKES = new ClientModule(
 			"keystrokes", "Keystrokes", "Visualize your keyboard and mouse inputs.", false, ClientModule.none());
-	public static final Setting KS_LAYOUT = KEYSTROKES.choice("layout", "Design", 0, "Classic (WASD)", "Whole keyboard", "Only the keys I use", "My own layout");
+	public static final Setting KS_LAYOUT = KEYSTROKES.choice("layout", "Design", 0, "Classic (WASD)", "Whole keyboard", "Hotbar and important keys", "My own layout").pictures();
+	public static final Setting KS_HOTBAR = KEYSTROKES.toggle("hotbar_keys", "Show the hotbar keys (1-9)", true).visibleIf(() -> KS_LAYOUT.get() == 2);
+	public static final Setting KS_EXTRA = KEYSTROKES.toggle("extra_keys", "Show drop, inventory and swap hands", true).visibleIf(() -> KS_LAYOUT.get() == 2);
 	public static final Setting KS_BUILD = KEYSTROKES.button("Choose the keys and move them", "Build...", KeyLayoutScreen::open).visibleIf(() -> KS_LAYOUT.get() == 3);
 	public static final Setting KS_OWN = KEYSTROKES.data("own_layout", KeyBoard.START).maxLength(4000);
 	public static final Setting KS_MOUSE = KEYSTROKES.toggle("mouse", "Show mouse buttons", true).visibleIf(() -> KS_LAYOUT.get() != 3);
@@ -201,8 +203,12 @@ public final class Settings {
 			"Shows the current song and lets you control it.",
 			false, ClientModule.none())
 			.withStatus(MusicHud::statusLine);
-	public static final Setting MUSIC_STYLE = MUSIC.choice("style", "Design", 0,
-			"Classic", "Compact", "Vinyl", "Big cover", "Colour card", "Waveform", "Text only");
+	public static final Setting MUSIC_STYLE = MUSIC.choice("design", "Design", 0,
+			"Player", "Capsule", "Poster", "Classic", "Compact", "Vinyl", "Big cover", "Colour card", "Waveform", "Text only").pictures();
+	public static final Setting MUSIC_BACK = MUSIC.toggle("cover_background", "Use the cover as background", true).visibleIf(() -> MUSIC_STYLE.get() != 2);
+	public static final Setting MUSIC_BACK_DARK = MUSIC.slider("cover_background_dark", "Darken the cover background", 0, 90, 5, 55, Setting.PCT)
+			.visibleIf(() -> MUSIC_BACK.bool() && MUSIC_STYLE.get() != 2);
+	public static final Setting MUSIC_TINT = MUSIC.toggle("cover_colour", "Bar and play button in the colour of the cover", true);
 	public static final Setting MUSIC_SOURCE = MUSIC.choice("source", "Music source", 0,
 			"Auto (any app)", "Spotify", "Browser (YouTube etc.)", "Amazon Music", "Apple Music", "Other (keyword)");
 	public static final Setting MUSIC_KEYWORD = MUSIC.text("keyword", "App keyword", "")
@@ -216,7 +222,7 @@ public final class Settings {
 	public static final Setting MUSIC_SCROLL = MUSIC.toggle("scroll", "Scroll long titles", true);
 	public static final Setting MUSIC_HIDE_IDLE = MUSIC.toggle("hide_idle", "Hide when nothing is playing", true);
 	public static final Setting MUSIC_WIDTH = MUSIC.slider("width", "Width", 150, 320, 5, 210, Setting.PX);
-	public static final Setting MUSIC_BAR_COLOR = MUSIC.color("bar_colour", "Bar colour", 0x55FFFF);
+	public static final Setting MUSIC_BAR_COLOR = MUSIC.color("bar_colour", "Bar colour", 0x55FFFF).visibleIf(() -> !MUSIC_TINT.bool());
 	public static final Setting MUSIC_HEADER = MUSIC.header("Music hotkeys (work in game)");
 	public static final Setting MUSIC_KEY_PLAY = MUSIC.keyBind("key_play", "Play / Pause", () -> MediaBridge.send("toggle"));
 	public static final Setting MUSIC_KEY_NEXT = MUSIC.keyBind("key_next", "Next song", () -> MediaBridge.send("next"));
@@ -458,7 +464,7 @@ public final class Settings {
 			"custom_sky", "Custom Sky", "Whole new skies around you: a galaxy, northern lights, planets with rings, a black hole, a neon nebula or painted clouds - or just new colours for day, night and sunset.",
 			false, ClientModule.none())
 			.needsHook(() -> Hooks.sky, "join a world");
-	public static final Setting SKY_SCENE = CUSTOM_SKY.choice("scene", "Sky", 1, SkyScenes.names());
+	public static final Setting SKY_SCENE = CUSTOM_SKY.choice("scene", "Sky", 1, SkyScenes.names()).pictures();
 	public static final Setting SKY_WHEN = CUSTOM_SKY.choice("when", "Show it", 0, "Day and night", "Only at night")
 			.visibleIf(() -> SKY_SCENE.get() > 0);
 	public static final Setting SKY_PRESET = CUSTOM_SKY.choice("preset", "Colours", 1, CustomSky.NAMES)
@@ -774,7 +780,7 @@ public final class Settings {
 			"crosshair", "Crosshair", "Your own crosshair: presets or draw one yourself.", false, ClientModule.none())
 			.needsHook(() -> Hooks.crosshair, "join a world in first person");
 	public static final Setting CH_PRESET = CROSSHAIR.choice("preset", "Style", 0,
-			"Cross", "Cross + dot", "Dot", "Circle", "Circle + dot", "T-shape", "Square", "Arrow", "Custom (drawn)", "Vanilla");
+			"Cross", "Cross + dot", "Dot", "Circle", "Circle + dot", "T-shape", "Square", "Arrow", "Custom (drawn)", "Vanilla").pictures();
 	public static final Setting CH_EDIT = CROSSHAIR.button("Custom crosshair", "Draw...", CrosshairEditorScreen::open);
 	public static final Setting CH_COLOR = CROSSHAIR.color("colour", "Colour", 0xFFFFFF);
 	public static final Setting CH_SIZE = CROSSHAIR.slider("size", "Size", 1, 12, 1, 5, Setting.PX)
@@ -792,7 +798,7 @@ public final class Settings {
 	public static final Setting CH_IND_MODE = CROSSHAIR.choice("indicator_mode", "Indicator shows", 0,
 			"New shape", "New colour", "Shape + colour").visibleIf(() -> CH_IND.bool());
 	public static final Setting CH_IND_SHAPE = CROSSHAIR.choice("indicator_shape", "Target shape", 0,
-			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners", "Custom (drawn)")
+			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners", "Custom (drawn)").pictures()
 			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
 	public static final Setting CH_IND_EDIT = CROSSHAIR.button("Custom target shape", "Draw...", CrosshairEditorScreen::openIndicator)
 			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
@@ -1428,9 +1434,17 @@ public final class Settings {
 	public static final ClientModule FPS_BOOST = new ClientModule(
 			"fps_boost", "FPS Boost",
 			"More FPS: leaves out what you cannot see anyway - sign text, far chests, frames, particles - and calculates cosmetics and the HUD less often. You decide what is changed.",
-			true, ClientModule.none());
+			true, ClientModule.none())
+			.withStatus(ExtraMods::boostStatus);
 	/** Einmal fuer alle eingeschaltet, seit es mehr als nur den Hintergrund betrifft (wer es danach ausschaltet, behaelt das). */
 	public static final Setting FB_NEW = FPS_BOOST.data("since97", "");
+	public static final Setting FB_UNLIMIT = FPS_BOOST.button("Remove Minecraft's FPS limit", "Remove", ExtraMods::unlimit).visibleIf(ExtraMods::limited);
+	public static final Setting FB_LEVEL = FPS_BOOST.choice("level", "Boost", 0, "Looks the same", "More FPS", "Maximum FPS", "My own choice");
+	public static final Setting FB_P_CLOUDS = FPS_BOOST.toggle("p_clouds", "Turn clouds off", true).visibleIf(() -> FB_LEVEL.get() == 3);
+	public static final Setting FB_P_SHADOWS = FPS_BOOST.toggle("p_shadows", "Turn entity shadows off", true).visibleIf(() -> FB_LEVEL.get() == 3);
+	public static final Setting FB_P_BIOME = FPS_BOOST.toggle("p_biome", "Fast biome blend", true).visibleIf(() -> FB_LEVEL.get() == 3);
+	public static final Setting FB_P_PARTICLES = FPS_BOOST.toggle("p_particles", "Fewer particles", false).visibleIf(() -> FB_LEVEL.get() == 3);
+	public static final Setting FB_P_DISTANCE = FPS_BOOST.toggle("p_distance", "View distance 8 chunks at most", false).visibleIf(() -> FB_LEVEL.get() == 3);
 	public static final Setting FB_H_BG = FPS_BOOST.header("Background");
 	public static final Setting FB_BACKGROUND = FPS_BOOST.toggle("background", "Lower FPS when the game is not focused", true);
 	public static final Setting FB_BG_FPS = FPS_BOOST.slider("background_fps", "FPS in the background", 10, 60, 10, 20, v -> v + " FPS")
@@ -1456,15 +1470,8 @@ public final class Settings {
 	public static final Setting FB_FAR_MOBS = FPS_BOOST.slider("far_mobs", "Animals and monsters", 0, 128, 8, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_NAMES = FPS_BOOST.slider("far_names", "Name tags", 0, 64, 4, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks").visibleIf(() -> FarCull.STATES);
 	public static final Setting FB_FAR_PARTICLES = FPS_BOOST.slider("far_particles", "Particles", 0, 64, 4, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
-	public static final Setting FB_H_VIDEO = FPS_BOOST.header("Video settings");
-	public static final Setting FB_P_CLOUDS = FPS_BOOST.toggle("p_clouds", "Turn clouds off", true);
-	public static final Setting FB_P_SHADOWS = FPS_BOOST.toggle("p_shadows", "Turn entity shadows off", true);
-	public static final Setting FB_P_BIOME = FPS_BOOST.toggle("p_biome", "Fast biome blend", true);
-	public static final Setting FB_P_PARTICLES = FPS_BOOST.toggle("p_particles", "Fewer particles", false);
-	public static final Setting FB_P_DISTANCE = FPS_BOOST.toggle("p_distance", "View distance 8 chunks at most", false);
-	public static final Setting FB_APPLY = FPS_BOOST.button("Use the video settings above", "Apply", ExtraMods::applyPreset);
-	public static final Setting FB_UNDO = FPS_BOOST.button("Back to your old video settings", "Undo", ExtraMods::undoPreset);
 	public static final Setting FB_BACKUP = FPS_BOOST.data("backup", "");
+	public static final Setting FB_DONE = FPS_BOOST.data("done", "");
 
 	public static final ClientModule HOST_WORLD = new ClientModule(
 			"host_world", "Host World",
@@ -1516,20 +1523,45 @@ public final class Settings {
 	// ===================== beta.79: Locator Bar, Voice Chat, Action Bar, Shiny Pots =====================
 	public static final ClientModule LOCATOR = new ClientModule(
 			"locator_bar", "Locator Bar",
-			"A bar that shows in which direction other players and your waypoints are - heads when they are close, arrows when they are above or below you.",
+			"A bar with the heads of the other players: it shows in which direction they are.",
 			false, ClientModule.none());
 	public static final Setting LB_STYLE = LOCATOR.choice("style", "Style", 0, "On the XP bar (like Minecraft)", "Compass bar at the top");
 	public static final Setting LB_POS = LOCATOR.choice("position", "Position (XP bar look)", 0, "Normal: on the XP bar", "Custom: move it in the HUD editor");
-	public static final Setting LB_PLAYERS = LOCATOR.toggle("players", "Players", true);
-	public static final Setting LB_WAYPOINTS = LOCATOR.toggle("waypoints", "Waypoints", true);
-	public static final Setting LB_HEADS = LOCATOR.toggle("heads", "Heads instead of dots", true);
-	public static final Setting LB_NAMES = LOCATOR.choice("names", "Names", 0, "When in the middle", "Always", "Never");
-	public static final Setting LB_DISTANCE = LOCATOR.toggle("distance", "Distance under the name", true);
-	public static final Setting LB_ARROWS = LOCATOR.toggle("arrows", "Arrows when above or below you", true);
+	public static final Setting LB_HEAD = LOCATOR.slider("head_size", "Size of the heads", 5, 12, 1, 8, Setting.PX);
+	public static final Setting LB_NAMES = LOCATOR.choice("names", "Names", 0, "When in the middle", "Always", "Never").visibleIf(() -> LB_STYLE.get() == 1);
+	public static final Setting LB_DISTANCE = LOCATOR.toggle("distance", "Distance under the name", true).visibleIf(() -> LB_STYLE.get() == 1 && LB_NAMES.get() != 2);
+	public static final Setting LB_ARROWS = LOCATOR.toggle("arrows_2", "Arrows when above or below you", false);
 	public static final Setting LB_RANGE = LOCATOR.slider("range", "Range", 16, 1000, 16, 512, v -> v + " blocks");
 	public static final Setting LB_FOV = LOCATOR.slider("fov", "Field of view", 60, 180, 10, 120, v -> v + "\u00B0");
 	public static final Setting LB_WIDTH = LOCATOR.slider("width", "Width", 120, 360, 10, 182, Setting.PX);
 	public static final HudSettings LB_HUD = HudSettings.attach(LOCATOR, HudSettings.TOP_CENTER, 0, 40, false, false);
+
+	public static final ClientModule TIER_TAGGER = new ClientModule(
+			"tier_tagger", "Tier Tagger",
+			"Shows the PvP tier of other players (HT1 to LT5) next to their name. From MCTiers, PvPTiers or SubTiers.",
+			false, ClientModule.none())
+			.withStatus(TierTagger::status);
+	public static final Setting TT_LIST = TIER_TAGGER.choice("list", "Tier list", 0, TierTagger.LISTS);
+	public static final Setting TT_MODE = TIER_TAGGER.choice("mode", "Mode", 0, TierTagger.names(0)).visibleIf(() -> TT_LIST.get() == 0);
+	public static final Setting TT_MODE_PVP = TIER_TAGGER.choice("mode_pvptiers", "Mode", 0, TierTagger.names(1)).visibleIf(() -> TT_LIST.get() == 1);
+	public static final Setting TT_MODE_SUB = TIER_TAGGER.choice("mode_subtiers", "Mode", 0, TierTagger.names(2)).visibleIf(() -> TT_LIST.get() == 2);
+	public static final Setting TT_BEST = TIER_TAGGER.toggle("best", "No tier in this mode: show the best one", true)
+			.visibleIf(() -> (TT_LIST.get() == 0 ? TT_MODE : TT_LIST.get() == 1 ? TT_MODE_PVP : TT_MODE_SUB).get() != 0);
+	public static final Setting TT_H_WHERE = TIER_TAGGER.header("Where");
+	public static final Setting TT_TAG = TIER_TAGGER.toggle("nametag", "Above the head", true);
+	public static final Setting TT_TAB = TIER_TAGGER.toggle("tab", "In the player list (Tab)", true);
+	public static final Setting TT_SELF = TIER_TAGGER.toggle("self", "Also my own tier", true);
+	public static final Setting TT_SIDE = TIER_TAGGER.choice("side", "Side", 0, "Before the name", "After the name");
+	public static final Setting TT_H_LOOK = TIER_TAGGER.header("Look");
+	public static final Setting TT_ICON = TIER_TAGGER.toggle("icon", "Picture of the mode", true);
+	public static final Setting TT_BRACKETS = TIER_TAGGER.toggle("brackets", "Brackets: [HT3]", false);
+	public static final Setting TT_COLOURS = TIER_TAGGER.choice("colours", "Colours", 0, "By tier", "One colour");
+	public static final Setting TT_COLOUR = TIER_TAGGER.color("colour", "Colour", 0xFFFFFF).visibleIf(() -> TT_COLOURS.get() == 1);
+	public static final Setting TT_PEAK = TIER_TAGGER.toggle("peak", "Show the highest tier ever reached", false);
+	public static final Setting TT_RETIRED = TIER_TAGGER.toggle("retired", "Show retired tiers (RHT1)", true);
+	public static final Setting TT_H_KEYS = TIER_TAGGER.header("Hotkeys");
+	public static final Setting TT_KEY_LOOK = TIER_TAGGER.keyBind("key_look", "All tiers of the player I look at", TierTagger::inspect);
+	public static final Setting TT_KEY_NEXT = TIER_TAGGER.keyBind("key_next", "Next mode", TierTagger::next);
 
 	public static final ClientModule VOICE = new ClientModule(
 			"voice_overlay", "Voice Chat Overlay",
