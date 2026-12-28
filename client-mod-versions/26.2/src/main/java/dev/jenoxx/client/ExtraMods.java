@@ -176,7 +176,7 @@ public final class ExtraMods {
 		if (gameLimit() > 0) {
 			return "Minecraft is set to at most " + gameLimit() + " FPS";
 		}
-		return DRIVER_CAP > 0 ? "Your AMD driver stops at " + DRIVER_CAP + " FPS (help: launcher)" : "No FPS limit is active";
+		return DRIVER_CAP > 0 && Minecraft.getInstance().getWindow().isFullscreen() ? "AMD stops fullscreen at " + DRIVER_CAP + " FPS: turn on Borderless" : "No FPS limit is active";
 	}
 
 	/** VSync aus und Regler auf "Unbegrenzt". */

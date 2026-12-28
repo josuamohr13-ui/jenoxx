@@ -87,42 +87,79 @@ final class KeyBoard {
 		return bound;
 	}
 
-	/** Oben die neun Hotbar-Tasten, darunter Laufen, Springen und was man im Kampf braucht - mit der eigenen Belegung. */
+	/** Die eigenen Tasten dort, wo sie auf der echten Tastatur liegen; Luecken dazwischen sind gefuellt, damit die Reihen stimmen. */
 	private static List<Key> important(net.minecraft.client.Options o, boolean hotbar, boolean extra, boolean mouse) {
-		List<Key> out = new ArrayList<>();
-		float y = 0, right = hotbar ? 9 : mouse ? 7 : 4;
+		java.util.Set<Integer> want = new java.util.LinkedHashSet<>();
 		if (hotbar) {
-			for (int i = 0; i < 9; i++) {
-				put(out, o.keyHotbarSlots[i], i, 0, 1, 1);
+			for (KeyMapping k : o.keyHotbarSlots) {
+				want.add(code(k));
 			}
-			y = 1.2f;
 		}
-		float x = hotbar && !mouse ? 2.5f : 0; // ohne Maustasten in die Mitte
 		if (extra) {
-			put(out, o.keyDrop, x, y, 1, 1);
-			put(out, o.keyInventory, x + 2, y, 1, 1);
-			put(out, o.keySwapOffhand, x + 3, y, 1, 1);
+			for (KeyMapping k : new KeyMapping[]{o.keyDrop, o.keyInventory, o.keySwapOffhand, o.keyPlayerList}) {
+				want.add(code(k));
+			}
 		}
-		put(out, o.keyUp, x + 1, y, 1, 1);
-		put(out, o.keyLeft, x, y + 1, 1, 1);
-		put(out, o.keyDown, x + 1, y + 1, 1, 1);
-		put(out, o.keyRight, x + 2, y + 1, 1, 1);
-		put(out, o.keySprint, x + 3, y + 1, 1, 1);
-		put(out, o.keyShift, 0, y + 2, 2, 1);
-		put(out, o.keyJump, 2, y + 2, right - 2, 1);
+		for (KeyMapping k : new KeyMapping[]{o.keyUp, o.keyLeft, o.keyDown, o.keyRight, o.keySprint, o.keyShift, o.keyJump}) {
+			want.add(code(k));
+		}
+		List<Key> out = new ArrayList<>();
+		float block = 0, right = 0; // rechter Rand der Buchstaben, rechter Rand von allem
+		for (float y = 0; y < 6; y += y == 0 ? 1.2f : 1) {
+			float from = 99, to = -1;
+			for (Key k : FULL) {
+				if (Math.abs(k.y - y) < 0.1f && k.x < 15 && want.contains(k.code)) {
+					from = Math.min(from, k.x);
+					to = Math.max(to, k.x);
+				}
+			}
+			if (to < 0) {
+				continue;
+			}
+			if (y > 2) {
+				from = 0; // Buchstaben-Reihen beginnen links am Rand, wie auf der Tastatur
+			}
+			for (Key k : FULL) {
+				if (Math.abs(k.y - y) < 0.1f && k.x >= from - 0.01f && k.x <= to + 0.01f) {
+					out.add(k);
+					right = Math.max(right, k.x + k.w);
+					if (y > 2 && k.code != GLFW.GLFW_KEY_SPACE) {
+						block = Math.max(block, k.x + k.w);
+					}
+				}
+			}
+		}
+		for (Key k : FULL) { // Pfeiltasten: unten rechts daneben
+			if (k.x > 15 && want.contains(k.code)) {
+				out.add(k.at(k.x - 15.4f + right + 0.4f, k.y, k.w));
+			}
+		}
 		if (mouse) {
-			float w = (right - 4.2f) / 2;
-			put(out, o.keyAttack, 4.2f, y, w, 2);
-			put(out, o.keyUse, 4.2f + w, y, w, 2);
+			// Maustasten in die freie Flaeche ueber der Leertaste, sonst rechts daneben
+			boolean inside = right - block > 3.4f;
+			float x = block + 0.4f, w = inside ? (right - x) / 2 : 1.6f;
+			add(out, o.keyAttack, x, 2.2f, w, 2);
+			add(out, o.keyUse, x + w, 2.2f, w, 2);
+			int side = 0;
+			for (int code : want) { // Seitentasten, wenn etwas darauf liegt
+				if (code >= MOUSE + 2 && side < 2) {
+					out.add(new Key(code, x + w * side++, 4.2f, w, 1));
+				}
+			}
 		}
 		return out;
 	}
 
-	/** Eine Taste mit der Belegung aus den Minecraft-Einstellungen; nicht belegte fehlen. */
-	private static void put(List<Key> out, KeyMapping k, float x, float y, float w, float h) {
+	private static int code(KeyMapping k) {
 		var key = com.mojang.blaze3d.platform.InputConstants.getKey(k.saveString());
 		int code = key.getType() == com.mojang.blaze3d.platform.InputConstants.Type.MOUSE ? MOUSE + key.getValue() : key.getValue();
-		if (code > 0 && code < DOWN.length) {
+		return code > 0 && code < DOWN.length ? code : -1;
+	}
+
+	/** Eine Taste mit der Belegung aus den Minecraft-Einstellungen; nicht belegte fehlen. */
+	private static void add(List<Key> out, KeyMapping k, float x, float y, float w, float h) {
+		int code = code(k);
+		if (code > 0) {
 			out.add(new Key(code, x, y, w, h));
 		}
 	}

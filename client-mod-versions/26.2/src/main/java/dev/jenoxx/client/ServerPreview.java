@@ -136,6 +136,11 @@ public final class ServerPreview {
 		Ui.textScaled(g, font, Ui.fit(font, r.version, Math.round(tw / 0.8f)), Ui.REG, x + 12, y + 86, Ui.MUTE, 0.8f);
 	}
 
+	/** Nur das Bild eines Servers; null = keins. */
+	static byte[] iconOf(String address) {
+		return ask(address).icon;
+	}
+
 	private static void two(GuiGraphicsExtractor g, String s, int x, int y, int w) {
 		var font = Minecraft.getInstance().font;
 		float k = 0.85f;

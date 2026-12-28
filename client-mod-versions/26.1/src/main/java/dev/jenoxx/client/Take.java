@@ -15,6 +15,10 @@ final class Take implements VertexConsumer {
 		n = 0;
 	}
 
+	boolean empty() {
+		return n == 0;
+	}
+
 	void play(VertexConsumer to, PoseStack.Pose pose) {
 		if (n == 0) {
 			return;

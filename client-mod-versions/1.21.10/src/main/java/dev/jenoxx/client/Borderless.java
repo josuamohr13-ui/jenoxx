@@ -7,10 +7,12 @@ import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWVidMode;
 
 /**
- * Borderless Fullscreen: Fenster ohne Rahmen genau so gross wie der Monitor.
+ * Borderless Fullscreen: Fenster ohne Rahmen, so breit wie der Monitor und einen (unsichtbaren) Bildpunkt hoeher.
+ * Genau monitorgrosse Fenster behandelt der Grafiktreiber wie echtes Vollbild und bremst sie auf seine FPS-Grenze.
  * Beim Wechsel auf einen anderen Bildschirm (Alt+Tab, zweiter Monitor) bleibt das Spiel sichtbar.
  */
 public final class Borderless {
+	private static final int EXTRA = 1;
 	private static boolean active;
 	private static boolean applying;
 	/** F11: fuer diese Sitzung als normales (kleineres) Fenster - Borderless selbst bleibt eingeschaltet. */
@@ -68,7 +70,7 @@ public final class Borderless {
 		if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
 			GLFW.glfwGetMonitorPos(monitor, mx, my);
 		}
-		return mode == null || (x[0] == mx[0] && y[0] == my[0] && ww[0] == mode.width() && hh[0] == mode.height());
+		return mode == null || (x[0] == mx[0] && y[0] == my[0] && ww[0] == mode.width() && hh[0] == mode.height() + EXTRA);
 	}
 
 	private static void apply(Minecraft mc, boolean on) {
@@ -114,7 +116,7 @@ public final class Borderless {
 			GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
 			if (mode != null) {
 				GLFW.glfwSetWindowPos(h, mx[0], my[0]);
-				GLFW.glfwSetWindowSize(h, mode.width(), mode.height());
+				GLFW.glfwSetWindowSize(h, mode.width(), mode.height() + EXTRA);
 			}
 		} else {
 			GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_TRUE);

@@ -30,6 +30,8 @@ public final class MusicHud {
 	/** Klickflaechen der drei Knoepfe in Bildschirm-Koordinaten (x, y, w, h) x 3; gueltig, wenn bs > 0. */
 	private static final int[] btn = new int[12];
 	private static boolean hasButtons = false;
+	/** Wann zuletzt Musik lief: beim Wechsel zum naechsten Lied kurz stehen bleiben. */
+	private static long heardAt;
 
 	private MusicHud() {}
 
@@ -37,12 +39,14 @@ public final class MusicHud {
 		MediaBridge.want();
 		MediaBridge.Info info = MediaBridge.latest();
 		boolean sample = false;
+		// im Chat ist es immer da, damit man auf Play druecken kann
+		boolean chat = mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen;
 		if (info == null) {
 			if (HudEditorScreen.active) {
 				// Beispiel fuer Editor und Vorschau
 				info = new MediaBridge.Info(4, 83_000, 215_000, "Song title", "Artist name", "sample", "", System.currentTimeMillis());
 				sample = true;
-			} else if (Settings.MUSIC_HIDE_IDLE.bool()) {
+			} else if (Settings.MUSIC_HIDE_IDLE.bool() && !chat) {
 				hasButtons = false;
 				return;
 			} else {
@@ -51,7 +55,11 @@ public final class MusicHud {
 			}
 		}
 
-		if (Settings.MUSIC_HIDE_PAUSED.bool() && !sample && !info.playing() && mc.gui.screen() == null) {
+		long clock = System.currentTimeMillis();
+		if (!sample && info.playing()) {
+			heardAt = clock;
+		}
+		if (Settings.MUSIC_HIDE_PAUSED.bool() && !sample && !info.playing() && !chat && !HudEditorScreen.active && Preview.hud == null && clock - heardAt > 1200) {
 			hasButtons = false;
 			return;
 		}

@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Haengt die JenoXx-Cosmetics an den Spieler-Renderer (die eigentliche Arbeit macht Cosmetics). Ab 1.21.9: Geometrie wird eingereicht. */
 public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png");
+	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png");
 
 	public CosmeticsLayer(RenderLayerParent<AvatarRenderState, PlayerModel> parent) {
 		super(parent);
@@ -23,8 +23,17 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 			return;
 		}
 		PlayerModel m = getParentModel();
-		RenderType type = RenderType.entityTranslucent(WHITE);
-		Cosmetics.render(st.id, pose, (ps, geo) -> collector.submitCustomGeometry(ps, type, geo::draw), m.root(), m.head, m.body,
+		Cosmetics.render(st.id, pose, new Cosmetics.Sink() {
+			@Override
+			public void submit(PoseStack ps, Cosmetics.Geometry geo) {
+				collector.submitCustomGeometry(ps, RenderType.entityTranslucent(WHITE), geo::draw);
+			}
+
+			@Override
+			public void submit(PoseStack ps, ResourceLocation texture, Cosmetics.Geometry geo) {
+				collector.submitCustomGeometry(ps, RenderType.entityTranslucent(texture), geo::draw);
+			}
+		}, m.root(), m.head, m.body,
 				m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, st.ageInTicks, st.walkAnimationSpeed,
 				new Cosmetics.CapeMotion(st.capeLean, st.capeFlap, st.capeLean2), light);
 	}

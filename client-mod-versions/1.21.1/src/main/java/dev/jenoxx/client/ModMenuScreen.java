@@ -345,13 +345,9 @@ public class ModMenuScreen extends Screen {
 		String label = m.action != null ? "Open" : m.enabled ? "Enabled" : "Disabled";
 		int fill = m.action != null ? (swHover ? Ui.TILE_HOVER : Ui.FIELD) : Ui.argbMix(swHover ? Ui.TILE_HOVER : Ui.FIELD, Ui.BLUE, on);
 		Ui.box(g, sx, sy, sw, SW_H, SW_H / 2, fill, Ui.argbMix(Ui.LINE, Ui.BLUE, m.action != null ? 0 : on));
-		String key = m.isBound() ? Ui.fit(font, m.keyName(), 34) : "";
 		int tc = m.action != null ? Ui.TEXT : Ui.argbMix(swHover ? Ui.TEXT : Ui.DIM, Ui.ON_ACCENT, on);
 		float ls = 0.85f;
 		Ui.textScaled(g, font, label, Ui.BOLD, mid - Ui.width(font, label, Ui.BOLD) * ls / 2, sy + 6.2f, tc, ls);
-		if (!key.isEmpty()) {
-			Ui.textScaled(g, font, key, Ui.REG, sx + sw - 8 - Ui.width(font, key) * 0.7f, sy + 6.8f, Ui.fade(tc, 0.7f), 0.7f);
-		}
 	}
 
 	private static final java.util.Map<String, String[]> LINES = new java.util.HashMap<>();

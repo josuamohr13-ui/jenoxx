@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(PlayerRenderer.class)
 public abstract class FirstPersonArmMixin {
 	@Unique
-	private static final ResourceLocation JX_WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png");
+	private static final ResourceLocation JX_WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png");
 
 	/** Der flache Aermel (zweiter render-Aufruf) wird durch den 3D-Aermel ersetzt, wenn 3D Skin Layers das will. */
 	@org.spongepowered.asm.mixin.injection.Redirect(method = "renderHand", at = @At(value = "INVOKE", ordinal = 1,

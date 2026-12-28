@@ -24,6 +24,9 @@ final class WingShapes {
 		final float u0, v0, cell, maxU;
 		final int w, h;
 		final int[] argb;
+		String id;
+		boolean drawn;
+		float[] shade;
 		final byte[] info; // Bits 0-1 Ebene, Bit 2 leuchtet, Bits 3-7 Animations-Art
 
 		Sprite(float u0, float v0, float cell, int w, int h, int[] argb, byte[] info, float maxU) {
@@ -69,6 +72,7 @@ final class WingShapes {
 	}
 
 	private static Sprite paint(float u0, float v0, float u1, float v1, float cell, Painter p) {
+		cell = cellSize > 0 ? cellSize : cell;
 		int w = Math.round((u1 - u0) / cell), h = Math.round((v1 - v0) / cell);
 		int[] a = new int[w * h];
 		byte[] in = new byte[w * h];
@@ -87,14 +91,119 @@ final class WingShapes {
 		return new Sprite(u0, v0, cell, w, h, a, in, maxU);
 	}
 
-	private static final Map<String, Sprite> CACHE = new HashMap<>();
+	private static final Map<String, Sprite> CACHE = new HashMap<>(), FINE = new HashMap<>();
+	/** Pixelgroesse beim Malen: 0 = die Vorgabe der Form. */
+	private static float cellSize;
+	private static final Object LOCK = new Object();
+
+	/** Feine Fassung fuer die Textur, bereit fuer {@link #paintFrame}; null = gibt es nicht. */
+	static Sprite fine(String id) {
+		Sprite s = FINE.get(id);
+		if (s == null && !FINE.containsKey(id)) {
+			float[] b = BOUNDS.get(id);
+			if (b != null) {
+				// die Pixel selbst werden erst im Mal-Thread berechnet
+				int w = Math.round((b[2] - b[0]) / DETAIL), h = Math.round((b[3] - b[1]) / DETAIL);
+				s = new Sprite(b[0], b[1], DETAIL, w, h, new int[w * h], new byte[w * h], b[4]);
+				s.id = id;
+			}
+			FINE.put(id, s);
+		}
+		return s;
+	}
+
+	private static final float DETAIL = 0.15625f;
+	/** Rahmen der Formen: u0, v0, u1, v1 und wie weit sie nach aussen reichen. */
+	private static final Map<String, float[]> BOUNDS = new HashMap<>();
+
+	static {
+		for (String id : new String[]{"angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings"}) {
+			BOUNDS.put(id, new float[]{-1.5f, -16, 25, 19, 23});
+		}
+		for (String id : new String[]{"dragon", "bat"}) {
+			BOUNDS.put(id, new float[]{-1, -14, 21.5f, 13, id.equals("bat") ? 15 : 20.5f});
+		}
+		BOUNDS.put("butterfly", new float[]{-1, -14, 18, 15, 16.5f});
+		BOUNDS.put("blue_morpho", new float[]{-1, -10, 14.5f, 13, 13.6f});
+		BOUNDS.put("fairy_wings", new float[]{-1, -17, 17.5f, 14, 14});
+		BOUNDS.put("crystal", new float[]{-1, -16, 19, 13, 18});
+		BOUNDS.put("mecha", new float[]{-1, -16, 19, 13, 18.5f});
+	}
+
+	/** Ein Bild der Animation (nur im Mal-Thread): base = Farben, light = leuchtende Teile. */
+	static void paintFrame(Sprite s, float t, int[] base, int[] light) {
+		synchronized (LOCK) {
+			if (!s.drawn) {
+				cellSize = DETAIL;
+				Sprite f;
+				try {
+					f = shape(s.id);
+				} finally {
+					cellSize = 0;
+				}
+				System.arraycopy(f.argb, 0, s.argb, 0, Math.min(s.argb.length, f.argb.length));
+				System.arraycopy(f.info, 0, s.info, 0, Math.min(s.info.length, f.info.length));
+				relief(s);
+				s.drawn = true;
+			}
+			for (int j = 0, i = 0; j < s.h; j++) {
+				for (int k = 0; k < s.w; k++, i++) {
+					int c = s.argb[i];
+					if (c >>> 24 == 0) {
+						base[i] = light[i] = 0;
+						continue;
+					}
+					int kind = s.kind(i);
+					glow = s.glow(i);
+					if (kind != K_STATIC) {
+						c = animate(kind, c, s.u0 + (k + 0.5f) * DETAIL, s.v0 + (j + 0.5f) * DETAIL, t);
+					}
+					float sh = s.shade[i];
+					if (sh < 1 && !glow) {
+						c = c & 0xFF000000 | Math.round((c >> 16 & 255) * sh) << 16 | Math.round((c >> 8 & 255) * sh) << 8 | Math.round((c & 255) * sh);
+					}
+					base[i] = c;
+					light[i] = glow ? c : 0;
+				}
+			}
+		}
+	}
+
+	/** Tiefe: untere Ebenen liegen im Schatten der oberen, die Form bekommt eine weiche dunkle Kante. */
+	private static void relief(Sprite s) {
+		s.shade = new float[s.w * s.h];
+		for (int j = 0; j < s.h; j++) {
+			for (int i = 0; i < s.w; i++) {
+				float k = 1;
+				if (s.filled(i, j)) {
+					int l = s.layer(j * s.w + i);
+					for (int d = 1; d <= 7; d++) {
+						if (s.filled(i, j - d) && s.layer((j - d) * s.w + i) > l) {
+							k = Math.min(k, 0.62f + 0.05f * d);
+							break;
+						}
+					}
+				}
+				s.shade[j * s.w + i] = k;
+			}
+		}
+	}
 
 	/** Pixelbild fuer einen Fluegel oder null. */
 	static Sprite get(String id) {
 		if (CACHE.containsKey(id)) {
 			return CACHE.get(id);
 		}
-		Sprite s = switch (id) {
+		Sprite s;
+		synchronized (LOCK) {
+			s = shape(id);
+		}
+		CACHE.put(id, s);
+		return s;
+	}
+
+	private static Sprite shape(String id) {
+		return switch (id) {
 			case "angel" -> plume(0);
 			case "sakura_wings" -> plume(1);
 			case "dark_wings" -> plume(2);
@@ -109,8 +218,6 @@ final class WingShapes {
 			case "fairy_wings" -> fairy();
 			default -> null;
 		};
-		CACHE.put(id, s);
-		return s;
 	}
 
 	// ---- Hilfen ----
@@ -176,6 +283,12 @@ final class WingShapes {
 
 	static float fbm(float x, float y) {
 		return noise(x, y) * 0.55f + noise(x * 2.1f, y * 2.1f) * 0.3f + noise(x * 4.3f, y * 4.3f) * 0.15f;
+	}
+
+	/** Runde Tupfen auf einem lockeren Raster. */
+	private static boolean spot(float u, float v, float size, float share, float r) {
+		int cu = (int) Math.floor(u / size), cv = (int) Math.floor(v / size), h = cu * 977 + cv * 131;
+		return rnd(h) < share && sq(u - (cu + 0.35f + 0.3f * rnd(h + 1)) * size) + sq(v - (cv + 0.35f + 0.3f * rnd(h + 2)) * size) < r * r * (0.5f + 0.5f * rnd(h + 3));
 	}
 
 	private static float segT;
@@ -386,9 +499,10 @@ final class WingShapes {
 
 	/** Farbe einer Feder. row 0 = Schwungfeder, 1 = Deckfeder. */
 	private static long feather(int style, int row, int k, float t, float d, float side) {
-		boolean edge = d > 0.78f;
-		boolean shaft = Math.abs(side) < 0.16f && t > 0.04f && t < 0.88f && row == 0;
-		float shade = Math.max(0, -side) * 0.22f + (k % 2) * 0.05f;
+		boolean edge = d > (cellSize > 0 ? 0.87f : 0.78f);
+		boolean shaft = Math.abs(side) < (cellSize > 0 ? 0.08f : 0.16f) && t > 0.04f && t < 0.88f && row == 0;
+		float barb = cellSize > 0 ? 0.075f * (float) Math.pow(0.5f + 0.5f * Math.sin((t * (row == 0 ? 15 : 7) - Math.abs(side) * 1.1f) * Math.PI * 2), 3) : 0;
+		float shade = Math.max(0, -side) * 0.22f + (k % 2) * 0.05f + barb;
 		int layer = row == 0 ? 0 : 1;
 		switch (style) {
 			case 1 -> { // Sakura
@@ -605,7 +719,7 @@ final class WingShapes {
 			if (e > 0.7f && e < 0.79f) {
 				return param(0xFF, e, 1, true, K_GOLD);
 			}
-			if (e >= 0.79f && rnd((int) (u * 2) * 131 + (int) (v * 2) * 7) > 0.78f) {
+			if (e >= 0.79f && (cellSize > 0 ? spot(u, v, 1.05f, 0.5f, 0.27f) : rnd((int) (u * 2) * 131 + (int) (v * 2) * 7) > 0.78f)) {
 				return px(0xF0FFFFFF, 1, false, K_STATIC);
 			}
 			// Adern vom Koerper aus
@@ -635,7 +749,7 @@ final class WingShapes {
 			float e = up <= 1f ? up : lo;
 			double ang = Math.atan2(v, u);
 			if (e > 0.8f) {
-				if (rnd((int) (u * 4) * 31 + (int) (v * 4)) > 0.82f && e < 0.93f) {
+				if ((cellSize > 0 ? spot(u, v, 0.95f, 0.62f, 0.25f) : rnd((int) (u * 4) * 31 + (int) (v * 4)) > 0.82f) && e < 0.95f) {
 					return px(0xF0F4F8FF, 0, false, K_STATIC);
 				}
 				return px(0xF0101626, 0, false, K_STATIC);
@@ -757,6 +871,19 @@ final class WingShapes {
 		return mix(0xFFFFD84A, 0xFFFFF6C8, (h - 0.85f) / 0.15f);
 	}
 
+	/** Funkelnde Sterne mit vier feinen Strahlen. */
+	private static int twinkle(int c, float u, float v, float t, float size, float share) {
+		int cu = (int) Math.floor(u / size), cv = (int) Math.floor(v / size), h = cu * 977 + cv * 131;
+		if (rnd(h) > share) {
+			return c;
+		}
+		float tw = 0.5f + 0.5f * (float) Math.sin(t * (0.09f + 0.12f * rnd(h + 3)) + rnd(h + 7) * 20);
+		float x = Math.abs(u - (cu + 0.35f + 0.3f * rnd(h + 1)) * size), y = Math.abs(v - (cv + 0.35f + 0.3f * rnd(h + 2)) * size);
+		float k = Math.max(clamp01(1.5f - (float) Math.sqrt(x * x + y * y) / 0.13f), clamp01(1 - (x + y * 6) / (size * 0.34f)) + clamp01(1 - (y + x * 6) / (size * 0.34f))) * tw;
+		glow |= k > 0.45f;
+		return k <= 0 ? c : mix(c, c & 0xFF000000 | 0xFFFFFF, k);
+	}
+
 	/** Farbe eines animierten Pixels zur Zeit t; setzt glow. */
 	static int animate(int kind, int base, float u, float v, float t) {
 		float p = (base & 0xFF) / 255f;
@@ -788,10 +915,7 @@ final class WingShapes {
 				if (sweep > 0.9f) {
 					c = mix(base, 0xFFFFFFFF, (sweep - 0.9f) * 7);
 				}
-				if (rnd((int) (u * 2) * 977 + (int) (v * 2) * 131 + (int) (t / 5) * 7919) > 0.992f) {
-					c = 0xFFFFFFFF;
-				}
-				return c;
+				return twinkle(c, u, v, t, 1.7f, 0.3f);
 			}
 			case K_PULSE -> {
 				float pu = 0.5f + 0.5f * (float) Math.sin(t * 0.25f - u * 0.55f - Math.abs(v) * 0.2f);
@@ -821,13 +945,7 @@ final class WingShapes {
 				float neb = fbm(u * 0.25f + t * 0.004f, v * 0.25f);
 				c = mix(c, 0xFF6A3AC8, Math.max(0, neb - 0.55f) * 1.4f);
 				// Sterne funkeln an festen Stellen
-				int cell = (int) (u * 2) * 977 + (int) (v * 2) * 131;
-				if (rnd(cell) > 0.93f) {
-					float tw = 0.5f + 0.5f * (float) Math.sin(t * 0.2f + rnd(cell + 7) * 20);
-					glow = tw > 0.55f;
-					return mix(c, 0xFFFFFFFF, 0.35f + tw * 0.65f);
-				}
-				return c;
+				return twinkle(c, u, v, t, 1.25f, 0.6f);
 			}
 			case K_IRIDESCENT -> {
 				float h = 0.5f + 0.22f * (float) Math.sin(t * 0.05f + u * 0.35f - v * 0.25f) + p * 0.1f;

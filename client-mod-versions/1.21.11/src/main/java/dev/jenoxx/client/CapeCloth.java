@@ -12,15 +12,44 @@ final class CapeCloth {
 	/** Aktuelle Flaeche des Umhangs in Rumpf-Koordinaten (Gitter gx * gy, siehe {@link Cloth#surface}). */
 	static float[] surface(Motion m, ModelPart root, ModelPart body, ModelPart rightLeg, ModelPart leftLeg, int gx, int gy,
 						   float wind, float flutter, float speed) {
-		Cloth c = m.cloth("cape", () -> Cloth.sheet(6, 12, 0, 0, 2.5f, 10, 16, Cloth.Body.BACK));
-		c.windScale = wind;
-		c.flutter = flutter;
+		boolean stiff = !Settings.WAVY_CAPES.enabled && !PreviewExport.exporting;
+		Cloth c = m.cloth(stiff ? "cape_stiff" : "cape", () -> Cloth.sheet(6, 12, 0, 0, 2.5f, 10, 16, Cloth.Body.BACK));
+		c.windScale = stiff ? 0 : wind;
+		c.flutter = stiff ? 0 : flutter;
 		c.flutterSpeed = speed;
 		c.legR = rightLeg == null ? 0 : rightLeg.xRot - body.xRot;
 		c.legL = leftLeg == null ? 0 : leftLeg.xRot - body.xRot;
 		Quaternionf q = Motion.rotation(root, body);
 		c.update(m, q, body.x, body.y, body.z);
-		return c.surface(gx, gy);
+		return stiff ? plate(c.surface(1, 4), gx, gy) : c.surface(gx, gy);
+	}
+
+	/** Wavy Capes aus: eine gerade Platte wie bei Minecraft, die nur beim Laufen und Fallen nach hinten schwingt. */
+	private static float[] plate(float[] c, int gx, int gy) {
+		// Richtung von der Mitte oben zur Mitte unten
+		float ty = (c[1] + c[7]) / 2, tz = (c[2] + c[8]) / 2;
+		float dx = (c[48] + c[54]) / 2 - (c[0] + c[6]) / 2, dy = Math.max(0.5f, (c[49] + c[55]) / 2 - ty), dz = Math.max(1.6f, (c[50] + c[56]) / 2 - tz);
+		dx = Math.max(-dy * 0.35f, Math.min(dy * 0.35f, dx));
+		float l = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+		dx /= l;
+		dy /= l;
+		dz /= l;
+		float x0 = (c[0] + c[6]) / 2, side = c[6] >= c[0] ? 1 : -1, n = (float) Math.sqrt(dx * dx + dy * dy), ux = dy / n, uy = -dx / n;
+		// Normale nach hinten: quer zur Breite (ux, uy, 0) und zur Laenge
+		float nx = uy * dz, ny = -ux * dz, nz = ux * dy - uy * dx;
+		float[] s = new float[(gx + 1) * (gy + 1) * 6];
+		for (int j = 0, o = 0; j <= gy; j++) {
+			for (int i = 0; i <= gx; i++, o += 6) {
+				float a = (i / (float) gx - 0.5f) * 10 * side, b = j * 16f / gy;
+				s[o] = x0 + ux * a + dx * b;
+				s[o + 1] = ty + uy * a + dy * b;
+				s[o + 2] = tz + dz * b;
+				s[o + 3] = nx;
+				s[o + 4] = ny;
+				s[o + 5] = nz;
+			}
+		}
+		return s;
 	}
 
 	/** Normaler Umhang mit seiner Textur (64 x 32 je Einheit): aussen, innen und die Kanten. */

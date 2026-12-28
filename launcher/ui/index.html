@@ -1407,14 +1407,6 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
   <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="webOk">Anmelden</button></div>
 </div></div>
 
-<div class="overlay" id="mFps"><div class="modal">
-  <h2><span class="ic" data-i="info" style="width:22px;height:22px"></span>Mehr FPS erlauben</h2>
-  <p>In deiner AMD Software ist eine feste Grenze für alle Spiele eingestellt. So schaltest du sie aus:</p>
-  <div class="fcnow"><b id="fcCap" data-notr></b><span>FPS sind gerade das Höchste</span></div>
-  <ol class="steps"><li>Beende Minecraft.</li><li>Öffne die AMD Software und dort „Gaming“, dann „Grafik“.</li><li>Schalte „Frame Rate Target Control“ aus. Es steht meistens weiter unten bei „Erweitert“.</li><li>Schau auch bei „Radeon Chill“ nach und im Spielprofil von Minecraft, falls du eins hast.</li><li>Starte Minecraft neu.</li></ol>
-  <div class="acts"><button class="btn ghost" data-close>Schließen</button><button class="btn primary" id="fcOpen">AMD Software öffnen</button></div>
-</div></div>
-
 <div class="overlay" id="mUpd"><div class="modal">
   <h2>Update verfügbar <span class="sp"></span><span class="beta" id="mUpdVer"></span></h2>
   <p id="mUpdNotes">Neue Funktionen und Verbesserungen.</p>
@@ -2007,7 +1999,6 @@ $("acc").onclick = () => {
   openMenu($("acc"), items);
   $("menu").querySelectorAll("img.head").forEach(i => { i.style.cssText = "width:24px;height:24px;border-radius:6px;image-rendering:pixelated"; });
 };
-$("fcOpen").onclick = () => api("fpscap/open", {}).catch(e => toast(e.message, "err"));
 async function refreshAccount() { try { A = await api("account"); } catch (e) {} renderAccount(); frConnect(); }
 async function switchAccount(uuid) { try { A = await api("account/switch", { uuid }); renderAccount(); toast("Angemeldet als " + A.name, "ok"); } catch (e) { toast(e.message, "err"); } }
 async function logout() { try { A = await api("account/logout", {}); renderAccount(); toast(A.loggedIn ? "Gewechselt zu " + A.name : "Abgemeldet"); } catch (e) { toast(e.message, "err"); } }
@@ -2066,8 +2057,6 @@ function typeChips(p) {
   if (p.ownMod) out.push(h("span", { class: "chip blue" }, "JenoXx" + (p.ownVersion ? " " + p.ownVersion : "")));
   return out;
 }
-const FPSCAP = { cap: 0, amd: false, hide: false };
-async function fpsCapLoad() { try { const c = await api("fpscap"), st = await api("ui/state"); FPSCAP.cap = c.cap; FPSCAP.amd = c.amd; FPSCAP.hide = st.fpsCapHide === c.cap; if (c.cap) renderHome(); } catch (e) {} }
 function renderHome() {
   hmRefresh(false);
   $("homeEmpty").classList.toggle("hide", !!A.loggedIn);
@@ -2094,9 +2083,6 @@ function renderHome() {
   if (p && p.crash && !p.running) hc.append(crashCard(p));
   const mb = $("msgbar"); mb.textContent = "";
   if (U.available) mb.append(h("div", { class: "msgbar" }, icon("download"), h("div", { class: "t" }, h("b", {}, "Update " + U.latest + " verfügbar. "), U.notes || "Neue Funktionen und Verbesserungen."), h("button", { class: "btn sm primary", onclick: installLauncherUpdate }, "Jetzt aktualisieren")));
-  if (FPSCAP.cap && !FPSCAP.hide) mb.append(h("div", { class: "msgbar" }, icon("info"), h("div", { class: "t" }, h("b", {}, "Dein AMD-Treiber begrenzt Spiele auf " + FPSCAP.cap + " FPS. "), "Mehr schafft Minecraft erst, wenn du das dort ausschaltest."),
-    h("button", { class: "btn sm primary", onclick: () => { $("fcCap").textContent = FPSCAP.cap; $("fcOpen").classList.toggle("hide", !FPSCAP.amd); showModal("mFps"); } }, "So geht es"),
-    h("button", { class: "btn sm ghost", onclick: () => { FPSCAP.hide = true; api("ui/state", { fpsCapHide: FPSCAP.cap }).catch(() => {}); renderHome(); } }, "Ausblenden")));
   if (U.message) mb.append(h("div", { class: "msgbar" }, icon("info"), h("div", { class: "t" }, U.message)));
   const news = homeNews();
   $("newsCount").textContent = news.length; $("newsCount").classList.toggle("hide", !news.length);
@@ -4853,7 +4839,7 @@ function leaveForGame() {
   const savedMode = CFG.themeResolved;
   applyLook();
   if (CFG.themeMode === "system" && CFG.themeResolved !== savedMode) saveCfg({});
-  await refresh(); refreshAccount().then(webAsk); loadUpdate(false); fpsCapLoad();
+  await refresh(); refreshAccount().then(webAsk); loadUpdate(false);
   const after = sessionStorage.getItem("after"); sessionStorage.removeItem("after"); if (after === "settings") setSec = "general";
   go(after || (CFG && CFG.startPage) || "home"); connect();
   setInterval(() => { if (S.profiles.some(p => p.running)) refresh(); }, 15000);

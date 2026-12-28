@@ -190,6 +190,8 @@ public final class Settings {
 			false, ClientModule.none());
 	public static final Setting SERVER_DISPLAY = SERVER_IP.choice("display", "Show", 0, "Address", "Server name");
 	public static final Setting SERVER_LABEL = SERVER_IP.toggle("label", "Show \"Server:\" label", true);
+	public static final Setting SERVER_ICON = SERVER_IP.toggle("icon", "Show the picture of the server", true);
+	public static final Setting SERVER_ICON_SIZE = SERVER_IP.slider("icon_size", "Picture size", 8, 32, 1, 14, v -> v + " px").visibleIf(SERVER_ICON::bool);
 	public static final Setting SERVER_PING = SERVER_IP.toggle("ping", "Show ping", true);
 	public static final Setting SERVER_HIDE_SP = SERVER_IP.toggle("hide_singleplayer", "Hide in singleplayer", true);
 	public static final Setting SERVER_PORT = SERVER_IP.toggle("port", "Show the port", true);
@@ -220,7 +222,7 @@ public final class Settings {
 	public static final Setting MUSIC_TIME = MUSIC.toggle("time", "Show time", true);
 	public static final Setting MUSIC_CONTROLS = MUSIC.toggle("controls", "Show buttons (back / pause / next)", true);
 	public static final Setting MUSIC_SCROLL = MUSIC.toggle("scroll", "Scroll long titles", true);
-	public static final Setting MUSIC_HIDE_IDLE = MUSIC.toggle("hide_idle", "Hide when nothing is playing", true);
+	public static final Setting MUSIC_HIDE_IDLE = MUSIC.toggle("hide_idle", "Hide when no player is open", true);
 	public static final Setting MUSIC_WIDTH = MUSIC.slider("width", "Width", 150, 320, 5, 210, Setting.PX);
 	public static final Setting MUSIC_BAR_COLOR = MUSIC.color("bar_colour", "Bar colour", 0x55FFFF).visibleIf(() -> !MUSIC_TINT.bool());
 	public static final Setting MUSIC_HEADER = MUSIC.header("Music hotkeys (work in game)");
@@ -228,7 +230,7 @@ public final class Settings {
 	public static final Setting MUSIC_KEY_NEXT = MUSIC.keyBind("key_next", "Next song", () -> MediaBridge.send("next"));
 	public static final Setting MUSIC_KEY_PREV = MUSIC.keyBind("key_prev", "Previous song", () -> MediaBridge.send("prev"));
 	public static final Setting MUSIC_BAR = MUSIC.toggle("bar", "Progress bar", true);
-	public static final Setting MUSIC_HIDE_PAUSED = MUSIC.toggle("hide_paused", "Hide while the music is paused", false);
+	public static final Setting MUSIC_HIDE_PAUSED = MUSIC.toggle("only_playing", "Only show while music is playing (and in the chat)", true);
 	public static final HudSettings MUSIC_HUD = HudSettings.attach(
 			MUSIC, HudSettings.BOTTOM_LEFT, 4, 22, true).own();
 
@@ -861,7 +863,7 @@ public final class Settings {
 
 	// ===================== Wavy Capes =====================
 	public static final ClientModule WAVY_CAPES = new ClientModule(
-			"wavy_capes", "Wavy Capes", "Capes wave in the wind instead of being stiff.", false, ClientModule.none())
+			"wavy_capes", "Wavy Capes", "Capes are real cloth and wave in the wind. Off: they are stiff like in Minecraft.", false, ClientModule.none())
 			.needsHook(() -> Hooks.cape, "look at a player with a cape (F5)");
 	public static final Setting WC_STRENGTH = WAVY_CAPES.slider("strength", "Wave strength", 0, 200, 10, 100, Setting.PCT);
 	public static final Setting WC_SPEED = WAVY_CAPES.slider("speed", "Wave speed", 20, 300, 10, 100, Setting.PCT);

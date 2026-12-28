@@ -547,6 +547,11 @@ public final class Cosmetics {
 	/** Nimmt Geometrie mit der aktuellen Matrix entgegen (CosmeticsLayer je Version). */
 	public interface Sink {
 		void submit(PoseStack pose, Geometry g);
+
+		/** Mit eigener Textur ({@link Art}). */
+		default void submit(PoseStack pose, net.minecraft.resources.ResourceLocation texture, Geometry g) {
+			submit(pose, g);
+		}
 	}
 
 	public static final int FULL_BRIGHT = 0xF000F0;
@@ -592,43 +597,142 @@ public final class Cosmetics {
 			return this;
 		}
 
-		/** Wuerfel mit Mittelpunkt und halber Kantenlaenge. */
+		/** Kugel (leuchtend und klein: weicher Lichtpunkt). */
 		Mesh dot(float x, float y, float z, float r, int argb, boolean glow) {
-			cubes.add(new Cube(x - r, y - r, z - r, x + r, y + r, z + r, argb, glow ? FULL_BRIGHT : light));
+			if (glow && r < 0.7f) {
+				return sprite(Art.GLOW, x, y, z, r * 3, 0, 1, argb);
+			}
+			balls.add(new float[]{x, y, z, r * 1.12f, glow ? 1 : 0, Float.intBitsToFloat(argb)});
+			return this;
+		}
+
+		private final List<float[]> balls = new ArrayList<>();
+		private final List<float[]> sprites = new ArrayList<>();
+
+		/** Kleines Bild aus dem Atlas, das immer zum Betrachter schaut; rot in Grad, sx staucht die Breite. */
+		Mesh sprite(int kind, float x, float y, float z, float size, float rot, float sx, int argb) {
+			if ((argb >>> 24) > 5 && size > 0.02f) {
+				sprites.add(new float[]{kind, x, y, z, size, rot, sx, argb >>> 16, argb & 0xFFFF});
+			}
 			return this;
 		}
 
 		void submit(Sink sink, PoseStack pose) {
-			if (cubes.isEmpty()) {
+			if (cubes.isEmpty() && balls.isEmpty() && sprites.isEmpty()) {
 				return;
 			}
-			List<Cube> list = cubes;
-			boolean mirror = mirrored(pose);
-			float[] up = glowUp();
-			sink.submit(pose, (p, vc) -> {
-				BoxMesh.mirror = mirror;
-				float[] shine = local(p, up);
-				for (Cube c : list) {
-					BoxMesh.normal = c.light() == FULL_BRIGHT ? shine : null;
-					float[][] corners = BoxMesh.corners(c.x0(), c.y0(), c.z0(), c.x1(), c.y1(), c.z1());
-					// Verlauf: oben etwas heller, unten dunkler (wirkt wie gemalt statt einfarbig); Leuchtteile bleiben gleich
-					boolean grad = c.light() != FULL_BRIGHT && c.y1() - c.y0() >= 0.9f;
-					for (int side = 0; side < 6; side++) {
-						if ((c.sides() & (1 << side)) != 0) {
-							if (grad) {
-								BoxMesh.flatFaceShaded(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), OverlayTexture.NO_OVERLAY,
-										c.y0(), c.y1(), 1.1f, 0.8f);
-							} else {
-								BoxMesh.flatFace(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), OverlayTexture.NO_OVERLAY);
-							}
-						}
-					}
+			Soft s = new Soft(light);
+			int n = cubes.size();
+			for (int i = 0; i < n; i++) {
+				Cube c = cubes.get(i);
+				boolean glow = c.light() == FULL_BRIGHT;
+				float dx = c.x1() - c.x0(), dy = c.y1() - c.y0(), dz = c.z1() - c.z0(), least = Math.min(dx, Math.min(dy, dz));
+				int free = least < 0.16f || c.sides() != 0x3F ? 0 : free(c, i, n);
+				float mid = dx + dy + dz - least - Math.max(dx, Math.max(dy, dz));
+				float rad = free == 0 ? 0 : Math.min(0.85f, Math.min(least * 0.36f, mid * 0.26f));
+				// oben etwas heller, unten dunkler; Leuchtteile bleiben gleich
+				boolean grad = !glow && dy >= 0.9f;
+				int argb = c.argb();
+				s.rounded(new float[]{c.x0(), c.y0(), c.z0()}, new float[]{c.x1(), c.y1(), c.z1()}, rad, free, c.sides(), glow,
+						y -> grad ? shade(argb, 1.12f - 0.34f * (float) ((y - c.y0()) / dy)) : argb);
+			}
+			for (float[] b : balls) {
+				int argb = Float.floatToRawIntBits(b[5]);
+				boolean glow = b[4] > 0;
+				int around = b[3] > 0.8f ? 14 : 8;
+				s.ball(b[0], b[1], b[2], b[3], b[3], b[3], around, around * 3 / 4, glow, (u, v) -> glow ? mix(argb, alpha(0xFFFFFFFF, (argb >>> 24) / 255f), 0.4f * (1 - v)) : shade(argb, 1.12f - 0.34f * v));
+			}
+			if (!sprites.isEmpty()) {
+				sprites(s, pose);
+			}
+			s.submit(sink, pose, light);
+		}
+
+		/** Seiten, an denen kein anderer Quader anliegt: nur dort werden die Kanten rund. */
+		private int free(Cube c, int self, int n) {
+			if (n > 160) {
+				return 0;
+			}
+			int bits = 0x3F;
+			float x = (c.x0() + c.x1()) / 2, y = (c.y0() + c.y1()) / 2, z = (c.z0() + c.z1()) / 2, e = 0.05f;
+			for (int i = 0; i < n; i++) {
+				Cube o = cubes.get(i);
+				if (i == self || x < o.x0() - 9 || x > o.x1() + 9) {
+					continue;
 				}
-				BoxMesh.mirror = false;
-				BoxMesh.normal = null;
-			});
+				if (o.x1() - o.x0() < 0.7f * (c.x1() - c.x0()) && o.y1() - o.y0() < 0.7f * (c.y1() - c.y0()) || o.z1() - o.z0() < 0.7f * (c.z1() - c.z0()) && o.y1() - o.y0() < 0.7f * (c.y1() - c.y0())
+						|| o.x1() - o.x0() < 0.7f * (c.x1() - c.x0()) && o.z1() - o.z0() < 0.7f * (c.z1() - c.z0())) {
+					continue; // nur etwas Kleines, das darauf sitzt
+				}
+				if (inside(o, x, c.y0() - e, z)) {
+					bits &= ~(1 << BoxMesh.DOWN);
+				}
+				if (inside(o, x, c.y1() + e, z)) {
+					bits &= ~(1 << BoxMesh.UP);
+				}
+				if (inside(o, c.x0() - e, y, z)) {
+					bits &= ~(1 << BoxMesh.WEST);
+				}
+				if (inside(o, c.x1() + e, y, z)) {
+					bits &= ~(1 << BoxMesh.EAST);
+				}
+				if (inside(o, x, y, c.z0() - e)) {
+					bits &= ~(1 << BoxMesh.NORTH);
+				}
+				if (inside(o, x, y, c.z1() + e)) {
+					bits &= ~(1 << BoxMesh.SOUTH);
+				}
+			}
+			return bits;
+		}
+
+		private static boolean inside(Cube o, float x, float y, float z) {
+			return x > o.x0() && x < o.x1() && y > o.y0() && y < o.y1() && z > o.z0() && z < o.z1();
+		}
+
+		private void sprites(Soft s, PoseStack pose) {
+			boolean flat = !Art.textured(); // Vorschau im Launcher: nur Farben, keine Bilder
+			float[] r = local(pose.last(), faceX), u = local(pose.last(), faceY);
+			if (r == null || u == null) {
+				r = new float[]{1, 0, 0};
+				u = new float[]{0, -1, 0};
+			}
+			float nx = r[1] * u[2] - r[2] * u[1], ny = r[2] * u[0] - r[0] * u[2], nz = r[0] * u[1] - r[1] * u[0];
+			for (float[] q : sprites) {
+				int kind = (int) q[0], argb = (int) q[7] << 16 | (int) q[8];
+				float half = q[4] / 2;
+				if (flat) {
+					if (kind == Art.GLOW && q[4] > 2.4f || kind == Art.SMOKE) {
+						continue;
+					}
+					half *= 0.5f;
+				}
+				double a = Math.toRadians(q[5]);
+				float c = (float) Math.cos(a) * half, d = (float) Math.sin(a) * half;
+				float u0 = (kind % 4 * 64 + 6) / 256f, v0 = (kind / 4 * 64 + 6) / 256f, w = 52 / 256f;
+				for (int k = 0; k < 4; k++) {
+					float px = k == 0 || k == 3 ? -1 : 1, py = k < 2 ? 1 : -1;
+					if (flat) { // Raute
+						px = k == 0 ? -1 : k == 2 ? 1 : 0;
+						py = k == 1 ? 1 : k == 3 ? -1 : 0;
+					} else {
+						s.uv(u0 + (px + 1) / 2 * w, v0 + (1 - py) / 2 * w);
+					}
+					float ex = (px * c - py * d) * q[6], ey = px * d + py * c;
+					s.corner(q[1] + r[0] * ex + u[0] * ey, q[2] + r[1] * ex + u[1] * ey, q[3] + r[2] * ex + u[2] * ey, nx, ny, nz, argb, true);
+				}
+			}
+			s.uv(0.5f, 0.5f);
 		}
 	}
+
+	private static int shade(int argb, float k) {
+		int r = Math.min(255, Math.round((argb >> 16 & 255) * k)), g = Math.min(255, Math.round((argb >> 8 & 255) * k)), b = Math.min(255, Math.round((argb & 255) * k));
+		return argb & 0xFF000000 | r << 16 | g << 8 | b;
+	}
+
+	/** Rechts und oben aus Sicht des Betrachters (im Raum der Figur): dorthin richten sich die kleinen Bilder aus. */
+	private static float[] faceX = {1, 0, 0}, faceY = {0, -1, 0};
 
 	/** Umhang-Physik von Minecraft (wie beim normalen Umhang): Neigung beim Laufen, Flattern, Seitenneigung. */
 	public record CapeMotion(float lean, float flap, float lean2) {
@@ -662,6 +766,20 @@ public final class Cosmetics {
 
 	/** Spieler, der gerade gezeichnet wird (nur waehrend render, immer im Render-Thread). */
 	static Motion motion;
+	/** Blickrichtung des Betrachters: in der Welt die der Kamera, im Menue gerade von vorn. */
+	private static void face(int entityId, int light) {
+		Minecraft mc = Minecraft.getInstance();
+		if (PreviewExport.exporting || mc.level == null || Motion.of(entityId, light).gui()) {
+			faceX = new float[]{1, 0, 0};
+			faceY = new float[]{0, -1, 0};
+			return;
+		}
+		org.joml.Quaternionf q = Gfx.camTurn(mc);
+		org.joml.Vector3f x = q.transform(new org.joml.Vector3f(1, 0, 0)), y = q.transform(new org.joml.Vector3f(0, 1, 0));
+		faceX = new float[]{x.x, x.y, x.z};
+		faceY = new float[]{y.x, y.y, y.z};
+	}
+
 	private static ModelPart partRoot, partHead, partBody, partLegR, partLegL;
 
 	/**
@@ -675,6 +793,7 @@ public final class Cosmetics {
 		baseMirror = pose.last().pose().determinant3x3() < 0;
 		org.joml.Vector3f up = pose.last().normal().transform(new org.joml.Vector3f(0, -1, 0));
 		upward = new float[]{up.x, up.y, up.z};
+		face(entityId, light);
 		EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
 		Map<Slot, String> lo = loadoutFor(entityId);
 		if (lo.isEmpty()) {
@@ -682,6 +801,9 @@ public final class Cosmetics {
 		}
 		Hooks.cosmetics = true;
 		motion = Motion.of(entityId, light);
+		// je weiter weg, desto weniger Flaechen: aus der Naehe sieht man keinen Unterschied
+		double far = motion.distance2();
+		Soft.detail = PreviewExport.exporting || motion.gui() ? 1 : far < 40 ? 0.8f : far < 200 ? 0.62f : 0.45f;
 		partRoot = root;
 		partHead = head;
 		partBody = body;
@@ -747,7 +869,7 @@ public final class Cosmetics {
 				boolean me = PreviewExport.exporting || mc.player != null && entityId == mc.player.getId();
 				int mode = at > 0 ? "fws".indexOf(id.charAt(at + 1)) : me && !PreviewExport.exporting ? petMode(id) : defaultPetMode(id);
 				pid = at > 0 ? id.substring(0, at) : id;
-				if (mode != PET_SHOULDER && Math.abs(pose.last().pose().determinant3x3()) < 8) {
+				if (mode != PET_SHOULDER && !PreviewExport.exporting && Math.abs(pose.last().pose().determinant3x3()) < 8) {
 					pose.popPose(); // in der Welt bewegt es sich selbst (PetWorld); hier nur noch in den Menues
 					continue;
 				}
@@ -767,6 +889,7 @@ public final class Cosmetics {
 			}
 			pose.popPose();
 		}
+		Soft.detail = 1;
 	}
 
 	private static void slot(Slot slot, int entityId, String id, ModelPart root, ModelPart body, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
@@ -816,6 +939,13 @@ public final class Cosmetics {
 		long at;
 		String id;
 		int light;
+		/** Teile mit eigener Textur (Umhang, Fluegel), ebenfalls im Wechsel. */
+		final Map<net.minecraft.resources.ResourceLocation, Take>[] pics = newPics();
+
+		@SuppressWarnings("unchecked")
+		private static Map<net.minecraft.resources.ResourceLocation, Take>[] newPics() {
+			return new Map[]{new java.util.LinkedHashMap<>(), new java.util.LinkedHashMap<>()};
+		}
 	}
 
 	private static final Map<Long, Kept> KEPT = new HashMap<>();
@@ -831,24 +961,51 @@ public final class Cosmetics {
 		long wait = (Settings.FB_COS.get() == 1 ? 16_000_000L : 33_000_000L) * (motion.distance2() > 400 ? 2 : 1);
 		if (k.id == null || !k.id.equals(id) || k.light != light || now - k.at > wait) {
 			k.now ^= 1;
+			if (!id.equals(k.id)) { // anderes Teil: alte Texturen vergessen
+				k.pics[0].clear();
+				k.pics[1].clear();
+			}
 			k.id = id;
 			k.light = light;
 			k.at = now;
 			Take take = k.takes[k.now];
 			take.clear();
+			Map<net.minecraft.resources.ResourceLocation, Take> pics = k.pics[k.now];
+			pics.values().forEach(Take::clear); // Speicher behalten
 			boolean mirror = baseMirror;
-			float[] up = upward;
+			float[] up = upward, fx = faceX, fy = faceY;
 			baseMirror = false;
 			upward = local(pose.last(), up);
+			faceX = local(pose.last(), fx);
+			faceY = local(pose.last(), fy);
 			try {
-				shape.draw(new PoseStack(), (p, geo) -> geo.draw(p.last(), take));
+				shape.draw(new PoseStack(), new Sink() {
+					@Override
+					public void submit(PoseStack p, Geometry geo) {
+						geo.draw(p.last(), take);
+					}
+
+					@Override
+					public void submit(PoseStack p, net.minecraft.resources.ResourceLocation texture, Geometry geo) {
+						geo.draw(p.last(), pics.computeIfAbsent(texture, x -> new Take()));
+					}
+				});
 			} finally {
 				baseMirror = mirror;
 				upward = up;
+				faceX = fx;
+				faceY = fy;
 			}
 		}
 		Take take = k.takes[k.now];
-		sink.submit(pose, (p, vc) -> take.play(vc, p));
+		k.pics[k.now].forEach((texture, one) -> {
+			if (!one.empty()) {
+				sink.submit(pose, texture, (p, vc) -> one.play(vc, p));
+			}
+		});
+		if (!take.empty()) {
+			sink.submit(pose, (p, vc) -> take.play(vc, p));
+		}
 		if (now - keptSweep > 10_000_000_000L) { // wer weg ist, braucht keinen Platz mehr
 			keptSweep = now;
 			KEPT.values().removeIf(v -> now - v.at > 10_000_000_000L);
@@ -919,7 +1076,7 @@ public final class Cosmetics {
 	}
 
 	/** Weiche 0..1-Kurve. */
-	private static float smooth(float x) {
+	static float smooth(float x) {
 		x = Math.max(0, Math.min(1, x));
 		return x * x * (3 - 2 * x);
 	}
@@ -1032,7 +1189,15 @@ public final class Cosmetics {
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
 		};
-		Mesh mesh = wingMesh(sp, t, bend, light);
+		boolean fine = Art.textured();
+		net.minecraft.resources.ResourceLocation tex = fine ? Art.wing(id) : null;
+		if (fine && tex == null) {
+			return; // das erste Bild ist gleich fertig
+		}
+		Mesh mesh = fine ? null : wingMesh(sp, t, bend, light);
+		// Welle, die vom Ansatz zu den Spitzen laeuft
+		float ripple = hover ? 0 : (butterfly || fairy ? 0.35f : 0.75f) * (0.45f + 0.55f * Math.min(1, amp));
+		Soft sheet = fine ? wingSheet(WingShapes.fine(id), bend, ripple, t, light, fairy ? 0.12f : 0.42f) : null;
 		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang hinter dem Umhang
 		float z = butterfly && hasCape ? 3.3f : 2.3f;
 		for (int s = -1; s <= 1; s += 2) {
@@ -1055,9 +1220,57 @@ public final class Cosmetics {
 			pose.mulPose(Axis.XP.rotationDegrees(butterfly ? 8 + st.sweep * 0.3f : 3)); // leicht nach hinten gekippt
 			pose.scale(s * scale, scale, scale);
 			pose.translate(0, drop * PX, 0);
-			mesh.submit(sink, pose);
+			if (fine) {
+				sheet.submit(sink, pose, light, tex);
+			} else {
+				mesh.submit(sink, pose);
+			}
 			wingFx(id, pose, sink, t);
 			pose.popPose();
+		}
+	}
+
+	/** Fluegel als gebogene Flaeche mit feiner Textur: mehrere Lagen geben ihm Dicke, darueber die leuchtenden Teile. */
+	private static Soft wingSheet(WingShapes.Sprite sp, float bend, float ripple, float t, int light, float thick) {
+		Soft m = new Soft(light);
+		boolean near = Soft.detail == 1;
+		int gx = near ? 9 : 7, gy = near ? 15 : 10, w = gx + 1;
+		float[] s = new float[w * (gy + 1) * 6];
+		for (int j = 0; j <= gy; j++) {
+			for (int i = 0; i <= gx; i++) {
+				float u = sp.u0 + sp.w * sp.cell * i / gx, v = sp.v0 + sp.h * sp.cell * j / gy, b = Math.max(0, u) / sp.maxU;
+				float arg = t * 0.13f - b * 4.4f + v * 0.13f, db = u > 0 ? 1 / sp.maxU : 0;
+				float slope = 2 * bend * b * db + ripple * db * ((float) Math.sin(arg) - 4.4f * b * (float) Math.cos(arg)), down = ripple * b * 0.13f * (float) Math.cos(arg);
+				float l = 1 / (float) Math.sqrt(1 + slope * slope + down * down);
+				int o = (j * w + i) * 6;
+				s[o] = u;
+				s[o + 1] = v;
+				s[o + 2] = bend * b * b + ripple * b * (float) Math.sin(arg) + thick / 2;
+				// Normale nach oben geneigt: so bekommen die Federn das Licht von oben und wirken nicht grau
+				float nx = -slope * l, ny = -down * l - 1.1f, nz = l, nl = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+				s[o + 3] = nx / nl;
+				s[o + 4] = ny / nl;
+				s[o + 5] = nz / nl;
+			}
+		}
+		int lay = thick < 0.2f || Soft.detail < 0.7f ? 2 : near ? 4 : 3; // duenne Fluegel brauchen keine Zwischenlagen
+		for (int k = 0; k < lay; k++) {
+			wingLayer(m, s, gx, gy, thick * (k / (lay - 1f) - 0.5f) * 1.5f, 0);
+		}
+		wingLayer(m, s, gx, gy, -thick * 0.75f - 0.08f, 1);
+		wingLayer(m, s, gx, gy, thick * 0.75f + 0.08f, 1);
+		return m;
+	}
+
+	private static void wingLayer(Soft m, float[] s, int gx, int gy, float off, int layer) {
+		int w = gx + 1;
+		for (int j = 0; j < gy; j++) {
+			for (int i = 0; i < gx; i++) {
+				for (int c = 0; c < 4; c++) {
+					int ci = i + (c == 1 || c == 2 ? 1 : 0), cj = j + (c >= 2 ? 1 : 0);
+					m.uv((layer + ci / (float) gx) / 2, cj / (float) gy).at(s, cj * w + ci, off, false, -1, layer == 1);
+				}
+			}
 		}
 	}
 
@@ -1179,35 +1392,10 @@ public final class Cosmetics {
 
 	// ---- Umhaenge (feine Pixelbilder, 20 x 32) ----
 
-	private static final int CW = 20, CH = 32;      // Aufloesung des Umhang-Bildes (doppelt so fein wie Vanilla)
-	private static final String[] J_BIG = {
-			"..XXXXXX..", "......XX..", "......XX..", "......XX..", "......XX..", "......XX..", "XX....XX..", ".XXXXXX...", "..XXXX...."};
+	/** Feld-Aufteilung mit Textur; ohne (Vorschau im Launcher) ein grobes Farbraster. */
+	private static final int CGX = 9, CGY = 15, CW = 40, CH = 64;
 
-	/** Bild eines Umhangs, 20 mal pro Sekunde neu berechnet und von allen Spielern geteilt. */
-	private static final class CapeImage {
-		long at = -1;
-		final int[] argb = new int[CW * CH];
-		final boolean[] glow = new boolean[CW * CH];
-	}
-
-	private static final Map<String, CapeImage> IMAGES = new ConcurrentHashMap<>();
-
-	private static CapeImage image(String id, float t) {
-		CapeImage img = IMAGES.computeIfAbsent(id, k -> new CapeImage());
-		long now = System.currentTimeMillis() / 50;
-		if (img.at == now && !PreviewExport.exporting) {
-			return img;
-		}
-		img.at = now;
-		float time = PreviewExport.exporting ? t : now % 1_728_000L;
-		for (int i = 0; i < CW * CH; i++) {
-			img.argb[i] = capePixel(id, i % CW, i / CW, time);
-			img.glow[i] = lastGlow;
-		}
-		return img;
-	}
-
-	/** Umhang als Stoff ({@link CapeCloth}): aussen das animierte Pixelbild (20 x 32), innen eine dunkle Seite. */
+	/** Umhang als Stoff ({@link CapeCloth}): aussen das animierte Bild aus {@link CapeArt}, innen eine dunkle Seite. */
 	private static void cape(String id, PoseStack pose, Sink sink, float t, int light) {
 		if (CosmeticsGlass.isCape(id)) {
 			motion.mesh(id, () -> CosmeticsGlass.cape(id, CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, 10, 22, 1, 1, 1), 10, 22, t))
@@ -1224,42 +1412,71 @@ public final class Cosmetics {
 					.submit(sink, pose, light);
 			return;
 		}
-		motion.mesh(id, () -> pixelCape(id, t)).submit(sink, pose, light);
+		if (!Art.textured()) {
+			motion.mesh(id, () -> pixelCape(id, t)).submit(sink, pose, light);
+			return;
+		}
+		net.minecraft.resources.ResourceLocation tex = Art.cape(id);
+		if (tex == null) {
+			return; // das erste Bild ist gleich fertig
+		}
+		motion.mesh(id, () -> {
+			float[] s = CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, CGX, CGY, 1, 1, 1);
+			Soft m = new Soft(0);
+			for (int layer = 0; layer < 2; layer++) {
+				sheet(m, s, CGX, CGY, layer == 0 ? 0.36f : 0.42f, false, layer);
+			}
+			return m;
+		}).submit(sink, pose, light, tex);
+		motion.mesh(id + "/in", () -> {
+			float[] s = CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, CGX, CGY, 1, 1, 1);
+			Soft m = new Soft(0);
+			int inner = capeInner(id), w = CGX + 1;
+			for (int j = 0; j < CGY; j++) {
+				for (int i = 0; i < CGX; i++) {
+					int k = j * w + i, d = k + w;
+					m.at(s, k, -0.36f, true, inner, false).at(s, k + 1, -0.36f, true, inner, false).at(s, d + 1, -0.36f, true, inner, false).at(s, d, -0.36f, true, inner, false);
+				}
+			}
+			CosmeticsGlass.borders(m, s, CGX, CGY, 0.36f, inner, false);
+			return m;
+		}).submit(sink, pose, light);
 	}
 
-	/** Umhang mit bewegtem Pixel-Bild auf dem Stoff. */
+	/** Flaeche mit einem Bild aus {@link Art}; layer 0 = Bild, 1 = seine leuchtenden Teile. Spalte 0 liegt links, von hinten gesehen. */
+	private static void sheet(Soft m, float[] s, int gx, int gy, float off, boolean flip, int layer) {
+		int w = gx + 1;
+		for (int j = 0; j < gy; j++) {
+			for (int i = 0; i < gx; i++) {
+				for (int c = 0; c < 4; c++) {
+					int ci = i + (c == 0 || c == 3 ? 1 : 0), cj = j + (c >= 2 ? 1 : 0);
+					m.uv((layer + 1 - ci / (float) gx) / 2, cj / (float) gy).at(s, cj * w + ci, off, flip, -1, layer == 1);
+				}
+			}
+		}
+	}
+
+	/** Nur Farben: das Bild als feines Raster auf dem Stoff. */
 	private static Soft pixelCape(String id, float t) {
 		float[] s = CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, CW, CH, 1, 1, 1);
-		CapeImage img = image(id, t);
+		int[] base = new int[CW * CH], light = new int[CW * CH];
+		CapeArt.paint(id, t, CW, CH, base, light);
 		Soft m = new Soft(0);
-		int w = CW + 1;
-		float th = 0.38f;
+		int w = CW + 1, inner = capeInner(id);
 		for (int cy = 0; cy < CH; cy++) {
-			for (int cx = 0; cx < CW; ) {
-				int col = img.argb[cy * CW + cx];
-				boolean glow = img.glow[cy * CW + cx];
-				int end = cx + 1;
-				// gleiche Farben zusammenfassen, aber nie ueber eine Falte (4 Pixel je Stoff-Feld)
-				while (end < CW && end % 4 != 0 && img.argb[cy * CW + end] == col && img.glow[cy * CW + end] == glow) {
-					end++;
-				}
-				if ((col >>> 24) > 8) {
-					// Spalte 0 links, von hinten gesehen (Modell-x zeigt nach links)
-					int i0 = CW - cx, i1 = CW - end, k = cy * w;
-					m.at(s, k + i0, th, false, col, glow).at(s, k + i1, th, false, col, glow)
-							.at(s, k + w + i1, th, false, col, glow).at(s, k + w + i0, th, false, col, glow);
-				}
-				cx = end;
+			for (int cx = 0; cx < CW; cx++) {
+				int i = cy * CW + cx, k = cy * w + CW - cx, d = k + w;
+				boolean glow = light[i] >>> 24 > 128;
+				m.at(s, k, 0.36f, false, base[i], glow).at(s, k - 1, 0.36f, false, base[i], glow).at(s, d - 1, 0.36f, false, base[i], glow).at(s, d, 0.36f, false, base[i], glow);
 			}
 		}
-		int inner = capeInner(id);
-		for (int j = 0; j < CH; j += 2) {
+		for (int j = 0; j < CH; j += 4) {
 			for (int i = 0; i < CW; i += 4) {
-				int k = j * w + i, d = k + 2 * w;
-				m.at(s, k, -th, true, inner, false).at(s, k + 4, -th, true, inner, false).at(s, d + 4, -th, true, inner, false).at(s, d, -th, true, inner, false);
+				int k = j * w + i, d = k + 4 * w;
+				m.at(s, k, -0.36f, true, inner, false).at(s, k + 4, -0.36f, true, inner, false).at(s, d + 4, -0.36f, true, inner, false).at(s, d, -0.36f, true, inner, false);
 			}
 		}
-		CosmeticsGlass.borders(m, s, CW, CH, th, inner, false);
+		CosmeticsGlass.borders(m, s, CW, CH, 0.36f, inner, false);
 		return m;
 	}
 
@@ -1277,309 +1494,15 @@ public final class Cosmetics {
 		};
 	}
 
-	/** Leuchtet das zuletzt berechnete Pixel (ohne Licht/Schatten)? */
-	private static boolean lastGlow;
-
-	/** Farbe eines Pixels des Umhang-Bildes (cx 0..19 von links, cy 0..31 von oben, von hinten gesehen). */
-	private static int capePixel(String id, int cx, int cy, float t) {
-		lastGlow = false;
-		float u = cx / (float) (CW - 1), v = cy / (float) (CH - 1);
-		switch (id) {
-			case "sakura" -> {
-				return sakuraScene(cx, cy, u, v, t);
-			}
-			case "butterfly_cape" -> {
-				return butterflyScene(cx, cy, u, v, t);
-			}
-			case "void_cape" -> {
-				return voidScene(cx, cy, u, v, t);
-			}
-			case "frost_cape" -> {
-				return frostScene(cx, cy, u, v, t);
-			}
-			case "comet_cape" -> {
-				return cometScene(cx, cy, u, v, t);
-			}
-			case "celestial_cape" -> {
-				return celestialScene(cx, cy, u, v, t);
-			}
-			case "galaxy" -> {
-				float n = fbm(cx * 0.18f + t * 0.004f, cy * 0.18f - t * 0.003f);
-				int c = mix(0xFF0A0820, mix(0xFF3A1A78, 0xFF1A6ACF, n), smooth((n - 0.35f) * 2.2f));
-				if (rnd(cx * 97 + cy * 31) > 0.95f) { // Sterne funkeln
-					float tw = 0.5f + 0.5f * wave(t * 0.25f + cx * 3 + cy, 1f);
-					c = mix(c, 0xFFFFFFFF, tw);
-					lastGlow = tw > 0.6f;
-				}
-				float sx = ((t * 0.6f) % 90) - 20; // Sternschnuppe
-				if (Math.abs(cx - sx) < 1.2f && Math.abs(cy - (sx * 0.55f + 2)) < 0.8f) {
-					c = 0xFFFFFFFF;
-					lastGlow = true;
-				}
-				return c;
-			}
-			case "flame" -> {
-				float heat = v * 1.25f - 0.28f + (fbm(cx * 0.32f, cy * 0.22f + t * 0.12f) - 0.5f) * 0.9f;
-				lastGlow = heat > 0.3f;
-				return firePalette(heat);
-			}
-			case "lava" -> {
-				float n = fbm(cx * 0.16f + 3, cy * 0.16f);
-				float crack = Math.abs(n - 0.5f);
-				if (crack < 0.028f) {
-					lastGlow = true;
-					float pulse = 0.5f + 0.5f * wave(t * 0.1f + cy * 0.3f, 1f);
-					return mix(0xFFFF4A12, 0xFFFFD43A, pulse);
-				}
-				float ember = (t * 0.08f + rnd(cx) * 32) % 40;
-				if (rnd(cx * 13) > 0.8f && Math.abs((CH - ember) - cy) < 0.6f) {
-					lastGlow = true;
-					return 0xFFFFA23A;
-				}
-				return mix(0xFF1E0E0A, 0xFF3A1C14, n);
-			}
-			case "rainbow" -> {
-				int c = hsv(u * 0.3f + v * 0.5f - t * 0.006f, 0.75f, 1f, 0xFF);
-				if (rnd(cx * 7 + cy * 131 + (int) (t / 4)) > 0.985f) {
-					lastGlow = true;
-					return 0xFFFFFFFF;
-				}
-				return c;
-			}
-			case "ocean" -> {
-				int horizon = 14;
-				if (cy < horizon) { // Abendhimmel mit Sonne
-					int sky = mix(0xFF2A2A6A, 0xFFFF8A5A, v * 2.2f);
-					float d = (float) Math.hypot(cx - 10, cy - (horizon - 3 + 1.5f * wave(t * 0.01f, 1f)));
-					if (d < 3.2f) {
-						lastGlow = true;
-						return mix(0xFFFFE08A, 0xFFFFB04A, d / 3.2f);
-					}
-					return sky;
-				}
-				int row = cy - horizon;
-				int sea = mix(0xFF1A4A7A, 0xFF07203F, row / 18f);
-				// Glitzerpfad der Sonne: senkrecht unter der Sonne, nach unten breiter, flimmert
-				float halfW = 0.8f + row * 0.18f;
-				if (Math.abs(cx - 9.5f) < halfW && wave(cy * 1.9f + cx * 0.7f - t * 0.25f, 1f) > -0.1f) {
-					lastGlow = true;
-					return mix(0xFFFFE08A, 0xFFFF9A4A, row / 18f);
-				}
-				// waagerechte Wellenkaemme, die langsam seitwaerts wandern
-				float crest = wave(cx * 0.55f + row * 2.7f + t * 0.06f, 1f);
-				if (row % 3 == 1 && crest > 0.75f) {
-					return mix(0xFFBFE6FF, sea, row / 24f);
-				}
-				return sea;
-			}
-			case "sunset" -> {
-				int c = mix(mix(0xFFFFC24A, 0xFFFF6A5A, v * 1.6f), 0xFF4A2A7A, (v - 0.55f) * 2.2f);
-				float d = (float) Math.hypot(cx - 10, cy - 13 - 2 * wave(t * 0.01f, 1f));
-				if (d < 4) {
-					lastGlow = true;
-					return mix(0xFFFFF0B0, 0xFFFFC24A, d / 4);
-				}
-				return c;
-			}
-			case "matrix" -> {
-				float speed = 0.12f + rnd(cx * 7) * 0.18f;
-				float head = (t * speed + rnd(cx) * 50) % 44;
-				float d = head - cy;
-				if (d >= 0 && d < 1) {
-					lastGlow = true;
-					return 0xFFD8FFD8;
-				}
-				if (d >= 0 && d < 9) {
-					lastGlow = true;
-					boolean on = rnd(cx * 17 + cy * 3 + (int) (t / 5)) > 0.25f; // "Zeichen" flackern
-					return on ? mix(0xFF3AE85A, 0xFF0A3A14, d / 9) : 0xFF061209;
-				}
-				return 0xFF050C07;
-			}
-			case "checker" -> {
-				float shift = wave(v * 6 + t * 0.15f, 1f) * 1.2f; // Fahne weht
-				int c = (((int) Math.floor(cx / 2.5f + shift) + cy / 3) % 2 == 0) ? 0xFF15151A : 0xFFF4F4F8;
-				float sweep = (t * 0.6f) % 70 - 15;
-				if (Math.abs(cx + cy * 0.5f - sweep) < 1.5f) {
-					c = mix(c, 0xFF8CBBFF, 0.55f);
-				}
-				return c;
-			}
-			default -> { // jenoxx: Logo mit Neon-Rand und Glanz
-				int c = mix(Ui.deep(0xFF), 0xFF163A7A, v);
-				int jx = cx - 5, jy = cy - 8;
-				if (jx >= 0 && jy >= 0 && jy / 2 < J_BIG.length && jx / 1 < 10 && J_BIG[jy / 2].charAt(Math.min(9, jx)) == 'X') {
-					lastGlow = true;
-					c = 0xFFFFFFFF;
-				}
-				boolean border = cx == 0 || cx == CW - 1 || cy == 0 || cy == CH - 1;
-				if (border) {
-					lastGlow = true;
-					c = mix(0xFF5CB8FF, 0xFFFFFFFF, 0.5f + 0.5f * wave(t * 0.15f + (cx + cy) * 0.3f, 1f));
-				}
-				float sweep = (t * 0.5f) % 80 - 20;
-				if (Math.abs(cx - cy * 0.6f - sweep) < 1.2f) {
-					c = mix(c, 0xFFFFFFFF, 0.4f);
-				}
-				return c;
-			}
-		}
-	}
-
-	private static int firePalette(float heat) {
-		if (heat < 0.15f) {
-			return mix(0xFF120404, 0xFF5A0E06, heat / 0.15f);
-		}
-		if (heat < 0.45f) {
-			return mix(0xFF5A0E06, 0xFFFF5A12, (heat - 0.15f) / 0.3f);
-		}
-		if (heat < 0.75f) {
-			return mix(0xFFFF5A12, 0xFFFFC43A, (heat - 0.45f) / 0.3f);
-		}
-		return mix(0xFFFFC43A, 0xFFFFF4C8, (heat - 0.75f) / 0.3f);
-	}
-
-	/** Sakura: Kirschbaum unter dem Mond, Blueten fallen. */
-	private static int sakuraScene(int cx, int cy, float u, float v, float t) {
-		int c = mix(0xFF231236, 0xFF8A4A7A, v * 1.1f); // Daemmerung
-		float moon = (float) Math.hypot(cx - 14.5f, cy - 5.5f);
-		if (moon < 3) {
-			lastGlow = true;
-			c = mix(0xFFFFF4E0, 0xFFFFD8E8, moon / 3);
-		} else if (moon < 4.5f) {
-			c = mix(c, 0xFFFFE0F0, (4.5f - moon) / 1.5f * 0.35f);
-		}
-		if (cy >= 28) { // Boden
-			c = mix(0xFF3A1E3A, 0xFF241228, (cy - 28) / 3f);
-		}
-		boolean trunk = (cx >= 7 && cx <= 8 && cy >= 17 && cy < 29)
-				|| (cy == 18 && cx >= 4 && cx <= 7) || (cy == 16 && cx >= 9 && cx <= 12) || (cy == 19 && cx == 9);
-		if (trunk) {
-			c = cy > 24 ? 0xFF3A2218 : 0xFF4E2E20;
-		}
-		// Bluetenkrone aus drei Kreisen mit Rauschen (Licht von oben rechts)
-		float n = fbm(cx * 0.45f, cy * 0.45f);
-		float crown = Math.max(Math.max(blob(cx, cy, 7, 12, 6.5f), blob(cx, cy, 12, 11, 5)), blob(cx, cy, 4, 15, 4));
-		if (crown > 0 && crown + (n - 0.5f) * 0.5f > 0.05f) {
-			float shade = 0.5f + (12 - cy) * 0.04f + (cx - 6) * 0.03f + (n - 0.5f);
-			c = mix(0xFFC2507E, 0xFFFFC8DE, shade);
-		}
-		// fallende Blueten
-		for (int i = 0; i < 9; i++) {
-			float life = (t * (0.07f + rnd(i) * 0.05f) + rnd(i + 40) * 36) % 36;
-			float py = life - 3;
-			float px = 3 + rnd(i + 80) * 14 + wave(t * 0.06f + i, 1f) * 2 - life * 0.15f;
-			if (Math.abs(cx - px) < 0.6f && Math.abs(cy - py) < 0.6f) {
-				return rnd(i) > 0.5f ? 0xFFFFD6E6 : 0xFFF28AB4;
-			}
-		}
-		return c;
-	}
-
-	private static float blob(int cx, int cy, float x, float y, float r) {
-		return 1 - (float) Math.hypot(cx - x, (cy - y) * 1.2f) / r;
-	}
-
-	/** Blue Butterfly: Nachthimmel, leuchtende Schmetterlinge fliegen Schleifen. */
-	private static int butterflyScene(int cx, int cy, float u, float v, float t) {
-		int c = mix(0xFF06122E, 0xFF12306A, v);
-		if (rnd(cx * 53 + cy * 7) > 0.96f) {
-			float tw = 0.5f + 0.5f * wave(t * 0.2f + cx + cy * 2, 1f);
-			c = mix(c, 0xFFBFE6FF, tw * 0.8f);
-		}
-		for (int b = 0; b < 3; b++) {
-			float bx = 10 + (float) Math.sin(t * 0.03f + b * 2.1f) * 6;
-			float by = 7 + b * 9 + (float) Math.sin(t * 0.05f + b) * 3;
-			boolean open = ((int) (t / 4) + b) % 2 == 0;
-			float dx = cx - bx, dy = cy - by;
-			float ax = Math.abs(dx);
-			boolean body = ax < 0.5f && Math.abs(dy) < 1.6f;
-			boolean wing = open ? (ax >= 0.5f && ax < 3 && dy > -2 && dy < 1.5f && !(ax > 2.2f && dy > 0.5f))
-					: (ax >= 0.5f && ax < 1.6f && dy > -2 && dy < 1);
-			if (body) {
-				return 0xFF101830;
-			}
-			if (wing) {
-				lastGlow = true;
-				return ax > 2 || dy < -1.4f ? 0xFF0A1A40 : mix(0xFF2FA8FF, 0xFF8CE8FF, (dy + 2) / 3.5f);
-			}
-			// leuchtende Spur
-			float tx = 10 + (float) Math.sin(t * 0.03f - 0.25f + b * 2.1f) * 6;
-			float ty = 7 + b * 9 + (float) Math.sin(t * 0.05f - 0.4f + b) * 3;
-			if (Math.hypot(cx - tx, cy - ty) < 0.7f) {
-				lastGlow = true;
-				return 0xFF5CB8FF;
-			}
-		}
-		return c;
-	}
-
-	/** Void: dunkler Strudel, der sich dreht, mit violetten Blitzen. */
-	private static int voidScene(int cx, int cy, float u, float v, float t) {
-		float dx = cx - 9.5f, dy = (cy - 14f) * 0.75f;
-		float r = (float) Math.sqrt(dx * dx + dy * dy);
-		float a = (float) Math.atan2(dy, dx);
-		float swirl = (float) Math.sin(a * 2 + r * 0.7f - t * 0.12f);
-		float fall = Math.max(0, 1 - r / 13);
-		int c = mix(0xFF050308, mix(0xFF2A0F4A, 0xFF9A4DFF, (swirl + 1) / 2), fall * (0.4f + 0.6f * (swirl + 1) / 2));
-		if (r < 2.2f) {
-			c = 0xFF000000; // Kern
-		} else if (r < 3) {
-			lastGlow = true;
-			c = 0xFFB87AFF; // Rand des Kerns
-		}
-		// Sterne werden hineingezogen
-		for (int i = 0; i < 6; i++) {
-			float life = 1 - ((t * 0.01f + rnd(i)) % 1f);
-			float sa = rnd(i + 9) * 6.28f + (1 - life) * 4;
-			float sr = 3 + life * 11;
-			if (Math.abs(cx - (9.5f + (float) Math.cos(sa) * sr)) < 0.6f && Math.abs(cy - (14 + (float) Math.sin(sa) * sr / 0.75f)) < 0.6f) {
-				lastGlow = true;
-				return 0xFFE8D8FF;
-			}
-		}
-		// Blitz alle ~5 Sekunden
-		float cyc = t % 100;
-		if (cyc < 6) {
-			int seed = (int) (t / 100);
-			float lx = 3 + rnd(seed) * 14;
-			for (int y = 0; y <= cy; y++) {
-				lx += (rnd(seed * 31 + y) - 0.5f) * 2.4f;
-			}
-			if (Math.abs(cx - lx) < 0.7f && cy < 22) {
-				lastGlow = true;
-				return cyc < 3 ? 0xFFFFFFFF : 0xFFC89AFF;
-			}
-		}
-		return c;
-	}
-
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
 		if (CosmeticsXmas.hat(id, motion, pose, sink, light) || CosmeticsGlass.hat(id, motion, pose, sink, t, light) || CosmeticsNova.hat(id, motion, pose, sink, t, light)
-				|| CosmeticsPlus.hat(id, pose, sink, t, light)) {
+				|| CosmeticsFine.hat(id, motion, pose, sink, t, light) || CosmeticsPlus.hat(id, pose, sink, t, light)) {
 			return;
 		}
 		Mesh m = new Mesh(light);
 		switch (id) {
-			case "crown" -> {
-				int gold = 0xFFF2C230;
-				ring(m, -4.3f, 4.3f, -4.3f, 4.3f, 0.5f, -9.8f, -8f, new int[]{gold, gold, gold, gold}, false);
-				for (int i = 0; i < 5; i++) {
-					float p = -3.8f + i * 1.9f;
-					float h = i % 2 == 0 ? 2.2f : 1.4f;
-					m.add(p - 0.45f, -9.8f - h, -4.3f, p + 0.45f, -9.8f, -3.8f, gold);
-					m.add(p - 0.45f, -9.8f - h, 3.8f, p + 0.45f, -9.8f, 4.3f, gold);
-					m.add(-4.3f, -9.8f - h, p - 0.45f, -3.8f, -9.8f, p + 0.45f, gold);
-					m.add(3.8f, -9.8f - h, p - 0.45f, 4.3f, -9.8f, p + 0.45f, gold);
-				}
-				float sh = 0.5f + 0.5f * wave(t, 0.1f);
-				m.glow(-0.6f, -9.4f, -4.55f, 0.6f, -8.4f, -4.25f, mix(0xFFE02040, 0xFFFF8090, sh));
-				m.glow(-0.6f, -9.4f, 4.25f, 0.6f, -8.4f, 4.55f, mix(0xFF2050E0, 0xFF80A0FF, sh));
-				m.glow(-4.55f, -9.4f, -0.6f, -4.25f, -8.4f, 0.6f, mix(0xFF20C060, 0xFF90FFB0, sh));
-				m.glow(4.25f, -9.4f, -0.6f, 4.55f, -8.4f, 0.6f, mix(0xFFB020E0, 0xFFE090FF, sh));
-			}
 			case "butterfly_clip" -> {
 				// Fuehler mit leuchtenden Kugeln, die nachwippen
 				for (int s = -1; s <= 1; s += 2) {
@@ -1598,84 +1521,8 @@ public final class Cosmetics {
 				}
 				return;
 			}
-			case "flower_crown" -> {
-				// Kranz aus Blaettern mit fuenf Bluetenblaettern je Bluete
-				for (int i = 0; i < 16; i++) {
-					double a = i * Math.PI * 2 / 16;
-					float x = (float) Math.cos(a) * 4.35f, z = (float) Math.sin(a) * 4.35f;
-					m.add(x - 0.7f, -8.6f, z - 0.7f, x + 0.7f, -7.7f, z + 0.7f, i % 2 == 0 ? 0xFF5FA84A : 0xFF4A8C3A);
-				}
-				for (int i = 0; i < 8; i++) {
-					double a = i * Math.PI * 2 / 8 + 0.2;
-					float x = (float) Math.cos(a) * 4.5f, z = (float) Math.sin(a) * 4.5f;
-					int petal = i % 3 == 0 ? 0xFFFFFFFF : i % 3 == 1 ? 0xFFFFC2D8 : 0xFFF28AB4;
-					m.add(x - 1.1f, -9.1f, z - 0.4f, x + 1.1f, -8.5f, z + 0.4f, petal);
-					m.add(x - 0.4f, -9.1f, z - 1.1f, x + 0.4f, -8.5f, z + 1.1f, petal);
-					m.add(x - 0.35f, -9.3f, z - 0.35f, x + 0.35f, -8.9f, z + 0.35f, 0xFFFFD54A);
-				}
-			}
-			case "dark_crown" -> {
-				int black = 0xFF1A1620;
-				ring(m, -4.3f, 4.3f, -4.3f, 4.3f, 0.5f, -9.8f, -8f, new int[]{black, black, black, black}, false);
-				for (int i = 0; i < 5; i++) {
-					float p = -3.8f + i * 1.9f;
-					float h = i % 2 == 0 ? 3.2f : 1.8f;
-					m.add(p - 0.45f, -9.8f - h, -4.3f, p + 0.45f, -9.8f, -3.8f, black);
-					m.add(p - 0.45f, -9.8f - h, 3.8f, p + 0.45f, -9.8f, 4.3f, black);
-					m.add(-4.3f, -9.8f - h, p - 0.45f, -3.8f, -9.8f, p + 0.45f, black);
-					m.add(3.8f, -9.8f - h, p - 0.45f, 4.3f, -9.8f, p + 0.45f, black);
-				}
-				float pulse = 0.5f + 0.5f * wave(t, 0.12f);
-				int gem = mix(0xFF6A2ACF, 0xFFD0A0FF, pulse);
-				m.glow(-0.6f, -9.4f, -4.6f, 0.6f, -8.4f, -4.25f, gem);
-				m.glow(-4.6f, -9.4f, -0.6f, -4.25f, -8.4f, 0.6f, gem);
-				m.glow(4.25f, -9.4f, -0.6f, 4.6f, -8.4f, 0.6f, gem);
-				for (int i = 0; i < 4; i++) { // aufsteigende violette Funken
-					float life = (t * 0.03f + i * 0.25f) % 1f;
-					double a = i * 1.7 + t * 0.02;
-					m.glow((float) Math.cos(a) * 3 - 0.2f, -11 - life * 5, (float) Math.sin(a) * 3 - 0.2f,
-							(float) Math.cos(a) * 3 + 0.2f, -10.6f - life * 5, (float) Math.sin(a) * 3 + 0.2f, alpha(0xFFC08AFF, 1 - life));
-				}
-			}
-			case "frost_crown" -> frostCrown(m, t);
-			case "cat_ears", "bunny_ears", "horns" -> {
+			case "cat_ears", "bunny_ears" -> {
 				ears(id, pose, sink, t, light);
-				return;
-			}
-			case "top_hat" -> {
-				m.add(-5.2f, -8.7f, -5.2f, 5.2f, -8f, 5.2f, 0xFF16161C);
-				m.add(-3.3f, -15.5f, -3.3f, 3.3f, -8.7f, 3.3f, 0xFF1C1C24);
-				m.add(-3.4f, -10.1f, -3.4f, 3.4f, -8.7f, 3.4f, 0xFFB3202A);
-			}
-			case "party_hat" -> {
-				for (int i = 0; i < 6; i++) {
-					float w = 3.4f - i * 0.55f;
-					int c = i % 2 == 0 ? Ui.blue(0xFF) : 0xFFFFD54A;
-					m.add(-w, -9 - (i + 1) * 1.1f, -w, w, -9 - i * 1.1f, w, c);
-				}
-				m.add(-3.6f, -9f, -3.6f, 3.6f, -8f, 3.6f, 0xFFFF5A8C);
-				m.dot(motion.tipZ * 0.03f, -16.3f + Math.abs(motion.tipX) * 0.01f, -motion.tipX * 0.03f, 0.9f, 0xFFFFFFFF, false);
-			}
-			case "witch_hat" -> {
-				int purple = 0xFF4A2A6E;
-				m.add(-5.8f, -8.7f, -5.8f, 5.8f, -8f, 5.8f, purple);
-				m.add(-3.6f, -10.4f, -3.6f, 3.6f, -8.7f, 3.6f, 0xFF3FA34D);
-				for (int i = 0; i < 3; i++) {
-					float w = 3.4f - i * 0.9f;
-					m.add(-w, -10.4f - (i + 1) * 1.6f, -w, w, -10.4f - i * 1.6f, w, purple);
-				}
-				m.submit(sink, pose);
-				// biegsame Spitze
-				pose.pushPose();
-				pose.translate(0, -15.2f * PX, 0);
-				pose.mulPose(Axis.XP.rotationDegrees(-22 + 3 * wave(t, 0.12f) + motion.tipX * 1.2f));
-				pose.mulPose(Axis.ZP.rotationDegrees(3 * wave(t, 0.09f) + motion.tipZ * 1.3f));
-				Mesh tip = new Mesh(light);
-				tip.add(-0.8f, -2.2f, -0.8f, 0.8f, 0, 0.8f, purple);
-				tip.add(-0.5f, -3.8f, -0.5f, 0.5f, -2.2f, 0.5f, purple);
-				tip.dot(0, -4.4f, 0, 0.55f, 0xFFFFE45C, true);
-				tip.submit(sink, pose);
-				pose.popPose();
 				return;
 			}
 			default -> { }
@@ -1683,48 +1530,84 @@ public final class Cosmetics {
 		m.submit(sink, pose);
 	}
 
+	/** Spitzes Ohr mit gewoelbter Rueckseite und rosa Innenseite. */
+	private static void ear(Soft m, float w, float h, float deep, int fur, int furTop, int in, int inTop) {
+		int n = 10;
+		for (int part = 0; part < 2; part++) {
+			float k = part == 0 ? 1 : 0.66f, zf = part == 0 ? 0 : -0.12f;
+			int lo = part == 0 ? fur : in, hi = part == 0 ? furTop : inTop;
+			for (int face = 0; face < (part == 0 ? 2 : 1); face++) {
+				for (int i = 0; i < n; i++) {
+					for (int j = 0; j < 5; j++) {
+						float[][] p = new float[4][];
+						for (int c = 0; c < 4; c++) {
+							float u = (i + (c == 1 || c == 2 ? 1 : 0)) / (float) n * 2 - 1, v = (j + (c >= 2 ? 1 : 0)) / 5f;
+							float half = w * k * (1 - (float) Math.pow(v, 1.25)), bulge = (1 - u * u) * (1 - v) * deep;
+							p[c] = new float[]{u * half, 0.15f - v * h * (part == 0 ? 1 : 0.8f) - (part == 0 ? 0 : 0.2f), face == 0 ? zf - (part == 0 ? 0.25f * bulge : 0.12f * bulge) : bulge};
+						}
+						int a = mix(lo, hi, j / 5f), b = mix(lo, hi, (j + 1) / 5f);
+						m.quad(p[0], p[1], p[2], p[3], a, a, b, b, false);
+					}
+				}
+			}
+		}
+	}
+
+	/** Langes Ohr: ovaler Schlauch entlang der Punkte. */
+	private static void bunny(Soft m, float[] c, int n, float w, float d, float front, int lo, int hi) {
+		int around = 12;
+		float[][][] p = new float[n + 1][around + 1][];
+		for (int j = 0; j <= n; j++) {
+			float k = j / (float) n, r = (float) Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(k * 2 - 1), 3))) * (0.86f + 0.14f * k);
+			for (int i = 0; i <= around; i++) {
+				double a = i * Math.PI * 2 / around;
+				p[j][i] = new float[]{c[j * 3] + (float) Math.cos(a) * w * r, c[j * 3 + 1], c[j * 3 + 2] + front + (float) Math.sin(a) * d * r};
+			}
+		}
+		for (int j = 0; j < n; j++) {
+			int a = mix(lo, hi, j / (float) n), b = mix(lo, hi, (j + 1) / (float) n);
+			for (int i = 0; i < around; i++) {
+				m.quad(p[j][i], p[j][i + 1], p[j + 1][i + 1], p[j + 1][i], a, a, b, b, false);
+			}
+		}
+	}
+
 	private static void ears(String id, PoseStack pose, Sink sink, float t, int light) {
 		for (int s = -1; s <= 1; s += 2) {
 			pose.pushPose();
 			switch (id) {
 				case "cat_ears" -> {
-					pose.translate(s * 2.4f * PX, -8f * PX, 0);
+					pose.translate(s * 2.5f * PX, -7.9f * PX, 0);
 					// Zucken: kurz und nur ab und zu, beide Ohren leicht versetzt
 					float tw = Math.max(0, wave(t * 0.045f + s * 0.4f, 1f) - 0.93f) * 14;
-					pose.mulPose(Axis.ZP.rotationDegrees(s * (8 + 25 * tw) + motion.headZ * 0.4f));
+					pose.mulPose(Axis.ZP.rotationDegrees(s * (10 + 25 * tw) + motion.headZ * 0.4f));
 					pose.mulPose(Axis.XP.rotationDegrees(motion.headX * 0.55f)); // Ohren legen sich im Fahrtwind an
-					Mesh m = new Mesh(light);
-					int fur = 0xFF2A2A30, inner = 0xFFF2A0B8;
-					m.add(-1.6f, -1f, -0.5f, 1.6f, 0, 0.5f, fur);
-					m.add(-1.1f, -2f, -0.5f, 1.1f, -1f, 0.5f, fur);
-					m.add(-0.6f, -3f, -0.5f, 0.6f, -2f, 0.5f, fur);
-					m.add(-0.8f, -1.8f, -0.6f, 0.8f, -0.2f, -0.5f, inner);
+					Soft m = new Soft(light);
+					ear(m, 1.85f, 3.9f, 0.75f, 0xFF1F1F26, 0xFF45454F, 0xFFD9708F, 0xFFFFC4D4);
 					m.submit(sink, pose);
 				}
-				case "bunny_ears" -> {
-					pose.translate(s * 1.8f * PX, -8f * PX, 0.5f * PX);
+				default -> { // bunny_ears
+					pose.translate(s * 1.8f * PX, -7.8f * PX, 0.5f * PX);
 					pose.mulPose(Axis.XP.rotationDegrees(-10 - 3 * wave(t * 0.08f + s, 1f) + motion.headX));
 					pose.mulPose(Axis.ZP.rotationDegrees(s * 10 + motion.headZ * 0.8f));
-					Mesh lower = new Mesh(light);
-					lower.add(-0.9f, -4f, -0.5f, 0.9f, 0, 0.5f, 0xFFF4F4F8);
-					lower.add(-0.5f, -3.6f, -0.6f, 0.5f, -0.4f, -0.5f, 0xFFF2A0B8);
-					lower.submit(sink, pose);
-					pose.translate(0, -4f * PX, 0);
-					// ein Ohr knickt weich nach hinten um
-					pose.mulPose(Axis.XP.rotationDegrees((s > 0 ? -52 : 4 * wave(t, 0.13f)) + motion.tipX * 1.1f));
-					pose.mulPose(Axis.ZP.rotationDegrees(motion.tipZ * 0.9f));
-					Mesh upper = new Mesh(light);
-					upper.add(-0.9f, -3.4f, -0.5f, 0.9f, 0, 0.5f, 0xFFF4F4F8);
-					upper.add(-0.5f, -3f, -0.6f, 0.5f, 0, -0.5f, 0xFFF2A0B8);
-					upper.submit(sink, pose);
-				}
-				default -> { // horns
-					pose.translate(s * 2.6f * PX, -8f * PX, -1.5f * PX);
-					pose.mulPose(Axis.ZP.rotationDegrees(s * 20));
-					Mesh m = new Mesh(light);
-					m.add(-0.8f, -1.4f, -0.8f, 0.8f, 0, 0.8f, 0xFFC0202A);
-					m.add(-0.6f + s * 0.3f, -2.6f, -0.6f, 0.6f + s * 0.3f, -1.4f, 0.6f, 0xFFD8303A);
-					m.add(-0.35f + s * 0.8f, -3.6f, -0.35f, 0.35f + s * 0.8f, -2.6f, 0.35f, 0xFFE84850);
+					// ein Ohr knickt weich nach hinten um, die Spitzen schwingen nach
+					int n = 14;
+					float[] c = new float[(n + 1) * 3];
+					float a = 0, b = 0, x = 0, y = 0, z = 0, fold = (s > 0 ? -62 : 5 * wave(t, 0.13f)) + motion.tipX * 1.1f, side = motion.tipZ * 0.9f;
+					for (int i = 0; i <= n; i++) {
+						c[i * 3] = x;
+						c[i * 3 + 1] = y;
+						c[i * 3 + 2] = z;
+						float k = i / (float) n, h = k * k * (3 - 2 * k);
+						a = (float) Math.toRadians(fold * h);
+						b = (float) Math.toRadians(side * h);
+						x += (float) Math.sin(b) * 0.58f;
+						y -= (float) (Math.cos(a) * Math.cos(b)) * 0.58f;
+						z -= (float) Math.sin(a) * 0.58f;
+					}
+					Soft m = new Soft(light);
+					bunny(m, c, n, 1.15f, 0.42f, 0, 0xFFE3E3EA, 0xFFFFFFFF);
+					bunny(m, c, n, 0.62f, 0.12f, -0.36f, 0xFFF08CA8, 0xFFFFC6D4);
 					m.submit(sink, pose);
 				}
 			}
@@ -1735,80 +1618,23 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
-		if (CosmeticsXmas.shoe(id, pose, sink, light) || CosmeticsNova.shoe(id, motion, pose, sink, t, light, side)) {
+		if (CosmeticsXmas.shoe(id, pose, sink, light) || CosmeticsNova.shoe(id, motion, pose, sink, t, light, side)
+				|| PetsFine.shoe(id, pose, sink, t, light, side)) {
 			return;
 		}
 		Mesh m = new Mesh(light);
-		switch (id) {
-			case "butterfly_sneakers" -> {
-				m.add(-2.25f, 9.2f, -2.9f, 2.25f, 12.1f, 2.25f, 0xFF2F6FE0);
-				m.add(-2.3f, 12.1f, -3f, 2.3f, 12.6f, 2.3f, 0xFFF4F7FC);         // Sohle
-				m.add(-2.3f, 9.6f, -3f, 2.3f, 10.2f, 2.3f, 0xFFF4F7FC);          // Streifen
-				m.add(-0.4f, 10.6f, -3.05f, 0.4f, 11.6f, -2.9f, 0xFF101626);     // Fluegel-Mitte
-				float f = 0.6f + 0.4f * Math.abs(wave(t, 0.4f));
-				m.glow(-1.6f * f, 10.4f, -3.1f, -0.4f, 11.8f, -3f, 0xFF6AD8FF);
-				m.glow(0.4f, 10.4f, -3.1f, 1.6f * f, 11.8f, -3f, 0xFF6AD8FF);
-			}
-			case "sakura_slippers" -> {
-				m.add(-2.5f, 9.6f, -3.3f, 2.5f, 12.2f, 2.4f, 0xFFF9D4E3);
-				m.add(-2.55f, 12.2f, -3.35f, 2.55f, 12.6f, 2.45f, 0xFFFFFFFF);
-				m.add(-2.6f, 9.4f, -3.4f, 2.6f, 9.9f, 2.5f, 0xFFFFE6EF);          // flauschiger Rand
-				m.add(-1.1f, 9.9f, -3.45f, 1.1f, 11.1f, -3.3f, 0xFFF28AB4);       // Bluete
-				m.add(-0.5f, 9.4f, -3.5f, 0.5f, 11.6f, -3.3f, 0xFFF28AB4);
-				m.add(-0.35f, 10.2f, -3.55f, 0.35f, 10.8f, -3.45f, 0xFFFFD54A);
-			}
-			case "glass_sneakers" -> CosmeticsGlass.shoe(id, m, t, side);
-			case "frost_boots" -> frostBoots(m, t, side);
-			default -> { // dark_boots
-				m.add(-2.2f, 6.8f, -2.4f, 2.2f, 12.1f, 2.2f, 0xFF15111C);
-				m.add(-2.25f, 10.2f, -3f, 2.25f, 12.1f, 2.25f, 0xFF1D1726);       // Kappe
-				m.add(-2.3f, 7.6f, -2.45f, 2.3f, 8.2f, 2.3f, 0xFF3A2A4A);         // Riemen
-				m.add(-0.5f, 7.5f, -2.55f, 0.5f, 8.3f, -2.4f, 0xFFB8B0C8);         // Schnalle
-				float pulse = 0.5f + 0.5f * wave(t * 0.2f + side, 1f);
-				m.glow(-2.3f, 12.1f, -3.05f, 2.3f, 12.5f, 2.3f, mix(0xFF6A2ACF, 0xFFC08AFF, pulse)); // leuchtende Sohle
-			}
-		}
+		CosmeticsGlass.shoe(id, m, t, side);
 		m.submit(sink, pose);
 	}
 
 	// ---- Stirnbaender ----
 
 	private static void headband(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (id.equals("celestial_halo")) {
-			orbitHalo(pose, sink, t);
+		if (CosmeticsFine.headband(id, pose, sink, t, light)) {
 			return;
 		}
-		Mesh m = new Mesh(light);
-		if (id.equals("halo")) {
-			float bob = wave(t, 0.1f) * 0.4f;
-			int n = 18;
-			for (int i = 0; i < n; i++) {
-				double a = Math.toRadians(i * 360.0 / n + t * 2);
-				float x = (float) Math.cos(a) * 4.2f;
-				float z = (float) Math.sin(a) * 4.2f;
-				float shine = 0.6f + 0.4f * wave(t * 0.2f + i * 0.7f, 1f);
-				m.glow(x - 0.6f, -11.4f + bob, z - 0.6f, x + 0.6f, -10.8f + bob, z + 0.6f, mix(0xFFE8B030, 0xFFFFF0A0, shine));
-			}
-			m.submit(sink, pose);
-			return;
-		}
-		int[] c = new int[4];
-		switch (id) {
-			case "sport" -> java.util.Arrays.fill(c, 0xFFF4F7FC);
-			case "rainbow_head" -> {
-				for (int i = 0; i < 4; i++) {
-					c[i] = hsv(i * 0.25f + t * 0.01f, 0.8f, 1f, 0xFF);
-				}
-			}
-			default -> java.util.Arrays.fill(c, 0xFFB3202A);
-		}
-		ring(m, -4.8f, 4.8f, -4.8f, 4.8f, 0.45f, -6.2f, -4.8f, c, false);
-		if (id.equals("sport")) {
-			m.add(-4.85f, -5.65f, -4.85f, 4.85f, -5.35f, -4.75f, Ui.deep(0xFF));
-		}
-		m.submit(sink, pose);
+		PetsFine.headband(id, pose, sink, t, light);
 		if (id.equals("ninja")) {
-			new Mesh(light).add(-0.8f, -6.3f, 4.75f, 0.8f, -4.7f, 5.65f, 0xFF8E1820).submit(sink, pose); // Knoten
 			// zwei Baender aus Stoff, die am Hinterkopf im Wind flattern
 			org.joml.Quaternionf q = Motion.rotation(partRoot, partHead);
 			for (int tail = 0; tail < 2; tail++) {
@@ -1838,53 +1664,7 @@ public final class Cosmetics {
 		pose.translate(-1f * PX, 0, 0);
 		pose.scale(1.1f, 1f, 1.1f);
 		pose.translate(1f * PX, 0, 0);
-		Mesh m = new Mesh(light);
-		float y0 = 5f, y1 = 6.4f;
-		int[] c = new int[4];
-		boolean glow = false;
-		switch (id) {
-			case "gold" -> java.util.Arrays.fill(c, 0xFFE8B931);
-			case "rainbow_band" -> {
-				for (int i = 0; i < 4; i++) {
-					c[i] = hsv(i * 0.25f + t * 0.01f, 0.8f, 1f, 0xFF);
-				}
-			}
-			case "glow" -> {
-				java.util.Arrays.fill(c, mix(0xFF1FB8FF, 0xFFB8F2FF, 0.5f + 0.5f * wave(t, 0.15f)));
-				glow = true;
-			}
-			case "spikes" -> java.util.Arrays.fill(c, 0xFF1A1A20);
-			default -> java.util.Arrays.fill(c, 0xFFD2312F);
-		}
-		ring(m, -3.4f, 1.4f, -2.4f, 2.4f, 0.4f, y0, y1, c, glow);
-		if (id.equals("gold")) {
-			m.glow(-1.4f, y0 + 0.2f, -2.75f, -0.6f, y1 - 0.2f, -2.35f, mix(0xFF20C8E0, 0xFFB0F8FF, 0.5f + 0.5f * wave(t, 0.1f)));
-		}
-		if (id.equals("spikes")) {
-			int silver = 0xFFD0D6E0;
-			m.add(-1.3f, y0 + 0.3f, -3.3f, -0.7f, y1 - 0.3f, -2.4f, silver);
-			m.add(-1.3f, y0 + 0.3f, 2.4f, -0.7f, y1 - 0.3f, 3.3f, silver);
-			m.add(-4.3f, y0 + 0.3f, -0.3f, -3.4f, y1 - 0.3f, 0.3f, silver);
-			m.add(1.4f, y0 + 0.3f, -0.3f, 2.3f, y1 - 0.3f, 0.3f, silver);
-		}
-		m.submit(sink, pose);
-	}
-
-	/** Ring aus vier Leisten um einen Quader (x0..x1, z0..z1), Dicke d, Hoehe y0..y1; Farben vorn/rechts/hinten/links. */
-	private static void ring(Mesh m, float x0, float x1, float z0, float z1, float d, float y0, float y1, int[] c, boolean glow) {
-		float[][] parts = {
-				{x0, y0, z0, x1, y1, z0 + d},
-				{x1 - d, y0, z0, x1, y1, z1},
-				{x0, y0, z1 - d, x1, y1, z1},
-				{x0, y0, z0, x0 + d, y1, z1}};
-		for (int i = 0; i < 4; i++) {
-			float[] p = parts[i];
-			if (glow) {
-				m.glow(p[0], p[1], p[2], p[3], p[4], p[5], c[i]);
-			} else {
-				m.add(p[0], p[1], p[2], p[3], p[4], p[5], c[i]);
-			}
-		}
+		PetsFine.armband(id, pose, sink, t, light);
 	}
 
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
@@ -1897,457 +1677,10 @@ public final class Cosmetics {
 			CosmeticsGlass.koi(motion, pose, sink, t);
 			return;
 		}
-		Mesh m = new Mesh(FULL_BRIGHT);
-		switch (id) {
-			case "hearts" -> {
-				for (int i = 0; i < 6; i++) {
-					double a = t * 0.04 + i * Math.PI / 3;
-					float x = (float) Math.cos(a) * 10, z = (float) Math.sin(a) * 10;
-					float y = 4 + (float) Math.sin(t * 0.08 + i) * 3;
-					float s = 0.45f * (0.85f + 0.15f * wave(t * 0.3f + i, 1f));
-					int c = 0xE0FF4A7A;
-					m.add(x - 3 * s, y - 2 * s, z - s, x - s, y, z + s, c);
-					m.add(x + s, y - 2 * s, z - s, x + 3 * s, y, z + s, c);
-					m.add(x - 3 * s, y, z - s, x + 3 * s, y + 2 * s, z + s, c);
-					m.add(x - s, y + 2 * s, z - s, x + s, y + 4 * s, z + s, c);
-				}
-			}
-			case "sparkles" -> {
-				for (int i = 0; i < 12; i++) {
-					float life = (t * 0.06f + rnd(i) * 7) % 1f;
-					int gen = (int) (t * 0.06f + rnd(i) * 7);
-					float x = (rnd(i * 7 + gen) - 0.5f) * 22, y = rnd(i * 13 + gen) * 22 - 8, z = (rnd(i * 17 + gen) - 0.5f) * 22;
-					float s = (float) Math.sin(life * Math.PI) * 0.7f;
-					if (s > 0.05f) {
-						m.dot(x, y, z, s, i % 3 == 0 ? 0xFFFFE89A : 0xFFFFFFFF, true);
-						m.add(x - s * 2.2f, y - s * 0.3f, z - s * 0.3f, x + s * 2.2f, y + s * 0.3f, z + s * 0.3f, 0xC0FFFFFF);
-					}
-				}
-			}
-			case "snow" -> {
-				for (int i = 0; i < 16; i++) {
-					double a = rnd(i) * Math.PI * 2;
-					float r = 7 + rnd(i + 50) * 5;
-					float fall = (t * 0.12f + rnd(i + 99) * 26) % 26;
-					float x = (float) Math.cos(a) * r + wave(t * 0.05f + i, 1f) * 1.2f;
-					float z = (float) Math.sin(a) * r;
-					m.dot(x, -12 + fall, z, 0.35f + rnd(i + 7) * 0.2f, 0xF0FFFFFF, true);
-				}
-			}
-			case "fireflies" -> {
-				for (int i = 0; i < 9; i++) {
-					float x = (float) (Math.sin(t * 0.021 * (1 + rnd(i)) + i * 1.7) * 11);
-					float z = (float) (Math.cos(t * 0.017 * (1 + rnd(i + 3)) + i * 2.3) * 11);
-					float y = 2 + (float) Math.sin(t * 0.03 + i) * 7;
-					float glowA = 0.4f + 0.6f * (0.5f + 0.5f * wave(t * 0.15f + i * 2, 1f));
-					m.dot(x, y, z, 0.4f, alpha(0xFFE8FF6A, glowA), true);
-				}
-			}
-			case "butterflies" -> {
-				for (int i = 0; i < 6; i++) {
-					double a = t * (0.025 + i * 0.004) + i * Math.PI / 3;
-					float x = (float) Math.cos(a) * (9 + i % 2 * 2), z = (float) Math.sin(a) * (9 + i % 2 * 2);
-					float y = 2 + (float) Math.sin(t * 0.07 + i * 1.3) * 5;
-					float open = Math.abs(wave(t * 0.6f + i, 1f));
-					int c = i % 2 == 0 ? 0xF02FA8FF : 0xF06AD8FF;
-					m.add(x - 0.2f, y - 0.6f, z - 0.2f, x + 0.2f, y + 0.6f, z + 0.2f, 0xFF101626);
-					m.glow(x - 0.2f - 1.4f * open, y - 0.8f, z - 0.1f, x - 0.2f, y + 0.4f, z + 0.1f, c);
-					m.glow(x + 0.2f, y - 0.8f, z - 0.1f, x + 0.2f + 1.4f * open, y + 0.4f, z + 0.1f, c);
-				}
-			}
-			case "petals" -> {
-				for (int i = 0; i < 18; i++) {
-					float life = (t * (0.006f + rnd(i) * 0.004f) + rnd(i + 5)) % 1f;
-					double a = rnd(i + 11) * Math.PI * 2 + life * 5;
-					float r = 7 + rnd(i + 17) * 5;
-					float x = (float) Math.cos(a) * r, z = (float) Math.sin(a) * r;
-					float y = -14 + life * 30;
-					int c = i % 3 == 0 ? 0xF0FFFFFF : i % 3 == 1 ? 0xF0FFC2D8 : 0xF0F28AB4;
-					float tilt = wave(t * 0.2f + i, 1f) * 0.25f;
-					m.add(x - 0.6f, y - 0.15f + tilt, z - 0.4f, x + 0.6f, y + 0.15f - tilt, z + 0.4f, alpha(c, Math.min(1, (1 - life) * 3)));
-				}
-			}
-			case "shadow" -> {
-				for (int i = 0; i < 10; i++) { // Rauch steigt auf
-					float life = (t * 0.012f + rnd(i)) % 1f;
-					double a = rnd(i + 3) * Math.PI * 2;
-					float x = (float) Math.cos(a) * (5 + rnd(i + 7) * 4), z = (float) Math.sin(a) * (5 + rnd(i + 7) * 4);
-					float y = 14 - life * 22;
-					m.add(x - 0.5f - life, y - 0.5f - life, z - 0.5f - life, x + 0.5f + life, y + 0.5f + life, z + 0.5f + life,
-							alpha(0x701A1424, 1 - life));
-				}
-				for (int i = 0; i < 8; i++) { // violette Glut
-					float life = (t * 0.02f + rnd(i + 30)) % 1f;
-					double a = rnd(i + 33) * Math.PI * 2 + life;
-					float x = (float) Math.cos(a) * 7, z = (float) Math.sin(a) * 7;
-					m.dot(x, 13 - life * 24, z, 0.25f, alpha(0xFFB87AFF, 1 - life), true);
-				}
-			}
-			case "bubble_aura" -> bubbleAura(m, t);
-			case "frost_aura" -> frostAura(m, t);
-			case "celestial_aura" -> starfallAura(m, t);
-			default -> { // rings
-				for (int ringI = 0; ringI < 2; ringI++) {
-					double tilt = Math.toRadians(ringI == 0 ? 25 : -25);
-					int col = ringI == 0 ? 0xE040E0FF : 0xE0FF60E0;
-					for (int i = 0; i < 22; i++) {
-						double a = i * Math.PI * 2 / 22 + t * (ringI == 0 ? 0.05 : -0.04);
-						double x = Math.cos(a) * 11, z = Math.sin(a) * 11;
-						double y = z * Math.sin(tilt);
-						z = z * Math.cos(tilt);
-						m.dot((float) x, 6 + (float) y, (float) z, 0.4f, col, true);
-					}
-				}
-			}
-		}
-		m.submit(sink, pose);
+		CosmeticsFine.aura(id, pose, sink, t);
 	}
 
 	// ---- Neue Cosmetics (JenoXx+ Shop): Frost, Celestial, Comet, Slime, Ember Dragon, Bubbles ----
-
-	/** Frost-Umhang: Polarlicht ueber verschneiten Tannen, Schnee faellt. */
-	private static int frostScene(int cx, int cy, float u, float v, float t) {
-		int c = mix(0xFF061226, 0xFF0E2E4A, v);
-		// Polarlicht: weiche Baender, die sich langsam bewegen
-		float band = (float) Math.sin(u * 5 + t * 0.03f + (float) Math.sin(v * 7 + t * 0.02f) * 1.4f);
-		float aur = Math.max(0, 1 - Math.abs(v * 3.2f - 0.9f - band * 0.35f)) * (v < 0.6f ? 1 : 0);
-		if (aur > 0) {
-			c = mix(c, mix(0xFF3AF0B0, 0xFF8A6AFF, u + 0.3f * (float) Math.sin(t * 0.01f)), aur * 0.75f);
-			lastGlow = aur > 0.6f;
-		}
-		// Tannen-Silhouetten unten
-		float tree = (cx % 7) - 3;
-		float top = 22 - (rnd(cx / 7 + 3) * 4) + Math.abs(tree) * 1.6f;
-		if (cy > top) {
-			c = cy > 28 ? 0xFFE4F0FF : 0xFF0A1A24;
-			lastGlow = false;
-		}
-		// fallender Schnee
-		float fall = (t * (0.15f + rnd(cx) * 0.1f) + rnd(cx + 40) * 40) % 40;
-		if (rnd(cx * 7) > 0.55f && Math.abs(fall - cy) < 0.6f) {
-			lastGlow = true;
-			return 0xFFFFFFFF;
-		}
-		return c;
-	}
-
-	/** Kometen-Umhang: dunkler Himmel, ein Komet mit langem Schweif zieht schraeg vorbei. */
-	private static int cometScene(int cx, int cy, float u, float v, float t) {
-		int c = mix(0xFF05040C, 0xFF14102A, v);
-		if (rnd(cx * 131 + cy * 17) > 0.96f) {
-			float tw = 0.5f + 0.5f * wave(t * 0.2f + cx + cy * 3, 1f);
-			c = mix(c, 0xFFFFFFFF, tw * 0.8f);
-		}
-		float cycle = (t * 0.35f) % 70; // Komet fliegt immer wieder durch
-		float hx = 24 - cycle * 0.55f, hy = -6 + cycle * 0.75f;
-		float dx = cx - hx, dy = cy - hy;
-		// entlang des Schweifs (nach oben rechts) messen
-		float along = dx * 0.59f - dy * 0.81f, across = dx * 0.81f + dy * 0.59f;
-		if (along >= -0.8f && along < 14) {
-			float w = 0.7f + along * 0.18f;
-			if (Math.abs(across) < w) {
-				float f = 1 - along / 14f;
-				lastGlow = true;
-				int tail = mix(0xFF3A6AFF, 0xFFBFE4FF, f);
-				return along < 1.2f ? 0xFFFFFFFF : mix(c, tail, f * (1 - Math.abs(across) / w));
-			}
-		}
-		return c;
-	}
-
-	/** Celestial-Umhang: Nebel, Mond und Sternbilder, deren Linien nacheinander aufleuchten. */
-	private static final int[][] CONSTELLATION = {{3, 6}, {6, 4}, {9, 7}, {13, 5}, {16, 9}, {12, 13}, {7, 12}, {4, 18}, {9, 21}, {15, 19}, {11, 26}, {5, 28}};
-
-	private static int celestialScene(int cx, int cy, float u, float v, float t) {
-		float n = fbm(cx * 0.14f + t * 0.003f, cy * 0.14f);
-		int c = mix(0xFF070A20, mix(0xFF2A1868, 0xFF0F3A7A, n), smooth((n - 0.4f) * 2.5f));
-		// Mond oben rechts
-		float md = (float) Math.hypot(cx - 15.5f, cy - 4.5f);
-		if (md < 2.6f) {
-			float shade = (float) Math.hypot(cx - 14.4f, cy - 3.8f);
-			lastGlow = true;
-			return shade < 2.2f ? 0xFF0A0E26 : 0xFFF4F0D8;
-		}
-		// Linien zwischen den Sternen (leuchten der Reihe nach)
-		int lit = (int) (t * 0.05f) % CONSTELLATION.length;
-		for (int i = 0; i + 1 < CONSTELLATION.length; i++) {
-			int[] a = CONSTELLATION[i], b = CONSTELLATION[i + 1];
-			float ex = b[0] - a[0], ey = b[1] - a[1];
-			float l2 = ex * ex + ey * ey;
-			float s = Math.max(0, Math.min(1, ((cx - a[0]) * ex + (cy - a[1]) * ey) / l2));
-			float d = (float) Math.hypot(a[0] + ex * s - cx, a[1] + ey * s - cy);
-			if (d < 0.45f) {
-				boolean on = i <= lit;
-				lastGlow = on;
-				return mix(c, 0xFF9FB4FF, on ? 0.75f : 0.25f);
-			}
-		}
-		for (int[] st : CONSTELLATION) {
-			if (st[0] == cx && st[1] == cy) {
-				lastGlow = true;
-				return mix(0xFFB8C6FF, 0xFFFFFFFF, 0.5f + 0.5f * wave(t * 0.25f + cx, 1f));
-			}
-		}
-		if (rnd(cx * 61 + cy * 7) > 0.97f) {
-			return mix(c, 0xFFFFFFFF, 0.4f + 0.4f * wave(t * 0.18f + cx * 2 + cy, 1f));
-		}
-		return c;
-	}
-
-	/** Frostkrone: Eiszacken, die schimmern, und Schneeflocken, die herabrieseln. */
-	private static void frostCrown(Mesh m, float t) {
-		int ice = 0xC8BFE8FF;
-		ring(m, -4.3f, 4.3f, -4.3f, 4.3f, 0.5f, -9.6f, -8f, new int[]{0xE0D8F2FF, 0xE0D8F2FF, 0xE0D8F2FF, 0xE0D8F2FF}, false);
-		for (int i = 0; i < 12; i++) {
-			double a = i * Math.PI * 2 / 12;
-			float x = (float) Math.cos(a) * 4.1f, z = (float) Math.sin(a) * 4.1f;
-			float h = (i % 3 == 0 ? 4.2f : i % 3 == 1 ? 2.4f : 3.1f);
-			float sh = 0.5f + 0.5f * wave(t * 0.12f + i * 0.8f, 1f);
-			int col = mix(ice, 0xF0FFFFFF, sh);
-			m.glow(x - 0.4f, -9.6f - h, z - 0.4f, x + 0.4f, -9.6f, z + 0.4f, col);
-			m.glow(x - 0.22f, -9.6f - h - 0.9f, z - 0.22f, x + 0.22f, -9.6f - h, z + 0.22f, col);
-		}
-		m.glow(-0.7f, -10.4f, -4.6f, 0.7f, -9f, -4.3f, mix(0xFF6AD8FF, 0xFFE0FAFF, 0.5f + 0.5f * wave(t, 0.1f)));
-		for (int i = 0; i < 5; i++) {
-			float life = (t * 0.02f + i * 0.2f) % 1f;
-			double a = i * 1.3 + t * 0.01;
-			m.glow((float) Math.cos(a) * 5 - 0.15f, -14 + life * 10, (float) Math.sin(a) * 5 - 0.15f,
-					(float) Math.cos(a) * 5 + 0.15f, -13.7f + life * 10, (float) Math.sin(a) * 5 + 0.15f, alpha(0xFFFFFFFF, 1 - life));
-		}
-	}
-
-	/** Orbit-Halo: schraeger Ring mit kleinen Planeten, die um den Kopf kreisen. */
-	private static void orbitHalo(PoseStack pose, Sink sink, float t) {
-		pose.pushPose();
-		pose.translate(0, -10.6f * PX, 0);
-		pose.mulPose(Axis.ZP.rotationDegrees(14));
-		pose.mulPose(Axis.XP.rotationDegrees(10 * wave(t, 0.03f)));
-		Mesh m = new Mesh(FULL_BRIGHT);
-		for (int i = 0; i < 28; i++) {
-			double a = i * Math.PI * 2 / 28;
-			float x = (float) Math.cos(a) * 5.6f, z = (float) Math.sin(a) * 5.6f;
-			m.add(x - 0.18f, -0.12f, z - 0.18f, x + 0.18f, 0.12f, z + 0.18f, 0x909FB4FF);
-		}
-		int[] planets = {0xFFFFC46A, 0xFF6AD8FF, 0xFFE07AFF};
-		float[] size = {0.75f, 0.55f, 0.45f};
-		for (int i = 0; i < 3; i++) {
-			double a = t * (0.05 - i * 0.012) + i * 2.1;
-			float x = (float) Math.cos(a) * 5.6f, z = (float) Math.sin(a) * 5.6f;
-			m.dot(x, 0, z, size[i], planets[i], true);
-			if (i == 0) { // Saturn-Ring
-				m.add(x - 1.3f, -0.08f, z - 0.25f, x + 1.3f, 0.08f, z + 0.25f, 0xC0FFE0A0);
-			}
-		}
-		m.submit(sink, pose);
-		pose.popPose();
-	}
-
-	private static void frostBoots(Mesh m, float t, int side) {
-		m.add(-2.25f, 7.4f, -2.5f, 2.25f, 12.1f, 2.25f, 0xFFD8ECFF);
-		m.add(-2.3f, 10.4f, -3.05f, 2.3f, 12.1f, 2.3f, 0xFFBFDFFF);       // Kappe
-		m.add(-2.35f, 7f, -2.6f, 2.35f, 7.8f, 2.35f, 0xFFFFFFFF);          // Fellrand
-		for (int i = 0; i < 3; i++) {                                       // Eiszacken an der Seite
-			float y = 8.2f + i * 1.2f;
-			m.glow(2.25f, y, -0.3f + i * 0.4f, 2.9f, y + 0.5f, 0.2f + i * 0.4f, 0xD0A8D8FF);
-			m.glow(-2.9f, y, -0.3f + i * 0.4f, -2.25f, y + 0.5f, 0.2f + i * 0.4f, 0xD0A8D8FF);
-		}
-		float pulse = 0.5f + 0.5f * wave(t * 0.15f + side, 1f);
-		m.glow(-2.35f, 12.1f, -3.1f, 2.35f, 12.5f, 2.35f, mix(0xFF4AA8FF, 0xFFCFF0FF, pulse)); // Eis-Sohle
-	}
-
-	private static void bubbleAura(Mesh m, float t) {
-		for (int i = 0; i < 12; i++) {
-			float speed = 0.008f + rnd(i) * 0.006f;
-			float life = (t * speed + rnd(i + 9)) % 1f;
-			double a = rnd(i + 21) * Math.PI * 2;
-			float r = 7 + rnd(i + 33) * 5;
-			float x = (float) Math.cos(a) * r + wave(t * 0.06f + i, 1f) * 1.2f;
-			float z = (float) Math.sin(a) * r;
-			float y = 14 - life * 28;
-			float s = 0.5f + rnd(i + 5) * 0.6f;
-			if (life > 0.93f) { // Blase platzt: kleiner Ring
-				float k = (life - 0.93f) / 0.07f;
-				float rr = s * (1 + k * 1.5f);
-				int col = alpha(0xFFDFF6FF, 1 - k);
-				m.add(x - rr, y - 0.08f, z - 0.08f, x + rr, y + 0.08f, z + 0.08f, col);
-				m.add(x - 0.08f, y - rr, z - 0.08f, x + 0.08f, y + rr, z + 0.08f, col);
-				continue;
-			}
-			// durchsichtige Blase mit hellem Glanzpunkt, wackelt beim Steigen
-			float sq = 1 + 0.12f * wave(t * 0.4f + i, 1f);
-			m.add(x - s * sq, y - s / sq, z - s, x + s * sq, y + s / sq, z + s, 0x55A8E0FF);
-			m.dot(x - s * 0.45f, y - s * 0.45f, z - s, 0.14f, 0xE0FFFFFF, true);
-		}
-	}
-
-	private static void frostAura(Mesh m, float t) {
-		for (int i = 0; i < 14; i++) {
-			double a = rnd(i) * Math.PI * 2 + t * 0.004;
-			float r = 6 + rnd(i + 50) * 7;
-			float fall = (t * (0.05f + rnd(i + 3) * 0.04f) + rnd(i + 99) * 26) % 26;
-			float x = (float) Math.cos(a) * r + wave(t * 0.04f + i, 1f) * 1.5f;
-			float z = (float) Math.sin(a) * r;
-			float y = -12 + fall;
-			float s = 0.5f + rnd(i + 7) * 0.4f;
-			// Schneeflocke: Kreuz + Diagonale, dreht sich
-			boolean diag = ((int) (t * 0.05f + i) % 2) == 0;
-			int col = 0xF0E8F6FF;
-			m.add(x - s, y - 0.08f, z - 0.08f, x + s, y + 0.08f, z + 0.08f, col);
-			m.add(x - 0.08f, y - s, z - 0.08f, x + 0.08f, y + s, z + 0.08f, col);
-			if (diag) {
-				m.add(x - 0.08f, y - 0.08f, z - s, x + 0.08f, y + 0.08f, z + s, col);
-			}
-			m.dot(x, y, z, 0.12f, 0xFFFFFFFF, true);
-		}
-		// kalter Nebel am Boden
-		for (int i = 0; i < 6; i++) {
-			double a = i * Math.PI / 3 + t * 0.01;
-			float x = (float) Math.cos(a) * 6, z = (float) Math.sin(a) * 6;
-			float puff = 1.2f + 0.4f * wave(t * 0.05f + i, 1f);
-			m.add(x - puff * 2, 22.5f, z - puff, x + puff * 2, 23.5f, z + puff, 0x30DDEEFF);
-		}
-	}
-
-	private static void starfallAura(Mesh m, float t) {
-		// Sternschnuppen fallen schraeg herab und ziehen einen Schweif
-		for (int i = 0; i < 5; i++) {
-			float life = (t * 0.018f + rnd(i) ) % 1f;
-			double a = rnd(i + 13) * Math.PI * 2;
-			float r = 6 + rnd(i + 7) * 6;
-			float x = (float) Math.cos(a) * r + (1 - life) * 6, z = (float) Math.sin(a) * r;
-			float y = -18 + life * 34;
-			for (int k = 0; k < 6; k++) {
-				float f = 1 - k / 6f;
-				m.dot(x + k * 0.7f, y - k * 1.1f, z, 0.32f * f, alpha(k == 0 ? 0xFFFFFFFF : 0xFFB8C6FF, f * (1 - life * 0.5f)), true);
-			}
-		}
-		// zwei kleine Monde kreisen
-		for (int i = 0; i < 2; i++) {
-			double a = t * (i == 0 ? 0.03 : -0.022) + i * Math.PI;
-			float x = (float) Math.cos(a) * 11, z = (float) Math.sin(a) * 11;
-			m.dot(x, 2 + i * 6, z, 0.9f - i * 0.25f, i == 0 ? 0xFFF4F0D8 : 0xFF9FB4FF, true);
-		}
-	}
-
-	/** Schleim-Freund: huepft, wird beim Landen platt, hat einen dunklen Kern und blinzelt. */
-	private static void slimePet(PoseStack pose, Sink sink, float t, int light) {
-		float ph = (t * 0.09f) % 1f;
-		boolean real = !Float.isNaN(petStep);
-		float jump = real ? 0 : ph < 0.6f ? (float) Math.sin(ph / 0.6f * Math.PI) : 0;
-		float land = real ? 0.12f * (0.5f + 0.5f * wave(t, 0.1f)) : ph >= 0.6f ? (float) Math.sin((ph - 0.6f) / 0.4f * Math.PI) : 0;
-		float squash = 1 - land * 0.28f + jump * 0.12f;
-		pose.pushPose();
-		pose.translate(0, -jump * 3.2f * PX, 0);
-		pose.scale(1f / (float) Math.sqrt(squash), squash, 1f / (float) Math.sqrt(squash));
-		Mesh m = new Mesh(light);
-		m.add(-2.6f, -5.2f, -2.6f, 2.6f, 0, 2.6f, 0x9A62D84A);              // durchsichtige Huelle
-		m.add(-1.4f, -3.4f, -1.4f, 1.4f, -1f, 1.4f, 0xFF2F8A24);            // Kern
-		if (blink(t, 4)) {
-			m.add(-1.6f, -3.6f, -2.65f, -0.5f, -3.3f, -2.6f, 0xFF143A10);
-			m.add(0.5f, -3.6f, -2.65f, 1.6f, -3.3f, -2.6f, 0xFF143A10);
-		} else {
-			m.add(-1.6f, -4.1f, -2.65f, -0.6f, -3f, -2.6f, 0xFF143A10);
-			m.add(0.6f, -4.1f, -2.65f, 1.6f, -3f, -2.6f, 0xFF143A10);
-		}
-		m.add(-0.5f, -1.9f, -2.65f, 0.5f, -1.5f, -2.6f, 0xFF143A10);          // Mund
-		m.submit(sink, pose);
-		pose.popPose();
-	}
-
-	/** Glutdrache: kreist um dich, schlaegt kraeftig mit den Fluegeln, Glut faellt herab, ab und zu Feuer. */
-	private static void emberDragon(PoseStack pose, Sink sink, float t, int light) {
-		double a = t * 0.035;
-		pose.pushPose();
-		pose.translate((float) Math.cos(a) * 9 * PX, (float) Math.sin(t * 0.07f) * 1.5f * PX, (float) Math.sin(a) * 9 * PX);
-		pose.mulPose(Axis.YP.rotation((float) (-a)));
-		pose.mulPose(Axis.ZP.rotationDegrees(-18)); // in die Kurve legen
-		Mesh m = new Mesh(light);
-		int red = 0xFFB0281E, dark = 0xFF6A1410, belly = 0xFFFFB04A;
-		m.add(-1.2f, -2.4f, -2.8f, 1.2f, -0.2f, 2.4f, red);
-		m.add(-0.9f, -0.6f, -2.4f, 0.9f, 0, 2f, belly);
-		m.add(-1f, -3.6f, -5.2f, 1f, -1.6f, -2.8f, red);                    // Kopf
-		m.add(-0.6f, -2.7f, -6.4f, 0.6f, -1.8f, -5.2f, dark);               // Schnauze
-		m.add(-0.9f, -4.6f, -3.6f, -0.5f, -3.6f, -3f, 0xFF2A0C08);           // Hoerner
-		m.add(0.5f, -4.6f, -3.6f, 0.9f, -3.6f, -3f, 0xFF2A0C08);
-		m.glow(-1.05f, -3.2f, -5.25f, -0.55f, -2.8f, -5.15f, 0xFFFFE070);    // Augen
-		m.glow(0.55f, -3.2f, -5.25f, 1.05f, -2.8f, -5.15f, 0xFFFFE070);
-		for (int i = 0; i < 4; i++) {                                         // Rueckenzacken
-			m.add(-0.25f, -3.1f, -2 + i * 1.2f, 0.25f, -2.4f, -1.4f + i * 1.2f, dark);
-		}
-		float puff = (t % 80) / 80f;
-		if (puff < 0.22f) {
-			for (int k = 0; k < 4; k++) {
-				float d = puff * 18 + k * 0.9f;
-				m.glow(-0.35f - k * 0.15f, -2.6f - k * 0.1f, -6.6f - d, 0.35f + k * 0.15f, -1.9f + k * 0.1f, -6f - d,
-						mix(0xFFFFF0A0, 0xFFFF3A0A, k / 3f + puff * 2));
-			}
-		}
-		for (int i = 0; i < 3; i++) {                                         // Glut faellt herab
-			float life = (t * 0.03f + i / 3f) % 1f;
-			m.dot((rnd(i + (int) (t * 0.03f)) - 0.5f) * 3, life * 7, 1 + (rnd(i * 5) - 0.5f) * 2, 0.15f, alpha(0xFFFF8A2A, 1 - life), true);
-		}
-		m.submit(sink, pose);
-		// Schwanz
-		pose.pushPose();
-		pose.translate(0, -1.3f * PX, 2.4f * PX);
-		for (int i = 0; i < 4; i++) {
-			pose.mulPose(Axis.YP.rotationDegrees(16 * wave(t * 0.15f - i * 0.6f, 1f)));
-			pose.mulPose(Axis.XP.rotationDegrees(6));
-			new Mesh(light).add(-0.45f + i * 0.08f, -0.4f, 0, 0.45f - i * 0.08f, 0.4f, 1.3f, i == 3 ? dark : red).submit(sink, pose);
-			pose.translate(0, 0, 1.2f * PX);
-		}
-		pose.popPose();
-		// Fluegel: kraeftiger Abschlag, langsames Hochziehen
-		float ph = t * 0.32f;
-		float flap = (float) Math.sin(ph + 0.45f * Math.sin(ph));
-		for (int s = -1; s <= 1; s += 2) {
-			pose.pushPose();
-			pose.translate(s * 1.2f * PX, -2.2f * PX, -0.6f * PX);
-			pose.mulPose(Axis.ZP.rotationDegrees(s * (-10 + flap * 40)));
-			pose.scale(s, 1, 1);
-			Mesh w = new Mesh(light);
-			w.add(0, -0.25f, -0.3f, 5.5f, 0.15f, 0.3f, dark);               // Knochen
-			w.add(0, -0.15f, 0.3f, 5f, 0.1f, 2.6f, 0xD8D0402A);              // Haut
-			w.add(5f, -0.15f, 0.3f, 6.2f, 0.1f, 1.4f, 0xD8D0402A);
-			w.submit(sink, pose);
-			pose.popPose();
-		}
-		pose.popPose();
-	}
-
-	/** Kleiner Mond: Sichel mit schlaefrigem Gesicht, dreht sich langsam, Sterne kreisen. */
-	private static void moonPet(PoseStack pose, Sink sink, float t) {
-		pose.pushPose();
-		pose.mulPose(Axis.ZP.rotationDegrees(12 * wave(t, 0.03f)));
-		Mesh m = new Mesh(FULL_BRIGHT);
-		int moon = 0xFFF4EFCF, shade = 0xFFD8D0A8;
-		// Sichel aus Bloecken (Kreis minus versetzter Kreis)
-		for (int y = -6; y <= 6; y++) {
-			for (int x = -6; x <= 6; x++) {
-				float d = (float) Math.hypot(x, y);
-				float cut = (float) Math.hypot(x - 3.2f, y + 1.2f);
-				if (d <= 6 && cut > 4.6f) {
-					m.add(x * 0.5f - 0.25f, y * 0.5f - 4.25f, -0.6f, x * 0.5f + 0.25f, y * 0.5f - 3.75f, 0.6f, d > 4.8f ? shade : moon);
-				}
-			}
-		}
-		boolean sleep = (t % 160) < 120;
-		if (sleep) { // geschlossene Augen + Zzz
-			m.add(-1.9f, -4.6f, -0.65f, -1.1f, -4.4f, -0.6f, 0xFF6A6250);
-			float z = (t % 40) / 40f;
-			m.dot(1.5f + z * 2, -7 - z * 4, 0, 0.25f, alpha(0xFF9FB4FF, 1 - z), true);
-		} else {
-			m.add(-1.9f, -4.8f, -0.65f, -1.3f, -4.2f, -0.6f, 0xFF3A3428);
-		}
-		m.add(-1.6f, -3.2f, -0.65f, -0.9f, -3f, -0.6f, 0xFFE89A9A);          // Waengchen
-		for (int i = 0; i < 3; i++) {
-			double a = t * 0.06 + i * Math.PI * 2 / 3;
-			float tw = 0.5f + 0.5f * wave(t * 0.3f + i, 1f);
-			m.dot((float) Math.cos(a) * 4.5f, -4 + (float) Math.sin(a) * 1.2f, (float) Math.sin(a) * 4.5f, 0.2f + tw * 0.15f, 0xFFFFFFFF, true);
-		}
-		m.submit(sink, pose);
-		pose.popPose();
-	}
 
 	// ---- Haustiere (fliegen neben dir, laufen mit oder sitzen auf der Schulter) ----
 
@@ -2406,7 +1739,12 @@ public final class Cosmetics {
 		return Float.isNaN(petStep) ? t * 0.62f : petStep;
 	}
 
-	private static float petMove() {
+	/** Bewegt sich das Tier gerade wirklich in der Welt (statt im Menue)? */
+	static boolean petReal() {
+		return !Float.isNaN(petStep);
+	}
+
+	static float petMove() {
 		return Float.isNaN(petStep) ? 0.35f : petMove;
 	}
 
@@ -2436,28 +1774,14 @@ public final class Cosmetics {
 	}
 
 	private static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (CosmeticsPlus.standingPet(id, pose, sink, t, light) || CosmeticsNova.pet(id, motion, pose, sink, t, light)) {
+		if (CosmeticsNova.pet(id, motion, pose, sink, t, light)
+				|| PetsFine.pet(id, pose, sink, t, light)) {
 			return;
 		}
-		switch (id) {
-			case "ghost" -> ghost(pose, sink, t, light);
-			case "dragonling" -> dragonling(pose, sink, t, light);
-			case "bee" -> bee(pose, sink, t, light);
-			case "spirit" -> spirit(pose, sink, t);
-			case "penguin" -> penguin(pose, sink, t, light);
-			case "owl" -> owl(pose, sink, t, light);
-			case "jellyfish" -> jellyfish(pose, sink, t);
-			case "ufo" -> ufo(pose, sink, t, light);
-			case "morpho" -> morphoPet(pose, sink, t, light);
-			case "sakura_fox" -> fox(pose, sink, t, light);
-			case "void_cat" -> voidCat(pose, sink, t, light);
-			case "panda" -> panda(pose, sink, t, light);
-			case "reindeer" -> CosmeticsXmas.reindeer(pose, sink, t, light);
-			case "paper_crane" -> CosmeticsGlass.crane(pose, sink, t, light);
-			case "slime_pet" -> slimePet(pose, sink, t, light);
-			case "ember_dragon" -> emberDragon(pose, sink, t, light);
-			case "moon_pet" -> moonPet(pose, sink, t);
-			default -> cube(pose, sink, t, light);
+		if (id.equals("reindeer")) {
+			CosmeticsXmas.reindeer(pose, sink, t, light);
+		} else if (id.equals("paper_crane")) {
+			CosmeticsGlass.crane(pose, sink, t, light);
 		}
 	}
 
@@ -2465,396 +1789,9 @@ public final class Cosmetics {
 		return Math.max(-m, Math.min(m, x));
 	}
 
-	private static void eyes(Mesh m, float y, float z, float spread, int white, int pupil) {
-		for (int s = -1; s <= 1; s += 2) {
-			float x = s * spread;
-			m.add(x - 0.6f, y, z - 0.1f, x + 0.6f, y + 1.2f, z, white);
-			m.add(x - 0.3f + s * 0.1f, y + 0.4f, z - 0.2f, x + 0.3f + s * 0.1f, y + 1.1f, z - 0.1f, pupil);
-		}
-	}
-
 	/** Blinzeln: kurz geschlossen (true) etwa alle 4 Sekunden. */
 	private static boolean blink(float t, int seed) {
 		return (t + seed * 13) % 80 < 3;
 	}
 
-	private static void cube(PoseStack pose, Sink sink, float t, int light) {
-		// huepft: beim Landen breit gedrueckt, in der Luft gestreckt
-		boolean real = !Float.isNaN(petStep);
-		float hop = real ? 0 : Math.abs(wave(t, 0.2f));
-		float squash = real ? 1 + 0.03f * wave(t, 0.1f) : 0.82f + 0.3f * hop;
-		pose.pushPose();
-		pose.translate(0, -hop * 2.5f * PX, 0);
-		pose.scale(1f / (float) Math.sqrt(squash), squash, 1f / (float) Math.sqrt(squash));
-		Mesh m = new Mesh(light);
-		m.add(-2.5f, -5, -2.5f, 2.5f, 0, 2.5f, 0xD09B59FF);
-		m.add(-1.5f, -4, -1.5f, 1.5f, -1, 1.5f, 0xFF6E2FD6);
-		if (blink(t, 1)) {
-			m.add(-1.8f, -3.2f, -2.6f, -0.6f, -2.9f, -2.5f, 0xFF15121F);
-			m.add(0.6f, -3.2f, -2.6f, 1.8f, -2.9f, -2.5f, 0xFF15121F);
-		} else {
-			eyes(m, -3.6f, -2.5f, 1.2f, 0xFFFFFFFF, 0xFF15121F);
-		}
-		m.submit(sink, pose);
-		pose.popPose();
-	}
-
-	private static void ghost(PoseStack pose, Sink sink, float t, int light) {
-		Mesh m = new Mesh(light);
-		int body = 0xD8F2F6FF;
-		m.add(-2, -6, -2, 2, -1, 2, body);
-		m.add(-1.6f, -6.6f, -1.6f, 1.6f, -6, 1.6f, body);
-		for (int i = 0; i < 4; i++) {
-			float x = -2 + i;
-			float len = 1 + 0.8f * (0.5f + 0.5f * wave(t * 0.25f + i * 1.3f, 1f));
-			m.add(x, -1, -2, x + 1, -1 + len, 2, body);
-		}
-		boolean closed = blink(t, 2);
-		m.add(-1.4f, closed ? -4f : -4.6f, -2.1f, -0.6f, -3.4f, -2f, 0xFF1A1A24);
-		m.add(0.6f, closed ? -4f : -4.6f, -2.1f, 1.4f, -3.4f, -2f, 0xFF1A1A24);
-		float mouth = 0.3f + 0.3f * Math.abs(wave(t, 0.07f));
-		m.add(-0.4f, -2.8f, -2.1f, 0.4f, -2.8f + mouth * 1.2f, -2f, 0xFF1A1A24);
-		m.submit(sink, pose);
-	}
-
-	private static void dragonling(PoseStack pose, Sink sink, float t, int light) {
-		Mesh m = new Mesh(light);
-		int green = 0xFF3FA34D;
-		m.add(-1.3f, -3, -2.5f, 1.3f, -0.5f, 2.5f, green);
-		m.add(-1.2f, -4.2f, -5, 1.2f, -1.8f, -2.5f, green);
-		m.add(-0.7f, -3.2f, -6.2f, 0.7f, -2.1f, -5, 0xFF358C41);
-		m.add(-1.3f, -3.9f, -5.05f, -0.5f, -3.3f, -4.95f, 0xFFFFD54A);
-		m.add(0.5f, -3.9f, -5.05f, 1.3f, -3.3f, -4.95f, 0xFFFFD54A);
-		m.add(-0.5f, -4.8f, -4, -0.1f, -4.2f, -3.4f, 0xFFE8E1C8);
-		m.add(0.1f, -4.8f, -4, 0.5f, -4.2f, -3.4f, 0xFFE8E1C8);
-		m.add(-0.6f, -3.4f, -1.5f, 0.6f, -3, 1.5f, 0xFF2F7F3A); // Rueckenkamm
-		// ab und zu ein kleiner Feuerhauch
-		float puff = (t % 60) / 60f;
-		if (puff < 0.25f) {
-			float d = puff * 16;
-			m.glow(-0.4f, -2.9f, -6.6f - d, 0.4f, -2.3f, -6.0f - d, mix(0xFFFFD43A, 0xFFFF5A1A, puff * 4));
-		}
-		m.submit(sink, pose);
-		// Schwanz schwingt
-		pose.pushPose();
-		pose.translate(0, -1.4f * PX, 2.5f * PX);
-		pose.mulPose(Axis.YP.rotationDegrees(20 * wave(t, 0.15f)));
-		new Mesh(light).add(-0.5f, -0.4f, 0, 0.5f, 0.4f, 3, green).add(-0.3f, -0.6f, 3, 0.3f, 0.2f, 4, 0xFF2F7F3A).submit(sink, pose);
-		pose.popPose();
-		float flap = wave(t, 0.45f) * 35;
-		for (int s = -1; s <= 1; s += 2) {
-			pose.pushPose();
-			pose.translate(s * 1.3f * PX, -2.8f * PX, 0);
-			pose.mulPose(Axis.ZP.rotationDegrees(s * (-20 + flap)));
-			pose.scale(s, 1, 1);
-			new Mesh(light).add(0, -0.2f, -1.5f, 4.5f, 0.2f, 1.5f, 0xD0C8452F).add(4.5f, -0.2f, -1, 5.5f, 0.2f, 0.5f, 0xD0C8452F)
-					.submit(sink, pose);
-			pose.popPose();
-		}
-	}
-
-	private static void bee(PoseStack pose, Sink sink, float t, int light) {
-		pose.pushPose();
-		pose.translate(wave(t, 0.37f) * 0.8f * PX, wave(t, 0.53f) * 0.5f * PX, 0); // brummt hin und her
-		Mesh m = new Mesh(light);
-		for (int i = 0; i < 4; i++) {
-			m.add(-1.5f, -3.5f, -2 + i, 1.5f, -0.5f, -1 + i, i % 2 == 0 ? 0xFFF2C12E : 0xFF2A2420);
-		}
-		m.add(-1.2f, -3.2f, -3, 1.2f, -0.8f, -2, 0xFF2A2420);
-		eyes(m, -2.9f, -3, 0.6f, 0xFF7FE8FF, 0xFF0F3A4A);
-		m.add(-0.6f, -4.6f, -2.8f, -0.4f, -3.2f, -2.6f, 0xFF2A2420); // Fuehler
-		m.add(0.4f, -4.6f, -2.8f, 0.6f, -3.2f, -2.6f, 0xFF2A2420);
-		m.glow(-0.2f, -2.2f, 2, 0.2f, -1.8f, 2.8f, 0xFFFF5A3A);
-		m.submit(sink, pose);
-		float flap = wave(t, 1.6f) * 40;
-		for (int s = -1; s <= 1; s += 2) {
-			pose.pushPose();
-			pose.translate(s * 0.6f * PX, -3.5f * PX, 0);
-			pose.mulPose(Axis.ZP.rotationDegrees(s * (-30 + flap)));
-			pose.scale(s, 1, 1);
-			new Mesh(light).add(0, -0.1f, -0.8f, 3, 0.1f, 1.2f, 0xA0E8F4FF).submit(sink, pose);
-			pose.popPose();
-		}
-		pose.popPose();
-	}
-
-	private static void spirit(PoseStack pose, Sink sink, float t) {
-		Mesh m = new Mesh(FULL_BRIGHT);
-		float pulse = 0.5f + 0.5f * wave(t, 0.2f);
-		float r = 1.2f + 0.3f * pulse;
-		m.glow(-r, -3 - r, -r, r, -3 + r, r, mix(0xFFFF6A1A, 0xFFFFC43A, pulse));
-		m.glow(-0.6f, -3.6f, -0.6f, 0.6f, -2.4f, 0.6f, 0xFFFFF4C8);
-		for (int i = 0; i < 6; i++) {
-			double a = t * 0.15 + i * Math.PI / 3;
-			float x = (float) Math.cos(a) * 3.2f;
-			float z = (float) Math.sin(a) * 3.2f;
-			float y = -3 + (float) Math.sin(a * 2) * 1.2f;
-			m.glow(x - 0.4f, y - 0.4f, z - 0.4f, x + 0.4f, y + 0.4f, z + 0.4f, 0xFFFFB13A);
-		}
-		for (int i = 0; i < 3; i++) { // aufsteigende Funken
-			float life = (t * 0.05f + i / 3f) % 1f;
-			m.glow(-0.25f + (rnd(i + (int) (t * 0.05f)) - 0.5f) * 2, -5 - life * 5, -0.25f, 0.25f, -4.5f - life * 5, 0.25f,
-					alpha(0xFFFFD43A, 1 - life));
-		}
-		m.submit(sink, pose);
-	}
-
-	private static void penguin(PoseStack pose, Sink sink, float t, int light) {
-		pose.pushPose();
-		pose.mulPose(Axis.ZP.rotationDegrees(3 + 7 * petMove() * (float) Math.sin(petStep(t)))); // watscheln
-		Mesh m = new Mesh(light);
-		m.add(-1.8f, -5.5f, -1.5f, 1.8f, -0.5f, 1.5f, 0xFF1C1E26);
-		m.add(-1.3f, -4.6f, -1.6f, 1.3f, -0.8f, -1.5f, 0xFFF2F4F8);
-		m.add(-0.4f, -4.4f, -2.4f, 0.4f, -3.9f, -1.5f, 0xFFF2A030);
-		paw(m, -1.2f, -1.6f, -0.2f, -0.2f, 0.5f, 0xFFF2A030, t, 0);
-		paw(m, 0.2f, -1.6f, 1.2f, -0.2f, 0.5f, 0xFFF2A030, t, (float) Math.PI);
-		boolean closed = blink(t, 3);
-		m.add(-1.1f, closed ? -4.9f : -5.2f, -1.6f, -0.5f, -4.7f, -1.55f, 0xFF0A0A10);
-		m.add(0.5f, closed ? -4.9f : -5.2f, -1.6f, 1.1f, -4.7f, -1.55f, 0xFF0A0A10);
-		m.submit(sink, pose);
-		float flap = 20 + 15 * wave(t, 0.4f);
-		for (int s = -1; s <= 1; s += 2) {
-			pose.pushPose();
-			pose.translate(s * 1.8f * PX, -4.5f * PX, 0);
-			pose.mulPose(Axis.ZP.rotationDegrees(s * -flap));
-			pose.scale(s, 1, 1);
-			new Mesh(light).add(0, 0, -0.8f, 0.4f, 3.2f, 0.8f, 0xFF1C1E26).submit(sink, pose);
-			pose.popPose();
-		}
-		pose.popPose();
-	}
-
-	private static void owl(PoseStack pose, Sink sink, float t, int light) {
-		Mesh m = new Mesh(light);
-		int brown = 0xFF7A5434;
-		m.add(-1.8f, -4.5f, -1.5f, 1.8f, -0.3f, 1.5f, brown);
-		m.add(-1.3f, -3.4f, -1.6f, 1.3f, -0.6f, -1.5f, 0xFFD8C098);
-		paw(m, -0.9f, -0.8f, -0.3f, 0.2f, 0.3f, 0xFFE0A030, t, 0);
-		paw(m, 0.3f, -0.8f, 0.9f, 0.2f, 0.3f, 0xFFE0A030, t, (float) Math.PI);
-		m.submit(sink, pose);
-		// Kopf dreht sich ab und zu zur Seite
-		pose.pushPose();
-		pose.translate(0, -4.5f * PX, 0);
-		float look = smooth(Math.max(0, wave(t * 0.03f, 1f) - 0.3f) * 1.6f) * 70 * Math.signum(wave(t * 0.011f, 1f));
-		pose.mulPose(Axis.YP.rotationDegrees(look));
-		Mesh h = new Mesh(light);
-		h.add(-2, -3.2f, -1.8f, 2, 0, 1.8f, brown);
-		h.add(-2, -4, -0.6f, -1.2f, -3.2f, 0.6f, brown); // Federohren
-		h.add(1.2f, -4, -0.6f, 2, -3.2f, 0.6f, brown);
-		boolean closed = blink(t, 4);
-		for (int s = -1; s <= 1; s += 2) {
-			float x = s * 0.95f;
-			h.add(x - 0.8f, -2.6f, -1.9f, x + 0.8f, -1, -1.8f, closed ? brown : 0xFFFFD54A);
-			if (!closed) {
-				h.add(x - 0.35f, -2.2f, -2f, x + 0.35f, -1.4f, -1.9f, 0xFF101014);
-			}
-		}
-		h.add(-0.3f, -1.4f, -2.1f, 0.3f, -0.6f, -1.8f, 0xFFE0A030);
-		h.submit(sink, pose);
-		pose.popPose();
-	}
-
-	private static void jellyfish(PoseStack pose, Sink sink, float t) {
-		float pulse = 0.5f + 0.5f * wave(t, 0.18f);
-		pose.pushPose();
-		pose.translate(0, -pulse * 0.8f * PX, 0);
-		Mesh m = new Mesh(FULL_BRIGHT);
-		float w = 2.2f + 0.4f * pulse;
-		int dome = mix(0xA0E070FF, 0xC0FF9AE8, pulse);
-		m.glow(-w, -6, -w, w, -4, w, dome);
-		m.glow(-w + 0.7f, -6.8f, -w + 0.7f, w - 0.7f, -6, w - 0.7f, dome);
-		m.glow(-0.8f, -5.6f, -0.8f, 0.8f, -4.4f, 0.8f, 0xE0FFFFFF);
-		for (int i = 0; i < 5; i++) { // Tentakel
-			double a = i * Math.PI * 2 / 5;
-			float tx = (float) Math.cos(a) * 1.3f, tz = (float) Math.sin(a) * 1.3f;
-			for (int seg = 0; seg < 5; seg++) {
-				float sway = wave(t * 0.2f - seg * 0.6f + i, 1f) * 0.25f * seg;
-				m.glow(tx - 0.2f + sway, -4 + seg * 1.1f, tz - 0.2f, tx + 0.2f + sway, -3 + seg * 1.1f, tz + 0.2f,
-						alpha(dome, 1f - seg * 0.15f));
-			}
-		}
-		m.submit(sink, pose);
-		pose.popPose();
-	}
-
-	private static void ufo(PoseStack pose, Sink sink, float t, int light) {
-		pose.pushPose();
-		pose.mulPose(Axis.YP.rotationDegrees(t * 4));
-		pose.mulPose(Axis.ZP.rotationDegrees(5 * wave(t, 0.1f)));
-		Mesh m = new Mesh(light);
-		m.add(-3.5f, -2.2f, -3.5f, 3.5f, -1.4f, 3.5f, 0xFFA8B0C0);
-		m.add(-2.6f, -1.4f, -2.6f, 2.6f, -0.8f, 2.6f, 0xFF7A8292);
-		m.glow(-1.5f, -3.6f, -1.5f, 1.5f, -2.2f, 1.5f, 0xB060E8FF);
-		for (int i = 0; i < 8; i++) {
-			double a = i * Math.PI / 4;
-			float x = (float) Math.cos(a) * 3.2f, z = (float) Math.sin(a) * 3.2f;
-			boolean on = ((int) (t / 4) + i) % 4 == 0;
-			m.dot(x, -1.8f, z, 0.35f, on ? 0xFFFFE45C : 0xFF505868, on);
-		}
-		// Traktorstrahl ab und zu
-		if ((t % 100) < 30) {
-			float k = (float) Math.sin((t % 100) / 30f * Math.PI);
-			m.glow(-1.2f * k, -0.8f, -1.2f * k, 1.2f * k, 5f, 1.2f * k, alpha(0x60FFF0A0, k));
-		}
-		m.submit(sink, pose);
-		pose.popPose();
-	}
-	/** Morpho: grosser blauer Schmetterling, der neben dir flattert. */
-	private static void morphoPet(PoseStack pose, Sink sink, float t, int light) {
-		new Mesh(light).add(-0.4f, -4.5f, -1.8f, 0.4f, -3.7f, 2.2f, 0xFF101626).submit(sink, pose);
-		float flap = 15 + 50 * Math.abs(wave(t, 0.35f));
-		for (int s = -1; s <= 1; s += 2) {
-			pose.pushPose();
-			pose.translate(s * 0.4f * PX, -4.1f * PX, 0);
-			pose.mulPose(Axis.ZP.rotationDegrees(s * -flap));
-			pose.scale(s, 1, 1);
-			Mesh m = new Mesh(light);
-			for (float x = 0; x < 4.5f; x += 0.5f) {
-				for (float z = -2.5f; z < 3.5f; z += 0.5f) {
-					float up = sq((x - 2.2f) / 2.3f) + sq((z + 0.6f) / 2f);
-					float lo = sq((x - 1.6f) / 1.6f) + sq((z - 2f) / 1.4f);
-					if (up > 1 && lo > 1) {
-						continue;
-					}
-					float e = Math.min(up, lo);
-					int c = e > 0.75f ? 0xF0101626 : mix(0xF02FA8FF, 0xF08CE8FF, 1 - e);
-					m.glow(x, -0.12f, z, x + 0.5f, 0.12f, z + 0.5f, c);
-				}
-			}
-			m.submit(sink, pose);
-			pose.popPose();
-		}
-	}
-
-	/** Sakura-Fuchs: kleiner sitzender Fuchs mit wedelndem, rosa beschwanzten Schweif. */
-	private static void fox(PoseStack pose, Sink sink, float t, int light) {
-		Mesh m = new Mesh(light);
-		int fur = 0xFFFBD9E6, pink = 0xFFF06A9E;
-		m.add(-1.4f, -3.2f, -1.2f, 1.4f, -0.4f, 2f, fur);                  // Koerper
-		m.add(-1.5f, -5.6f, -2.6f, 1.5f, -3f, 0f, fur);                    // Kopf
-		m.add(-0.7f, -4.4f, -3.6f, 0.7f, -3.4f, -2.6f, 0xFFFFFFFF);        // Schnauze
-		m.add(-0.25f, -4.3f, -3.7f, 0.25f, -3.9f, -3.55f, 0xFF2A1A20);     // Nase
-		m.add(-1.5f, -6.8f, -1.6f, -0.6f, -5.6f, -0.8f, fur);               // Ohren
-		m.add(0.6f, -6.8f, -1.6f, 1.5f, -5.6f, -0.8f, fur);
-		m.add(-1.3f, -6.6f, -1.65f, -0.8f, -5.8f, -1.55f, pink);
-		m.add(0.8f, -6.6f, -1.65f, 1.3f, -5.8f, -1.55f, pink);
-		boolean closed = blink(t, 6);
-		m.add(-1.1f, closed ? -4.7f : -4.9f, -2.65f, -0.5f, -4.5f, -2.6f, 0xFF2A1A20);
-		m.add(0.5f, closed ? -4.7f : -4.9f, -2.65f, 1.1f, -4.5f, -2.6f, 0xFF2A1A20);
-		for (int i = 0; i < 4; i++) { // Pfoten, ueber Kreuz
-			float x = i % 2 == 0 ? -1.2f : 0.3f, z = i < 2 ? -1f : 0.9f;
-			paw(m, x, z, x + 0.9f, z + 0.9f, 0.7f, fur, t, i == 0 || i == 3 ? 0 : (float) Math.PI);
-		}
-		m.add(-0.5f, -6f, -2.65f, 0.5f, -5.7f, -2.6f, pink);               // kleine Bluete auf der Stirn
-		m.submit(sink, pose);
-		pose.pushPose();
-		pose.translate(0, -1f * PX, 2f * PX);
-		for (int i = 0; i < 4; i++) {
-			pose.mulPose(Axis.YP.rotationDegrees(12 * wave(t * 0.15f - i * 0.5f, 1f)));
-			pose.mulPose(Axis.XP.rotationDegrees(-14));
-			float w = 0.9f + (i == 2 ? 0.3f : 0);
-			new Mesh(light).add(-w, -w, 0, w, w, 1.4f, i == 3 ? pink : fur).submit(sink, pose);
-			pose.translate(0, 0, 1.3f * PX);
-		}
-		pose.popPose();
-	}
-
-	/** Panda: sitzt auf dem Po, Beine nach vorn gestreckt, und knabbert an einem Bambus. */
-	private static void panda(PoseStack pose, Sink sink, float t, int light) {
-		int white = 0xFFF2F2EE, black = 0xFF1E1E22, green = 0xFF6FBF3A, pad = 0xFF3A3436;
-		Mesh m = new Mesh(light);
-		if (!Float.isNaN(petStep) && petMove > 0.08f) {
-			float bob = 0.3f * Math.abs((float) Math.sin(petStep)) * petMove;
-			for (int i = 0; i < 4; i++) {
-				float x = i % 2 == 0 ? -2f : 0.5f, z = i < 2 ? -1.8f : 1.6f;
-				paw(m, x, z, x + 1.5f, z + 1.5f, 2.2f, black, t, i == 0 || i == 3 ? 0 : (float) Math.PI);
-			}
-			m.add(-2.1f, -4.8f - bob, -2.2f, 2.1f, -1.8f - bob, 3.4f, white);
-			m.add(-2.2f, -4.9f - bob, -2.0f, 2.2f, -1.7f - bob, -0.4f, black);
-			m.add(-2.1f, -7.2f - bob, -5.2f, 2.1f, -3.8f - bob, -2.0f, white);
-			m.add(-2.4f, -8.0f - bob, -3.9f, -1.3f, -6.9f - bob, -3.0f, black);
-			m.add(1.3f, -8.0f - bob, -3.9f, 2.4f, -6.9f - bob, -3.0f, black);
-			m.add(-1.6f, -6.2f - bob, -5.25f, -0.5f, -5.1f - bob, -5.2f, black);
-			m.add(0.5f, -6.2f - bob, -5.25f, 1.6f, -5.1f - bob, -5.2f, black);
-			if (!blink(t, 9)) {
-				m.add(-1.2f, -5.9f - bob, -5.3f, -0.8f, -5.5f - bob, -5.25f, 0xFFFFFFFF);
-				m.add(0.8f, -5.9f - bob, -5.3f, 1.2f, -5.5f - bob, -5.25f, 0xFFFFFFFF);
-			}
-			m.add(-0.9f, -4.9f - bob, -5.8f, 0.9f, -3.9f - bob, -5.2f, white);
-			m.add(-0.35f, -4.9f - bob, -5.9f, 0.35f, -4.5f - bob, -5.75f, black);
-			m.submit(sink, pose);
-			return;
-		}
-		m.add(-2.3f, -1.8f, -1.2f, 2.3f, 0f, 2.4f, white);                 // Po (breit auf dem Boden)
-		m.add(-2.0f, -4.6f, -0.6f, 2.0f, -1.6f, 2.2f, white);              // Bauch, aufrecht
-		m.add(-2.1f, -4.8f, -0.7f, 2.1f, -3.7f, 2.3f, black);              // schwarzes Band ueber den Schultern
-		m.add(-2.1f, -1.3f, -3.4f, -0.7f, 0f, -1.1f, black);               // Beine nach vorn gestreckt
-		m.add(0.7f, -1.3f, -3.4f, 2.1f, 0f, -1.1f, black);
-		m.add(-1.9f, -1.1f, -3.45f, -0.9f, -0.2f, -3.4f, pad);             // Fusssohlen
-		m.add(0.9f, -1.1f, -3.45f, 1.9f, -0.2f, -3.4f, pad);
-		m.add(-2.2f, -8.2f, -1.9f, 2.2f, -4.6f, 1.5f, white);              // Kopf
-		m.add(-2.4f, -9.0f, -0.6f, -1.3f, -7.9f, 0.4f, black);             // Ohren
-		m.add(1.3f, -9.0f, -0.6f, 2.4f, -7.9f, 0.4f, black);
-		m.add(-1.7f, -7.0f, -1.95f, -0.5f, -5.8f, -1.9f, black);           // Augenflecken
-		m.add(0.5f, -7.0f, -1.95f, 1.7f, -5.8f, -1.9f, black);
-		if (!blink(t, 9)) {
-			m.add(-1.2f, -6.7f, -2.0f, -0.8f, -6.3f, -1.95f, 0xFFFFFFFF);  // Augen
-			m.add(0.8f, -6.7f, -2.0f, 1.2f, -6.3f, -1.95f, 0xFFFFFFFF);
-		}
-		m.add(-0.9f, -5.7f, -2.5f, 0.9f, -4.7f, -1.9f, white);             // Schnauze
-		m.add(-0.35f, -5.7f, -2.6f, 0.35f, -5.3f, -2.45f, black);          // Nase
-		m.submit(sink, pose);
-		// Arme halten den Bambus vor den Mund, kauen = auf und ab
-		float chew = Math.max(0, wave(t, 0.25f)) * 0.6f;
-		pose.pushPose();
-		pose.translate(0, -chew * PX, 0);
-		Mesh b = new Mesh(light);
-		b.add(-2.2f, -4.4f, -2.0f, -1.0f, -3.2f, 0.2f, black);             // Arme
-		b.add(1.0f, -4.4f, -2.0f, 2.2f, -3.2f, 0.2f, black);
-		b.add(-1.0f, -4.0f, -3.0f, -0.3f, -3.1f, -1.9f, black);             // Pfoten am Bambus
-		b.add(0.3f, -4.0f, -3.0f, 1.0f, -3.1f, -1.9f, black);
-		b.add(-0.3f, -6.6f, -2.9f, 0.3f, -1.4f, -2.3f, green);             // Bambus
-		b.add(-0.35f, -3.9f, -2.95f, 0.35f, -3.7f, -2.25f, 0xFF4E9A28);     // Knoten
-		b.add(0.3f, -6.8f, -2.8f, 1.6f, -6.4f, -2.6f, 0xFF8FDA50);         // Blatt
-		b.submit(sink, pose);
-		pose.popPose();
-	}
-
-	/** Void-Katze: schwarze Katze mit leuchtend violetten Augen und schwingendem Schwanz. */
-	private static void voidCat(PoseStack pose, Sink sink, float t, int light) {
-		Mesh m = new Mesh(light);
-		int black = 0xFF14111A;
-		m.add(-1.3f, -3f, -1.5f, 1.3f, -0.4f, 2.2f, black);
-		m.add(-1.5f, -5.4f, -2.7f, 1.5f, -2.8f, -0.2f, black);
-		m.add(-1.5f, -6.4f, -1.4f, -0.7f, -5.4f, -0.7f, black);
-		m.add(0.7f, -6.4f, -1.4f, 1.5f, -5.4f, -0.7f, black);
-		for (int i = 0; i < 4; i++) {
-			float x = i % 2 == 0 ? -1.1f : 0.3f, z = i < 2 ? -1.3f : 1.1f;
-			paw(m, x, z, x + 0.8f, z + 0.9f, 0.7f, black, t, i == 0 || i == 3 ? 0 : (float) Math.PI);
-		}
-		boolean closed = blink(t, 7);
-		float pulse = 0.5f + 0.5f * wave(t, 0.15f);
-		int eye = mix(0xFF9A4DFF, 0xFFE0C0FF, pulse);
-		if (closed) {
-			m.add(-1.1f, -4.3f, -2.75f, -0.4f, -4.1f, -2.7f, eye);
-			m.add(0.4f, -4.3f, -2.75f, 1.1f, -4.1f, -2.7f, eye);
-		} else {
-			m.glow(-1.1f, -4.6f, -2.75f, -0.4f, -3.9f, -2.7f, eye);
-			m.glow(0.4f, -4.6f, -2.75f, 1.1f, -3.9f, -2.7f, eye);
-		}
-		for (int i = 0; i < 3; i++) { // violette Teilchen
-			float life = (t * 0.025f + i / 3f) % 1f;
-			m.dot((rnd(i + (int) (t * 0.025f)) - 0.5f) * 4, -2 - life * 5, (rnd(i + 50) - 0.5f) * 4, 0.18f, alpha(0xFFB87AFF, 1 - life), true);
-		}
-		m.submit(sink, pose);
-		pose.pushPose();
-		pose.translate(0, -1.2f * PX, 2.2f * PX);
-		for (int i = 0; i < 5; i++) {
-			pose.mulPose(Axis.ZP.rotationDegrees(14 * wave(t * 0.12f - i * 0.6f, 1f)));
-			pose.mulPose(Axis.XP.rotationDegrees(-20));
-			new Mesh(light).add(-0.3f, -0.3f, 0, 0.3f, 0.3f, 1.2f, black).submit(sink, pose);
-			pose.translate(0, 0, 1.1f * PX);
-		}
-		pose.popPose();
-	}
 }

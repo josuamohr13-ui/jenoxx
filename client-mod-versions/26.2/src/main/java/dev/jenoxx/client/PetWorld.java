@@ -81,6 +81,9 @@ public final class PetWorld {
 			level = mc.level;
 			ALL.clear();
 		}
+		if (mc.level == null || mc.level.getGameTime() % 40 == 0) {
+			Art.sweep();
+		}
 		if (level == null || mc.isPaused()) {
 			return;
 		}

@@ -2,6 +2,7 @@ package dev.jenoxx.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +11,7 @@ import java.util.List;
 public final class FriendToasts {
 	public static final int GREEN = 0xFF3DDC84, GREY = 0xFF8A94A6, BLUE = 0xFF4C8DFF, GOLD = 0xFFFFB84D, RED = 0xFFFF5C5C;
 
-	private record Toast(String title, String text, String letter, int color, long start) {}
+	private record Toast(String title, String text, String who, String letter, int color, long start) {}
 
 	private static final List<Toast> TOASTS = new ArrayList<>();
 	private static final long SLIDE = 260;
@@ -18,7 +19,7 @@ public final class FriendToasts {
 	private static long show() {
 		return Settings.FR_TIME.get() * 1000L;
 	}
-	private static final int BASE_W = 170, H = 33, GAP = 4;
+	private static final int BASE_W = 170, H = 38, GAP = 5, HEAD = 22, R = 15;
 	private static final float TS = 0.85f;
 
 	private FriendToasts() {}
@@ -27,7 +28,7 @@ public final class FriendToasts {
 	public static void show(String title, String text, String who, int color) {
 		String letter = who == null || who.isEmpty() ? "!" : who.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
 		synchronized (TOASTS) {
-			TOASTS.add(new Toast(title, text, letter, color, System.currentTimeMillis()));
+			TOASTS.add(new Toast(title, text, who, letter, color, System.currentTimeMillis()));
 			while (TOASTS.size() > 5) {
 				TOASTS.remove(0);
 			}
@@ -37,6 +38,15 @@ public final class FriendToasts {
 	private static float ease(float t) {
 		t = Math.max(0, Math.min(1, t));
 		return 1 - (1 - t) * (1 - t) * (1 - t);
+	}
+
+	/** Milchglas wie die Menues: durchscheinender Verlauf, Glanz oben, helle Kante, die nach unten auslaeuft. */
+	private static void glass(GuiGraphics g, int x, int y, int w, int h) {
+		boolean dark = Look.dark();
+		Ui.shadow(g, x, y, w, h, R);
+		Ui.gradient(g, x, y, w, h, R, dark ? 0xD2303036 : 0xEEFFFFFF, dark ? 0xDC0E0E11 : 0xE2ECECF1);
+		Ui.gradient(g, x + 2, y + 1, w - 4, h / 2, R - 1, dark ? 0x1EFFFFFF : 0x60FFFFFF, 0x00FFFFFF);
+		Ui.edge(g, x, y, w, h, R, dark ? 0x80FFFFFF : 0xFFFFFFFF, dark ? 0x26FFFFFF : 0x24000000);
 	}
 
 	public static void render(GuiGraphics g) {
@@ -59,20 +69,32 @@ public final class FriendToasts {
 			float in = ease(age / (float) SLIDE);
 			float out = age > SHOW ? ease((age - SHOW) / (float) SLIDE) : 0;
 			// so breit wie noetig (z. B. "Join schulsmp.de" ganz), Text etwas kleiner
-			int need = Math.max(Ui.width(font, t.title(), Ui.BOLD), (int) Math.ceil(Ui.width(font, t.text()) * TS)) + 44;
+			int need = Math.max(Ui.width(font, t.title(), Ui.BOLD), (int) Math.ceil(Ui.width(font, t.text()) * TS)) + 58;
 			int W = Math.max(BASE_W, Math.min(Math.max(BASE_W, sw / 2 - 10), need));
 			int x = sw - 6 - W + Math.round((1 - in) * (W + 10)) + Math.round(out * (W + 10));
-			Ui.shadow(g, x, y, W, H, 14);
-			Ui.fill(g, x, y, W, H, 14, Look.alpha(Ui.PANEL, 0xEE));
-			Ui.edge(g, x, y, W, H, 14, Look.dark() ? 0x50FFFFFF : 0xF0FFFFFF, Look.dark() ? 0x1CFFFFFF : 0x22000000);
-			// Kreis mit Anfangsbuchstabe
-			Ui.fill(g, x + 9, y + 7, 18, 18, 9, (t.color() & 0x00FFFFFF) | 0x59000000);
-			Ui.center(g, font, t.letter(), x + 18, y + 12, Ui.TEXT);
-			Ui.text(g, font, Ui.fit(font, t.title(), W - 40), Ui.BOLD, x + 33, y + 6, Ui.TEXT);
-			Ui.textScaled(g, font, Ui.fit(font, t.text(), (int) ((W - 40) / TS)), Ui.REG, x + 33, y + 18, Ui.DIM, TS);
-			// Restzeit als duenner Balken
+			glass(g, x, y, W, H);
+			// Kopf des Spielers, sonst ein Glas-Kreis mit Anfangsbuchstabe; der Punkt zeigt die Art der Meldung
+			Identifier head = Heads.get(t.who());
+			int hx = x + 9, hy = y + (H - HEAD) / 2;
+			if (head != null) {
+				Gfx.blit(g, head, hx, hy, HEAD, HEAD);
+			} else {
+				boolean dark = Look.dark();
+				Ui.gradient(g, hx, hy, HEAD, HEAD, 7, dark ? 0x40FFFFFF : 0xFFFFFFFF, dark ? 0x18FFFFFF : 0xFFE6E6EC);
+				Ui.ring(g, hx, hy, HEAD, HEAD, 7, dark ? 0x38FFFFFF : 0x1C000000);
+				Ui.center(g, font, t.letter(), hx + HEAD / 2, hy + 7, Ui.TEXT);
+			}
+			Ui.fill(g, hx + HEAD - 5, hy + HEAD - 5, 8, 8, 4, Look.dark() ? 0xFF17171A : 0xFFF6F6F9);
+			Ui.fill(g, hx + HEAD - 4, hy + HEAD - 4, 6, 6, 3, t.color() | 0xFF000000);
+			int tx = hx + HEAD + 9, room = x + W - 12 - tx;
+			Ui.text(g, font, Ui.fit(font, t.title(), room), Ui.BOLD, tx, y + 8, Ui.TEXT);
+			Ui.textScaled(g, font, Ui.fit(font, t.text(), (int) (room / TS)), Ui.REG, tx, y + 20, Ui.DIM, TS);
+			// Restzeit: feine Linie in der Glaskante
 			float left = 1 - Math.min(1, age / (float) SHOW);
-			Ui.fill(g, x + 33, y + H - 3, Math.max(1, Math.round((W - 42) * left)), 1, 0, (t.color() & 0x00FFFFFF) | 0x90000000);
+			int line = Math.round((W - 40) * left);
+			if (line > 1) {
+				Ui.fill(g, x + (W - line) / 2, y + H - 2, line, 1, 0, Look.dark() ? 0x90FFFFFF : 0x70000000);
+			}
 			y += Math.round((H + GAP) * (1 - out));
 		}
 	}

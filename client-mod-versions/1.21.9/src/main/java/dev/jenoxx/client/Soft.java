@@ -7,12 +7,15 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 final class Soft {
 	private float[] v = new float[1536];
 	private int[] c = new int[512];
+	/** Textur-Koordinaten je Ecke; null = ueberall Weiss. */
+	private float[] t;
+	private float tu = 0.5f, tv = 0.5f;
 	private int n;
 	private final int light;
 	/** Feinheit runder Formen: 1 = alle Flaechen, kleiner = weniger (fuer Figuren, die weiter weg stehen). */
 	static float detail = 1;
 
-	private static int fine(int parts, int least) {
+	static int fine(int parts, int least) {
 		return detail == 1 || parts <= least ? parts : Math.max(least, Math.round(parts * detail));
 	}
 
@@ -20,10 +23,24 @@ final class Soft {
 		this.light = light;
 	}
 
+	/** Textur-Koordinaten fuer die naechsten Ecken (0.5, 0.5 = weiss). */
+	Soft uv(float u, float v) {
+		if (t == null) {
+			t = new float[c.length];
+			java.util.Arrays.fill(t, 0.5f);
+		}
+		tu = u;
+		tv = v;
+		return this;
+	}
+
 	private void vert(float x, float y, float z, float nx, float ny, float nz, int argb, boolean glow) {
 		if (n * 6 + 6 > v.length) {
 			v = java.util.Arrays.copyOf(v, v.length * 2);
 			c = java.util.Arrays.copyOf(c, c.length * 2);
+			if (t != null) {
+				t = java.util.Arrays.copyOf(t, c.length);
+			}
 		}
 		int o = n * 6;
 		v[o] = x;
@@ -34,6 +51,10 @@ final class Soft {
 		v[o + 5] = nz;
 		c[n * 2] = argb;
 		c[n * 2 + 1] = glow ? 1 : 0;
+		if (t != null) {
+			t[n * 2] = tu;
+			t[n * 2 + 1] = tv;
+		}
 		n++;
 		if ((n & 3) == 0) {
 			orient(n - 4);
@@ -59,6 +80,11 @@ final class Soft {
 			int x = c[first * 2 + 2 + i];
 			c[first * 2 + 2 + i] = c[first * 2 + 6 + i];
 			c[first * 2 + 6 + i] = x;
+			if (t != null) {
+				float f = t[first * 2 + 2 + i];
+				t[first * 2 + 2 + i] = t[first * 2 + 6 + i];
+				t[first * 2 + 6 + i] = f;
+			}
 		}
 	}
 
@@ -108,6 +134,92 @@ final class Soft {
 		return dome(x, y, z, rx, ry, rz, around, rings, 1, glow, col);
 	}
 
+	/** Drehkoerper um die y-Achse (Huete, Kronen): Profil aus Radius und Hoehe je Punkt, mit eigener Farbe je Punkt. */
+	Soft lathe(float x, float z, float[] radius, float[] y, int[] col, int around, boolean glow) {
+		around = fine(around, 8);
+		for (int j = 0; j + 1 < radius.length; j++) {
+			float dr = radius[j + 1] - radius[j], dy = y[j + 1] - y[j], l = (float) Math.sqrt(dr * dr + dy * dy);
+			if (l < 1e-4f) {
+				continue;
+			}
+			// Normale quer zum Profil: laeuft es nach oben (-y), zeigt sie nach aussen
+			float nr = -dy / l, ny = dr / l;
+			for (int i = 0; i < around; i++) {
+				for (int k = 0; k < 4; k++) {
+					double a = (i + (k == 1 || k == 2 ? 1 : 0)) * Math.PI * 2 / around;
+					float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
+					int q = j + (k >= 2 ? 1 : 0);
+					vert(x + radius[q] * ca, y[q], z + radius[q] * sa, nr * ca, ny, nr * sa, col[Math.min(q, col.length - 1)], glow);
+				}
+			}
+		}
+		return this;
+	}
+
+	/** Quader mit runden Kanten; free = Bit je BoxMesh-Seite, die frei liegt (nur dort wird gerundet), sides = gezeichnete Seiten. */
+	Soft rounded(float[] lo, float[] hi, float rad, int free, int sides, boolean glow, java.util.function.DoubleToIntFunction shade) {
+		// Achsen: 0 = x, 1 = y, 2 = z; Seite je Achse und Richtung
+		int[][] side = {{BoxMesh.WEST, BoxMesh.EAST}, {BoxMesh.DOWN, BoxMesh.UP}, {BoxMesh.NORTH, BoxMesh.SOUTH}};
+		float[] p = new float[3], nn = new float[3];
+		for (int ax = 0; ax < 3; ax++) {
+			int b = (ax + 1) % 3, d = (ax + 2) % 3;
+			for (int s = 0; s < 2; s++) {
+				if ((sides >> side[ax][s] & 1) == 0) {
+					continue;
+				}
+				for (int k = 0; k < 4; k++) {
+					int sb = k == 1 || k == 2 ? 1 : 0, sd = k >= 2 ? 1 : 0;
+					point(p, lo, hi, rad, free, side, ax, s, b, sb, d, sd);
+					vert(p[0], p[1], p[2], ax == 0 ? s * 2 - 1 : 0, ax == 1 ? s * 2 - 1 : 0, ax == 2 ? s * 2 - 1 : 0, shade.applyAsInt(p[1]), glow);
+				}
+			}
+			if (rad <= 0) {
+				continue;
+			}
+			// Kanten zwischen Achse b und d (laufen entlang ax)
+			for (int e = 0; e < 4; e++) {
+				int sb = e & 1, sd = e >> 1;
+				if ((free >> side[b][sb] & 1) == 0 || (free >> side[d][sd] & 1) == 0) {
+					continue;
+				}
+				for (int k = 0; k < 4; k++) {
+					int sa = k == 1 || k == 2 ? 1 : 0;
+					boolean onB = k < 2;
+					if (onB) {
+						point(p, lo, hi, rad, free, side, b, sb, ax, sa, d, sd);
+					} else {
+						point(p, lo, hi, rad, free, side, d, sd, ax, sa, b, sb);
+					}
+					java.util.Arrays.fill(nn, 0);
+					nn[onB ? b : d] = (onB ? sb : sd) * 2 - 1;
+					vert(p[0], p[1], p[2], nn[0], nn[1], nn[2], shade.applyAsInt(p[1]), glow);
+				}
+			}
+		}
+		for (int e = 0; e < 8 && rad > 0; e++) { // Ecken
+			int s0 = e & 1, s1 = e >> 1 & 1, s2 = e >> 2;
+			if ((free >> side[0][s0] & 1) == 0 || (free >> side[1][s1] & 1) == 0 || (free >> side[2][s2] & 1) == 0) {
+				continue;
+			}
+			for (int k = 0; k < 4; k++) {
+				int q = Math.min(k, 2);
+				int[] s = {s0, s1, s2};
+				point(p, lo, hi, rad, free, side, q, s[q], (q + 1) % 3, s[(q + 1) % 3], (q + 2) % 3, s[(q + 2) % 3]);
+				vert(p[0], p[1], p[2], q == 0 ? s0 * 2 - 1 : 0, q == 1 ? s1 * 2 - 1 : 0, q == 2 ? s2 * 2 - 1 : 0, shade.applyAsInt(p[1]), glow);
+			}
+		}
+		return this;
+	}
+
+	/** Ecke der Seite (Achse a, Richtung sa) eines gerundeten Quaders. */
+	private static void point(float[] p, float[] lo, float[] hi, float rad, int free, int[][] side, int a, int sa, int b, int sb, int d, int sd) {
+		boolean fa = (free >> side[a][sa] & 1) != 0;
+		p[a] = sa == 0 ? lo[a] : hi[a];
+		float rb = fa && (free >> side[b][sb] & 1) != 0 ? rad : 0, rd = fa && (free >> side[d][sd] & 1) != 0 ? rad : 0;
+		p[b] = sb == 0 ? lo[b] + rb : hi[b] - rb;
+		p[d] = sd == 0 ? lo[d] + rd : hi[d] - rd;
+	}
+
 	/** Kuppel: Ellipsoid nur bis zum Anteil part (0..1) von oben. */
 	Soft dome(float x, float y, float z, float rx, float ry, float rz, int around, int rings, float part, boolean glow, Colour col) {
 		around = fine(around, 6);
@@ -146,6 +258,16 @@ final class Soft {
 		}
 		int e = (m - 1) * 3;
 		boolean closed = m > 3 && Math.abs(pts[0] - pts[e]) + Math.abs(pts[1] - pts[e + 1]) + Math.abs(pts[2] - pts[e + 2]) < 0.01f;
+		// Hilfsachse, zu der die Kurve nie parallel laeuft: sonst verdreht sich der Schlauch unterwegs
+		float[] most = new float[3];
+		for (int j = 0; j + 1 < m; j++) {
+			float x = pts[j * 3 + 3] - pts[j * 3], y = pts[j * 3 + 4] - pts[j * 3 + 1], z = pts[j * 3 + 5] - pts[j * 3 + 2];
+			float l = Math.max(1e-4f, (float) Math.sqrt(x * x + y * y + z * z));
+			most[0] = Math.max(most[0], Math.abs(x) / l);
+			most[1] = Math.max(most[1], Math.abs(y) / l);
+			most[2] = Math.max(most[2], Math.abs(z) / l);
+		}
+		int axis = most[0] <= most[1] && most[0] <= most[2] ? 0 : most[1] <= most[2] ? 1 : 2;
 		for (int j = 0; j < m; j++) {
 			int a = (j > 0 ? j - 1 : closed ? m - 2 : 0) * 3, b = (j < m - 1 ? j + 1 : closed ? 1 : m - 1) * 3;
 			float tx = pts[b] - pts[a], ty = pts[b + 1] - pts[a + 1], tz = pts[b + 2] - pts[a + 2];
@@ -154,9 +276,12 @@ final class Soft {
 			ty /= l;
 			tz /= l;
 			// zwei Achsen quer zur Richtung
-			boolean along = Math.abs(tx) > 0.9f;
-			float hx = along ? 0 : 1, hy = along ? 1 : 0;
-			float sx = -tz * hy, sy = tz * hx, sz = tx * hy - ty * hx;
+			int h = axis;
+			if (Math.abs(axis == 0 ? tx : axis == 1 ? ty : tz) > 0.96f) {
+				h = Math.abs(tx) < 0.8f ? 0 : 1;
+			}
+			float hx = h == 0 ? 1 : 0, hy = h == 1 ? 1 : 0, hz = h == 2 ? 1 : 0;
+			float sx = ty * hz - tz * hy, sy = tz * hx - tx * hz, sz = tx * hy - ty * hx;
 			float sl = Math.max(1e-4f, (float) Math.sqrt(sx * sx + sy * sy + sz * sz));
 			sx /= sl;
 			sy /= sl;
@@ -192,23 +317,34 @@ final class Soft {
 
 	/** Mit dem Licht von jetzt: fertige Formen lassen sich so ueber mehrere Bilder wiederverwenden. */
 	void submit(Cosmetics.Sink sink, PoseStack pose, int light) {
+		submit(sink, pose, light, null);
+	}
+
+	/** tex = eigene Textur; null = die gemeinsame mit Weiss und den kleinen Bildern. */
+	void submit(Cosmetics.Sink sink, PoseStack pose, int light, net.minecraft.resources.ResourceLocation tex) {
 		if (n == 0) {
 			return;
 		}
 		float[] vv = v;
 		int[] cc = c;
+		float[] tt = t;
 		int count = n;
 		int turn = Cosmetics.mirrored(pose) ? 3 : 0; // gespiegelte Seite: Ecken andersherum
 		float[] up = Cosmetics.glowUp();
-		sink.submit(pose, (p, vc) -> {
+		Cosmetics.Geometry geo = (p, vc) -> {
 			float[] shine = Cosmetics.local(p, up);
 			Emit to = new Emit(vc, p);
 			for (int k = 0; k < count; k++) {
 				int i = k ^ turn, o = i * 6;
 				boolean glow = cc[i * 2 + 1] != 0, up1 = glow && shine != null;
-				to.put(vv[o] / 16f, vv[o + 1] / 16f, vv[o + 2] / 16f, cc[i * 2], 0.5f, 0.5f, OverlayTexture.NO_OVERLAY, glow ? Cosmetics.FULL_BRIGHT : light,
+				to.put(vv[o] / 16f, vv[o + 1] / 16f, vv[o + 2] / 16f, cc[i * 2], tt == null ? 0.5f : tt[i * 2], tt == null ? 0.5f : tt[i * 2 + 1], OverlayTexture.NO_OVERLAY, glow ? Cosmetics.FULL_BRIGHT : light,
 						up1 ? shine[0] : vv[o + 3], up1 ? shine[1] : vv[o + 4], up1 ? shine[2] : vv[o + 5]);
 			}
-		});
+		};
+		if (tex == null) {
+			sink.submit(pose, geo);
+		} else {
+			sink.submit(pose, tex, geo);
+		}
 	}
 }

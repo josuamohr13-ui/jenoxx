@@ -1,14 +1,14 @@
 "use strict";
-/* JenoXx 3D-Vorschau: Spieler mit Cosmetics (WebGL). Die Dateien kommen fertig beleuchtet aus dem Spiel ("JXC3",
+/* JenoXx 3D-Vorschau: Spieler mit Cosmetics (WebGL). Die Dateien kommen fertig beleuchtet aus dem Spiel ("JXC4",
    siehe tools/cosmetic-thumbs/LIESMICH.txt) und gehen ohne Umwege in die Grafikkarte; zwischen den 16 Bildern
    rechnet der Shader weich ueber, deshalb laeuft alles mit voller Bildrate. */
 const JX3D = (() => {
   /** Datei lesen: Spalten je Bild, gespeichert als Unterschied zum vorigen Bild. -> { ms, frames: [{ n, data }] } (12 Byte je Ecke) */
   function decode(buf) {
     const dv = new DataView(buf), b = new Uint8Array(buf);
-    if (buf.byteLength < 10 || String.fromCharCode(b[0], b[1], b[2], b[3]) !== "JXC3") return null;
-    const count = dv.getUint16(4, true), ms = dv.getUint16(6, true) || 188, frames = [];
-    let o = 10 + count * 4, prev = null, pv = -1;
+    if (buf.byteLength < 10 || String.fromCharCode(b[0], b[1], b[2], b[3]) !== "JXC4") return null;
+    const count = dv.getUint16(4, true), ms = dv.getUint16(6, true) || 188, art = !!b[8], frames = [];
+    let o = 10 + count * 8, prev = null, pv = -1;
     for (let f = 0; f < count; f++) {
       const v = dv.getInt32(10 + f * 4, true) * 4, same = pv === v;
       const out = new ArrayBuffer(v * 12), pos = new Int16Array(out), col = new Uint8Array(out);
@@ -20,15 +20,15 @@ const JX3D = (() => {
         }
         o += v * 2;
       }
-      for (let a = 0; a < 4; a++) {
+      for (let a = 0; a < 6; a++) { // u, v, r, g, b, a
         let last = 0;
-        for (let k = 0, i = 8 + a; k < v; k++, i += 12) last = col[i] = (same ? prev.col[i] : last) + b[o + k];
+        for (let k = 0, i = 6 + a; k < v; k++, i += 12) last = col[i] = (same ? prev.col[i] : last) + b[o + k];
         o += v;
       }
       prev = { pos, col }; pv = v;
-      frames.push({ n: v / 4, data: out });
+      frames.push({ n: v / 4, art: dv.getInt32(10 + count * 4 + f * 4, true), data: out });
     }
-    return { ms, frames };
+    return { ms, art, frames };
   }
   async function load(url) {
     const r = await fetch(url);
@@ -37,6 +37,20 @@ const JX3D = (() => {
     const d = decode(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
     if (!d) throw new Error("bad file");
     return d;
+  }
+
+  /** Bild fuer die Texturen. */
+  async function picture(url) { const i = new Image(); i.src = url; await i.decode(); return i; }
+  /** Farbe eines Eckpunkts mal Textur: kleine Bilder (atlas) oder die 4 x 4 Bilder der Animation (art), weich ueberblendet. */
+  const TEX = "\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+    + "varying vec4 vC;varying vec2 vT;uniform sampler2D atlas,art;uniform vec4 cell;uniform vec2 mode;"
+    + "vec4 color(){vec2 u=clamp(vT,.003,.997);vec4 x=mode.x<.5?texture2D(atlas,vT):mix(texture2D(art,(u+cell.xy)*.25),texture2D(art,(u+cell.zw)*.25),mode.y);return x.a<.01?vec4(0.):vec4(x.rgb/x.a,x.a)*vC;}";
+  const cellOf = (i) => [i % 4, i >> 2];
+  function texture(gl, img) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
   }
 
   // ---------- Matrizen (spaltenweise) ----------
@@ -100,9 +114,9 @@ const JX3D = (() => {
     const gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: false, powerPreference: "high-performance" });
     if (!gl) return null;
     const u32 = !!gl.getExtension("OES_element_index_uint");
-    const shape = program(gl, "attribute vec3 p;attribute vec3 q;attribute vec4 c;attribute vec4 d;uniform mat4 m;uniform float k;varying vec4 vC;"
-      + "void main(){float e=distance(p,q)>180.0?step(.5,k):k;gl_Position=m*vec4(mix(p,q,e),1.0);vC=mix(c,d,e);}",
-      "precision mediump float;varying vec4 vC;uniform float pass;void main(){if(vC.a<.02||(pass<.5?vC.a<.97:vC.a>=.97))discard;gl_FragColor=vC;}", ["p", "q", "c", "d"], ["m", "k", "pass"]);
+    const shape = program(gl, "attribute vec3 p;attribute vec3 q;attribute vec4 c;attribute vec4 d;attribute vec2 t;uniform mat4 m;uniform float k;varying vec4 vC;varying vec2 vT;"
+      + "void main(){float e=distance(p,q)>180.0?step(.5,k):k;gl_Position=m*vec4(mix(p,q,e),1.0);vC=mix(c,d,e);vT=t;}",
+      TEX + "uniform float pass;void main(){vec4 c=color();if(c.a<.02||(pass<.5?c.a<.97:c.a>=.97))discard;gl_FragColor=c;}", ["p", "q", "c", "d", "t"], ["m", "k", "pass", "atlas", "art", "cell", "mode"]);
     const skin = program(gl, "attribute vec3 p;attribute vec2 uv;attribute float l;uniform mat4 m;varying vec2 vU;varying float vL;void main(){gl_Position=m*vec4(p,1.0);vU=uv;vL=l;}",
       "precision mediump float;uniform sampler2D t;varying vec2 vU;varying float vL;void main(){vec4 c=texture2D(t,vU);if(c.a<.1)discard;gl_FragColor=vec4(c.rgb*vL,1.0);}", ["p", "uv", "l"], ["m", "t"]);
     // ein gemeinsamer Index fuer alle Vierecke (0 1 2 / 0 2 3)
@@ -117,6 +131,8 @@ const JX3D = (() => {
     }
     const S = { rotY: 20, rotX: 4, spin: !!opts.spin, items: new Map(), mx: innerWidth / 2, my: innerHeight / 3 };
     let drag = null, vel = 0, release = -1e9, hy = 0, hp = 0, tex = null, head = null, body = null, seen = true, raf = 0, last = 0;
+    let atlas = null;
+    picture("cosmetics/atlas.png").then((i) => { atlas = texture(gl, i); }, () => {});
     const t0 = performance.now(), cache = new Map();
 
     function buffer(data) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; }
@@ -134,9 +150,9 @@ const JX3D = (() => {
     S.wear = async (slot, id, onHead) => {
       const e = { id, onHead, it: null }; S.items.set(slot, e);
       if (!cache.has(id)) {
-        cache.set(id, load("cosmetics/" + id + ".jxz").then((d) => ({ ms: d.ms, frames: d.frames.map((f) => ({ n: f.n, b: buffer(f.data) })), max: Math.max(...d.frames.map((f) => f.n)) })));
+        cache.set(id, load("cosmetics/" + id + ".jxz").then(async (d) => ({ ms: d.ms, art: d.art ? texture(gl, await picture("cosmetics/" + id + ".webp")) : null, frames: d.frames.map((f) => ({ n: f.n, art: f.art, b: buffer(f.data) })), max: Math.max(...d.frames.map((f) => f.n)) })));
         if (cache.size > 40) { // aeltestes, das niemand traegt, wieder freigeben
-          for (const [k, p] of cache) if (k !== id && ![...S.items.values()].some((x) => x.id === k)) { cache.delete(k); p.then((x) => x.frames.forEach((f) => gl.deleteBuffer(f.b)), () => {}); break; }
+          for (const [k, p] of cache) if (k !== id && ![...S.items.values()].some((x) => x.id === k)) { cache.delete(k); p.then((x) => { x.frames.forEach((f) => gl.deleteBuffer(f.b)); if (x.art) gl.deleteTexture(x.art); }, () => {}); break; }
         }
       }
       try { const it = await cache.get(id); need(it.max); e.it = it; } catch (err) { cache.delete(id); if (S.items.get(slot) === e) S.items.delete(slot); throw err; }
@@ -161,10 +177,16 @@ const JX3D = (() => {
     function item(it, mat, now) {
       const f = (now - t0) / it.ms, n = it.frames.length, i = Math.floor(f) % n, a = it.frames[i], z = it.frames[(i + 1) % n], soft = a.n === z.n, b = soft ? z : a;
       if (!a.n) return;
+      const type = u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, plain = Math.min(a.n - a.art, quads), k = f - Math.floor(f);
       gl.uniformMatrix4fv(shape.u.m, false, mat); gl.uniform1f(shape.u.k, soft ? f - Math.floor(f) : 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, a.b); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 12, 0); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 12, 8);
+      gl.bindBuffer(gl.ARRAY_BUFFER, a.b); gl.vertexAttribPointer(0, 3, gl.SHORT, false, 12, 0); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 12, 8); gl.vertexAttribPointer(4, 2, gl.UNSIGNED_BYTE, true, 12, 6);
       gl.bindBuffer(gl.ARRAY_BUFFER, b.b); gl.vertexAttribPointer(1, 3, gl.SHORT, false, 12, 0); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 12, 8);
-      gl.drawElements(gl.TRIANGLES, Math.min(a.n, quads) * 6, u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, 0);
+      if (plain > 0) { gl.uniform2f(shape.u.mode, 0, 0); gl.drawElements(gl.TRIANGLES, plain * 6, type, 0); }
+      if (a.art && it.art) {
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, it.art); gl.activeTexture(gl.TEXTURE0);
+        gl.uniform2f(shape.u.mode, 1, k); gl.uniform4f(shape.u.cell, ...cellOf(i), ...cellOf((i + 1) % n));
+        gl.drawElements(gl.TRIANGLES, Math.min(a.art, quads - plain) * 6, type, plain * 6 * (u32 ? 4 : 2));
+      }
     }
     let size = [0, 0];
     const measure = () => { const d = Math.min(2, devicePixelRatio || 1); size = [Math.max(1, Math.round(cv.clientWidth * d)), Math.max(1, Math.round(cv.clientHeight * d))]; };
@@ -191,9 +213,10 @@ const JX3D = (() => {
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
       for (let i = 0; i < 4; i++) gl.enableVertexAttribArray(i);
-      gl.disableVertexAttribArray(3);
+      gl.disableVertexAttribArray(3); gl.disableVertexAttribArray(4);
       gl.useProgram(skin.p); gl.bindTexture(gl.TEXTURE_2D, tex); skinPart(body, V); skinPart(head, H);
-      gl.enableVertexAttribArray(3); gl.useProgram(shape.p);
+      if (!atlas) return;
+      gl.enableVertexAttribArray(3); gl.enableVertexAttribArray(4); gl.useProgram(shape.p); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(shape.u.atlas, 0); gl.uniform1i(shape.u.art, 1);
       const VU = mul(V, UNIT), HU = mul(H, UNIT);
       // erst alles Feste, dann Glas und Licht darueber (ohne sich gegenseitig zu verdecken)
       gl.uniform1f(shape.u.pass, 0); for (const x of S.items.values()) if (x.it) item(x.it, x.onHead ? HU : VU, now);
@@ -228,5 +251,5 @@ const JX3D = (() => {
     const img = new Image(); img.crossOrigin = "anonymous"; img.src = "https://textures.minecraft.net/texture/31f477eb1a7beee631c2ca64d06f8f68fa93a3386d04452ab27f43acdf1b60cb";
     try { await img.decode(); if (!st.own) st.setSkin(img, false); } catch (e) {}
   }
-  return { decode, load, stage, playerSkin, steve };
+  return { decode, load, picture, texture, cellOf, TEX, stage, playerSkin, steve };
 })();

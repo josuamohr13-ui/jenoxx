@@ -31,7 +31,8 @@ public final class ServerIpHud {
 			address = address.replaceFirst(":\\d+$", "");
 		}
 		List<HudRenderer.Line> lines = new ArrayList<>();
-		lines.add(new HudRenderer.Line((Settings.SERVER_LABEL.bool() ? "Server: " : "") + address));
+		boolean pic = Settings.SERVER_ICON.bool();
+		lines.add(new HudRenderer.Line((Settings.SERVER_LABEL.bool() ? "Server: " : "") + address, -1, pic ? ServerIcon.get(mc) : null));
 		if (Settings.SERVER_PING.bool() && mc.player != null && mc.getConnection() != null) {
 			PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
 			int ping = info != null ? info.getLatency() : -1;
@@ -44,6 +45,6 @@ public final class ServerIpHud {
 			int n = mc.getConnection().getOnlinePlayers().size();
 			lines.add(new HudRenderer.Line(n + (n == 1 ? " player" : " players")));
 		}
-		HudRenderer.drawLines(g, mc, Settings.SERVER_HUD, lines);
+		HudRenderer.drawLines(g, mc, Settings.SERVER_HUD, lines, pic ? Settings.SERVER_ICON_SIZE.get() : 0);
 	}
 }

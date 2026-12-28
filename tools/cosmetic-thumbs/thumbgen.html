@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><body style="background:#222">
-<canvas id="cv" width="320" height="320"></canvas>
+<canvas id="cv" width="960" height="960"></canvas>
 <script src="viewer.js"></script>
 <script>
 "use strict";
@@ -11,15 +11,16 @@ const gl = cv.getContext("webgl", { antialias: true, alpha: true, premultipliedA
 gl.getExtension("OES_element_index_uint");
 const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
 const prog = gl.createProgram();
-gl.attachShader(prog, sh(gl.VERTEX_SHADER, "attribute vec3 p;attribute vec4 c;uniform mat4 m;varying vec4 vC;void main(){gl_Position=m*vec4(p,1.0);vC=c;}"));
-gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, "precision mediump float;varying vec4 vC;void main(){if(vC.a<0.05)discard;gl_FragColor=vC;}"));
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, "attribute vec3 p;attribute vec4 c;attribute vec2 t;uniform mat4 m;varying vec4 vC;varying vec2 vT;void main(){gl_Position=m*vec4(p,1.0);vC=c;vT=t;}"));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, JX3D.TEX + "void main(){vec4 c=color();if(c.a<0.05)discard;gl_FragColor=c;}"));
 gl.linkProgram(prog); gl.useProgram(prog);
 // ein Bild der Datei -> Vierecke [Ecken, Farben je Ecke] (Licht ist schon drin)
 function quadsOf(f) {
+  const t = new Uint8Array(f.data);
   const p = new Int16Array(f.data), c = new Uint8Array(f.data), out = [];
   for (let i = 0; i < f.n; i++) {
-    const q = [[], []];
-    for (let k = 0; k < 4; k++) { const v = i * 4 + k; q[0].push([-p[v * 6] / 32, -p[v * 6 + 1] / 32, p[v * 6 + 2] / 32]); q[1].push([c[v * 12 + 8] / 255, c[v * 12 + 9] / 255, c[v * 12 + 10] / 255, c[v * 12 + 11] / 255]); }
+    const q = [[], [], [], i >= f.n - f.art];
+    for (let k = 0; k < 4; k++) { const v = i * 4 + k; q[0].push([-p[v * 6] / 32, -p[v * 6 + 1] / 32, p[v * 6 + 2] / 32]); q[1].push([c[v * 12 + 8] / 255, c[v * 12 + 9] / 255, c[v * 12 + 10] / 255, c[v * 12 + 11] / 255]); q[2].push([t[v * 12 + 6] / 255, t[v * 12 + 7] / 255]); }
     out.push(q);
   }
   return out;
@@ -40,11 +41,15 @@ function best(fr, id, slot) {
   fr.forEach((f, i) => { const p = new Int16Array(f.data); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let k = 0; k < p.length; k += 6) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]); } const a = Math.min(x1 - x0, y1 - y0); if (a > m) { m = a; b = i; } });
   return b;
 }
+let atlas = null;
 async function render(id, slot) {
-  const fr = (await JX3D.load("cosmetics/" + id + ".jxz")).frames;
+  const file = await JX3D.load("cosmetics/" + id + ".jxz"), fr = file.frames;
+  atlas = atlas || JX3D.texture(gl, await JX3D.picture("cosmetics/atlas.png"));
+  const art = file.art ? JX3D.texture(gl, await JX3D.picture("cosmetics/" + id + ".webp")) : atlas;
   // Auren/Partikel: mehrere Bilder der Animation uebereinander, sonst sieht man nur einzelne Punkte
   const single = ["christmas_lights", "solar_system", "storm_aura", "music_aura", "koi", "rings"].includes(id) || id.endsWith("_runes");
-  const quads = (slot === "AURA" && !single ? fr.filter((f, i) => i % Math.max(1, Math.floor(fr.length / 10)) === 0) : [fr[best(fr, id, slot)] || fr[0]]).flatMap(quadsOf);
+  const cell = JX3D.cellOf(best(fr, id, slot));
+  const quads = (slot === "AURA" && !single ? fr.filter((f, i) => i % 8 === 2) : [fr[best(fr, id, slot)] || fr[0]]).flatMap(quadsOf);
   if (id.endsWith("_runes")) { // einzelne Zeichen vergroessern, sonst sieht man im kleinen Bild nichts
     const mid = (q) => [0, 1, 2].map((a) => q[0].reduce((n, p) => n + p[a], 0) / q[0].length), left = quads.map((q) => ({ q, m: mid(q) }));
     while (left.length) {
@@ -63,12 +68,12 @@ async function render(id, slot) {
   let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
   for (const q of pts) for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2, czm = (z0 + z1) / 2, s = 1.8 / Math.max(x1 - x0, y1 - y0, 1e-3), zs = 1 / Math.max(z1 - z0, 1e-3);
-  const v = new Float32Array(quads.length * 4 * 7), idx = new Uint32Array(quads.length * 6);
+  const v = new Float32Array(quads.length * 4 * 9), idx = new Uint32Array(quads.length * 6);
   quads.forEach((q, i) => {
     for (let k = 0; k < 4; k++) {
-      const p = pts[i][k], o = (i * 4 + k) * 7;
+      const p = pts[i][k], o = (i * 4 + k) * 9;
       v[o] = (p[0] - cxm) * s; v[o + 1] = (p[1] - cym) * s; v[o + 2] = (p[2] - czm) * zs;
-      v[o + 3] = q[1][k][0]; v[o + 4] = q[1][k][1]; v[o + 5] = q[1][k][2]; v[o + 6] = q[1][k][3];
+      v[o + 3] = q[1][k][0]; v[o + 4] = q[1][k][1]; v[o + 5] = q[1][k][2]; v[o + 6] = q[1][k][3]; v[o + 7] = q[2][k][0]; v[o + 8] = q[2][k][1];
     }
     const b = i * 4; idx.set([b, b + 1, b + 2, b, b + 2, b + 3], i * 6);
   });
@@ -78,10 +83,17 @@ async function render(id, slot) {
   const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
   const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
   gl.uniformMatrix4fv(gl.getUniformLocation(prog, "m"), false, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
-  const at = (n, size, off) => { const l = gl.getAttribLocation(prog, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 28, off); };
-  at("p", 3, 0); at("c", 4, 12);
-  gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_INT, 0);
-  const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+  const at = (n, size, off) => { const l = gl.getAttribLocation(prog, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 36, off); };
+  at("p", 3, 0); at("c", 4, 12); at("t", 2, 28);
+  const un = (n) => gl.getUniformLocation(prog, n);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, art); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas);
+  gl.uniform1i(un("atlas"), 0); gl.uniform1i(un("art"), 1); gl.uniform4f(un("cell"), ...cell, ...cell);
+  for (let i = 0; i < quads.length;) { // in der Reihenfolge der Tiefe, Textur wechselt dazwischen
+    let k = i; while (k < quads.length && quads[k][3] === quads[i][3]) k++;
+    gl.uniform2f(un("mode"), quads[i][3] ? 1 : 0, 0); gl.drawElements(gl.TRIANGLES, (k - i) * 6, gl.UNSIGNED_INT, i * 24); i = k;
+  }
+  const small = document.createElement("canvas"); small.width = small.height = 320; const sx = small.getContext("2d"); sx.imageSmoothingQuality = "high"; sx.drawImage(cv, 0, 0, 320, 320);
+  const blob = await new Promise((res) => small.toBlob(res, "image/png"));
   await fetch("__save?id=" + id, { method: "POST", body: blob });
   gl.deleteBuffer(vb); gl.deleteBuffer(ib);
 }

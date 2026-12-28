@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AvatarRenderer.class)
 public abstract class FirstPersonArmMixin {
 	@Unique
-	private static final Identifier JX_WHITE = Identifier.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png");
+	private static final Identifier JX_WHITE = Identifier.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png");
 
 	@Unique
 	private boolean jx$sleeve3d;

@@ -71,6 +71,11 @@ public final class Gfx {
 		return mc.gameRenderer.getMainCamera().getYRot();
 	}
 
+	/** Drehung der Kamera im Raum. */
+	public static org.joml.Quaternionf camTurn(Minecraft mc) {
+		return new org.joml.Quaternionf(mc.gameRenderer.getMainCamera().rotation());
+	}
+
 	public static net.minecraft.world.phys.Vec3 camPos(Minecraft mc) {
 		return mc.gameRenderer.getMainCamera().getPosition();
 	}
@@ -109,7 +114,7 @@ public final class Gfx {
 	}
 
 	private static final net.minecraft.client.renderer.RenderType MESH = net.minecraft.client.renderer.RenderType.entityTranslucent(
-			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png"));
+			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png"));
 
 	/** Art, in der die Cosmetic-Modelle gezeichnet werden. */
 	public static net.minecraft.client.renderer.RenderType meshType() {

@@ -3,6 +3,15 @@
   "message": "",
   "news": [
     {
+      "title": "Neue Cosmetics ohne Pixel",
+      "titleEn": "Smooth new cosmetics",
+      "tag": "Update",
+      "date": "2026-12-28",
+      "image": "cosmetics.webp",
+      "text": "Umhänge, Flügel, Hüte, Schuhe und Haustiere sind jetzt scharf, rund und besser animiert. Das Musik-Overlay verschwindet, wenn nichts läuft, die Server-IP zeigt das Bild vom Server, und randloses Vollbild wird nicht mehr vom Grafiktreiber gebremst.",
+      "textEn": "Capes, wings, hats, shoes and pets are now sharp, round and better animated. The music overlay hides when nothing plays, the server IP shows the server picture, and borderless fullscreen is no longer slowed down by the graphics driver."
+    },
+    {
       "title": "Neue Musik-Designs, Tier Tagger und Anmeldung im Shop",
       "titleEn": "New music designs, Tier Tagger and shop sign-in",
       "tag": "Update",

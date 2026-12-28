@@ -1,7 +1,6 @@
 package dev.jenoxx.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -13,7 +12,7 @@ import net.minecraft.util.Mth;
 
 /** Haengt die JenoXx-Cosmetics an den Spieler-Renderer (die eigentliche Arbeit macht Cosmetics). 1.21/1.21.1: direkt am Entity. */
 public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
-	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/white.png");
+	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png");
 
 	public CosmeticsLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
 		super(parent);
@@ -26,8 +25,17 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(WHITE));
-		Cosmetics.render(p.getId(), pose, (ps, geo) -> geo.draw(ps.last(), vc), null, m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg,
+		Cosmetics.render(p.getId(), pose, new Cosmetics.Sink() {
+			@Override
+			public void submit(PoseStack ps, Cosmetics.Geometry geo) {
+				geo.draw(ps.last(), buffers.getBuffer(RenderType.entityTranslucent(WHITE)));
+			}
+
+			@Override
+			public void submit(PoseStack ps, ResourceLocation texture, Cosmetics.Geometry geo) {
+				geo.draw(ps.last(), buffers.getBuffer(RenderType.entityTranslucent(texture)));
+			}
+		}, null, m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg,
 				ageInTicks, limbSwingAmount, capeMotion(p, partialTick), light);
 	}
 
