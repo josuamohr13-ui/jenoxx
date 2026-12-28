@@ -1162,6 +1162,11 @@ public final class Settings {
 	public static final Setting CO_BENCH_KEY = CLIENT.keyBind("bench_key", "Key to sit down on a bench", Bench::key)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_G));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
+	public static final Setting CO_STYLE = CLIENT.choice("cosmetic_style", "Look of my cosmetics", 0, "Realistic", "Minecraft style");
+	/** Einzeln gewaehlt: "id=b" (Minecraft-Stil) oder "id=r" (realistisch), mit Komma getrennt. */
+	public static final Setting CO_STYLE_OWN = CLIENT.data("cosmetic_style_own", "");
+	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Minecraft style").visibleIf(() -> CO_OTHERS.bool());
+	public static final Setting CO_WING = CLIENT.slider("wing_swing", "How far wings swing", 40, 160, 10, 100, Setting.PCT);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
 	public static final Setting CO_PET_FP = CLIENT.toggle("pet_first_person", "Show my pet in first person", true);
 	public static final Setting CO_RANGE = CLIENT.slider("cosmetics_range", "Show them up to", 8, 128, 8, 64, v -> v == 128 ? "Unlimited" : v + " blocks").visibleIf(() -> CO_OTHERS.bool());
@@ -1435,24 +1440,15 @@ public final class Settings {
 	// ===================== JenoXx 2.0 (beta.75): neue Mods =====================
 	public static final ClientModule FPS_BOOST = new ClientModule(
 			"fps_boost", "FPS Boost",
-			"More FPS: leaves out what you cannot see anyway - sign text, far chests, frames, particles - and calculates cosmetics and the HUD less often. You decide what is changed.",
-			true, ClientModule.none())
-			.withStatus(ExtraMods::boostStatus);
-	/** Einmal fuer alle eingeschaltet, seit es mehr als nur den Hintergrund betrifft (wer es danach ausschaltet, behaelt das). */
-	public static final Setting FB_NEW = FPS_BOOST.data("since97", "");
-	public static final Setting FB_UNLIMIT = FPS_BOOST.button("Remove Minecraft's FPS limit", "Remove", ExtraMods::unlimit).visibleIf(ExtraMods::limited);
-	public static final Setting FB_LEVEL = FPS_BOOST.choice("level", "Boost", 0, "Looks the same", "More FPS", "Maximum FPS", "My own choice");
-	public static final Setting FB_P_CLOUDS = FPS_BOOST.toggle("p_clouds", "Turn clouds off", true).visibleIf(() -> FB_LEVEL.get() == 3);
-	public static final Setting FB_P_SHADOWS = FPS_BOOST.toggle("p_shadows", "Turn entity shadows off", true).visibleIf(() -> FB_LEVEL.get() == 3);
-	public static final Setting FB_P_BIOME = FPS_BOOST.toggle("p_biome", "Fast biome blend", true).visibleIf(() -> FB_LEVEL.get() == 3);
-	public static final Setting FB_P_PARTICLES = FPS_BOOST.toggle("p_particles", "Fewer particles", false).visibleIf(() -> FB_LEVEL.get() == 3);
-	public static final Setting FB_P_DISTANCE = FPS_BOOST.toggle("p_distance", "View distance 8 chunks at most", false).visibleIf(() -> FB_LEVEL.get() == 3);
+			"More FPS: leaves out what you cannot see anyway - sign text, far chests, frames, particles - and calculates cosmetics and the HUD less often.",
+			true, ClientModule.none()).hiddenInMenu();
 	public static final Setting FB_H_BG = FPS_BOOST.header("Background");
 	public static final Setting FB_BACKGROUND = FPS_BOOST.toggle("background", "Lower FPS when the game is not focused", true);
 	public static final Setting FB_BG_FPS = FPS_BOOST.slider("background_fps", "FPS in the background", 10, 60, 10, 20, v -> v + " FPS")
 			.visibleIf(() -> FB_BACKGROUND.bool());
 	public static final Setting FB_MENU = FPS_BOOST.slider("menu_fps", "FPS while I am idle in a menu", 0, 120, 10, 0, v -> v == 0 ? "No limit" : v + " FPS");
 	public static final Setting FB_H_HUD = FPS_BOOST.header("HUD");
+	public static final Setting FB_HUD_DRAW = FPS_BOOST.choice("hud_draw", "Draw the HUD", 1, "Every frame", "Only when needed (60x / s)", "Only when needed (30x / s)").visibleIf(() -> HudCanvas.WORKS);
 	public static final Setting FB_HUD_RATE = FPS_BOOST.slider("hud_rate", "Refresh HUD values", 0, 60, 5, 20, v -> v == 0 ? "Every frame" : v + "x / s");
 	public static final Setting FB_H_SIGNS = FPS_BOOST.header("Signs, frames and hitboxes");
 	public static final Setting FB_SIGNS = FPS_BOOST.choice("signs", "Text on signs", 1, "Always", "Only on signs near me", "Only on the sign I look at");
@@ -1463,6 +1459,10 @@ public final class Settings {
 	public static final Setting FB_HITBOX = FPS_BOOST.choice("hitboxes", "Hitboxes (Hitbox mod)", 0, "All", "Only near me (24 blocks)", "Only what I look at");
 	public static final Setting FB_H_COS = FPS_BOOST.header("Cosmetics");
 	public static final Setting FB_COS = FPS_BOOST.choice("cosmetics", "Recalculate cosmetics", 1, "Every frame", "60x / s", "30x / s");
+	public static final Setting FB_H_VIEW = FPS_BOOST.header("Do not draw what I cannot see");
+	public static final Setting FB_BEHIND = FPS_BOOST.toggle("behind", "Skip animals, monsters and items behind me", true);
+	public static final Setting FB_WALLS = FPS_BOOST.toggle("walls", "Skip animals, monsters and items behind walls", true);
+	public static final Setting FB_AMBIENT = FPS_BOOST.choice("ambient", "Particles of torches, leaves and water drops", 0, "All", "Half", "Few");
 	public static final Setting FB_H_FAR = FPS_BOOST.header("Do not draw things that are far away");
 	public static final Setting FB_FAR_ITEMS = FPS_BOOST.slider("far_items", "Dropped items", 0, 128, 8, 48, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_ORBS = FPS_BOOST.slider("far_orbs", "Experience orbs", 0, 128, 8, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
@@ -1472,8 +1472,10 @@ public final class Settings {
 	public static final Setting FB_FAR_MOBS = FPS_BOOST.slider("far_mobs", "Animals and monsters", 0, 128, 8, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_NAMES = FPS_BOOST.slider("far_names", "Name tags", 0, 64, 4, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks").visibleIf(() -> FarCull.STATES);
 	public static final Setting FB_FAR_PARTICLES = FPS_BOOST.slider("far_particles", "Particles", 0, 64, 4, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
-	public static final Setting FB_BACKUP = FPS_BOOST.data("backup", "");
-	public static final Setting FB_DONE = FPS_BOOST.data("done", "");
+	static {
+		// keine Mod mehr: nicht im Menue, nicht in der Suche, nicht abschaltbar - laeuft immer mit den Werten von oben
+		ClientModule.ALL.remove(FPS_BOOST);
+	}
 
 	public static final ClientModule HOST_WORLD = new ClientModule(
 			"host_world", "Host World",
@@ -1685,7 +1687,6 @@ public final class Settings {
 		try (InputStream in = Files.newInputStream(file())) {
 			props.load(in);
 		} catch (NoSuchFileException e) {
-			FB_NEW.setText("1");
 			return; // erster Start: Standardwerte
 		} catch (IOException | IllegalArgumentException e) { // IllegalArgument = kaputte Datei, darf den Start nicht verhindern
 			JenoXxClient.LOGGER.warn("Einstellungen konnten nicht geladen werden", e);
@@ -1693,10 +1694,6 @@ public final class Settings {
 		}
 		apply(props, m -> true);
 		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
-		if (!"1".equals(props.getProperty(FPS_BOOST.id + "." + FB_NEW.id))) {
-			FPS_BOOST.enabled = true;
-		}
-		FB_NEW.setText("1");
 		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
 			HudRenderer.resetPosition(DIR_HUD);
 		}

@@ -47,6 +47,7 @@ public final class PetWorld {
 		/** Fertig geformte Figur und Schatten, werden hoechstens 60-mal je Sekunde neu gerechnet. */
 		final Take body = new Take(), shade = new Take();
 		String shaped;
+		boolean block, shapedBlock;
 		long shapedAt;
 		double detailAt = -9;
 
@@ -107,6 +108,7 @@ public final class PetWorld {
 				p.put(spot(owner));
 			}
 			p.id = id;
+			p.block = Cosmetics.blockFor(owner.getId(), Cosmetics.Slot.PET, id);
 			p.low = mode == Cosmetics.PET_WALK;
 			p.flies = !p.low || Cosmetics.FLOATERS.contains(id);
 			keep.add(owner.getId());
@@ -429,9 +431,10 @@ public final class PetWorld {
 			if (vc == null) {
 				vc = src.getBuffer(Gfx.meshType());
 			}
-			if (!p.id.equals(p.shaped) || now - p.shapedAt > (far > 10 ? 33_000_000L : 16_000_000L)) {
+			if (!p.id.equals(p.shaped) || p.block != p.shapedBlock || now - p.shapedAt > (far > 10 ? 33_000_000L : 16_000_000L)) {
 				p.shapedAt = now;
 				p.shaped = p.id;
+				p.shapedBlock = p.block;
 				shape(p, e.getKey(), pt, show, far, Gfx.lightAt(mc.level, BlockPos.containing(x, y + 0.25, z)));
 			}
 			pose.pushPose();
@@ -467,9 +470,11 @@ public final class PetWorld {
 			p.detailAt = far;
 		}
 		Soft.detail = p.detailAt > 12 ? 0.5f : p.detailAt > 5 ? 0.62f : p.detailAt > 2.2 ? 0.8f : 1;
+		Cosmetics.blocky = p.block;
 		try {
 			Cosmetics.worldPet(p.id, pose, (ps, geo) -> geo.draw(ps.last(), p.body), (float) p.mo.time + owner * 7.3f, light, gait, move);
 		} finally {
+			Cosmetics.blocky = false;
 			Soft.detail = 1;
 		}
 	}

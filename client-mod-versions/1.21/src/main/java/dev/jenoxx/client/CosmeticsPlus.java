@@ -387,7 +387,7 @@ final class CosmeticsPlus {
 		pose.pushPose();
 		float hop = Math.max(0, (float) Math.sin(t * 0.66f)) * walk * 0.6f;
 		pose.translate(-6.0f * PX, (-0.1f - hop) * PX, 0.2f * PX);
-		PetsFine.pet(id, pose, sink, t, light);
+		Cosmetics.petModel(id, pose, sink, t, light);
 		pose.popPose();
 		return true;
 	}

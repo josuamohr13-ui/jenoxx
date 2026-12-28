@@ -87,9 +87,13 @@ public final class HudOverlay {
 		}
 	}
 
-	private static void render0(GuiGraphicsExtractor g, DeltaTracker tickCounter) {
+	static int fps() {
+		return fps;
+	}
+
+	/** Was auch dann in jedem Frame laeuft, wenn das HUD als Bild wiederverwendet wird ({@link HudPicture}). */
+	static void everyFrame(GuiGraphicsExtractor g) {
 		countFrame();
-		HudRenderer.frame++;
 		Minecraft mc = Minecraft.getInstance();
 		if (Settings.MOTION_BLUR.enabled) {
 			MotionBlur.render(g, mc);
@@ -97,11 +101,26 @@ public final class HudOverlay {
 			MotionBlur.reset();
 		}
 		Pings.frame(mc);
+	}
+
+	/** Wegpunkte und Schilder, die an der Welt kleben: immer in jedem Frame, sonst zittern sie beim Umschauen. */
+	static void labels(GuiGraphicsExtractor g, DeltaTracker tickCounter) {
+		WorldLabels.render(g, Minecraft.getInstance(), tickCounter.getGameTimeDeltaPartialTick(true));
+	}
+
+	private static void render0(GuiGraphicsExtractor g, DeltaTracker tickCounter) {
+		HudRenderer.frame++;
+		Minecraft mc = Minecraft.getInstance();
+		if (!HudPicture.painting()) {
+			everyFrame(g);
+		}
 		if (mc.options.hideGui || mc.player == null || mc.screen instanceof EmoteWheelScreen) {
 			return;
 		}
 		if (hiddenNow(mc)) {
-			WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
+			if (!HudPicture.painting()) {
+				labels(g, tickCounter);
+			}
 			FriendToasts.render(g);
 			return;
 		}
@@ -111,7 +130,9 @@ public final class HudOverlay {
 		}
 
 		modules(g, mc, p, tickCounter.getGameTimeDeltaPartialTick(true));
-		WorldLabels.render(g, mc, tickCounter.getGameTimeDeltaPartialTick(true));
+		if (!HudPicture.painting()) {
+			labels(g, tickCounter);
+		}
 		FriendToasts.render(g);
 	}
 

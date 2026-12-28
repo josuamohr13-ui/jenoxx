@@ -30,6 +30,21 @@ final class WingPhysics {
 		float spread = 0.4f; // Feder: 0 = angelegt, 1 = weit ausgebreitet
 		float spreadV;
 		float glide;         // 0..1: im Fall gleiten statt schlagen
+
+		/** Hoehe der Schwinge, -1 (ganz unten) bis 1 (ganz oben), mal Kraft: runter schnell, hoch etwas ruhiger. */
+		float beat() {
+			return amp * (float) Math.sin(phase + 0.4f * Math.sin(phase));
+		}
+
+		/** Ganzer Schlag in Grad: weit ueber die Schultern und tief hinunter. */
+		float up() {
+			return Math.max(-52, Math.min(64, 6 + 6 * spread + 42 * beat() + lift));
+		}
+
+		/** Wie weit die Schwinge nach hinten zeigt: beim Schlag nach unten flach ausgebreitet, beim Hochholen eingeklappt. */
+		float back() {
+			return Math.max(-6, Math.min(72, 42 - 22 * spread + sweep + 27 * amp * (float) Math.cos(phase + 0.2f)));
+		}
 	}
 
 	private static final Map<Integer, State> STATES = new ConcurrentHashMap<>();
@@ -47,7 +62,7 @@ final class WingPhysics {
 			Minecraft client = Minecraft.getInstance();
 			STATES.keySet().removeIf(k -> k != entityId && (client.level == null || client.level.getEntity(k) == null));
 		}
-		float dt = Float.isNaN(s.lastT) ? 0 : Math.max(0, Math.min(3, t - s.lastT));
+		float dt = Float.isNaN(s.lastT) ? 0 : Math.max(0, Math.min(PreviewExport.exporting ? 9 : 3, t - s.lastT));
 		s.lastT = t;
 		if (dt <= 0) {
 			return s;
@@ -88,30 +103,36 @@ final class WingPhysics {
 			// in Ruhe: langsam oeffnen und schliessen, ab und zu ein kurzes Flattern
 			float burst = Cosmetics.noise(t * 0.012f, entityId * 0.37f);
 			burst = Math.max(0, Math.min(1, (burst - 0.55f) * 4));
-			rate = 0.07f + burst * 0.22f + move * 0.32f + (air ? 0.3f : 0);
-			amp = 0.45f + burst * 0.4f + move * 0.4f + (air ? 0.4f : 0);
+			rate = 0.17f + burst * 0.22f + move * 0.3f + (air ? 0.3f : 0);
+			amp = 1f + burst * 0.3f + move * 0.3f + (air ? 0.35f : 0);
 			if (crouch) {
 				rate *= 0.6f;
 				amp *= 0.6f;
 			}
 		} else if (membrane) {
-			rate = 0.06f + move * 0.1f + (air ? 0.12f : 0);
-			amp = 0.55f + move * 0.3f + (air ? 0.4f : 0);
+			rate = 0.2f + move * 0.13f + (air ? 0.18f : 0);
+			amp = 0.95f + move * 0.15f + (air ? 0.3f : 0);
 		} else if (hover) {
-			rate = 0.05f + move * 0.03f;
+			rate = 0.14f + move * 0.1f + (air ? 0.08f : 0);
 			amp = 1;
 		} else {
-			rate = 0.08f + move * 0.12f + (air ? 0.12f : 0);
-			amp = 0.55f + move * 0.35f + (air ? 0.35f : 0);
+			rate = 0.22f + move * 0.15f + (air ? 0.18f : 0);
+			amp = 0.95f + move * 0.15f + (air ? 0.3f : 0);
 		}
 		// Gleiten: beim Fallen breiten Voegel die Fluegel aus und schlagen kaum
 		float glideTarget = falling && !butterfly && !fairy && !hover ? 1 : 0;
 		s.glide += (glideTarget - s.glide) * (1 - (float) Math.exp(-dt * 0.12f));
 		amp *= 1 - 0.75f * s.glide;
-		amp = Math.min(1.15f, amp);
+		amp = Math.min(1.3f, amp) * Settings.CO_WING.get() / 100f;
 		float k = 1 - (float) Math.exp(-dt * 0.08f);
 		s.rate += (rate - s.rate) * k;
 		s.amp += (amp - s.amp) * k;
+		if (PreviewExport.exporting) {
+			// Shop-Vorschau: in 60 Ticks eine ganze Zahl von Schlaegen, damit die Schleife nicht springt
+			float round = (float) Math.PI * 2 / 60;
+			s.rate = Math.max(1, Math.round(rate / round)) * round;
+			s.amp = amp;
+		}
 		s.phase = (s.phase + s.rate * dt) % ((float) Math.PI * 2);
 
 		// ---- Federn ----

@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
  */
 final class Preview {
 	private static final Set<String> OWN = Set.of("custom_sky", "time_changer", "weather_changer", "crosshair", "hitbox", "block_overlay",
-			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "fps_boost", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright");
+			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright");
 	/** HUD, das gerade als Vorschau gezeichnet wird (alle anderen landen ausserhalb des Bildes). */
 	static HudSettings hud;
 	static int bx, by, bw, bh;
@@ -54,10 +54,6 @@ final class Preview {
 				weather(g, x, y, w, h, now);
 				return;
 			}
-			case "fps_boost" -> {
-				fps(g, font, x, y, w, h);
-				return;
-			}
 			case "fullbright" -> {
 				boolean lit = now / 1500 % 2 == 0;
 				land(g, x, y, w, h, lit ? 0x2A3350 : 0x05070F, lit ? 0x4A5678 : 0x0A0D18, lit ? 0.95f : 0.12f);
@@ -73,7 +69,8 @@ final class Preview {
 				label(g, font, clear ? "No Fog" : "Normal", x, y, w);
 				return;
 			}
-			default -> land(g, x, y, w, h, sky, fog, 1);
+			case "no_clouds", "block_overlay", "hitbox" -> land(g, x, y, w, h, sky, fog, 1);
+			default -> PreviewScene.draw(g, x, y, w, h, PreviewScene.DUSK);
 		}
 		int cx = x + w / 2, cy = y + h / 2;
 		switch (m.id) {
@@ -161,34 +158,14 @@ final class Preview {
 
 	private static final int P = 5;
 
-	/** Himmel-Verlauf und Huegel aus kleinen Kloetzen. */
+	/** Landschaft mit diesem Himmel. */
 	private static void land(GuiGraphics g, int x, int y, int w, int h, int top, int bottom, float light) {
-		Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | top, 0xFF000000 | bottom);
-		hills(g, x, y, w, h, bottom, light);
+		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(top, bottom, light, false, true));
 	}
 
+	/** Nur Berge und See, der Himmel dahinter ist schon gemalt. */
 	private static void hills(GuiGraphics g, int x, int y, int w, int h, int haze, float light) {
-		int r = Look.r(14);
-		for (int layer = 0; layer < 3; layer++) {
-			int grass = CustomSky.mix(new int[] {0x5D8F4F, 0x57A043, 0x62B548}[layer], haze, 0.45f - layer * 0.2f);
-			int soil = CustomSky.mix(new int[] {0x5B5048, 0x6B4F3A, 0x7A583C}[layer], haze, 0.45f - layer * 0.2f);
-			grass = CustomSky.mix(0x04060C, grass, light);
-			soil = CustomSky.mix(0x04060C, soil, light);
-			for (int cx = x; cx < x + w; ) {
-				int i = (cx - x) / P, left = x + w - cx;
-				int cw = cx - x < r || left <= r ? 1 : Math.min(P - (cx - x) % P, left - r); // an den runden Ecken fein
-				double n = Math.sin(i * 0.31 + layer * 2.1) + 0.6 * Math.sin(i * 0.13 + layer * 4.4) + 0.3 * Math.sin(i * 0.9 + layer);
-				int top = y + h - (int) Math.round((h * (0.34 - layer * 0.1) + n * h * 0.045) / P) * P;
-				int end = y + h - corner(Math.min(cx - x, x + w - cx - cw), r);
-				if (top < end) {
-					g.fill(cx, top, cx + cw, Math.min(end, top + P), 0xFF000000 | grass);
-				}
-				if (top + P < end) {
-					g.fill(cx, top + P, cx + cw, end, 0xFF000000 | soil);
-				}
-				cx += cw;
-			}
-		}
+		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(CustomSky.mix(0x0A0F1E, haze, 0.5f), haze, light, false, false));
 	}
 
 	/** Wie hoch die runde Ecke an dieser Stelle ist. */
@@ -319,7 +296,8 @@ final class Preview {
 			NativeImage img = texture.getPixels();
 			if (img != null) {
 				for (int i = 0; i < px.length; i++) {
-					Gfx.pixel(img, i % TW, i / TW, px[i]);
+					float in = PreviewScene.cover(i % TW + 0.5f, i / TW + 0.5f, TW, TH, Look.r(14) * TW / 200f);
+					Gfx.pixel(img, i % TW, i / TW, Math.round((px[i] >>> 24) * in) << 24 | px[i] & 0xFFFFFF);
 				}
 				texture.upload();
 			}
@@ -460,26 +438,6 @@ final class Preview {
 				if (top < end) {
 					g.fill(cx, top, cx + cw, Math.min(end, top + P), Math.round(210 - 120 * q) << 24 | c);
 				}
-			}
-		}
-	}
-
-	// ---- FPS ----
-
-	private static void fps(GuiGraphics g, Font font, int x, int y, int w, int h) {
-		Ui.fill(g, x, y, w, h, 14, Ui.FIELD);
-		int[] v = HudOverlay.fpsHistory();
-		int max = 60;
-		for (int n : v) {
-			max = Math.max(max, n);
-		}
-		Ui.textScaled(g, font, v.length == 0 ? "-" : String.valueOf(v[v.length - 1]), Ui.BOLD, x + 12, y + 10, Ui.TEXT, 2f);
-		Ui.textScaled(g, font, "FPS right now", Ui.REG, x + 12, y + 31, Ui.MUTE, 0.8f);
-		int gw = w - 24, gh = h - 56, step = Math.max(2, gw / 30);
-		for (int i = 0; i < v.length; i++) {
-			int bar = Math.max(2, Math.round(gh * v[i] / (float) max)), bxx = x + w - 12 - (v.length - i) * step;
-			if (bxx >= x + 10) {
-				Ui.fill(g, bxx, y + h - 10 - bar, step - 1, bar, 2, i == v.length - 1 ? Ui.BLUE : Ui.TRACK);
 			}
 		}
 	}

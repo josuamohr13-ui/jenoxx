@@ -37,7 +37,7 @@ final class CosmeticsNova {
 
 	/** Formen, die sich nie aendern: nur einmal bauen. */
 	private static Soft fixed(String key, Supplier<Soft> build) {
-		return FIXED.computeIfAbsent(key, k -> build.get());
+		return FIXED.computeIfAbsent(Cosmetics.blocky ? key + "#b" : key, k -> build.get());
 	}
 
 	/** Glaenzende Oberflaeche (Gummi, Ballon): heller Fleck vorn oben links, unten dunkler. */
@@ -61,13 +61,14 @@ final class CosmeticsNova {
 		if (!raven && !id.equals("aurora_wings")) {
 			return false;
 		}
-		float spread = clamp01(st.spread), flap = s(st.phase + 0.4f * s(st.phase));
+		float spread = clamp01(st.spread);
 		for (int side = -1; side <= 1; side += 2) {
-			float open = 60 - 38 * spread + st.sweep + 14 * st.amp * flap - side * st.turn;
+			float open = st.back() - side * st.turn;
 			pose.pushPose();
 			pose.translate(side * (hasCape ? 4.4f : 1.2f) * PX, 2.6f * PX, (hasCape ? 3.4f : 2.6f) * PX);
 			pose.mulPose(Axis.YP.rotationDegrees(-side * open));
-			pose.mulPose(Axis.ZP.rotationDegrees(-side * (3 + 8 * spread + 7 * st.amp * flap + st.lift)));
+			// die Nordlicht-Schwingen stehen von selbst schon hoch: sonst wuerden sich die Spitzen ueber dem Kopf kreuzen
+			pose.mulPose(Axis.ZP.rotationDegrees(-side * (raven ? st.up() : st.up() * 0.8f - 16)));
 			pose.scale(side, 1, 1);
 			mo.mesh(id, () -> raven ? raven(st, spread, t) : aurora(st, spread, t)).submit(sink, pose, light);
 			pose.popPose();
@@ -84,14 +85,14 @@ final class CosmeticsNova {
 
 	private static Soft raven(WingPhysics.State st, float spread, float t) {
 		Soft m = new Soft(0);
-		float lag = 2.4f * st.amp * c(st.phase - 0.5f) + st.liftV * 0.7f;
+		float lag = 4.2f * st.amp * c(st.phase - 0.5f) + st.liftV * 0.7f;
 		// drei Lagen: lange Schwungfedern hinten, Deckfedern davor, kleine Federn am Knochen
 		for (int layer = 0; layer < 3; layer++) {
 			int n = layer == 0 ? 11 : layer == 1 ? 10 : 9;
 			for (int i = 0; i < n; i++) {
 				float f = (i + 0.5f) / n;
 				float[] b = bone(0.12f + 0.88f * f, spread, lag);
-				double a = Math.toRadians(112 - (78 + 14 * spread) * Math.pow(f, 1.25) + layer * 5 + 3.5 * s(st.phase - f * 1.6) * st.amp);
+				double a = Math.toRadians(112 - (78 + 14 * spread) * Math.pow(f, 1.25) + layer * 5 + 5.5 * s(st.phase - f * 1.6) * st.amp);
 				float len = (layer == 0 ? 10.5f + 6.5f * f - (f > 0.86f ? 2 : 0) : layer == 1 ? 6.6f + 2.6f * f : 3.3f + 0.8f * f);
 				float wide = layer == 0 ? 1.25f : layer == 1 ? 1.15f : 0.95f;
 				feather(m, b[0], b[1], b[2] + 0.34f - layer * 0.3f + 0.02f * i, c(a), s(a), len, wide, lag * 0.5f * (0.4f + f), layer, i, t);
@@ -117,11 +118,15 @@ final class CosmeticsNova {
 		float qx = -dy, qy = dx;
 		float sheen = 0.5f + 0.5f * s(t * 0.05 + index * 0.55 + layer);
 		int root = 0xFF101117, tip = Cosmetics.mix(0xFF23263A, index % 2 == 0 ? 0xFF3B57A8 : 0xFF5A3F9C, 0.35f + 0.45f * sheen), edge = Cosmetics.mix(tip, 0xFFAFC0EA, 0.35f);
+		if (Cosmetics.blocky) {
+			// gerade Stufen statt einer runden Feder
+			w = new float[]{0.62f, 0.62f, 1, 0.62f, 0.62f};
+		}
 		for (int k = 0; k < 4; k++) {
 			float[] mid0 = {x + dx * len * at[k], y + dy * len * at[k], z + lag * at[k] * at[k] - 0.16f * w[k]}, mid1 = {x + dx * len * at[k + 1], y + dy * len * at[k + 1], z + lag * at[k + 1] * at[k + 1] - 0.16f * w[k + 1]};
 			int c0 = Cosmetics.mix(root, tip, at[k]), c1 = Cosmetics.mix(root, tip, at[k + 1]), e0 = Cosmetics.mix(root, edge, at[k]), e1 = Cosmetics.mix(root, edge, at[k + 1]);
 			for (int sd = -1; sd <= 1; sd += 2) {
-				float a = wide * w[k] * sd * (sd < 0 ? 0.7f : 1), b = wide * w[k + 1] * sd * (sd < 0 ? 0.7f : 1);
+				float a = wide * w[k] * sd * (sd < 0 ? 0.7f : 1), b = Cosmetics.blocky ? a : wide * w[k + 1] * sd * (sd < 0 ? 0.7f : 1);
 				m.quad(mid0, new float[]{mid0[0] + qx * a, mid0[1] + qy * a, mid0[2] + 0.16f * w[k]}, new float[]{mid1[0] + qx * b, mid1[1] + qy * b, mid1[2] + 0.16f * w[k + 1]}, mid1, c0, e0, e1, c1, false);
 			}
 		}
@@ -130,9 +135,9 @@ final class CosmeticsNova {
 	/** Leuchtende Vorhaenge wie Polarlicht: Baender aus Licht, die durch die Schwinge laufen. */
 	private static Soft aurora(WingPhysics.State st, float spread, float t) {
 		Soft m = new Soft(0);
-		float lag = 3 * st.amp * c(st.phase - 0.5f) + st.liftV;
+		float lag = 4.6f * st.amp * c(st.phase - 0.5f) + st.liftV;
 		for (int b = 0; b < 5; b++) {
-			int n = 16;
+			int n = Cosmetics.blocky ? 6 : 16;
 			double from = Math.toRadians(-64 + b * (24 + 5 * spread));
 			float len = 19 - b * 2.3f;
 			for (int i = 0; i < n; i++) {

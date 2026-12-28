@@ -186,7 +186,10 @@ public class ItemPickerScreen extends Screen {
 		Ui.box(g, sx, py + 15, sw, 18, 9, Ui.FIELD, searchFocus ? Ui.blue(0xA0) : Ui.LINE);
 		Ui.icon(g, "search", sx + 7, py + 19, 9, Ui.MUTE);
 		String shown = search.isEmpty() && !searchFocus ? "Search" : search + (searchFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
-		Ui.text(g, font, Ui.fit(font, shown, sw - 28), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
+		if (!search.isEmpty()) {
+			FlatEditBox.drawClear(g, sx, py + 15, sw, 18, FlatEditBox.overClear(mouseX, mouseY, sx, py + 15, sw, 18));
+		}
+		Ui.text(g, font, Ui.fit(font, shown, sw - 40), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
 
 		// Raster
 		List<Entry> list = filtered();
@@ -255,6 +258,12 @@ public class ItemPickerScreen extends Screen {
 		}
 		int sw = Math.min(170, pw - 260);
 		searchFocus = Ui.in(mx, my, px + pw - 16 - sw, py + 15, sw, 18) || searchFocus && !Ui.in(mx, my, gridX, gridY, gridW, gridH);
+		if (!search.isEmpty() && FlatEditBox.overClear(mx, my, px + pw - 16 - sw, py + 15, sw, 18)) {
+			search = "";
+			scroll = 0;
+			MenuFrame.click();
+			return true;
+		}
 		List<Entry> list = filtered();
 		if (maxScroll(list.size()) > 0 && Ui.in(mx, my, barX() - 3, gridY, 10, gridH)) {
 			int content = contentH(list.size());

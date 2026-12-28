@@ -25,19 +25,19 @@
 .hero .meta{margin-top:18px;font-size:14px;font-weight:600}
 
 /* Mod-Menue zum Ausprobieren, Aufbau wie im Spiel */
-.menu{display:grid;grid-template-columns:86px minmax(0,1fr);gap:14px;width:min(1080px,100%);margin:64px auto 0;text-align:left;align-items:start}
-.rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 9px;border-radius:40px}
+.menu{display:grid;grid-template-columns:66px minmax(0,1fr);gap:14px;width:min(1080px,100%);margin:64px auto 0;text-align:left;align-items:start}
+.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:33px}
 [data-corners=square] .rail{border-radius:8px}
 .rail img{width:30px;margin-bottom:10px}
-.rail button{width:68px;height:56px;border-radius:19px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--ink-2);transition:.2s}
+.rail button{width:50px;height:36px;border-radius:18px;display:grid;place-items:center;color:var(--ink-2);transition:.2s}
 [data-corners=square] .rail button{border-radius:5px}
 .rail button .i{width:19px;height:19px}.rail button:hover{color:var(--ink);background:var(--fill)}
 .rail button.on{background:var(--accent);color:var(--on-accent)}
 .rail hr{width:34px;border:0;border-top:1px solid var(--line-2);margin:7px 0}
 .rail .gold .i{color:var(--gold)}.rail .gold.on .i{color:inherit}
-.acc{margin-top:12px;border-radius:26px;padding:10px 6px;width:86px;text-align:center;font-size:11px;font-weight:600;cursor:pointer;display:block}
+.acc{margin-top:12px;border-radius:26px;padding:12px 0 13px;width:66px;text-align:center;font-size:11px;font-weight:600;cursor:pointer;display:block}
 .acc canvas{width:34px;height:34px;margin:0 auto 5px;border-radius:9px;image-rendering:pixelated;display:block}
-.acclist{position:absolute;z-index:9;left:98px;bottom:0;width:262px;padding:14px;display:none}.acclist.on{display:block}
+.acclist{position:absolute;z-index:9;left:80px;bottom:0;width:262px;padding:14px;display:none}.acclist.on{display:block}
 .acclist b{display:block;font-size:14px;margin:0 6px 8px}
 .acclist button{display:flex;gap:11px;align-items:center;width:100%;padding:9px;border-radius:15px;text-align:left;font-size:14px;font-weight:600}
 .acclist button:hover{background:var(--fill)}.acclist canvas{width:30px;height:30px;border-radius:8px;image-rendering:pixelated}
@@ -48,18 +48,20 @@
 .top h3{font-size:25px}.top .search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:var(--r-pill);height:38px;padding:0 15px;color:var(--ink-3);width:210px}
 .top input{background:none;border:0;outline:0;width:100%;font-size:13.5px;color:var(--ink)}
 .top .search:focus-within{box-shadow:0 0 0 2px var(--accent)}
+.sx{flex:none;width:20px;height:20px;margin-right:-7px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--fill-2);color:var(--ink)}.sx:hover{background:var(--ink);color:var(--bg)}.sx .i{width:11px;height:11px;stroke-width:3}input:placeholder-shown~.sx{display:none}
 .chips{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;flex:none}
 .chips button{padding:6px 14px;font-size:13px;font-weight:600;border-radius:var(--r-pill);background:var(--fill);color:var(--ink-2)}
 .chips button:hover{color:var(--ink)}.chips button.on{background:var(--accent);color:var(--on-accent)}
 .scroll{flex:1;min-height:0;overflow:auto;margin:0 -10px -22px 0;padding:2px 10px 22px 0;scrollbar-width:thin;scrollbar-color:var(--ink-4) transparent;overscroll-behavior:auto}
-.mods{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mod{display:flex;align-items:center;gap:13px;padding:13px 15px 13px 13px;border-radius:22px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:background .2s,transform .2s;width:100%;text-align:left}
+.mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mod{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 12px 12px;border-radius:26px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--hi2);cursor:pointer;transition:background .2s,transform .2s;min-width:0}
 [data-corners=square] .mod{border-radius:5px}
 .mod:hover{background:var(--fill-2)}.mod:active{transform:scale(.985)}
-.mod .ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--fill);flex:none;transition:.25s}
-.mod .ic .i{width:20px;height:20px}
-.mod.on{background:var(--fill-2);box-shadow:inset 0 0 0 1.4px var(--ink-4)}.mod.on .ic{background:var(--accent);color:var(--on-accent)}
-.mod b{display:block;font-size:14.5px;line-height:1.25}.mod small{font-size:12px;color:var(--ink-3)}.mod .tg{margin-left:auto}
+.mod .ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--fill);transition:.25s}
+.mod .ic i{width:22px;height:22px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.mod b{font-size:15px;line-height:1.25;margin-top:10px}.mod small{font-size:12px;line-height:1.4;color:var(--ink-3);height:34px;margin-top:3px;overflow:hidden}
+.mod .st{width:100%;margin-top:9px;padding:6px 0;border-radius:var(--r-pill);background:var(--fill);font-size:12.5px;font-weight:700;color:var(--ink-2);transition:.2s}
+.mod.on{background:var(--fill-2)}.mod.on .ic,.mod.on .st{background:var(--accent);color:var(--on-accent)}
 .cosm{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;flex:1;min-height:0}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:9px;align-content:start}
 .item{padding:8px 11px 11px;border-radius:21px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:.2s;min-width:0}
@@ -104,6 +106,17 @@ p kbd,li kbd{background:var(--fill-2)}
 .petshow.fly img{bottom:52px;animation:bob 2.6s ease-in-out infinite}.petshow.sit img{bottom:30px;left:64%;width:92px}
 @keyframes bob{50%{translate:0 -12px}}
 .tile .seg{align-self:flex-start}
+.tile.photo .seg{background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);margin-top:16px}.tile.photo .seg button{color:#fff}.tile.photo .seg .on{background:#fff;color:#0b0b0c}
+.tile.photo img.b{opacity:0;transition:opacity .35s,transform .9s cubic-bezier(.2,.8,.2,1)}.tile.photo.alt img.b{opacity:1}
+.cw{border-radius:18px;overflow:hidden;background:rgba(10,12,18,.72);color:#fff;font-size:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.cw header{display:flex;gap:4px;align-items:center;padding:7px 8px;background:rgba(255,255,255,.08)}.cw header button{padding:5px 13px;border-radius:99px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.7)}.cw header .on{background:#fff;color:#0b0b0c}
+.cw header span{margin-left:auto;display:flex;gap:10px;padding-right:6px;color:rgba(255,255,255,.7)}.cw header .i{width:15px;height:15px}
+.cw div{padding:10px 14px;height:132px;overflow:hidden}.cw p{color:#fff;margin:0;font-size:14px;line-height:1.75;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cw p b{font-weight:600;color:#9fc4ff}
+.tier{display:inline-flex;gap:9px;align-items:center;background:rgba(0,0,0,.5);color:#fff;padding:5px 14px;border-radius:3px;font-weight:600;font-size:15px;margin:4px}.tier i{font-style:normal;color:#ffcf5a}.tier i.s{color:#c9d3e6}.tier i.b{color:#e29a63}
+.tl{display:grid;gap:7px}.tl span{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:var(--ink-2)}.tl span>b{width:92px;flex:none;font-weight:600}
+.tl i{flex:1;height:26px;border-radius:9px;background:repeating-linear-gradient(90deg,var(--ink-3) 0 2px,transparent 2px 6px) center/100% 45% no-repeat,var(--fill-2)}
+.tl .v i{height:44px;background:linear-gradient(90deg,var(--fill) 14%,transparent 14% 80%,var(--fill) 80%),url(img/day.webp) center 40%/76px 44px;box-shadow:inset 0 0 0 2px var(--line-2)}
+.capes{display:flex;gap:10px}.capes img{width:calc(25% - 8px);border-radius:14px;background:var(--fill);padding:6px}
 
 .studio>*,.get>*,.bento>*{min-width:0}
 .studio{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -134,69 +147,34 @@ p kbd,li kbd{background:var(--fill-2)}
 @media(max-width:980px){.bento{grid-template-columns:1fr 1fr}.tile,.tile.w3{grid-column:span 1}.tile.w4{grid-column:span 2}.studio,.get{grid-template-columns:minmax(0,1fr)}.cosm{grid-template-columns:minmax(0,1fr) 220px}}
 @media(max-width:700px){
   .hero{padding-top:120px}section{padding-top:96px}
-  .menu{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:44px}.rail{flex-direction:row;overflow-x:auto;padding:8px;border-radius:26px;justify-content:flex-start}.rail img,.rail hr{display:none}.rail button{flex:1 0 62px;height:52px}
-  .accbox{display:none}.win{height:560px;padding:16px}.mods{grid-template-columns:1fr}.top .search{width:150px}.cosm{grid-template-columns:1fr;grid-template-rows:230px minmax(0,1fr)}.show{order:-1}.plus,.perks{grid-template-columns:1fr}
+  .menu{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:44px}.rail{flex-direction:row;overflow-x:auto;padding:8px;border-radius:26px;justify-content:flex-start}.rail img,.rail hr{display:none}.rail button{flex:1 0 46px;height:42px}
+  .accbox{display:none}.win{height:560px;padding:16px}.mods{grid-template-columns:1fr 1fr}.top .search{width:150px}.cosm{grid-template-columns:1fr;grid-template-rows:230px minmax(0,1fr)}.show{order:-1}.plus,.perks{grid-template-columns:1fr}
   .bento{grid-template-columns:1fr}.tile,.tile.w3,.tile.w4{grid-column:auto}.get .card,.tile{padding:24px}
 }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="i-atom" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /> <path d="M20.2 20.2c2.04-2.03.02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2.04 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z" /> <path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z" /></symbol>
 <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1" /> <path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3" /></symbol>
-<symbol id="i-bomb" viewBox="0 0 24 24"><circle cx="11" cy="13" r="9" /> <path d="M14.35 4.65 16.3 2.7a2.41 2.41 0 0 1 3.4 0l1.6 1.6a2.4 2.4 0 0 1 0 3.4l-1.95 1.95" /> <path d="m22 2-1.5 1.5" /></symbol>
-<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" /> <path d="m3.3 7 8.7 5 8.7-5" /> <path d="M12 22V12" /></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <polyline points="12 6 12 12 16 14" /></symbol>
-<symbol id="i-cloud-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193" /> <path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07" /></symbol>
-<symbol id="i-cloud-rain" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" /> <path d="M16 14v6" /> <path d="M8 14v6" /> <path d="M12 16v6" /></symbol>
-<symbol id="i-crosshair" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /></symbol>
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="7 10 12 15 17 10" /> <line x1="12" x2="12" y1="15" y2="3" /></symbol>
-<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" /></symbol>
-<symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" /> <line x1="4" x2="4" y1="22" y2="15" /></symbol>
-<symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></symbol>
-<symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" /> <path d="M6.453 15h11.094" /> <path d="M8.5 2h7" /></symbol>
-<symbol id="i-footprints" viewBox="0 0 24 24"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z" /> <path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z" /> <path d="M16 17h4" /> <path d="M4 13h4" /></symbol>
-<symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol>
-<symbol id="i-heart-off" viewBox="0 0 24 24"><line x1="2" y1="2" x2="22" y2="22" /> <path d="M16.5 16.5 12 21l-7-7c-1.5-1.45-3-3.2-3-5.5a5.5 5.5 0 0 1 2.14-4.35" /> <path d="M8.76 3.1c1.15.22 2.13.78 3.24 1.9 1.5-1.5 2.74-2 4.5-2A5.5 5.5 0 0 1 22 8.5c0 2.12-1.3 3.78-2.67 5.17" /></symbol>
-<symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M10 8h.01" /> <path d="M12 12h.01" /> <path d="M14 8h.01" /> <path d="M16 12h.01" /> <path d="M18 8h.01" /> <path d="M6 8h.01" /> <path d="M7 16h10" /> <path d="M8 12h.01" /> <rect width="20" height="16" x="2" y="4" rx="2" /></symbol>
-<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
-<symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /> <path d="M9 18h6" /> <path d="M10 22h4" /></symbol>
-<symbol id="i-list-checks" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4" /> <path d="m3 7 2 2 4-4" /> <path d="M13 6h8" /> <path d="M13 12h8" /> <path d="M13 18h8" /></symbol>
-<symbol id="i-list-ordered" viewBox="0 0 24 24"><path d="M10 12h11" /> <path d="M10 18h11" /> <path d="M10 6h11" /> <path d="M4 10h2" /> <path d="M4 6h1v4" /> <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" /></symbol>
-<symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol>
-<symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></symbol>
-<symbol id="i-mic-vocal" viewBox="0 0 24 24"><path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12" /> <path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5" /> <circle cx="16" cy="7" r="5" /></symbol>
-<symbol id="i-milestone" viewBox="0 0 24 24"><path d="M12 13v8" /> <path d="M12 3v3" /> <path d="M4 6a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h13a2 2 0 0 0 1.152-.365l3.424-2.317a1 1 0 0 0 0-1.635l-3.424-2.318A2 2 0 0 0 17 6z" /></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
-<symbol id="i-mouse-pointer-click" viewBox="0 0 24 24"><path d="M14 4.1 12 6" /> <path d="m5.1 8-2.9-.8" /> <path d="m6 12-1.9 2" /> <path d="M7.2 2.2 8 5.1" /> <path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z" /></symbol>
-<symbol id="i-move-3d" viewBox="0 0 24 24"><path d="M5 3v16h16" /> <path d="m5 19 6-6" /> <path d="m2 6 3-3 3 3" /> <path d="m18 16 3 3-3 3" /></symbol>
-<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /> <circle cx="6" cy="18" r="3" /> <circle cx="18" cy="16" r="3" /></symbol>
-<symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7" /> <path d="m7.5 4.27 9 5.15" /></symbol>
 <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
-<symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></symbol>
-<symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol>
-<symbol id="i-shield-off" viewBox="0 0 24 24"><path d="m2 2 20 20" /> <path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71" /> <path d="M9.309 3.652A12.252 12.252 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a9.784 9.784 0 0 1-.08 1.264" /></symbol>
 <symbol id="i-shirt" viewBox="0 0 24 24"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" /></symbol>
-<symbol id="i-signal" viewBox="0 0 24 24"><path d="M2 20h.01" /> <path d="M7 20v-4" /> <path d="M12 20v-8" /> <path d="M17 20V8" /> <path d="M22 4v16" /></symbol>
-<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /> <path d="M20 3v4" /> <path d="M22 5h-4" /> <path d="M4 17v2" /> <path d="M5 18H3" /></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /></symbol>
-<symbol id="i-sunset" viewBox="0 0 24 24"><path d="M12 10V2" /> <path d="m4.93 10.93 1.41 1.41" /> <path d="M2 18h2" /> <path d="M20 18h2" /> <path d="m19.07 10.93-1.41 1.41" /> <path d="M22 22H2" /> <path d="m16 6-4 4-4-4" /> <path d="M16 18a4 4 0 0 0-8 0" /></symbol>
-<symbol id="i-table-2" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" /></symbol>
-<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /> <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></symbol>
-<symbol id="i-timer" viewBox="0 0 24 24"><line x1="10" x2="14" y1="2" y2="2" /> <line x1="12" x2="15" y1="14" y2="11" /> <circle cx="12" cy="14" r="8" /></symbol>
 <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol>
-<symbol id="i-user-pen" viewBox="0 0 24 24"><path d="M11.5 15H7a4 4 0 0 0-4 4v2" /> <path d="M21.378 16.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /> <circle cx="10" cy="7" r="4" /></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /></symbol>
-<symbol id="i-wind" viewBox="0 0 24 24"><path d="M12.8 19.6A2 2 0 1 0 14 16H2" /> <path d="M17.5 8a2.5 2.5 0 1 1 2 4H2" /> <path d="M9.8 4.4A2 2 0 1 1 11 8H2" /></symbol>
-<symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /> <line x1="21" x2="16.65" y1="21" y2="16.65" /> <line x1="11" x2="11" y1="8" y2="14" /> <line x1="8" x2="14" y1="11" y2="11" /></symbol>
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.9 5.9 6.4.9-4.7 4.5 1.1 6.4L12 17.5l-5.7 3 1.1-6.4L2.7 9.6l6.4-.9z"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
 <nav class="nav glass" aria-label="Hauptnavigation">
   <a class="brand" href="#top"><img src="img/icon.png" alt="">JenoXx</a>
-  <div class="links"><a href="#neu">Funktionen</a><a href="shop.html">Shop</a><a href="#design">Design</a><a href="#laden">Laden</a><a href="#faq">FAQ</a></div>
+  <div class="links"><a href="#neu">Funktionen</a><a href="#look">Cosmetics</a><a href="shop.html">Shop</a><a href="#design">Design</a><a href="#laden">Laden</a><a href="#faq">FAQ</a></div>
   <button class="mode" id="modeBtn" aria-label="Hell oder dunkel"></button>
   <a class="btn solid dl" href="#laden">Download</a>
 </nav>
@@ -205,7 +183,7 @@ p kbd,li kbd{background:var(--fill-2)}
   <div class="bg" aria-hidden="true"></div>
   <div class="wrap">
     <h1>Der Client so schön, <br>wie ein Stern am Himmel.</h1>
-    <p class="lead">__MOD_COUNT__ Mods, Cosmetics mit echter Physik und deine Freunde auf einer Bank. JenoXx Client ist kostenlos und hält sich selbst aktuell.</p>
+    <p class="lead">__MOD_COUNT__ Mods, Cosmetics, die richtig schwingen, und deine Freunde auf einer Bank. JenoXx Client ist kostenlos und hält sich selbst aktuell.</p>
     <div class="cta">
       <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a>
       <a class="btn clear big" href="shop.html">Cosmetics ansehen</a>
@@ -216,13 +194,13 @@ p kbd,li kbd{background:var(--fill-2)}
       <div style="position:relative">
         <div class="rail glass" id="rail">
           <img src="img/icon.png" alt="">
-          <button data-p="mods" class="on"><svg class="i"><use href="#i-blocks"/></svg>Mods</button>
-          <button data-p="cosm"><svg class="i"><use href="#i-shirt"/></svg>Cosmetics</button>
-          <button data-p="emo"><svg class="i"><use href="#i-user"/></svg>Emotes</button>
-          <button data-p="friends"><svg class="i"><use href="#i-users"/></svg>Friends</button>
-          <button data-p="plus" class="gold"><svg class="i"><use href="#i-star"/></svg>JenoXx+</button>
+          <button data-p="mods" class="on" title="Mods" aria-label="Mods"><svg class="i"><use href="#i-blocks"/></svg></button>
+          <button data-p="cosm" title="Cosmetics" aria-label="Cosmetics"><svg class="i"><use href="#i-shirt"/></svg></button>
+          <button data-p="emo" title="Emotes" aria-label="Emotes"><svg class="i"><use href="#i-user"/></svg></button>
+          <button data-p="friends" title="Friends" aria-label="Friends"><svg class="i"><use href="#i-users"/></svg></button>
+          <button data-p="plus" class="gold" title="JenoXx+" aria-label="JenoXx+"><svg class="i"><use href="#i-star"/></svg></button>
           <hr>
-          <button data-p="look"><svg class="i"><use href="#i-palette"/></svg>Design</button>
+          <button data-p="look" title="Design" aria-label="Design"><svg class="i"><use href="#i-palette"/></svg></button>
         </div>
         <div class="accbox">
           <button class="acc glass" id="acc" aria-label="Konto wechseln"><canvas width="8" height="8" id="accHead"></canvas><span id="accName">Steve</span></button>
@@ -231,7 +209,7 @@ p kbd,li kbd{background:var(--fill-2)}
       </div>
       <div class="win glass">
         <div class="pg on" id="p-mods">
-          <div class="top"><h3>Mods</h3><label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Mods suchen" aria-label="Mods suchen"></label></div>
+          <div class="top"><h3>Mods</h3><label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Mods suchen" aria-label="Mods suchen"><button class="sx" id="qx" type="button" aria-label="Suche löschen"><svg class="i"><use href="#i-x"/></svg></button></label></div>
           <div class="chips" id="cats"></div>
           <div class="scroll"><div class="mods" id="mods"></div></div>
         </div>
@@ -273,14 +251,32 @@ p kbd,li kbd{background:var(--fill-2)}
 
 <main>
 <section id="neu" class="wrap">
-  <div class="sh"><h2>Gemacht, um zusammen zu spielen.</h2><p>Setz dich dazu, zeig, was du hörst, und nimm dein Haustier auf die Schulter.</p></div>
+  <div class="sh"><h2>Gemacht, um zusammen zu spielen.</h2><p>Setz dich dazu, zeig, was du hörst, und hol deine Freunde in deine Welt.</p></div>
   <div class="bento">
     <div class="tile photo card w4"><img src="img/bench.webp" alt="Fünf Spieler sitzen zusammen auf einer Parkbank" loading="lazy"><div><h3>Eine Bank für fünf.</h3><p>Starte den Emote „Park Bench“, und eine Bank erscheint. Freunde in der Nähe drücken <kbd>G</kbd> und setzen sich dazu.</p></div></div>
     <div class="tile card"><h3>Deine Musik über deinem Kopf.</h3><p>Mit JenoXx+ sehen andere Cover, Titel und Künstler, im selben Look wie dein Namensschild.</p><div class="demo" style="text-align:center"><div class="sign" style="text-align:left"><i></i><div><b>Dein Lieblingslied</b><small>Künstler</small></div></div><span class="ntag">★ Steve</span></div></div>
-    <div class="tile card"><h3>Dein Begleiter, dein Platz.</h3><p>Lass ihn laufen, fliegen oder auf deiner Schulter sitzen.</p><div class="petshow" id="pet"><img src="cosmetics/thumbs/corgi.png" alt="Corgi" loading="lazy"></div><div class="seg" id="petSeg"><button data-v="" class="on">Laufen</button><button data-v="fly">Fliegen</button><button data-v="sit">Schulter</button></div></div>
-    <div class="tile photo card w4 deep"><img src="img/wings.webp" alt="Cosmetics-Menü mit Flügeln und 3D-Vorschau" loading="lazy" style="object-position:30% 40%"><div><h3><span id="cCount">133</span> Cosmetics, die sich bewegen.</h3><p>Umhänge wehen im Wind, Ohren wippen, Schweife schwingen mit. Viele davon sind gratis.</p></div></div>
-    <div class="tile card w3"><h3>Konto wechseln, ohne neu zu starten.</h3><p>Klick im Menü auf deinen Namen und wähle ein anderes Konto. Auf Servern verbindet dich JenoXx gleich wieder.</p><div class="demo" id="accDemo"></div></div>
     <div class="tile card w3"><h3>Welt hosten ohne Port-Freigabe.</h3><p>Deine Freunde sehen im Menü sofort, wo du spielst, und treten mit einem Klick bei.</p><div class="demo" id="hostDemo"></div></div>
+    <div class="tile card w3"><h3>Konto wechseln, ohne neu zu starten.</h3><p>Klick im Menü auf deinen Namen und wähle ein anderes Konto. Auf Servern verbindet dich JenoXx gleich wieder.</p><div class="demo" id="accDemo"></div></div>
+  </div>
+</section>
+
+<section id="look" class="wrap">
+  <div class="sh"><h2>Dein Look, echt oder in Blöcken.</h2><p>Flügel schlagen weit aus, Umhänge wehen im Wind. Und du bestimmst, wie das aussieht.</p></div>
+  <div class="bento">
+    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Flügeln und Umhang im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Minecraft-Look" loading="lazy"><div><h3><span id="cCount">133</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder kantig wie Minecraft? Das stellst du für jedes Teil einzeln ein.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Minecraft</button></div></div></div>
+    <div class="tile card"><h3>Dein Begleiter, dein Platz.</h3><p>Lass ihn laufen, fliegen oder auf deiner Schulter sitzen.</p><div class="petshow" id="pet"><img src="cosmetics/thumbs/corgi.png" alt="Corgi" loading="lazy"></div><div class="seg" id="petSeg"><button data-v="" class="on">Laufen</button><button data-v="fly">Fliegen</button><button data-v="sit">Schulter</button></div></div>
+    <div class="tile card w3"><h3>Umhänge von Spielern für Spieler.</h3><p>Lade im Launcher deinen eigenen Umhang hoch oder trag einen aus der Community. Du siehst, wie viele ihn benutzen.</p><div class="demo capes"><img src="cosmetics/thumbs/aurora_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/sakura.png" alt="" loading="lazy"><img src="cosmetics/thumbs/celestial_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/glass_cape.png" alt="" loading="lazy"></div></div>
+    <div class="tile card w3"><h3>Emotes mit allem Drum und Dran.</h3><p>Gitarre, Lagerfeuer, Lichtschwert oder ein Amboss, der auf dich fällt. Viele kosten nichts.</p><div class="demo capes" id="emoDemo"></div></div>
+  </div>
+</section>
+
+<section id="spiel" class="wrap">
+  <div class="sh"><h2>Alles, was du beim Spielen brauchst.</h2><p>Und mehr FPS, ohne dass du etwas einstellen musst: JenoXx zeichnet nur, was du wirklich siehst.</p></div>
+  <div class="bento">
+    <div class="tile card w4"><h3>Chat in mehreren Fenstern.</h3><p>Ein Tab für TPA, einer für private Nachrichten, einer nur für einen Spieler. Filter richtest du mit ein paar Klicks ein.</p><div class="demo"><div class="cw"><header id="cwTabs"></header><div id="cwMsg"></div></div></div></div>
+    <div class="tile card"><h3>Wie gut ist dein Gegner?</h3><p>Der Tier Tagger zeigt PvP-Tiers direkt neben dem Namen.</p><div class="demo"><span class="tier"><i>HT1</i>Alex</span><span class="tier"><i class="s">LT2</i>Mia</span><span class="tier"><i class="b">HT3</i>Ben</span></div></div>
+    <div class="tile card w3"><h3>Clips aufnehmen und gleich schneiden.</h3><p>Ein Tastendruck speichert die letzten Momente, mit Spielton und Simple Voice Chat. Text, Bilder und Schnitt machst du im Launcher.</p><div class="demo tl"><span class="v"><b>Clip</b><i></i></span><span><b>Spielton</b><i></i></span><span><b>Voice Chat</b><i></i></span></div></div>
+    <div class="tile card w3"><h3>Ein Launcher, der mitdenkt.</h3><p>Er lädt Minecraft und alle Mods, zählt deine Spielzeit und Streaks und spricht acht Sprachen. Mit Freunden schreibst du direkt darin.</p><div class="demo" id="chatDemo"></div></div>
   </div>
 </section>
 
@@ -300,7 +296,7 @@ p kbd,li kbd{background:var(--fill-2)}
   <div class="sh"><h2>In drei Schritten im Spiel.</h2><p>Der Launcher lädt Java, Fabric und JenoXx selbst und aktualisiert alles vor jedem Start.</p></div>
   <div class="get">
     <div class="card"><h3>JenoXx Launcher</h3>
-      <p>Empfohlen, mit automatischen Updates, Skins, Profilen und Mods-Browser.</p>
+      <p>Empfohlen, mit automatischen Updates, Skins, Umhängen, Clips, Profilen und Mods-Browser.</p>
       <ol><li><b>JenoXxClient.exe</b> laden und öffnen.</li><li>Mit dem Microsoft-Konto anmelden, auf dem Minecraft gekauft ist.</li><li>Auf <b>Spielen</b> drücken.</li></ol>
       <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a><small id="dlInfo">Windows 10 oder 11, 64-Bit</small>
       <div class="warn"><b>„Der Computer wurde durch Windows geschützt“?</b> So reagiert Windows auf neue Programme. Klick auf <b>Weitere Informationen</b>, dann auf <b>Trotzdem ausführen</b>. Lade JenoXx nur von dieser Seite.</div>
@@ -320,8 +316,11 @@ p kbd,li kbd{background:var(--fill-2)}
   <div class="sh"><h2>Fragen und Antworten</h2></div>
   <div class="faq">
     <details><summary>Ist JenoXx kostenlos?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Du brauchst nur ein gekauftes Minecraft: Java Edition.</p></details>
-    <details><summary>Wie öffne ich das Mod-Menü?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Spiel die <kbd>Rechte Shift-Taste</kbd> drücken – oder im Pausen- und Hauptmenü auf <b>Mods</b>. Dort findest du alle Mods, Waypoints, To-Do, Freunde, das Design, JenoXx+ und den HUD-Editor.</p></details>
-    <details><summary>Wie stelle ich Farbe, Hell/Dunkel und Ecken ein?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Launcher unter <b>Einstellungen → Design</b>, im Spiel im Mod-Menü unter <b>Design</b>. Zehn fertige Farben, eigene Farben für Hintergrund und Knöpfe und abgerundete oder eckige Ecken.</p></details>
+    <details><summary>Wie öffne ich das Mod-Menü?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Spiel die <kbd>Rechte Shift-Taste</kbd> drücken. Dort findest du alle Mods, Cosmetics, Emotes, Freunde, Waypoints, das Design, JenoXx+ und den HUD-Editor.</p></details>
+    <details><summary>Wie stelle ich Farbe, Hell/Dunkel und Ecken ein?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Launcher unter <b>Optionen</b>, im Spiel im Mod-Menü unter <b>Design</b>. Zehn fertige Farben, eigene Farben für Hintergrund und Knöpfe und abgerundete oder eckige Ecken.</p></details>
+    <details><summary>Die Cosmetics sehen mir zu echt aus. Kann ich das ändern?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Im Mod-Menü unter <b>Cosmetics</b> schaltest du jedes Teil zwischen <b>Real</b> und <b>Minecraft</b> um, oder alle auf einmal.</p></details>
+    <details><summary>Wie lade ich meinen eigenen Umhang hoch?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Launcher unter <b>Umhänge</b>, auch aus einem normalen Bild. Alle mit JenoXx sehen ihn dann im Spiel und können ihn selbst tragen.</p></details>
+    <details><summary>Bekomme ich mehr FPS?<svg class="i"><use href="#i-plus"/></svg></summary><p>JenoXx spart dauerhaft Arbeit: Es zeichnet zum Beispiel keine Tiere hinter dir oder hinter Wänden und malt das HUD nur neu, wenn es nötig ist. Wie viel das bringt, hängt von deinem PC und deiner Welt ab.</p></details>
     <details><summary>Wie aktualisiere ich den Client?<svg class="i"><use href="#i-plus"/></svg></summary><p>Gar nicht – das macht der Launcher beim Start. Die Mod wird vor jedem Spielstart aktualisiert. Hast du Auto-Update ausgeschaltet, fragt dich der Launcher einmal mit <b>Jetzt aktualisieren</b>. Profile, Welten und Konten bleiben immer erhalten.</p></details>
     <details><summary>Wie füge ich Freunde hinzu?<svg class="i"><use href="#i-plus"/></svg></summary><p>Mod-Menü → <b>Friends</b> → Minecraft-Namen eingeben → <b>Add</b>. Dein Freund braucht ebenfalls JenoXx und bestätigt unter <b>Requests</b>. Bei dir muss kein Programm laufen.</p></details>
     <details><summary>Wie hoste ich meine Welt für Freunde?<svg class="i"><use href="#i-plus"/></svg></summary><ol><li>Einzelspieler-Welt öffnen, <kbd>Esc</kbd> drücken und <b>Host World</b> wählen.</li><li>Spielmodus, Plätze und „Who can join“ einstellen und <b>Start hosting</b> klicken.</li><li>Deine JenoXx-Freunde sehen im Freunde-Menü <b>Join</b> – oder du lädst sie ein.</li></ol><p>Klappt die Router-Freigabe nicht, läuft es über das JenoXx-Relay. Spieler ohne JenoXx brauchen dann eine Port-Freigabe (Standard 25565).</p></details>
@@ -368,39 +367,28 @@ all("#rail button").forEach((b) => b.onclick = () => {
   all(".pg").forEach((x) => x.classList.toggle("on", x.id === "p-" + b.dataset.p));
   if (b.dataset.p === "cosm") openStage();
 });
-const CATS = [["all", "Alle"], ["hud", "HUD"], ["cam", "Kamera"], ["vis", "Optik"], ["play", "Gameplay"], ["on", "Aktiv"]];
-const MODS = [
-  ["Zoom", "cam", "zoom-in", "Weich hineinzoomen", 1], ["FPS", "hud", "gauge", "Bilder pro Sekunde", 1], ["Keystrokes", "hud", "keyboard", "Tasten live anzeigen", 1],
-  ["Koordinaten", "hud", "map-pin", "X, Y, Z und Biom", 1], ["Freelook", "cam", "eye", "Umsehen ohne Drehen", 0], ["Fullbright", "cam", "lightbulb", "Alles hell", 0],
-  ["Fadenkreuz", "vis", "crosshair", "Form, Farbe, Größe", 1], ["Toggle Sprint", "play", "footprints", "Sprinten auf Knopfdruck", 1], ["Waypoints", "play", "milestone", "Orte merken", 1],
-  ["Rüstung", "hud", "shield", "Haltbarkeit im Blick", 0], ["Tränke", "hud", "flask-conical", "Effekte und Zeit", 1], ["CPS", "hud", "mouse-pointer-click", "Klicks pro Sekunde", 0],
-  ["Ping", "hud", "signal", "Verbindung zum Server", 0], ["Uhr", "hud", "clock", "Echte Uhrzeit", 0], ["Stoppuhr", "hud", "timer", "Starten und stoppen", 0],
-  ["Musik", "hud", "music", "Was gerade läuft", 1], ["Lyrics", "hud", "mic-vocal", "Songtext live", 0], ["Scoreboard", "hud", "list-ordered", "Anpassbar", 0],
-  ["Motion Blur", "cam", "wind", "Weiche Bewegung", 0], ["Low Fire", "cam", "flame", "Weniger Feuer im Bild", 1], ["No Fog", "cam", "cloud-off", "Kein Nebel", 0],
-  ["Zeit", "cam", "sunset", "Tag oder Nacht", 0], ["Wetter", "cam", "cloud-rain", "Sonne statt Regen", 0], ["No Hurtcam", "cam", "heart-off", "Kein Wackeln", 1],
-  ["Block Overlay", "vis", "box", "Block-Umrandung", 1], ["Glint", "vis", "sparkles", "Verzauberungsfarbe", 0], ["Item Physics", "vis", "move-3d", "Echte Physik", 0],
-  ["Partikel", "vis", "atom", "Mehr oder weniger", 0], ["Wavy Capes", "vis", "flag", "Wehende Umhänge", 1], ["3D Skin", "vis", "layers", "Skin mit Tiefe", 1],
-  ["Nametags", "vis", "tag", "Namen gestalten", 0], ["Hitbox", "vis", "scan", "Hitboxen zeigen", 0], ["Hide Armor", "vis", "shield-off", "Rüstung ausblenden", 0],
-  ["Shulker-Vorschau", "play", "package", "Inhalt beim Hovern", 1], ["TNT Timer", "play", "bomb", "Zeit bis zur Explosion", 0], ["To-Do", "play", "list-checks", "Aufgaben im Spiel", 0],
-  ["Chat", "play", "message-circle", "Verlauf, Zeit, Filter", 1], ["Tab Editor", "play", "table-2", "Spielerliste anpassen", 0], ["Nick", "play", "user-pen", "Eigener Anzeigename", 0]
-];
-let cat = "all", q = "";
+const CATS = [["all", "Alle"], ["hud", "HUD"], ["camera", "Kamera"], ["visual", "Optik"], ["gameplay", "Gameplay"], ["chat", "Chat"], ["performance", "Leistung"], ["on", "Aktiv"]];
+let MODS = [], cat = "all", q = "";
+const ON = new Set(["zoom", "fps", "keystrokes", "coordinates", "crosshair", "toggle_sneak", "potion_status", "music_overlay", "block_overlay", "wavy_capes", "skin_layers", "shulker_tooltip", "chat", "tier_tagger", "custom_sky", "clips"]);
+const FIRST = ["zoom", "keystrokes", "music_overlay", "custom_sky", "chat", "clips", "tier_tagger", "crosshair", "freelook", "text_box", "wavy_capes", "shulker_tooltip"];
 function drawMods() {
   all("#cats button").forEach((b) => b.classList.toggle("on", b.dataset.k === cat));
   const g = $("mods"); g.textContent = "";
   for (const m of MODS) {
-    if (cat === "on" ? !m[4] : cat !== "all" && m[1] !== cat) continue;
-    if (q && !(m[0] + " " + m[3]).toLowerCase().includes(q)) continue;
-    const d = el("button", "mod" + (m[4] ? " on" : "")), t = el("div");
-    d.setAttribute("aria-pressed", !!m[4]); d.innerHTML = '<span class="ic">' + ico(m[2]) + "</span>";
-    t.append(el("b", "", m[0]), el("small", "", m[3])); const tg = el("span", "tg" + (m[4] ? " on" : "")); d.append(t, tg);
-    d.onclick = () => { m[4] = m[4] ? 0 : 1; d.classList.toggle("on", !!m[4]); tg.classList.toggle("on", !!m[4]); d.setAttribute("aria-pressed", !!m[4]); };
-    g.append(d);
+    if (cat === "on" ? !ON.has(m.id) : cat !== "all" && m.cat !== cat) continue;
+    if (q && !(m.name + " " + m.text).toLowerCase().includes(q)) continue;
+    const d = el("button", "mod"), ic = el("span", "ic"), i = el("i"), st = el("span", "st");
+    i.style.setProperty("--m", "url(img/mods/" + m.id + ".png)"); ic.append(i); d.append(ic, el("b", "", m.name), el("small", "", m.text), st);
+    const show = () => { const on = ON.has(m.id); d.classList.toggle("on", on); d.setAttribute("aria-pressed", on); st.textContent = on ? "Enabled" : "Disabled"; };
+    d.onclick = () => { if (!ON.delete(m.id)) ON.add(m.id); show(); };
+    show(); g.append(d);
   }
-  if (!g.children.length) g.append(el("p", "soft", "Keine Mod gefunden."));
+  if (!g.children.length && MODS.length) g.append(el("p", "soft", "Keine Mod gefunden."));
 }
+fetch("mods.json").then((r) => r.json()).then((l) => { const w = (m) => { const i = FIRST.indexOf(m.id); return i < 0 ? 99 : i; }; MODS = l.sort((a, b) => w(a) - w(b)); drawMods(); }).catch(() => {});
 CATS.forEach(([k, n]) => { const b = el("button", "", n); b.dataset.k = k; b.onclick = () => { cat = k; drawMods(); }; $("cats").append(b); });
-$("q").oninput = (e) => { q = e.target.value.trim().toLowerCase(); drawMods(); };
+$("q").oninput = () => { q = $("q").value.trim().toLowerCase(); drawMods(); };
+$("qx").onclick = (e) => { e.preventDefault(); $("q").value = ""; $("q").oninput(); $("q").focus(); };
 drawMods();
 
 // Koepfe aus einem kleinen Muster (8 x 8)
@@ -427,6 +415,13 @@ $("friends").append(friend("Alex", "Hostet eine Welt", 1), friend("Mia", "Spielt
 $("hostDemo").append(friend("Alex", "Hostet eine Welt", 1), friend("Ben", "In der Welt von Alex"));
 ["Unbegrenzt viele Freunde", "15 % Rabatt im Shop", "33 Namens-Effekte und eigene Farben", "Eigener Stern, auch mit Verlauf", "Musik-Schild über dem Kopf", "50 Outfit-Plätze statt 10", "75 Gruppen statt 10", "JenoXx+ Rolle auf Discord"].forEach((t) => { const l = el("li"); l.innerHTML = ico("check"); l.append(t); $("perks").append(l); });
 all("#petSeg button").forEach((b) => b.onclick = () => { all("#petSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("pet").className = "petshow " + b.dataset.v; });
+
+all("#styleSeg button").forEach((b, i) => b.onclick = () => { all("#styleSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("style").classList.toggle("alt", i === 1); });
+const CHAT = { Alle: ["<b>Mia</b> Wer kommt mit in den Nether?", "Alex möchte sich zu dir teleportieren", "<b>Ben</b> Ich hab noch Platz im Boot", "<b>Mia → dir</b> Hast du kurz Zeit?"], TPA: ["Alex möchte sich zu dir teleportieren", "Mia hat deine Anfrage angenommen"], Privat: ["<b>Mia → dir</b> Hast du kurz Zeit?", "<b>du → Mia</b> Ja, bin gleich da"] };
+const chatTab = (k) => { all("#cwTabs button").forEach((b) => b.classList.toggle("on", b.textContent === k)); $("cwMsg").innerHTML = CHAT[k].map((t) => "<p>" + t + "</p>").join(""); };
+Object.keys(CHAT).forEach((k) => { const b = el("button", "", k); b.onclick = () => chatTab(k); $("cwTabs").append(b); });
+{ const r = el("span"); r.innerHTML = ico("pen") + ico("gear") + ico("lock"); $("cwTabs").append(r); } chatTab("Alle");
+$("chatDemo").append(friend("Mia", "Bauen wir heute weiter?"), friend("Ben", "Spielt auf einem Server"));
 
 // ---------- Cosmetics und Emotes ----------
 let CAT = null, PRICES = {}, stage = null;
@@ -460,7 +455,7 @@ function drawEmotes() {
   const [c, s] = await Promise.all([fetch("cosmetics/catalog.json").then((r) => r.json()).catch(() => null), fetch("shop/catalog").then((r) => r.ok ? r.json() : null).catch(() => null)]);
   if (s) { PRICES = s.prices; const m = PRICES.plus_month, y = PRICES.plus_year; if (m) $("pMonth").textContent = euro(m); if (y) $("pYear").textContent = euro(y); if (m && y) $("pSave").textContent = Math.round(100 - y * 100 / (m * 12)) + " % günstiger als monatlich"; }
   if (!c) return;
-  CAT = c; $("cCount").textContent = c.items.length; drawItems(); drawEmotes();
+  CAT = c; $("cCount").textContent = c.items.length; drawItems(); drawEmotes(); for (const id of ["guitar_solo", "campfire", "light_blade", "anvil"]) { const e = c.emotes.find((x) => x.id === id); if (e) { const p = el("div", "pic play"); p.style.cssText = "flex:1;aspect-ratio:1;border-radius:14px"; jxStrip(p, e); $("emoDemo").append(p); } }
   if ($("p-cosm").classList.contains("on")) openStage();
 })();
 

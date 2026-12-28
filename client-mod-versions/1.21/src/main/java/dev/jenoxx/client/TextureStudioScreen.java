@@ -106,7 +106,7 @@ public class TextureStudioScreen extends Screen {
 		py = (height - ph) / 2;
 		edited = TexturePack.edited();
 		String q = search == null ? "" : search.getValue();
-		search = new FlatEditBox(font, lx(), top(), lw(), 16, Component.literal("Search"));
+		search = new FlatEditBox(font, lx(), top(), lw(), 16, Component.literal("Search")).icon("search");
 		search.setMaxLength(40);
 		search.setHint(Component.literal("Search items"));
 		search.setValue(q);

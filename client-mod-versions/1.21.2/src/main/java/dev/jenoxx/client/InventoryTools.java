@@ -142,7 +142,7 @@ public final class InventoryTools {
 			if (y + 18 > screen.height) {
 				y = Math.max(2, a.jenoxx$top() - 22);
 			}
-			EditBox box = new FlatEditBox(mc.font, x, y, w, 18, Component.literal("Search"));
+			EditBox box = new FlatEditBox(mc.font, x, y, w, 18, Component.literal("Search")).icon("search");
 			box.setMaxLength(40);
 			box.setHint(Component.literal("Search items...").withStyle(st -> st.withColor(0x6E778B)));
 			if (Settings.INV_KEEP.bool()) {

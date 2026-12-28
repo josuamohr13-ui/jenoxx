@@ -31,6 +31,7 @@ public abstract class GameRendererMixin {
 			shift = At.Shift.AFTER), require = 0)
 	private void jenoxx$glass(net.minecraft.client.DeltaTracker delta, boolean tick,
 							  org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		dev.jenoxx.client.FarCull.newFrame();
 		dev.jenoxx.client.Glass.afterWorld(net.minecraft.client.Minecraft.getInstance());
 	}
 

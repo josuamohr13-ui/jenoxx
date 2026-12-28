@@ -33,10 +33,8 @@ cd "$root"
 
 # Webseite dazu und alles hochladen
 cp -r website/. "$pub/"
-# Anzahl der Mods auf der Webseite: alle Module, die im Mod-Menue erscheinen (wie "All mods" im Spiel)
-mods=$(awk '/new ClientModule\(/{inb=1; blk=""} inb{blk=blk $0} inb && /;[[:space:]]*$/{ if (blk !~ /settingsPage\(\)|hiddenInMenu\(\)/) n++; inb=0 } END{print n+0}' \
-  "$root/client-mod/src/main/java/dev/jenoxx/client/Settings.java")
-[ "$mods" -gt 0 ] || mods=60
+# Mod-Liste und Anzahl fuer die Webseite: alle Module, die im Mod-Menue erscheinen
+mods=$(node "$root/ci/site-mods.js" "$root" "$pub")
 sed -i "s/__MOD_COUNT__/$mods/g" "$pub/index.html"
 echo "Mods auf der Webseite: $mods"
 cd friend-server

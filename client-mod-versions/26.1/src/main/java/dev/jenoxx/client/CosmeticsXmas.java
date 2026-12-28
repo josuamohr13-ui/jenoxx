@@ -195,20 +195,19 @@ final class CosmeticsXmas {
 			return false;
 		}
 		float spread = clamp01(st.spread);
-		float flap = s(st.phase + 0.4f * s(st.phase));
 		float[] len = {15.5f, 17.5f, 16.5f, 13.5f, 10f};
 		for (int side = -1; side <= 1; side += 2) {
-			float open = 56 - 36 * spread + st.sweep + 11 * st.amp * flap - side * st.turn;
+			float open = st.back() - side * st.turn;
 			pose.pushPose();
 			pose.translate(side * (hasCape ? 4.4f : 1.3f) * PX, 3f * PX, (hasCape ? 3.8f : 2.8f) * PX);
 			pose.mulPose(Axis.YP.rotationDegrees(-side * open));
-			pose.mulPose(Axis.ZP.rotationDegrees(-side * (2 + 7 * spread + 5 * st.amp * flap + st.lift)));
+			pose.mulPose(Axis.ZP.rotationDegrees(-side * st.up()));
 			pose.scale(side, 1, 1);
 			mo.mesh(id, () -> {
 				Soft m = new Soft(0);
 				for (int i = 0; i < len.length; i++) {
-					double a = Math.toRadians(-62 + i * (18 + 9 * spread) + 3 * s(st.phase - i * 0.5f) * st.amp);
-					bough(m, c(a), s(a), len[i], 2.2f * st.amp * c(st.phase - 0.4f - i * 0.35f) + st.liftV * 0.7f, 0.3f * i, t, i);
+					double a = Math.toRadians(-62 + i * (18 + 9 * spread) + 5 * s(st.phase - i * 0.5f) * st.amp);
+					bough(m, c(a), s(a), len[i], 3.8f * st.amp * c(st.phase - 0.4f - i * 0.35f) + st.liftV * 0.7f, 0.3f * i, t, i);
 				}
 				return m;
 			}).submit(sink, pose, light);
@@ -257,7 +256,8 @@ final class CosmeticsXmas {
 
 	// ---------- Zuckerstange ----------
 
-	private static Soft cane;
+	/** Realistisch und Minecraft-Stil. */
+	private static final Soft[] cane = new Soft[2];
 
 	/** In der leeren Hand getragen; haelt der Spieler etwas, steckt sie aussen am Arm. */
 	static boolean armband(String id, int entityId, PoseStack pose, Cosmetics.Sink sink, int light) {
@@ -266,8 +266,8 @@ final class CosmeticsXmas {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		boolean busy = entityId >= 0 && mc.level != null && mc.level.getEntity(entityId) instanceof LivingEntity le && !le.getMainHandItem().isEmpty();
-		if (cane == null) {
-			cane = cane();
+		if (cane[Soft.style()] == null) {
+			cane[Soft.style()] = cane();
 		}
 		pose.pushPose();
 		if (busy) {
@@ -278,7 +278,7 @@ final class CosmeticsXmas {
 			pose.translate(-1f * PX, 9.7f * PX, -0.6f * PX);
 			pose.mulPose(Axis.XP.rotationDegrees(62));
 		}
-		cane.submit(sink, pose, light);
+		cane[Soft.style()].submit(sink, pose, light);
 		pose.popPose();
 		return true;
 	}
@@ -324,7 +324,8 @@ final class CosmeticsXmas {
 
 	// ---------- Stiefel ----------
 
-	private static Soft boot;
+	/** Realistisch und Minecraft-Stil. */
+	private static final Soft[] boot = new Soft[2];
 
 	static boolean shoe(String id, PoseStack pose, Cosmetics.Sink sink, int light) {
 		if (!id.equals("santa_boots")) {
@@ -336,32 +337,33 @@ final class CosmeticsXmas {
 		b.add(-2.3f, 11.5f, -3.5f, 2.3f, 12.3f, 2.4f, sole);
 		b.add(-2.32f, 8.9f, -2.38f, 2.32f, 9.7f, 2.36f, 0xFF3A2416);
 		b.submit(sink, pose);
-		if (boot == null) {
-			boot = new Soft(0);
-			fur(boot, 6.7f, 2.3f, 2.3f, 0.95f, 0.45);
-			boot.ball(0, 11.3f, -2.1f, 2.2f, 1.9f, 1.75f, 14, 8, false, (u, w) -> Cosmetics.mix(0xFF4A4A56, 0xFF17171C, w * 2.6f)); // runde Kappe
+		if (boot[Soft.style()] == null) {
+			boot[Soft.style()] = new Soft(0);
+			fur(boot[Soft.style()], 6.7f, 2.3f, 2.3f, 0.95f, 0.45);
+			boot[Soft.style()].ball(0, 11.3f, -2.1f, 2.2f, 1.9f, 1.75f, 14, 8, false, (u, w) -> Cosmetics.mix(0xFF4A4A56, 0xFF17171C, w * 2.6f)); // runde Kappe
 			for (int k = 0; k < 4; k++) { // goldene Schnalle
 				float x0 = k == 0 ? -0.95f : k == 1 ? 0.65f : -0.95f, x1 = k == 0 ? -0.65f : 0.95f, y0 = k == 3 ? 9.9f : 8.6f, y1 = k == 2 ? 8.9f : 10.2f;
 				float z = -2.48f;
-				boot.quad(new float[]{x0, y0, z}, new float[]{x1, y0, z}, new float[]{x1, y1, z}, new float[]{x0, y1, z}, 0xFFFFE08A, GOLD, 0xFFC9942A, GOLD, true);
+				boot[Soft.style()].quad(new float[]{x0, y0, z}, new float[]{x1, y0, z}, new float[]{x1, y1, z}, new float[]{x0, y1, z}, 0xFFFFE08A, GOLD, 0xFFC9942A, GOLD, true);
 			}
 		}
-		boot.submit(sink, pose, light);
+		boot[Soft.style()].submit(sink, pose, light);
 		return true;
 	}
 
 	// ---------- Gloeckchen ----------
 
-	private static Soft bow;
+	/** Realistisch und Minecraft-Stil. */
+	private static final Soft[] bow = new Soft[2];
 
 	static boolean neck(String id, Motion mo, PoseStack pose, Cosmetics.Sink sink, float t, int light) {
 		if (!id.equals("jingle_bell")) {
 			return false;
 		}
-		if (bow == null) {
-			bow = bow();
+		if (bow[Soft.style()] == null) {
+			bow[Soft.style()] = bow();
 		}
-		bow.submit(sink, pose, light);
+		bow[Soft.style()].submit(sink, pose, light);
 		float side = Math.max(-32, Math.min(32, mo.tipZ * 1.3f)), out = Math.max(0, Math.min(55, mo.tipX + mo.windY * 3.5f));
 		pose.pushPose();
 		pose.translate(0, 1.3f * PX, -3.4f * PX);

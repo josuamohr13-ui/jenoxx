@@ -539,6 +539,7 @@ public final class CosmeticsScreen extends Screen {
 		int vx = previewX(), vw = previewW(), pcx = vx + vw / 2;
 		Cosmetics.tryOn = null;
 		hoverItem = null;
+		overStyle = false;
 		hoverEmote = null;
 		// Ueberschrift bzw. Reiter links oben
 		if (emotes) {
@@ -577,6 +578,7 @@ public final class CosmeticsScreen extends Screen {
 	}
 
 	private Cosmetics.Item hoverItem;
+	private boolean overStyle;
 	private static Emotes.Emote lastEmote;
 
 	/** Unter der Figur: Name, Beschreibung und Preis von dem, was gezeigt wird; bei Haustieren die Position. */
@@ -617,6 +619,13 @@ public final class CosmeticsScreen extends Screen {
 			if (price != null) {
 				line(g, price, cx, y + 13, w, price.contains("€") ? GOLD() : Ui.DIM);
 			}
+			return;
+		}
+		if (styleControl()) {
+			Ui.center(g, f, "Look of all cosmetics", cx, y, Ui.DIM);
+			Ui.segmented(g, f, cx - styleW() / 2, y + 13, styleW(), 18, STYLES, Cosmetics.allStyle(), mx, my);
+			line(g, sub, cx, y + 40, w, Ui.DIM);
+			line(g, "Or pick it on each tile.", cx, y + 51, w, Ui.MUTE);
 			return;
 		}
 		String t = Ui.fit(f, title, w - 14);
@@ -785,13 +794,54 @@ public final class CosmeticsScreen extends Screen {
 			Ui.textScaled(g, f, nm, Ui.BOLD, r[0] + 9, cy + r[3] - 26, Ui.TEXT, 0.88f);
 			String st = locked ? Plus.euro(Plus.myPrice("item:" + it.id())) : on ? "Equipped" : it.slot() == Cosmetics.Slot.MINIME ? "Right-click: skin" : "Owned";
 			Ui.textScaled(g, f, st, Ui.REG, r[0] + 9, cy + r[3] - 14, locked ? GOLD() : on ? Ui.TEXT : Ui.MUTE, 0.78f);
+			if (Cosmetics.hasStyles(it)) {
+				boolean over = hov && overStyle(r, cy, mx, my);
+				overStyle |= over;
+				styleButton(g, r[0] + r[2] - 23, cy + r[3] - 20, Cosmetics.isBlock(it.id()), over);
+			}
 		}
 		g.disableScissor();
 		scrollbar(g);
 		if (items.isEmpty()) {
 			Ui.center(g, f, "Nothing found.", contentX() + contentW() / 2, listY() + 30, Ui.MUTE);
 		}
-		foot(g, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has." : "JenoXx players near you see your cosmetics.", Ui.MUTE);
+		foot(g, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has."
+				: overStyle ? "Look: " + (Cosmetics.isBlock(hoverItem.id()) ? "Minecraft style - click for realistic" : "Realistic - click for Minecraft style")
+				: "JenoXx players near you see your cosmetics. The small button switches between realistic and Minecraft style.", overStyle ? Ui.TEXT : Ui.MUTE);
+	}
+
+	private static final String[] STYLES = {"Real", "Minecraft"};
+
+	/** Liegt die Maus auf dem Stil-Knopf unten rechts in einer Kachel? */
+	private static boolean overStyle(int[] r, int cy, double mx, double my) {
+		return Ui.in(mx, my, r[0] + r[2] - 25, cy + r[3] - 22, 21, 18);
+	}
+
+	/** Kleiner Knopf: glatte Kugel = realistisch, Pixel-Block = Minecraft-Stil. */
+	private static void styleButton(GuiGraphics g, int x, int y, boolean block, boolean hover) {
+		Ui.box(g, x, y, 17, 14, 7, hover ? Ui.TILE_HOVER : Ui.FIELD, hover ? Look.alpha(Ui.TEXT, 0x80) : Ui.LINE);
+		int cx = x + 4, cy = y + 3;
+		if (block) {
+			// Grasblock aus 4 x 4 Pixeln
+			for (int i = 0; i < 16; i++) {
+				int px = i % 4, py = i / 4, n = (i * 7 + py * 3) % 5;
+				int c = py == 0 || py == 1 && n < 2 ? n % 2 == 0 ? 0xFF6CC24A : 0xFF57A63A : n % 2 == 0 ? 0xFF8A6243 : 0xFF6F4C33;
+				g.fill(cx + px * 2, cy + py * 2, cx + px * 2 + 2, cy + py * 2 + 2, c);
+			}
+		} else {
+			Ui.fill(g, cx, cy, 8, 8, 4, 0xFF5FB347);
+			Ui.fill(g, cx + 1, cy + 1, 5, 5, 2, 0xFF84D367);
+			Ui.fill(g, cx + 2, cy + 1, 2, 2, 1, 0xFFE9FFE0);
+		}
+	}
+
+	/** Alle Cosmetics auf einmal umstellen (unter der Figur, solange nichts anderes gezeigt wird). */
+	private boolean styleControl() {
+		return tab == 0 && hoverItem == null && !petControl();
+	}
+
+	private int styleW() {
+		return Math.min(previewW() - 10, Ui.segmentedWidth(font, STYLES));
 	}
 
 	private void foot(GuiGraphics g, String s, int color) {
@@ -999,6 +1049,14 @@ public final class CosmeticsScreen extends Screen {
 				return true;
 			}
 		}
+		if (styleControl()) {
+			int m = Ui.segmentAt(font, previewX() + previewW() / 2 - styleW() / 2, figureBottom() + 21, styleW(), 18, STYLES, mx, my);
+			if (m >= 0) {
+				Cosmetics.setAllBlock(m == 1);
+				MenuFrame.click();
+				return true;
+			}
+		}
 		if (tab == 2) {
 			if (my >= galleryY() && my < galleryBottom()) {
 				java.util.List<String> names = galleryNames();
@@ -1081,6 +1139,11 @@ public final class CosmeticsScreen extends Screen {
 										Cosmetics.toggle(it);
 									}
 								}));
+						return true;
+					}
+					if (Cosmetics.hasStyles(it) && (button == 1 || overStyle(r, r[1] - scroll, mx, my))) {
+						Cosmetics.setBlock(it.id(), !Cosmetics.isBlock(it.id()));
+						MenuFrame.click();
 						return true;
 					}
 					if (!Plus.owns(it.id())) {

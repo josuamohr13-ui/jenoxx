@@ -33,21 +33,20 @@ final class CosmeticsGlass {
 		}
 		boolean dark = id.equals("obsidian_wings");
 		float spread = clamp01(st.spread);
-		float flap = s(st.phase + 0.4f * s(st.phase));
 		float[] len = {17, 18.5f, 16.5f, 13.5f, 10.5f, 7.5f};
 		for (int side = -1; side <= 1; side += 2) {
-			float open = 58 - 38 * spread + st.sweep + 13 * st.amp * flap - side * st.turn;
+			float open = st.back() - side * st.turn;
 			pose.pushPose();
 			pose.translate(side * (hasCape ? 4.4f : 1.3f) * PX, 3f * PX, (hasCape ? 3.4f : 2.7f) * PX);
 			pose.mulPose(Axis.YP.rotationDegrees(-side * open));
-			pose.mulPose(Axis.ZP.rotationDegrees(-side * (2 + 7 * spread + 6 * st.amp * flap + st.lift)));
+			pose.mulPose(Axis.ZP.rotationDegrees(-side * st.up()));
 			pose.scale(side, 1, 1);
 			// beide Seiten sind gespiegelt gleich: einmal bauen
 			mo.mesh(id, () -> {
 				Soft m = new Soft(0);
 				for (int i = 0; i < len.length; i++) {
-					double a = Math.toRadians(-66 + i * (15 + 9 * spread) + 3 * s(st.phase - i * 0.5f) * st.amp);
-					float lag = 2.6f * st.amp * c(st.phase - 0.4f - i * 0.35f) + st.liftV * 0.8f;
+					double a = Math.toRadians(-66 + i * (15 + 9 * spread) + 5 * s(st.phase - i * 0.5f) * st.amp);
+					float lag = 4.4f * st.amp * c(st.phase - 0.4f - i * 0.35f) + st.liftV * 0.8f;
 					blade(m, c(a), s(a), len[i], 1.75f - i * 0.12f, lag, 0.16f * i, dark, t, i);
 				}
 				return m;
@@ -74,6 +73,21 @@ final class CosmeticsGlass {
 		int base = dark ? 0x15151B : 0xE9F0FF;
 		int edge = dark ? 0xFFB9C2D6 : 0xFFFFFFFF;
 		for (int k = 0; k < 5; k++) {
+			if (Cosmetics.blocky) { // gerade Stufen, die Spitze stumpf
+				for (int i = 0; i < 3; i++) {
+					up[k + 1][i] = mid[k + 1][i] + (up[k][i] - mid[k][i]);
+					low[k + 1][i] = mid[k + 1][i] + (low[k][i] - mid[k][i]);
+				}
+				if (k > 0) {
+					float f = w[k] / Math.max(0.01f, w[k - 1]);
+					for (int i = 0; i < 3; i++) {
+						up[k][i] = mid[k][i] + (up[k][i] - mid[k][i]) * f;
+						low[k][i] = mid[k][i] + (low[k][i] - mid[k][i]) * f;
+						up[k + 1][i] = mid[k + 1][i] + (up[k][i] - mid[k][i]);
+						low[k + 1][i] = mid[k + 1][i] + (low[k][i] - mid[k][i]);
+					}
+				}
+			}
 			int a0 = glass(base, dark ? 0.72f : 0.3f, at[k], sweep), a1 = glass(base, dark ? 0.72f : 0.3f, at[k + 1], sweep);
 			int b0 = glass(base, dark ? 0.86f : 0.46f, at[k], sweep), b1 = glass(base, dark ? 0.86f : 0.46f, at[k + 1], sweep);
 			m.quad(up[k], up[k + 1], mid[k + 1], mid[k], a0, a1, a1, a0, false);
@@ -185,7 +199,7 @@ final class CosmeticsGlass {
 		}
 		boolean red = id.equals("crimson_scarf");
 		int c0 = red ? 0xFFB3222F : 0xFFF0F0F3, c1 = red ? 0xFF8E1824 : 0xFF24242B;
-		COLLARS.computeIfAbsent(id, k -> collar(red, c0, c1)).submit(sink, pose, light);
+		COLLARS.computeIfAbsent(Cosmetics.blocky ? id + "#b" : id, k -> collar(red, c0, c1)).submit(sink, pose, light);
 		Quaternionf q = Motion.rotation(root, body);
 		for (int k = 0; k < 2; k++) {
 			int end = k;
@@ -195,7 +209,8 @@ final class CosmeticsGlass {
 
 	/** Formen, die sich nie aendern, werden nur einmal gebaut. */
 	private static final java.util.Map<String, Soft> COLLARS = new java.util.HashMap<>();
-	private static Soft maskSoft;
+	/** Realistisch und Minecraft-Stil. */
+	private static final Soft[] maskSoft = new Soft[2];
 
 	private static Soft collar(boolean red, int c0, int c1) {
 		Soft m = new Soft(0);
@@ -403,11 +418,11 @@ final class CosmeticsGlass {
 			pose.mulPose(Axis.YP.rotationDegrees(56));
 			pose.mulPose(Axis.ZP.rotationDegrees(-9));
 			pose.mulPose(Axis.XP.rotationDegrees(-10));
-			if (maskSoft == null) {
-				maskSoft = new Soft(0);
-				mask(maskSoft);
+			if (maskSoft[Soft.style()] == null) {
+				maskSoft[Soft.style()] = new Soft(0);
+				mask(maskSoft[Soft.style()]);
 			}
-			maskSoft.submit(sink, pose, light);
+			maskSoft[Soft.style()].submit(sink, pose, light);
 			pose.popPose();
 			// Band um den Kopf
 			Cosmetics.Mesh b = new Cosmetics.Mesh(light);

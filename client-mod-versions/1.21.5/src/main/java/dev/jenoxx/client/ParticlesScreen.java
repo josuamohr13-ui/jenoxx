@@ -107,7 +107,10 @@ public class ParticlesScreen extends Screen {
 		Ui.box(g, sx, py + 15, sw, 18, 9, Ui.FIELD, searchFocus ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
 		Ui.icon(g, "search", sx + 7, py + 19, 9, Ui.MUTE);
 		String shown = search.isEmpty() && !searchFocus ? "Search" : search + (searchFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
-		Ui.text(g, font, Ui.fit(font, shown, sw - 28), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
+		if (!search.isEmpty()) {
+			FlatEditBox.drawClear(g, sx, py + 15, sw, 18, FlatEditBox.overClear(mouseX, mouseY, sx, py + 15, sw, 18));
+		}
+		Ui.text(g, font, Ui.fit(font, shown, sw - 40), sx + 21, py + 20, search.isEmpty() && !searchFocus ? Ui.MUTE : Ui.TEXT);
 
 		// Spaltenkoepfe
 		Ui.textScaled(g, font, "AMOUNT", Ui.BOLD, amountX(), listY - 10, Ui.MUTE, 0.7f);
@@ -186,6 +189,11 @@ public class ParticlesScreen extends Screen {
 		}
 		searchFocus = Ui.in(mx, my, rx - 8 - 130, py + 15, 130, 18);
 		if (searchFocus) {
+			if (!search.isEmpty() && FlatEditBox.overClear(mx, my, rx - 8 - 130, py + 15, 130, 18)) {
+				search = "";
+				scroll = 0;
+				MenuFrame.click();
+			}
 			return true;
 		}
 		List<String> list = filtered();

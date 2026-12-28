@@ -87,6 +87,11 @@ public class SearchScreen extends Screen {
 		return panelH() - 40;
 	}
 
+	/** Platz rechts vom Zaehler: mit Text sitzt dort das X. */
+	private int endGap() {
+		return text.isEmpty() ? 12 : BAR;
+	}
+
 	private int maxScroll() {
 		return Math.max(0, hits.size() * ROW - listH());
 	}
@@ -136,7 +141,7 @@ public class SearchScreen extends Screen {
 			}
 		} else {
 			String shown = text;
-			while (Ui.width(font, shown) * s > w - 100 && shown.length() > 1) {
+			while (Ui.width(font, shown) * s > w - 124 && shown.length() > 1) {
 				shown = shown.substring(1);
 			}
 			Ui.textScaled(g, font, shown, Ui.REG, x + 40, y + 14, Ui.TEXT, s);
@@ -145,10 +150,13 @@ public class SearchScreen extends Screen {
 				g.fill(cx, y + 12, cx + 1, y + 26, Ui.TEXT);
 			}
 		}
+		if (!text.isEmpty()) {
+			FlatEditBox.drawClear(g, x, y, w, BAR, FlatEditBox.overClear(mx, my, x, y, w, BAR));
+		}
 		String count = idle() ? "ESC" : String.valueOf(hits.size());
 		int cw = Ui.width(font, count) + 14;
-		Ui.box(g, x + w - cw - 12, y + 11, cw, 16, 8, Ui.FIELD, Ui.LINE);
-		Ui.center(g, font, count, x + w - 12 - cw / 2, y + 15, Ui.DIM);
+		Ui.box(g, x + w - cw - endGap(), y + 11, cw, 16, 8, Ui.FIELD, Ui.LINE);
+		Ui.center(g, font, count, x + w - endGap() - cw / 2, y + 15, Ui.DIM);
 
 		// Treffer
 		int py = panelY(), ph = Math.round(grown);
@@ -288,6 +296,10 @@ public class SearchScreen extends Screen {
 			return super.mouseClicked(In.mb(mouseX, mouseY, button), In.dbl);
 		}
 		if (Ui.in(mouseX, mouseY, x, y, w, BAR)) {
+			if (!text.isEmpty() && FlatEditBox.overClear(mouseX, mouseY, x, y, w, BAR)) {
+				text = "";
+				MenuFrame.click();
+			}
 			return true;
 		}
 		if (!Ui.in(mouseX, mouseY, x, panelY(), w, panelH())) {

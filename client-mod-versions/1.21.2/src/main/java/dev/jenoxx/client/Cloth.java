@@ -152,8 +152,8 @@ final class Cloth {
 		float speed = w.length();
 		float push = speed * 0.05f * gravity * windScale; // quadratischer Luftwiderstand
 		float ft = time * 0.34f * flutterSpeed * (1 + Math.min(1.3f, speed * 0.16f));
-		float amp = (0.035f + 0.05f * Math.min(5, speed)) * flutter * gravity;
-		float gust = (Cosmetics.noise(time * 0.03f, 3.7f) - 0.45f) * 0.35f * flutter * gravity;
+		float amp = (0.05f + 0.065f * Math.min(5, speed)) * flutter * gravity;
+		float gust = (Cosmetics.noise(time * 0.03f, 3.7f) - 0.45f) * 0.55f * flutter * gravity;
 		float damp = (float) Math.exp(-drag * h);
 		System.arraycopy(p, 0, prev, 0, p.length);
 		for (int i = cols; i < n; i++) {

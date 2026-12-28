@@ -12,11 +12,18 @@ final class Soft {
 	private float tu = 0.5f, tv = 0.5f;
 	private int n;
 	private final int light;
+	/** Minecraft-Stil: gerade Kanten, jede Flaeche eine Farbe. */
+	private final boolean block = Cosmetics.blocky;
 	/** Feinheit runder Formen: 1 = alle Flaechen, kleiner = weniger (fuer Figuren, die weiter weg stehen). */
 	static float detail = 1;
 
 	static int fine(int parts, int least) {
 		return detail == 1 || parts <= least ? parts : Math.max(least, Math.round(parts * detail));
+	}
+
+	/** Platz fuer fertige Formen: 0 = realistisch, 1 = Minecraft-Stil. */
+	static int style() {
+		return Cosmetics.blocky ? 1 : 0;
 	}
 
 	Soft(int light) {
@@ -57,8 +64,70 @@ final class Soft {
 		}
 		n++;
 		if ((n & 3) == 0) {
+			if (block) {
+				flat(n - 4);
+			}
 			orient(n - 4);
 		}
+	}
+
+	/** Alle vier Ecken bekommen dieselbe Farbe und dieselbe Normale. */
+	private void flat(int first) {
+		int a = 0, r = 0, g = 0, b = 0, o = first * 6;
+		float nx = 0, ny = 0, nz = 0;
+		for (int i = 0; i < 4; i++) {
+			int col = c[(first + i) * 2];
+			a += col >>> 24;
+			r += col >> 16 & 255;
+			g += col >> 8 & 255;
+			b += col & 255;
+			nx += v[o + i * 6 + 3];
+			ny += v[o + i * 6 + 4];
+			nz += v[o + i * 6 + 5];
+		}
+		int col = a / 4 << 24 | r / 4 << 16 | g / 4 << 8 | b / 4;
+		float l = Math.max(1e-4f, (float) Math.sqrt(nx * nx + ny * ny + nz * nz));
+		for (int i = 0; i < 4; i++) {
+			c[(first + i) * 2] = col;
+			v[o + i * 6 + 3] = nx / l;
+			v[o + i * 6 + 4] = ny / l;
+			v[o + i * 6 + 5] = nz / l;
+		}
+	}
+
+	/** Minecraft-Stil: statt einer Kugel ein Quader aus Bildpunkten, jeder mit der Farbe, die dort auf der Kugel waere. */
+	private Soft pixels(float x, float y, float z, float rx, float ry, float rz, float part, boolean glow, Colour col) {
+		float k = 0.86f, y0 = -ry * k, y1 = part >= 1 ? ry * k : -ry * (float) Math.cos(Math.PI * part);
+		float[] lo = {-rx * k, y0, -rz * k}, hi = {rx * k, Math.max(y0 + 0.05f, y1), rz * k}, p = new float[3];
+		int[] cells = new int[3];
+		for (int i = 0; i < 3; i++) {
+			cells[i] = Math.max(1, Math.min(8, Math.round((hi[i] - lo[i]) * (Math.abs(rx) > 1.2f ? 1 : 1.6f))));
+		}
+		for (int ax = 0; ax < 3; ax++) {
+			int b = (ax + 1) % 3, d = (ax + 2) % 3;
+			for (int s = -1; s <= 1; s += 2) {
+				for (int i = 0; i < cells[b]; i++) {
+					for (int j = 0; j < cells[d]; j++) {
+						float sb = (hi[b] - lo[b]) / cells[b], sd = (hi[d] - lo[d]) / cells[d];
+						p[ax] = s < 0 ? lo[ax] : hi[ax];
+						p[b] = lo[b] + (i + 0.5f) * sb;
+						p[d] = lo[d] + (j + 0.5f) * sd;
+						double ux = p[0] / rx, uy = p[1] / ry, uz = p[2] / rz, l = Math.max(1e-4, Math.sqrt(ux * ux + uy * uy + uz * uz));
+						float u = (float) (Math.atan2(uz, ux) / (Math.PI * 2)), w = (float) (Math.acos(Math.max(-1, Math.min(1, -uy / l))) / Math.PI / part);
+						int argb = col.at(u < 0 ? u + 1 : u, Math.min(1, w));
+						if (argb >>> 24 < 4) {
+							continue;
+						}
+						for (int q = 0; q < 4; q++) {
+							p[b] = lo[b] + (i + (q == 1 || q == 2 ? 1 : 0)) * sb;
+							p[d] = lo[d] + (j + (q >= 2 ? 1 : 0)) * sd;
+							vert(x + p[0], y + p[1], z + p[2], ax == 0 ? s : 0, ax == 1 ? s : 0, ax == 2 ? s : 0, argb, glow);
+						}
+					}
+				}
+			}
+		}
+		return this;
 	}
 
 	/** Reihenfolge der vier Ecken passend zur Normale: neuere Versionen beleuchten Vorder- und Rueckseite danach. */
@@ -136,7 +205,8 @@ final class Soft {
 
 	/** Drehkoerper um die y-Achse (Huete, Kronen): Profil aus Radius und Hoehe je Punkt, mit eigener Farbe je Punkt. */
 	Soft lathe(float x, float z, float[] radius, float[] y, int[] col, int around, boolean glow) {
-		around = fine(around, 8);
+		around = block ? 4 : fine(around, 8);
+		float wide = block ? 1.24f : 1, turn = block ? 0.5f : 0; // vier Seiten: eckig statt rund, gleich breit
 		for (int j = 0; j + 1 < radius.length; j++) {
 			float dr = radius[j + 1] - radius[j], dy = y[j + 1] - y[j], l = (float) Math.sqrt(dr * dr + dy * dy);
 			if (l < 1e-4f) {
@@ -146,10 +216,10 @@ final class Soft {
 			float nr = -dy / l, ny = dr / l;
 			for (int i = 0; i < around; i++) {
 				for (int k = 0; k < 4; k++) {
-					double a = (i + (k == 1 || k == 2 ? 1 : 0)) * Math.PI * 2 / around;
+					double a = (i + turn + (k == 1 || k == 2 ? 1 : 0)) * Math.PI * 2 / around;
 					float ca = (float) Math.cos(a), sa = (float) Math.sin(a);
 					int q = j + (k >= 2 ? 1 : 0);
-					vert(x + radius[q] * ca, y[q], z + radius[q] * sa, nr * ca, ny, nr * sa, col[Math.min(q, col.length - 1)], glow);
+					vert(x + radius[q] * wide * ca, y[q], z + radius[q] * wide * sa, nr * ca, ny, nr * sa, col[Math.min(q, col.length - 1)], glow);
 				}
 			}
 		}
@@ -159,6 +229,9 @@ final class Soft {
 	/** Quader mit runden Kanten; free = Bit je BoxMesh-Seite, die frei liegt (nur dort wird gerundet), sides = gezeichnete Seiten. */
 	Soft rounded(float[] lo, float[] hi, float rad, int free, int sides, boolean glow, java.util.function.DoubleToIntFunction shade) {
 		// Achsen: 0 = x, 1 = y, 2 = z; Seite je Achse und Richtung
+		if (block) {
+			rad = 0;
+		}
 		int[][] side = {{BoxMesh.WEST, BoxMesh.EAST}, {BoxMesh.DOWN, BoxMesh.UP}, {BoxMesh.NORTH, BoxMesh.SOUTH}};
 		float[] p = new float[3], nn = new float[3];
 		for (int ax = 0; ax < 3; ax++) {
@@ -222,6 +295,9 @@ final class Soft {
 
 	/** Kuppel: Ellipsoid nur bis zum Anteil part (0..1) von oben. */
 	Soft dome(float x, float y, float z, float rx, float ry, float rz, int around, int rings, float part, boolean glow, Colour col) {
+		if (block) {
+			return pixels(x, y, z, rx, ry, rz, part, glow, col);
+		}
 		around = fine(around, 6);
 		rings = fine(rings, 4);
 		float[] ca = new float[around + 1], sa = new float[around + 1], cb = new float[rings + 1], sb = new float[rings + 1];
@@ -248,13 +324,32 @@ final class Soft {
 
 	/** Schlauch entlang der Punkte (x, y, z je Punkt) mit eigenem Radius und eigener Farbe je Punkt. */
 	Soft tube(float[] pts, float[] radius, int[] col, int sides, boolean glow) {
-		sides = fine(sides, 6);
+		sides = block ? 4 : fine(sides, 6);
 		int m = radius.length;
+		if (block && m > 9 && Math.abs(pts[0] - pts[m * 3 - 3]) + Math.abs(pts[1] - pts[m * 3 - 2]) + Math.abs(pts[2] - pts[m * 3 - 1]) < 0.01f) {
+			// Ring: acht gerade Stuecke
+			float[] p8 = new float[27], r8 = new float[9];
+			int[] c8 = new int[9];
+			for (int i = 0; i < 9; i++) {
+				int from = Math.round(i * (m - 1) / 8f);
+				System.arraycopy(pts, from * 3, p8, i * 3, 3);
+				r8[i] = radius[from];
+				c8[i] = col[from];
+			}
+			pts = p8;
+			radius = r8;
+			col = c8;
+			m = 9;
+		}
+		float thick = 0;
+		for (float x : radius) {
+			thick = Math.max(thick, x);
+		}
 		float[] ring = new float[m * (sides + 1) * 6];
 		float[] cos = new float[sides + 1], sin = new float[sides + 1];
 		for (int i = 0; i <= sides; i++) {
-			cos[i] = (float) Math.cos(i * Math.PI * 2 / sides);
-			sin[i] = (float) Math.sin(i * Math.PI * 2 / sides);
+			cos[i] = (float) Math.cos((i + (block ? 0.5 : 0)) * Math.PI * 2 / sides);
+			sin[i] = (float) Math.sin((i + (block ? 0.5 : 0)) * Math.PI * 2 / sides);
 		}
 		int e = (m - 1) * 3;
 		boolean closed = m > 3 && Math.abs(pts[0] - pts[e]) + Math.abs(pts[1] - pts[e + 1]) + Math.abs(pts[2] - pts[e + 2]) < 0.01f;
@@ -291,13 +386,17 @@ final class Soft {
 				float ca = cos[i], sa = sin[i];
 				int o = (j * (sides + 1) + i) * 6;
 				float nx = sx * ca + qx * sa, ny = sy * ca + qy * sa, nz = sz * ca + qz * sa;
-				ring[o] = pts[j * 3] + nx * radius[j];
-				ring[o + 1] = pts[j * 3 + 1] + ny * radius[j];
-				ring[o + 2] = pts[j * 3 + 2] + nz * radius[j];
+				ring[o] = pts[j * 3] + nx * radius[j] * (block ? 1.2f : 1);
+				ring[o + 1] = pts[j * 3 + 1] + ny * radius[j] * (block ? 1.2f : 1);
+				ring[o + 2] = pts[j * 3 + 2] + nz * radius[j] * (block ? 1.2f : 1);
 				ring[o + 3] = nx;
 				ring[o + 4] = ny;
 				ring[o + 5] = nz;
 			}
+		}
+		if (block && !closed && thick > 0.6f) {
+			stairs(ring, pts, radius, col, glow);
+			return this;
 		}
 		for (int j = 0; j + 1 < m; j++) {
 			for (int i = 0; i < sides; i++) {
@@ -309,6 +408,38 @@ final class Soft {
 			}
 		}
 		return this;
+	}
+
+	/** Minecraft-Stil: ein Schlauch aus lauter geraden Quadern, die stufenweise duenner werden. */
+	private void stairs(float[] ring, float[] pts, float[] radius, int[] col, boolean glow) {
+		int m = radius.length, step = m > 8 ? 2 : 1;
+		for (int j = 0; j + 1 < m; j += step) {
+			int to = Math.min(m - 1, j + step);
+			float r = (radius[j] + radius[to]) / 2 * 1.2f;
+			float[][] p = new float[8][3];
+			for (int i = 0; i < 4; i++) {
+				int o = (j * 5 + i) * 6;
+				for (int k = 0; k < 3; k++) {
+					p[i][k] = pts[j * 3 + k] + ring[o + 3 + k] * r;
+					p[i + 4][k] = pts[to * 3 + k] + ring[o + 3 + k] * r;
+				}
+			}
+			for (int i = 0; i < 4; i++) {
+				int e = (i + 1) % 4, o = (j * 5 + i) * 6, q = (j * 5 + e) * 6;
+				float nx = (ring[o + 3] + ring[q + 3]) * 0.707f, ny = (ring[o + 4] + ring[q + 4]) * 0.707f, nz = (ring[o + 5] + ring[q + 5]) * 0.707f;
+				for (int k : new int[]{i, e, e + 4, i + 4}) {
+					vert(p[k][0], p[k][1], p[k][2], nx, ny, nz, col[j], glow);
+				}
+			}
+			float tx = pts[to * 3] - pts[j * 3], ty = pts[to * 3 + 1] - pts[j * 3 + 1], tz = pts[to * 3 + 2] - pts[j * 3 + 2];
+			float l = Math.max(1e-4f, (float) Math.sqrt(tx * tx + ty * ty + tz * tz));
+			for (int s = -1; s <= 1; s += 2) {
+				for (int i = 0; i < 4; i++) {
+					float[] k = p[s < 0 ? i : i + 4];
+					vert(k[0], k[1], k[2], tx / l * s, ty / l * s, tz / l * s, col[j], glow);
+				}
+			}
+		}
 	}
 
 	void submit(Cosmetics.Sink sink, PoseStack pose) {

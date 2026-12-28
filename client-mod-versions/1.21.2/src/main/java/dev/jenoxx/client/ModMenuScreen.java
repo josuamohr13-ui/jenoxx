@@ -241,7 +241,7 @@ public class ModMenuScreen extends Screen {
 				on++;
 			}
 		}
-		renderSearch(g);
+		renderSearch(g, mouseX, mouseY);
 
 		scroll = Mth.clamp(scroll, 0, maxScroll(mods.size()));
 		if (mods.isEmpty()) {
@@ -271,7 +271,7 @@ public class ModMenuScreen extends Screen {
 		}
 	}
 
-	private void renderSearch(GuiGraphics g) {
+	private void renderSearch(GuiGraphics g, int mouseX, int mouseY) {
 		int sx = searchX();
 		int sw = searchW();
 		int sy = searchY();
@@ -281,11 +281,14 @@ public class ModMenuScreen extends Screen {
 			Ui.text(g, font, "Search mods", sx + 24, sy + 6, Ui.MUTE);
 		} else {
 			String shown = searchText;
-			while (Ui.width(font, shown) > sw - 34 && shown.length() > 1) {
+			while (Ui.width(font, shown) > sw - 48 && shown.length() > 1) {
 				shown = shown.substring(1);
 			}
 			boolean caret = searchFocused && (System.currentTimeMillis() / 450) % 2 == 0;
 			Ui.text(g, font, shown + (caret ? "|" : ""), sx + 24, sy + 6, Ui.TEXT);
+		}
+		if (!searchText.isEmpty()) {
+			FlatEditBox.drawClear(g, sx, sy, sw, 20, FlatEditBox.overClear(mouseX, mouseY, sx, sy, sw, 20));
 		}
 	}
 
@@ -438,6 +441,11 @@ public class ModMenuScreen extends Screen {
 
 		searchFocused = in(mouseX, mouseY, searchX(), searchY(), searchW(), 20);
 		if (searchFocused) {
+			if (!searchText.isEmpty() && FlatEditBox.overClear(mouseX, mouseY, searchX(), searchY(), searchW(), 20)) {
+				searchText = "";
+				scroll = 0;
+				MenuFrame.click();
+			}
 			return true;
 		}
 

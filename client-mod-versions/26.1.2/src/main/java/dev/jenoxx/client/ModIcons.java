@@ -28,7 +28,7 @@ public final class ModIcons {
 	/** Kategorie eines Moduls (Index in CATEGORIES). */
 	public static int categoryOf(String id) {
 		return switch (id) {
-			case "fps_boost", "no_clouds", "fps", "memory", "ping" -> CAT_PERFORMANCE;
+			case "no_clouds", "fps", "memory", "ping" -> CAT_PERFORMANCE;
 			case "coordinates", "durability_alert", "combo", "direction", "clock", "timer", "stopwatch", "potion_status", "keystrokes",
 				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "height_limit", "saturation", "scoreboard", "cps", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3",
 				 "shield_status", "streamer", "armor_hud", "player_preview", "item_tracker", "reach", "shader_hud", "pack_hud",

@@ -136,7 +136,11 @@ select.field { cursor: pointer; }
 select.field option { background: var(--bg-2); color: var(--ink); }
 .search { position: relative; }
 .search .ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--ink-3); width: 16px; height: 16px; }
-.search .field { padding-left: 38px; border-radius: var(--r-pill); }
+.search .field { padding-left: 38px; padding-right: 40px; border-radius: var(--r-pill); }
+.search .sclr { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2, rgba(127,127,127,.28)); color: var(--ink); cursor: pointer; transition: background .15s, color .15s; }
+.search .sclr:hover { background: var(--ink); color: var(--bg, #101014); }
+.search .sclr svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.search .field:placeholder-shown ~ .sclr { display: none; }
 label.lbl { display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); margin: 0 0 7px 2px; }
 .row { display: flex; align-items: center; gap: 10px; }
 .row.wrap { flex-wrap: wrap; }
@@ -2530,6 +2534,13 @@ function subInstallMenu(anchor, sp) {
   }), "right");
 }
 $("pSearch").oninput = renderProfiles;
+// Suchfelder: rundes X am Ende, das alles auf einmal loescht (nur sichtbar, wenn etwas drinsteht)
+document.querySelectorAll(".search > .field").forEach(f => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "sclr"; b.title = "Suche löschen"; b.setAttribute("aria-label", "Suche löschen");
+  b.innerHTML = '<svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
+  b.onclick = () => { f.value = ""; f.dispatchEvent(new Event("input", { bubbles: true })); if (f.id === "packQ") searchPacks(); f.focus(); };
+  f.after(b);
+});
 function profileMenu(anchor, p) {
   openMenu(anchor, [
     { icon: "play", label: p.installed ? "Spielen" : "Installieren & spielen", do: () => { selectProfile(p.id); playProfile(p.id); } },

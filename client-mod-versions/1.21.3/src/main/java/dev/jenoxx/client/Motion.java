@@ -124,8 +124,8 @@ final class Motion {
 	private void sample(Minecraft mc) {
 		if (gui) {
 			// Vorschau: leichte Brise, damit man die Physik auch im Menue sieht
-			tZ = 2.2f + 0.9f * (float) Math.sin(time * 0.05);
-			tX = 0.5f * (float) Math.sin(time * 0.037);
+			tZ = 2.5f + 2.3f * (float) Math.sin(time * 0.10472); // genau eine Runde in 60 Ticks (Schleife im Shop)
+			tX = 1.8f * (float) Math.sin(time * 0.10472 + 1);
 			return;
 		}
 		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
@@ -152,6 +152,10 @@ final class Motion {
 		tX = (float) -(dx * cos + dz * sin) * 16;
 		tZ = (float) (-dx * sin + dz * cos) * 16;
 		tY = (float) dy * 16;
+		// auch im Stehen weht immer ein Wind: Umhaenge, Schals und Schweife schwingen weit hin und her
+		float calm = 1 - Math.min(1, (Math.abs(tX) + Math.abs(tZ)) / 3);
+		tZ += calm * (2.3f + 2.7f * (float) Math.sin(time * 0.115 + entityId));
+		tX += calm * 2.2f * (float) Math.sin(time * 0.083 + entityId * 2);
 	}
 
 	private static float clampTurn(float d) {
@@ -222,6 +226,9 @@ final class Motion {
 
 	/** Fertige Form unter diesem Namen; neu gebaut wird sie erst nach {@link #refresh}. */
 	Soft mesh(String key, Supplier<Soft> build) {
+		if (Cosmetics.blocky) {
+			key += "#b";
+		}
 		Mesh m = meshes.get(key);
 		if (m == null || time < m.at || time - m.at >= refresh()) {
 			m = new Mesh(build.get(), time);

@@ -36,6 +36,43 @@ public class FlatEditBox extends EditBox {
 		return this;
 	}
 
+	private boolean clears() {
+		return "search".equals(icon) && !getValue().isEmpty();
+	}
+
+	/** Das X am Ende: true = es wurde getroffen und das Feld ist jetzt leer. */
+	private boolean clear(double mx, double my) {
+		if (!visible || !clears() || !overClear(mx, my, ox, oy, ow, oh)) {
+			return false;
+		}
+		setValue("");
+		setFocused(true);
+		MenuFrame.click();
+		return true;
+	}
+
+	/** Liegt die Maus auf dem X eines Suchfelds? */
+	static boolean overClear(double mx, double my, int x, int y, int w, int h) {
+		return mx >= x + w - h && mx < x + w && my >= y && my < y + h;
+	}
+
+	/** Rundes X am Ende eines Suchfelds. */
+	static void drawClear(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hover) {
+		int d = Math.min(14, h - 5), cx = x + w - h / 2 - 1, cy = y + h / 2;
+		Ui.fill(g, cx - d / 2, cy - d / 2, d, d, d / 2, hover ? Ui.TEXT : Look.alpha(Ui.TEXT, 0x38));
+		int i = Math.max(6, d - 7);
+		Ui.icon(g, "close", cx - i / 2, cy - i / 2, i, hover ? Look.dark() ? 0xFF101014 : 0xFFFFFFFF : Ui.TEXT);
+	}
+
+	@Override
+	public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent jxEvent, boolean jxDouble) {
+		In.dbl = jxDouble;
+		In.mods = jxEvent.modifiers();
+		double mouseX = jxEvent.x(), mouseY = jxEvent.y();
+		int button = jxEvent.button();
+		return clear(mouseX, mouseY) || super.mouseClicked(In.mb(mouseX, mouseY, button), In.dbl);
+	}
+
 	@Override
 	public boolean isMouseOver(double mx, double my) {
 		return visible && mx >= ox && mx < ox + ow && my >= oy && my < oy + oh;
@@ -54,7 +91,10 @@ public class FlatEditBox extends EditBox {
 			Ui.icon(g, icon, ox + 8, oy + (oh - 10) / 2, 10, focus ? Ui.TEXT : Ui.MUTE);
 			x += 13;
 		}
-		int w = ox + ow - 9 - x;
+		int w = ox + ow - 9 - x - (clears() ? oh - 5 : 0);
+		if (clears()) {
+			drawClear(g, ox, oy, ow, oh, overClear(mouseX, mouseY, ox, oy, ow, oh));
+		}
 		String v = getValue();
 		if (v.isEmpty() && !focus) {
 			Ui.text(g, uiFont, Ui.fit(uiFont, hintText, w), x, y, Ui.MUTE);

@@ -413,7 +413,16 @@ public final class Cosmetics {
 		if (pet != null && Settings.CO_PET_MODE.get() > 0) {
 			code = code.replace("pet:" + pet, "pet:" + pet + "@" + "fws".charAt(petMode(pet)));
 		}
-		return code;
+		// Minecraft-Stil: "b" am Ende (aeltere Versionen ueberlesen es)
+		StringBuilder sb = new StringBuilder();
+		for (String part : code.split(",")) {
+			int c = part.indexOf(':'), at = part.indexOf('@');
+			sb.append(sb.length() > 0 ? "," : "").append(part);
+			if (c > 0 && !part.startsWith("minime:") && isBlock(part.substring(c + 1, at > 0 ? at : part.length()))) {
+				sb.append(at > 0 ? "b" : "@b");
+			}
+		}
+		return sb.toString();
 	}
 
 	public static String encode(Map<Slot, String> m) {
@@ -448,7 +457,7 @@ public final class Cosmetics {
 				if (it != null && it.slot() == s) {
 					// Mini Me: "id@Spielername" (welcher Skin)
 					String who = at > 0 && s == Slot.MINIME ? MiniMe.cleanName(val.substring(at + 1))
-							: at > 0 && s == Slot.PET && val.substring(at + 1).matches("[fws]") ? val.substring(at + 1) : ""; // Haustier: Position
+							: at > 0 && s == Slot.PET && val.substring(at + 1).matches("[fws]b?") ? val.substring(at + 1, at + 2) : ""; // Haustier: Position
 					m.put(s, who.isEmpty() ? it.id() : it.id() + "@" + who);
 				}
 			} catch (IllegalArgumentException ignored) {
@@ -461,12 +470,103 @@ public final class Cosmetics {
 	/** Antwort des Freunde-Servers: "name=code;name2=code2" fuer die Spieler in der Naehe. */
 	public static void setRemote(String data) {
 		REMOTE.clear();
+		REMOTE_BLOCK.clear();
 		for (String entry : data.split(";")) {
 			int e = entry.indexOf('=');
 			if (e > 0) {
-				REMOTE.put(entry.substring(0, e).toLowerCase(Locale.ROOT), decode(entry.substring(e + 1)));
+				String name = entry.substring(0, e).toLowerCase(Locale.ROOT);
+				REMOTE.put(name, decode(entry.substring(e + 1)));
+				java.util.EnumSet<Slot> block = java.util.EnumSet.noneOf(Slot.class);
+				for (String part : entry.substring(e + 1).split(",")) {
+					if (part.matches("[a-z]+:[^@]*@[fws]?b") && !part.startsWith("minime:")) {
+						for (Slot s : Slot.values()) {
+							if (part.startsWith(s.name().toLowerCase(Locale.ROOT) + ":")) {
+								block.add(s);
+							}
+						}
+					}
+				}
+				if (!block.isEmpty()) {
+					REMOTE_BLOCK.put(name, block);
+				}
 			}
 		}
+	}
+
+	// ---------- Stil: rund und fein (realistisch) oder aus Quadern (Minecraft) ----------
+
+	/** Was gerade gezeichnet wird, soll aus Quadern und groben Pixeln bestehen (nur im Render-Thread). */
+	static boolean blocky;
+	private static final Map<String, java.util.EnumSet<Slot>> REMOTE_BLOCK = new ConcurrentHashMap<>();
+	private static String styleCode;
+	private static final Map<String, Boolean> STYLE = new HashMap<>();
+
+	private static Map<String, Boolean> styles() {
+		String code = Settings.CO_STYLE_OWN.getText();
+		if (!code.equals(styleCode)) {
+			styleCode = code;
+			STYLE.clear();
+			for (String p : code.split(",")) {
+				int e = p.indexOf('=');
+				if (e > 0) {
+					STYLE.put(p.substring(0, e), p.endsWith("b"));
+				}
+			}
+		}
+		return STYLE;
+	}
+
+	/** Traegt man selbst dieses Cosmetic im Minecraft-Stil? */
+	static boolean isBlock(String id) {
+		return styles().getOrDefault(id, Settings.CO_STYLE.get() == 1);
+	}
+
+	static void setBlock(String id, boolean block) {
+		Map<String, Boolean> m = new java.util.TreeMap<>(styles());
+		m.remove(id);
+		if (block != (Settings.CO_STYLE.get() == 1)) {
+			m.put(id, block);
+		}
+		StringBuilder sb = new StringBuilder();
+		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v ? "=b" : "=r"));
+		Settings.CO_STYLE_OWN.setText(sb.toString());
+		Settings.save();
+	}
+
+	/** Alle auf einmal umstellen. */
+	/** 0 = alles realistisch, 1 = alles Minecraft-Stil, -1 = gemischt. */
+	static int allStyle() {
+		return styles().isEmpty() ? Settings.CO_STYLE.get() : -1;
+	}
+
+	static void setAllBlock(boolean block) {
+		Settings.CO_STYLE.set(block ? 1 : 0);
+		Settings.CO_STYLE_OWN.setText("");
+		Settings.save();
+	}
+
+	/** Hat dieses Cosmetic ueberhaupt zwei Stile? Der Mini Me ist immer eine Minecraft-Figur. */
+	static boolean hasStyles(Item it) {
+		return it.slot() != Slot.MINIME;
+	}
+
+	/** Stil fuer das, was ein Spieler an diesem Platz traegt. */
+	static boolean blockFor(int entityId, Slot slot, String id) {
+		if (PreviewExport.exporting) {
+			return blocky;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null || entityId == mc.player.getId()) {
+			int at = id.indexOf('@');
+			return isBlock(at > 0 ? id.substring(0, at) : id);
+		}
+		int how = Settings.CO_STYLE_OTHERS.get();
+		if (how > 0) {
+			return how == 2;
+		}
+		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
+		java.util.EnumSet<Slot> s = e == null ? null : REMOTE_BLOCK.get(e.getName().getString().toLowerCase(Locale.ROOT));
+		return s != null && s.contains(slot);
 	}
 
 	/** Was die Maus im Cosmetics-Menue gerade zeigt: der eigene Spieler probiert es an (nur fuer einen selbst sichtbar). */
@@ -599,6 +699,10 @@ public final class Cosmetics {
 
 		/** Kugel (leuchtend und klein: weicher Lichtpunkt). */
 		Mesh dot(float x, float y, float z, float r, int argb, boolean glow) {
+			if (blocky) {
+				cubes.add(new Cube(x - r, y - r, z - r, x + r, y + r, z + r, argb, glow ? FULL_BRIGHT : light));
+				return this;
+			}
 			if (glow && r < 0.7f) {
 				return sprite(Art.GLOW, x, y, z, r * 3, 0, 1, argb);
 			}
@@ -619,6 +723,10 @@ public final class Cosmetics {
 
 		void submit(Sink sink, PoseStack pose) {
 			if (cubes.isEmpty() && balls.isEmpty() && sprites.isEmpty()) {
+				return;
+			}
+			if (blocky && balls.isEmpty() && sprites.isEmpty()) {
+				blocks(sink, pose);
 				return;
 			}
 			Soft s = new Soft(light);
@@ -646,6 +754,33 @@ public final class Cosmetics {
 				sprites(s, pose);
 			}
 			s.submit(sink, pose, light);
+		}
+
+		/** Minecraft-Stil: jeder Quader mit geraden Kanten. */
+		private void blocks(Sink sink, PoseStack pose) {
+			boolean mirror = mirrored(pose);
+			float[] up = glowUp();
+			sink.submit(pose, (p, vc) -> {
+				BoxMesh.mirror = mirror;
+				float[] shine = local(p, up);
+				for (Cube c : cubes) {
+					BoxMesh.normal = c.light() == FULL_BRIGHT ? shine : null;
+					float[][] corners = BoxMesh.corners(c.x0(), c.y0(), c.z0(), c.x1(), c.y1(), c.z1());
+					boolean grad = c.light() != FULL_BRIGHT && c.y1() - c.y0() >= 0.9f;
+					for (int side = 0; side < 6; side++) {
+						if ((c.sides() & (1 << side)) == 0) {
+							continue;
+						}
+						if (grad) {
+							BoxMesh.flatFaceShaded(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, c.y0(), c.y1(), 1.1f, 0.8f);
+						} else {
+							BoxMesh.flatFace(vc, p, corners, side, 0.5f, 0.5f, c.argb(), c.light(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+						}
+					}
+				}
+				BoxMesh.mirror = false;
+				BoxMesh.normal = null;
+			});
 		}
 
 		/** Seiten, an denen kein anderer Quader anliegt: nur dort werden die Kanten rund. */
@@ -780,7 +915,7 @@ public final class Cosmetics {
 		faceY = new float[]{y.x, y.y, y.z};
 	}
 
-	private static ModelPart partRoot, partHead, partBody, partLegR, partLegL;
+	static ModelPart partRoot, partHead, partBody, partLegR, partLegL;
 
 	/**
 	 * Einstieg aus CosmeticsLayer: Koerperteile in Modell-Lage (root darf null sein, bei 1.21/1.21.1 gibt es keinen).
@@ -794,7 +929,23 @@ public final class Cosmetics {
 		org.joml.Vector3f up = pose.last().normal().transform(new org.joml.Vector3f(0, -1, 0));
 		upward = new float[]{up.x, up.y, up.z};
 		face(entityId, light);
-		EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
+		boolean export = PreviewExport.exporting;
+		if (!export) {
+			blocky = Settings.CO_STYLE.get() == 1; // Requisiten der Emotes
+		}
+		try {
+			EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
+			wear(entityId, pose, sink, root, head, body, rightArm, rightLeg, leftLeg, age, walk, light);
+		} finally {
+			Soft.detail = 1;
+			if (!export) {
+				blocky = false;
+			}
+		}
+	}
+
+	private static void wear(int entityId, PoseStack pose, Sink sink, ModelPart root, ModelPart head, ModelPart body, ModelPart rightArm,
+							 ModelPart rightLeg, ModelPart leftLeg, float age, float walk, int light) {
 		Map<Slot, String> lo = loadoutFor(entityId);
 		if (lo.isEmpty()) {
 			return;
@@ -824,6 +975,7 @@ public final class Cosmetics {
 			if (hasBack && e.getKey() == Slot.CAPE) {
 				continue; // der Umhang wuerde durch Rucksack/Schwert gehen
 			}
+			blocky = blockFor(entityId, e.getKey(), e.getValue());
 			if (e.getKey() == Slot.SHOES) {
 				// Schuhe: an jedem Bein einer (linker Schuh gespiegelt)
 				for (int s = 0; s < 2; s++) {
@@ -889,7 +1041,6 @@ public final class Cosmetics {
 			}
 			pose.popPose();
 		}
-		Soft.detail = 1;
 	}
 
 	private static void slot(Slot slot, int entityId, String id, ModelPart root, ModelPart body, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
@@ -957,6 +1108,9 @@ public final class Cosmetics {
 
 	private static void replay(int entityId, int part, String id, PoseStack pose, Sink sink, int light, Draw shape) {
 		long now = System.nanoTime();
+		if (blocky) {
+			id += "#b";
+		}
 		Kept k = KEPT.computeIfAbsent((long) entityId << 8 | part, x -> new Kept());
 		long wait = (Settings.FB_COS.get() == 1 ? 16_000_000L : 33_000_000L) * (motion.distance2() > 400 ? 2 : 1);
 		if (k.id == null || !k.id.equals(id) || k.light != light || now - k.at > wait) {
@@ -1030,10 +1184,12 @@ public final class Cosmetics {
 		}
 		pose.pushPose();
 		arm.translateAndRotate(pose);
+		blocky = isBlock(id);
 		// Zeit klein halten: als float waere currentTimeMillis()/50 so gross, dass sich die Animation kaum bewegt
 		if (!CosmeticsXmas.armband(id, -1, pose, sink, light)) {
 			armband(id, pose, sink, (System.currentTimeMillis() % 86_400_000L) / 50f, light);
 		}
+		blocky = false;
 		pose.popPose();
 	}
 
@@ -1071,7 +1227,7 @@ public final class Cosmetics {
 		return (Math.round(Math.max(0, Math.min(1, a)) * ((argb >>> 24) & 0xFF)) << 24) | (argb & 0xFFFFFF);
 	}
 
-	private static float wave(float t, float speed) {
+	static float wave(float t, float speed) {
 		return (float) Math.sin(t * speed);
 	}
 
@@ -1088,7 +1244,7 @@ public final class Cosmetics {
 		return ((x ^ (x >>> 16)) & 0xFFFF) / 65535f;
 	}
 
-	private static float sq(float v) {
+	static float sq(float v) {
 		return v * v;
 	}
 
@@ -1146,31 +1302,30 @@ public final class Cosmetics {
 		float open, lift, bend;
 		if (fairy) {
 			// schnelles Summen, Fluegel bleiben halb offen und zittern
-			open = 28 + st.sweep * 0.5f + 12 * amp * flap;
-			lift = 6 + 3 * amp * flap + st.lift * 0.5f;
-			bend = 0.5f * amp * lag;
+			open = 32 + st.sweep * 0.5f + 34 * amp * flap;
+			lift = 6 + 18 * amp * flap + st.lift * 0.5f;
+			bend = 1.1f * amp * lag;
 		} else if (butterfly) {
 			// 0 Grad = ganz offen (flach zur Seite), ~88 Grad = zu, die Fluegel beruehren sich hinter dem Ruecken
-			float center = 40 + st.sweep * 0.5f;
-			open = center + 40 * amp * flap;
+			float center = 43 + st.sweep * 0.4f;
+			open = center + 46 * amp * flap;
 			open = Math.max(2, Math.min(88, open));
-			lift = 4 * amp * flap + st.lift * 0.6f;
-			bend = 1.6f * amp * lag;
+			lift = 12 * amp * flap + st.lift * 0.6f;
+			bend = 3.4f * amp * lag;
 		} else if (membrane) {
-			open = 24 + st.sweep + 20 * amp * flap;
-			lift = 4 + 9 * amp * flap + st.lift;
-			bend = 1.6f - 2.4f * amp * lag;
+			open = st.back() - 6;
+			lift = st.up();
+			bend = 1.6f - 5f * amp * lag;
 		} else if (hover) {
-			open = 30 + st.sweep * 0.5f + 5 * flap;
-			lift = 4 + 2 * flap + st.lift * 0.5f;
+			open = 34 + st.sweep * 0.5f + 20 * amp * (float) Math.cos(ph);
+			lift = 5 + 30 * amp * flap + st.lift * 0.5f;
 			bend = 0;
 		} else {
-			// Federfluegel: in Ruhe an den Koerper gelegt, beim Laufen halb, in der Luft weit offen; die Spitzen
-			// schwingen dem Schlag hinterher, beim Gleiten liegen sie fast still
-			float folded = 64 - 44 * st.spread;
-			open = folded + st.sweep + 17 * amp * flap;
-			lift = 2 + 8 * st.spread + 7 * amp * flap + st.lift;
-			bend = 1.4f - 2.6f * amp * lag - st.glide * 0.8f;
+			// Federfluegel: schlagen auch im Stehen ganz durch, beim Laufen schneller, in der Luft weit offen; die
+			// Spitzen schwingen dem Schlag hinterher, beim Gleiten liegen sie fast still
+			open = st.back();
+			lift = st.up();
+			bend = 1.4f - 5.4f * amp * lag - st.glide * 0.8f;
 		}
 		float scale = switch (id) {
 			case "bat" -> 0.72f;
@@ -1189,14 +1344,14 @@ public final class Cosmetics {
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
 		};
-		boolean fine = Art.textured();
+		boolean fine = Art.textured() && !blocky;
 		net.minecraft.resources.ResourceLocation tex = fine ? Art.wing(id) : null;
 		if (fine && tex == null) {
 			return; // das erste Bild ist gleich fertig
 		}
 		Mesh mesh = fine ? null : wingMesh(sp, t, bend, light);
 		// Welle, die vom Ansatz zu den Spitzen laeuft
-		float ripple = hover ? 0 : (butterfly || fairy ? 0.35f : 0.75f) * (0.45f + 0.55f * Math.min(1, amp));
+		float ripple = hover ? 0 : (butterfly || fairy ? 0.45f : 1.05f) * (0.45f + 0.55f * Math.min(1.3f, amp));
 		Soft sheet = fine ? wingSheet(WingShapes.fine(id), bend, ripple, t, light, fairy ? 0.12f : 0.42f) : null;
 		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang hinter dem Umhang
 		float z = butterfly && hasCape ? 3.3f : 2.3f;
@@ -1225,7 +1380,11 @@ public final class Cosmetics {
 			} else {
 				mesh.submit(sink, pose);
 			}
-			wingFx(id, pose, sink, t);
+			if (blocky) {
+				BlockCosmetics.wingFx(id, pose, sink, t);
+			} else {
+				wingFx(id, pose, sink, t);
+			}
 			pose.popPose();
 		}
 	}
@@ -1412,6 +1571,10 @@ public final class Cosmetics {
 					.submit(sink, pose, light);
 			return;
 		}
+		if (blocky) {
+			motion.mesh(id, () -> BlockCosmetics.pixelCape(id, t)).submit(sink, pose, light);
+			return;
+		}
 		if (!Art.textured()) {
 			motion.mesh(id, () -> pixelCape(id, t)).submit(sink, pose, light);
 			return;
@@ -1480,7 +1643,7 @@ public final class Cosmetics {
 		return m;
 	}
 
-	private static int capeInner(String id) {
+	static int capeInner(String id) {
 		return switch (id) {
 			case "sakura" -> 0xFF3A1E36;
 			case "butterfly_cape" -> 0xFF0E1A3A;
@@ -1497,6 +1660,10 @@ public final class Cosmetics {
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (blocky) {
+			BlockCosmetics.hat(id, pose, sink, t, light);
+			return;
+		}
 		if (CosmeticsXmas.hat(id, motion, pose, sink, light) || CosmeticsGlass.hat(id, motion, pose, sink, t, light) || CosmeticsNova.hat(id, motion, pose, sink, t, light)
 				|| CosmeticsFine.hat(id, motion, pose, sink, t, light) || CosmeticsPlus.hat(id, pose, sink, t, light)) {
 			return;
@@ -1618,6 +1785,10 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
+		if (blocky) {
+			BlockCosmetics.shoe(id, pose, sink, t, light, side);
+			return;
+		}
 		if (CosmeticsXmas.shoe(id, pose, sink, light) || CosmeticsNova.shoe(id, motion, pose, sink, t, light, side)
 				|| PetsFine.shoe(id, pose, sink, t, light, side)) {
 			return;
@@ -1630,6 +1801,10 @@ public final class Cosmetics {
 	// ---- Stirnbaender ----
 
 	private static void headband(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (blocky) {
+			BlockCosmetics.headband(id, pose, sink, t, light);
+			return;
+		}
 		if (CosmeticsFine.headband(id, pose, sink, t, light)) {
 			return;
 		}
@@ -1660,6 +1835,10 @@ public final class Cosmetics {
 	// ---- Armbaender (rechter Arm) ----
 
 	private static void armband(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (blocky) {
+			BlockCosmetics.armband(id, pose, sink, t, light);
+			return;
+		}
 		// etwas groesser als der Aermel des Skins (Arm-Mitte liegt bei x = -1)
 		pose.translate(-1f * PX, 0, 0);
 		pose.scale(1.1f, 1f, 1.1f);
@@ -1670,6 +1849,10 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
+		if (blocky) {
+			BlockCosmetics.aura(id, pose, sink, t);
+			return;
+		}
 		if (CosmeticsXmas.aura(id, motion, pose, sink, t) || CosmeticsNova.aura(id, motion, pose, sink, t)) {
 			return;
 		}
@@ -1733,7 +1916,7 @@ public final class Cosmetics {
 	}
 
 	/** Schrittphase und Tempo (0..1) des Haustiers, das gerade in der Welt gezeichnet wird; NaN = Vorschau im Menue. */
-	private static float petStep = Float.NaN, petMove;
+	static float petStep = Float.NaN, petMove;
 
 	static float petStep(float t) {
 		return Float.isNaN(petStep) ? t * 0.62f : petStep;
@@ -1768,12 +1951,16 @@ public final class Cosmetics {
 	}
 
 	/** Pfote oder Fuss: hebt sich im Schritt und setzt vorn wieder auf. */
-	private static void paw(Mesh m, float x0, float z0, float x1, float z1, float h, int color, float t, float phase) {
+	static void paw(Mesh m, float x0, float z0, float x1, float z1, float h, int color, float t, float phase) {
 		float a = petStep(t) + phase, k = petMove(), up = Math.max(0, (float) Math.sin(a)) * 0.9f * k, z = (float) Math.cos(a) * 0.9f * k;
 		m.add(x0, -h - up, z0 + z, x1, -up, z1 + z, color);
 	}
 
-	private static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
+	static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (blocky) {
+			BlockCosmetics.petModel(id, pose, sink, t, light);
+			return;
+		}
 		if (CosmeticsNova.pet(id, motion, pose, sink, t, light)
 				|| PetsFine.pet(id, pose, sink, t, light)) {
 			return;
@@ -1785,12 +1972,12 @@ public final class Cosmetics {
 		}
 	}
 
-	private static float lim(float x, float m) {
+	static float lim(float x, float m) {
 		return Math.max(-m, Math.min(m, x));
 	}
 
 	/** Blinzeln: kurz geschlossen (true) etwa alle 4 Sekunden. */
-	private static boolean blink(float t, int seed) {
+	static boolean blink(float t, int seed) {
 		return (t + seed * 13) % 80 < 3;
 	}
 

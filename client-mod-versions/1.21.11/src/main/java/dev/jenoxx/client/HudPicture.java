@@ -1,0 +1,103 @@
+package dev.jenoxx.client;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphics;
+
+/**
+ * FPS Boost: Das ganze HUD (von Minecraft, JenoXx und anderen Mods) wird nur so oft gemalt, wie man es sehen kann, und
+ * zwar in ein eigenes Bild. Dieses Bild kommt in jedem Frame auf den Schirm - das ist ein einziges Rechteck statt
+ * hunderter. Fadenkreuz und Vignette mischen sich mit der Welt dahinter und werden deshalb immer frisch gezeichnet.
+ */
+public final class HudPicture {
+	private static boolean painting;
+	private static boolean failed;
+	private static long paintedAt;
+	private static float yaw, pitch;
+	private static long busyAt;
+	private static int w, h, scaled;
+
+	/** Vom Gui-Mixin umgesetzt: die Teile, die nicht ins Bild gehoeren. */
+	public interface Parts {
+		void jenoxx$overlays(GuiGraphics g, DeltaTracker delta);
+
+		void jenoxx$crosshair(GuiGraphics g, DeltaTracker delta);
+	}
+
+	private HudPicture() {}
+
+	/** Wird gerade ins Bild gemalt (statt auf den Schirm)? */
+	public static boolean painting() {
+		return painting;
+	}
+
+	static boolean active(Minecraft mc) {
+		return HudCanvas.WORKS && !failed && Settings.FPS_BOOST.enabled && Settings.FB_HUD_DRAW.get() > 0 && mc.screen == null && mc.getOverlay() == null
+				&& mc.player != null && !mc.options.hideGui && !Settings.MOTION_BLUR.enabled && HudOverlay.fps() > rate() * 3 / 2;
+	}
+
+	private static int rate() {
+		return Settings.FB_HUD_DRAW.get() == 2 ? 30 : 60;
+	}
+
+	private static boolean due(Minecraft mc) {
+		var win = mc.getWindow();
+		var p = mc.player;
+		if (win.getWidth() != w || win.getHeight() != h || win.getGuiScaledWidth() != scaled) {
+			return true;
+		}
+		// Kompass, Karte und Wegpunkte anderer Mods drehen sich mit: beim Bewegen oefter malen. Steht man still und
+		// drueckt nichts, reicht die Haelfte
+		boolean moving = p.getYRot() != yaw || p.getXRot() != pitch || p.getX() != p.xo || p.getY() != p.yo || p.getZ() != p.zo;
+		long now = System.nanoTime();
+		if (moving || p.swinging || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown() || mc.options.keyJump.isDown() || mc.options.keyShift.isDown()) {
+			busyAt = now;
+		}
+		int r = moving ? Math.max(rate(), Math.min(120, win.getRefreshRate())) : now - busyAt < 700_000_000L ? rate() : 30;
+		return now - paintedAt >= 1_000_000_000L / r;
+	}
+
+	/** Statt Gui.render; original = das HUD ganz normal zeichnen. */
+	public static void frame(Gui gui, GuiGraphics g, DeltaTracker delta, Runnable original) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!active(mc) || !(gui instanceof Parts parts)) {
+			original.run();
+			return;
+		}
+		HudOverlay.everyFrame(g);
+		if (due(mc)) {
+			var win = mc.getWindow();
+			w = win.getWidth();
+			h = win.getHeight();
+			scaled = win.getGuiScaledWidth();
+			yaw = mc.player.getYRot();
+			pitch = mc.player.getXRot();
+			paintedAt = System.nanoTime();
+			boolean begun = false;
+			try {
+				HudCanvas.begin(g, w, h);
+				begun = true;
+				painting = true;
+				original.run();
+				HudCanvas.rest(gui);
+				HudCanvas.finish(g);
+			} catch (RuntimeException | LinkageError e) {
+				failed = true; // dann eben wie immer in jedem Frame
+				JenoXxClient.LOGGER.error("HUD-Bild wurde wegen eines Fehlers abgeschaltet", e);
+			} finally {
+				painting = false;
+				if (begun) {
+					HudCanvas.leave();
+				}
+			}
+			if (failed) {
+				return;
+			}
+		}
+		parts.jenoxx$overlays(g, delta);
+		HudOverlay.labels(g, delta);
+		HudCanvas.draw(g);
+		parts.jenoxx$crosshair(g, delta);
+	}
+}
