@@ -219,7 +219,7 @@ public final class CosmeticsScreen extends Screen {
 		return (float) v[0];
 	}
 
-	private static final int COS_W = 82, COS_H = 108, EMO_W = 82, EMO_H = 100, SET_H = 76, SET_MIN_W = 210;
+	private static final int COS_W = 82, COS_H = 122, EMO_W = 82, EMO_H = 100, SET_H = 76, SET_MIN_W = 210;
 
 	private int contentHeight() {
 		if (tab == 0) {
@@ -619,7 +619,7 @@ public final class CosmeticsScreen extends Screen {
 			Ui.center(g, f, "Look of all cosmetics", cx, y, Ui.DIM);
 			Ui.segmented(g, f, cx - styleW() / 2, y + 13, styleW(), 18, STYLES, Cosmetics.allStyle(), mx, my);
 			line(g, sub, cx, y + 40, w, Ui.DIM);
-			line(g, "Or pick it on each tile.", cx, y + 51, w, Ui.MUTE);
+			line(g, "Or one by one on the tiles.", cx, y + 51, w, Ui.MUTE);
 			return;
 		}
 		String t = Ui.fit(f, title, w - 14);
@@ -771,27 +771,27 @@ public final class CosmeticsScreen extends Screen {
 			}
 			float grow = hoverAnim(it.id(), hov);
 			Ui.iosTile(g, r[0], cy, r[2], r[3], 16, grow, on ? 1f : 0f);
-			// Bild des Cosmetics (vorgerendert, wie im Shop auf der Webseite), darunter Name und Zustand
-			int pic = Math.min(r[2] - 12, COS_H - 36);
+			// das Teil selbst, in Bewegung; darunter Name, Zustand und der Look
+			int pic = Math.min(r[2] - 12, COS_H - 52);
 			int picX = r[0] + (r[2] - pic) / 2;
 			Ui.glow(g, r[0] + r[2] / 2, cy + 6 + pic / 2, pic / 2, Look.dark() ? 0x14FFFFFF : 0x60FFFFFF);
-			// schwebt leicht; beim Drueberfahren sanft groesser
-			int g2 = Math.round(grow * 8f) & ~1;
-			int bob = Math.round((float) Math.sin(animTime() * 2.1f + i * 0.85f) * 1.6f * (1f - grow));
-			CosmeticThumbs.draw(g, it.id(), picX - g2 / 2, cy + 6 - g2 / 2 + bob, pic + g2);
+			if (!CosmeticTiles.draw(g, i % 40, it, r[0] + 3, cy + 3, r[0] + r[2] - 3, cy + r[3] - 46, grow)) {
+				int g2 = Math.round(grow * 8f) & ~1;
+				CosmeticThumbs.draw(g, it.id(), picX - g2 / 2, cy + 6 - g2 / 2, pic + g2);
+			}
 			boolean locked = !Plus.owns(it.id());
 			if (on) {
 				Ui.fill(g, r[0] + r[2] - 19, cy + 6, 13, 13, 6, Ui.BLUE);
 				Ui.icon(g, "check", r[0] + r[2] - 16, cy + 9, 7, Ui.ON_ACCENT);
 			}
 			String nm = Ui.fit(f, it.name(), (int) ((r[2] - 14) / 0.88f));
-			Ui.textScaled(g, f, nm, Ui.BOLD, r[0] + 9, cy + r[3] - 26, Ui.TEXT, 0.88f);
+			Ui.textScaled(g, f, nm, Ui.BOLD, r[0] + 9, cy + r[3] - 44, Ui.TEXT, 0.88f);
 			String st = locked ? Plus.euro(Plus.myPrice("item:" + it.id())) : on ? "Equipped" : it.slot() == Cosmetics.Slot.MINIME ? "Right-click: skin" : "Owned";
-			Ui.textScaled(g, f, st, Ui.REG, r[0] + 9, cy + r[3] - 14, locked ? GOLD() : on ? Ui.TEXT : Ui.MUTE, 0.78f);
+			Ui.textScaled(g, f, st, Ui.REG, r[0] + 9, cy + r[3] - 33, locked ? GOLD() : on ? Ui.TEXT : Ui.MUTE, 0.78f);
 			if (Cosmetics.hasStyles(it)) {
-				boolean over = hov && overStyle(r, cy, mx, my);
-				overStyle |= over;
-				styleButton(g, r[0] + r[2] - 23, cy + r[3] - 20, Cosmetics.isBlock(it.id()), over);
+				int over = hov ? styleAt(r, cy, mx, my) : -1;
+				overStyle |= over >= 0;
+				styleSwitch(g, r, cy, Cosmetics.isBlock(it.id()) ? 1 : 0, over);
 			}
 		}
 		g.disableScissor();
@@ -800,32 +800,35 @@ public final class CosmeticsScreen extends Screen {
 			Ui.center(g, f, "Nothing found.", contentX() + contentW() / 2, listY() + 30, Ui.MUTE);
 		}
 		foot(g, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has."
-				: overStyle ? "Look: " + (Cosmetics.isBlock(hoverItem.id()) ? "Minecraft style - click for realistic" : "Realistic - click for Minecraft style")
-				: "JenoXx players near you see your cosmetics. The small button switches between realistic and Minecraft style.", overStyle ? Ui.TEXT : Ui.MUTE);
+				: overStyle ? "Look of " + hoverItem.name() + " - other JenoXx players see it like this too."
+				: "Pick the look of every cosmetic on its tile: Real or Minecraft.", overStyle ? Ui.TEXT : Ui.MUTE);
 	}
 
 	private static final String[] STYLES = {"Real", "Minecraft"};
 
-	/** Liegt die Maus auf dem Stil-Knopf unten rechts in einer Kachel? */
-	private static boolean overStyle(int[] r, int cy, double mx, double my) {
-		return Ui.in(mx, my, r[0] + r[2] - 25, cy + r[3] - 22, 21, 18);
+	/** Ab hier beginnt "Minecraft" im Schalter der Kachel. */
+	private static int styleEdge(int[] r) {
+		return r[0] + 6 + Math.round((r[2] - 12) * 0.38f);
 	}
 
-	/** Kleiner Knopf: glatte Kugel = realistisch, Pixel-Block = Minecraft-Stil. */
-	private static void styleButton(GuiGraphics g, int x, int y, boolean block, boolean hover) {
-		Ui.box(g, x, y, 17, 14, 7, hover ? Ui.TILE_HOVER : Ui.FIELD, hover ? Look.alpha(Ui.TEXT, 0x80) : Ui.LINE);
-		int cx = x + 4, cy = y + 3;
-		if (block) {
-			// Grasblock aus 4 x 4 Pixeln
-			for (int i = 0; i < 16; i++) {
-				int px = i % 4, py = i / 4, n = (i * 7 + py * 3) % 5;
-				int c = py == 0 || py == 1 && n < 2 ? n % 2 == 0 ? 0xFF6CC24A : 0xFF57A63A : n % 2 == 0 ? 0xFF8A6243 : 0xFF6F4C33;
-				g.fill(cx + px * 2, cy + py * 2, cx + px * 2 + 2, cy + py * 2 + 2, c);
+	/** Look-Schalter unten in einer Kachel: 0 = Real, 1 = Minecraft, -1 = Maus woanders. */
+	private static int styleAt(int[] r, int cy, double mx, double my) {
+		return !Ui.in(mx, my, r[0] + 5, cy + r[3] - 21, r[2] - 10, 17) ? -1 : mx < styleEdge(r) ? 0 : 1;
+	}
+
+	private void styleSwitch(GuiGraphics g, int[] r, int cy, int now, int over) {
+		int x = r[0] + 6, y = cy + r[3] - 20, w = r[2] - 12, e = styleEdge(r);
+		Ui.fill(g, x, y, w, 15, 7, Ui.FIELD);
+		Ui.ring(g, x, y, w, 15, 7, Ui.LINE);
+		for (int i = 0; i < 2; i++) {
+			int sx = i == 0 ? x + 2 : e, sw = i == 0 ? e - x - 2 : x + w - 2 - e;
+			if (i == now) {
+				Ui.fill(g, sx, y + 2, sw, 11, 5, Ui.BLUE);
+			} else if (i == over) {
+				Ui.fill(g, sx, y + 2, sw, 11, 5, Ui.TILE_HOVER);
 			}
-		} else {
-			Ui.fill(g, cx, cy, 8, 8, 4, 0xFF5FB347);
-			Ui.fill(g, cx + 1, cy + 1, 5, 5, 2, 0xFF84D367);
-			Ui.fill(g, cx + 2, cy + 1, 2, 2, 1, 0xFFE9FFE0);
+			String s = STYLES[i];
+			Ui.textScaled(g, font, s, Ui.REG, sx + sw / 2f - Ui.width(font, s) * 0.36f, y + 4.5f, i == now ? Ui.ON_ACCENT : i == over ? Ui.TEXT : Ui.DIM, 0.72f);
 		}
 	}
 
@@ -1129,8 +1132,9 @@ public final class CosmeticsScreen extends Screen {
 								}));
 						return true;
 					}
-					if (Cosmetics.hasStyles(it) && (button == 1 || overStyle(r, r[1] - scroll, mx, my))) {
-						Cosmetics.setBlock(it.id(), !Cosmetics.isBlock(it.id()));
+					int look = styleAt(r, r[1] - scroll, mx, my);
+					if (Cosmetics.hasStyles(it) && (button == 1 || look >= 0)) {
+						Cosmetics.setBlock(it.id(), look >= 0 ? look == 1 : !Cosmetics.isBlock(it.id()));
 						MenuFrame.click();
 						return true;
 					}
@@ -1174,6 +1178,7 @@ public final class CosmeticsScreen extends Screen {
 	@Override
 	public void removed() {
 		EmotePreview.clear();
+		CosmeticTiles.clear();
 		Cosmetics.tryOn = null;
 		super.removed();
 	}

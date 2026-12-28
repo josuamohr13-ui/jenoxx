@@ -21,7 +21,7 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float limbSwing,
 					   float limbSwingAmount, float partialTick, float ageInTicks, float yRot, float xRot) {
-		if (p.isInvisible()) {
+		if (p.isInvisible() && CosmeticTiles.of(p.getId()) == null) {
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> m = getParentModel();

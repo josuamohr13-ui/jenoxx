@@ -19,7 +19,7 @@ public final class CosmeticsLayer extends RenderLayer<PlayerRenderState, PlayerM
 
 	@Override
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, PlayerRenderState st, float yRot, float xRot) {
-		if (st.isInvisible) {
+		if (st.isInvisible && CosmeticTiles.of(st.id) == null) {
 			return;
 		}
 		PlayerModel m = getParentModel();

@@ -556,7 +556,7 @@ public final class Cosmetics {
 			return blocky;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || entityId == mc.player.getId()) {
+		if (mc.player == null || entityId == mc.player.getId() || CosmeticTiles.of(entityId) != null) {
 			int at = id.indexOf('@');
 			return isBlock(at > 0 ? id.substring(0, at) : id);
 		}
@@ -586,6 +586,10 @@ public final class Cosmetics {
 
 	/** Auswahl fuer ein Spieler-Entity (eigener Spieler: lokale Auswahl, andere: vom Server). */
 	public static Map<Slot, String> loadoutFor(int entityId) {
+		CosmeticTiles.Show tile = CosmeticTiles.of(entityId);
+		if (tile != null) {
+			return tile.wears;
+		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null && entityId == mc.player.getId()) {
 			if (tryOn != null && mc.screen instanceof CosmeticsScreen) {
@@ -925,6 +929,31 @@ public final class Cosmetics {
 	public static void render(int entityId, PoseStack pose, Sink sink, ModelPart root, ModelPart head, ModelPart body,
 							  ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg,
 							  float age, float walk, CapeMotion cape, int light) {
+		CosmeticTiles.Show tile = PreviewExport.exporting ? null : CosmeticTiles.of(entityId);
+		if (tile != null) {
+			if (tile.fit == null) {
+				return;
+			}
+			pose.pushPose();
+			tile.place(pose);
+			age = CosmeticTiles.time() - entityId * 7.3f;
+			tiled = true;
+		}
+		try {
+			draw(entityId, pose, sink, root, head, body, rightArm, leftArm, rightLeg, leftLeg, age, walk, light);
+		} finally {
+			if (tile != null) {
+				tiled = false;
+				pose.popPose();
+			}
+		}
+	}
+
+	/** Wird gerade eine Kachel im Menue gezeichnet oder vermessen? */
+	static boolean tiled;
+
+	private static void draw(int entityId, PoseStack pose, Sink sink, ModelPart root, ModelPart head, ModelPart body,
+							 ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg, float age, float walk, int light) {
 		baseMirror = pose.last().pose().determinant3x3() < 0;
 		org.joml.Vector3f up = pose.last().normal().transform(new org.joml.Vector3f(0, -1, 0));
 		upward = new float[]{up.x, up.y, up.z};
@@ -1018,10 +1047,10 @@ public final class Cosmetics {
 				String pid = id;
 				int at = id.indexOf('@');
 				Minecraft mc = Minecraft.getInstance();
-				boolean me = PreviewExport.exporting || mc.player != null && entityId == mc.player.getId();
-				int mode = at > 0 ? "fws".indexOf(id.charAt(at + 1)) : me && !PreviewExport.exporting ? petMode(id) : defaultPetMode(id);
+				boolean me = PreviewExport.exporting || CosmeticTiles.of(entityId) != null || mc.player != null && entityId == mc.player.getId();
+				int mode = CosmeticTiles.of(entityId) != null ? PET_FLY : at > 0 ? "fws".indexOf(id.charAt(at + 1)) : me && !PreviewExport.exporting ? petMode(id) : defaultPetMode(id);
 				pid = at > 0 ? id.substring(0, at) : id;
-				if (mode != PET_SHOULDER && !PreviewExport.exporting && Math.abs(pose.last().pose().determinant3x3()) < 8) {
+				if (mode != PET_SHOULDER && !PreviewExport.exporting && CosmeticTiles.of(entityId) == null && Math.abs(pose.last().pose().determinant3x3()) < 8) {
 					pose.popPose(); // in der Welt bewegt es sich selbst (PetWorld); hier nur noch in den Menues
 					continue;
 				}
@@ -1296,37 +1325,9 @@ public final class Cosmetics {
 		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, hover, fairy);
 		float ph = st.phase;
 		float amp = st.amp;
-		// schneller Schlag, langsames Ausholen; die Spitzen haengen der Bewegung hinterher
-		float flap = (float) Math.sin(ph + 0.4f * Math.sin(ph));
 		float lag = (float) Math.cos(ph - 0.5f);
-		float open, lift, bend;
-		if (fairy) {
-			// schnelles Summen, Fluegel bleiben halb offen und zittern
-			open = 32 + st.sweep * 0.5f + 34 * amp * flap;
-			lift = 6 + 18 * amp * flap + st.lift * 0.5f;
-			bend = 1.1f * amp * lag;
-		} else if (butterfly) {
-			// 0 Grad = ganz offen (flach zur Seite), ~88 Grad = zu, die Fluegel beruehren sich hinter dem Ruecken
-			float center = 43 + st.sweep * 0.4f;
-			open = center + 46 * amp * flap;
-			open = Math.max(2, Math.min(88, open));
-			lift = 12 * amp * flap + st.lift * 0.6f;
-			bend = 3.4f * amp * lag;
-		} else if (membrane) {
-			open = st.back() - 6;
-			lift = st.up();
-			bend = 1.6f - 5f * amp * lag;
-		} else if (hover) {
-			open = 34 + st.sweep * 0.5f + 20 * amp * (float) Math.cos(ph);
-			lift = 5 + 30 * amp * flap + st.lift * 0.5f;
-			bend = 0;
-		} else {
-			// Federfluegel: schlagen auch im Stehen ganz durch, beim Laufen schneller, in der Luft weit offen; die
-			// Spitzen schwingen dem Schlag hinterher, beim Gleiten liegen sie fast still
-			open = st.back();
-			lift = st.up();
-			bend = 1.4f - 5.4f * amp * lag - st.glide * 0.8f;
-		}
+		// alle klappen ganz auf (zeigen nach aussen) und wieder zu; die Spitzen haengen der Bewegung hinterher
+		float open = st.back(), lift = st.up(), bend = (fairy ? 1.2f : hover ? 0 : membrane ? 4.2f : butterfly ? 3f : 4.6f) * amp * lag * (1 - 0.7f * st.glide);
 		float scale = switch (id) {
 			case "bat" -> 0.72f;
 			case "blue_morpho" -> 1.12f;
@@ -1354,19 +1355,9 @@ public final class Cosmetics {
 		float ripple = hover ? 0 : (butterfly || fairy ? 0.45f : 1.05f) * (0.45f + 0.55f * Math.min(1.3f, amp));
 		Soft sheet = fine ? wingSheet(WingShapes.fine(id), bend, ripple, t, light, fairy ? 0.12f : 0.42f) : null;
 		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang hinter dem Umhang
-		float z = butterfly && hasCape ? 3.3f : 2.3f;
+		float z = st.depth(hasCape), hinge = st.hinge(hasCape);
 		for (int s = -1; s <= 1; s += 2) {
 			float o = open - s * st.turn; // beim Drehen bleibt der aeussere Fluegel zurueck
-			float hinge;
-			if (butterfly) {
-				// offen: etwas nach aussen, damit man den Umhang dazwischen sieht; zu: in der Mitte, damit sie sich treffen
-				float spread = 1 - Math.max(0, Math.min(1, o / 88f));
-				hinge = 0.3f + spread * (hasCape ? 4.2f : 1.1f);
-				o = Math.max(2, Math.min(89, o));
-			} else {
-				hinge = hasCape ? 4.6f : 1.2f;
-				o += hasCape ? 6 : 0;
-			}
 			pose.pushPose();
 			pose.translate(s * hinge * PX, 2.0f * PX, z * PX);
 			// negative Drehung um Y fuer die rechte Seite (s=+1 zeigt nach +x) dreht die Spitze nach HINTEN
@@ -1906,7 +1897,8 @@ public final class Cosmetics {
 		} else {
 			float bob = wave(t, 0.12f) * 1.2f;
 			// fliegt mit Traegheit hinterher, schaut in die Flugrichtung und legt sich in die Kurve
-			pose.translate((-11 + motion.petX) * PX, (-5 + bob + motion.petY) * PX, (2 + motion.petZ) * PX);
+			float roam = tiled ? 0.12f : 1; // in der Kachel bleibt es in der Mitte, sonst wird es abgeschnitten
+			pose.translate((-11 + motion.petX * roam) * PX, (-5 + bob + motion.petY * roam) * PX, (2 + motion.petZ * roam) * PX);
 			float calm = 1 - Math.min(1, Math.abs(motion.windZ) * 0.3f);
 			pose.mulPose(Axis.YP.rotationDegrees(lim(motion.windX * 12, 50) + wave(t, 0.05f) * 15 * calm));
 			pose.mulPose(Axis.ZP.rotationDegrees(lim(motion.petX * 2.2f, 28)));

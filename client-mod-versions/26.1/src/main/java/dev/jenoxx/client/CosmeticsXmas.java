@@ -194,12 +194,12 @@ final class CosmeticsXmas {
 		if (!id.equals("fir_wings")) {
 			return false;
 		}
-		float spread = clamp01(st.spread);
+		float spread = st.fan();
 		float[] len = {15.5f, 17.5f, 16.5f, 13.5f, 10f};
 		for (int side = -1; side <= 1; side += 2) {
 			float open = st.back() - side * st.turn;
 			pose.pushPose();
-			pose.translate(side * (hasCape ? 4.4f : 1.3f) * PX, 3f * PX, (hasCape ? 3.8f : 2.8f) * PX);
+			pose.translate(side * st.hinge(hasCape) * PX, 3f * PX, (st.depth(hasCape) + 0.5f) * PX);
 			pose.mulPose(Axis.YP.rotationDegrees(-side * open));
 			pose.mulPose(Axis.ZP.rotationDegrees(-side * st.up()));
 			pose.scale(side, 1, 1);

@@ -71,6 +71,7 @@
 		"SkyBoxMixin",
 		"EntityCullMixin",
 		"AmbientMixin",
+		"PictureInPictureMixin",
 		"ScreenClickInvoker",
 		"SkyBodiesMixin",
 		"SkyFogColorMixin",

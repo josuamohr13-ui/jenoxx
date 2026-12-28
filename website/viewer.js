@@ -129,7 +129,8 @@ const JX3D = (() => {
       for (let i = 0, o = 0, b = 0; i < quads; i++, b += 4) { a[o++] = b; a[o++] = b + 1; a[o++] = b + 2; a[o++] = b; a[o++] = b + 2; a[o++] = b + 3; }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, a, gl.STATIC_DRAW);
     }
-    const S = { rotY: 20, rotX: 4, spin: !!opts.spin, items: new Map(), mx: innerWidth / 2, my: innerHeight / 3 };
+    const base = opts.base || 20, sway = opts.sway || 9; // Blickwinkel, zu dem die Figur zurueckkehrt
+    const S = { rotY: base, rotX: 4, spin: !!opts.spin, items: new Map(), mx: innerWidth / 2, my: innerHeight / 3 };
     let drag = null, vel = 0, release = -1e9, hy = 0, hp = 0, tex = null, head = null, body = null, seen = true, raf = 0, last = 0;
     let atlas = null;
     picture("cosmetics/atlas.png").then((i) => { atlas = texture(gl, i); }, () => {});
@@ -200,7 +201,7 @@ const JX3D = (() => {
       if (!drag) {
         S.rotY += vel * dt; vel *= Math.pow(.93, dt); // laeuft nach dem Loslassen weich aus
         if (S.spin) S.rotY += .45 * dt;
-        else if (now - release > 2600 && Math.abs(vel) < .05) { const g = S.rotY - (20 + Math.sin(t * .5) * 9), d = ((g + 180) % 360 + 360) % 360 - 180; S.rotY -= d * (1 - Math.pow(.97, dt)); S.rotX += (4 - S.rotX) * (1 - Math.pow(.96, dt)); }
+        else if (now - release > 2600 && Math.abs(vel) < .05) { const g = S.rotY - (base + Math.sin(t * .5) * sway), d = ((g + 180) % 360 + 360) % 360 - 180; S.rotY -= d * (1 - Math.pow(.97, dt)); S.rotX += (4 - S.rotX) * (1 - Math.pow(.96, dt)); }
       }
       // Kopf schaut zur Maus; die Drehung des Koerpers wird herausgerechnet
       const r = cv.getBoundingClientRect(), look = Math.max(-60, Math.min(60, (S.mx - r.left - r.width / 2) / Math.max(300, r.width) * 90));

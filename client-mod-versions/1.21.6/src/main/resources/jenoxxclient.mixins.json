@@ -68,6 +68,7 @@
 		"HudPartsMixin",
 		"GuiRendererAccessor",
 		"AmbientMixin",
+		"PictureInPictureMixin",
 		"SkyBodiesMixin",
 		"SkyColorMixin",
 		"SunsetColorMixin",

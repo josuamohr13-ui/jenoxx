@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
  */
 final class Preview {
 	private static final Set<String> OWN = Set.of("custom_sky", "time_changer", "weather_changer", "crosshair", "hitbox", "block_overlay",
-			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright");
+			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright", "live_preview");
 	/** HUD, das gerade als Vorschau gezeichnet wird (alle anderen landen ausserhalb des Bildes). */
 	static HudSettings hud;
 	static int bx, by, bw, bh;
@@ -30,7 +30,7 @@ final class Preview {
 	private Preview() {}
 
 	static boolean has(ClientModule m) {
-		return m.hud != null || OWN.contains(m.id);
+		return (Settings.LIVE_PREVIEW.enabled || m == Settings.LIVE_PREVIEW) && (m.hud != null || OWN.contains(m.id));
 	}
 
 	static void draw(GuiGraphics g, Font font, ClientModule m, int x, int y, int w, int h) {
@@ -69,8 +69,8 @@ final class Preview {
 				label(g, font, clear ? "No Fog" : "Normal", x, y, w);
 				return;
 			}
-			case "no_clouds", "block_overlay", "hitbox" -> land(g, x, y, w, h, sky, fog, 1);
-			default -> PreviewScene.draw(g, x, y, w, h, PreviewScene.DUSK);
+			case "no_clouds" -> land(g, x, y, w, h, sky, fog, 1);
+			default -> PreviewScene.chosen(g, x, y, w, h, m);
 		}
 		int cx = x + w / 2, cy = y + h / 2;
 		switch (m.id) {
@@ -114,6 +114,14 @@ final class Preview {
 				Ui.gradient(g, x, y, w, h, 14, 0x08D01818, a << 24 | 0xD01818);
 			}
 			case "no_clouds" -> { }
+			case "live_preview" -> {
+				if (!small) {
+					int bw = Math.round(Ui.width(font, "240 FPS") + 14); // so steht ein HUD davor
+					g.fill(cx - bw / 2, cy - 9, cx + bw / 2, cy + 8, 0x70000000);
+					Ui.center(g, font, "240 FPS", cx, cy - 4, 0xFFFFFFFF);
+					label(g, font, Settings.LP_SCENE.display(), x, y, w);
+				}
+			}
 			default -> hud(g, m, x, y, w, h);
 		}
 	}
@@ -160,12 +168,12 @@ final class Preview {
 
 	/** Landschaft mit diesem Himmel. */
 	private static void land(GuiGraphics g, int x, int y, int w, int h, int top, int bottom, float light) {
-		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(top, bottom, light, false, true));
+		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(top, bottom, light, true));
 	}
 
 	/** Nur Berge und See, der Himmel dahinter ist schon gemalt. */
 	private static void hills(GuiGraphics g, int x, int y, int w, int h, int haze, float light) {
-		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(CustomSky.mix(0x0A0F1E, haze, 0.5f), haze, light, false, false));
+		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(CustomSky.mix(0x0A0F1E, haze, 0.5f), haze, light, false));
 	}
 
 	/** Wie hoch die runde Ecke an dieser Stelle ist. */

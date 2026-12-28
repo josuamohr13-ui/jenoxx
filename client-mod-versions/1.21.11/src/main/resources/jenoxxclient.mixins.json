@@ -75,6 +75,7 @@
 		"HudPartsMixin",
 		"GuiRendererAccessor",
 		"AmbientMixin",
+		"PictureInPictureMixin",
 		"ScreenClickInvoker",
 		"SkyBodiesMixin",
 		"SkyFogColorMixin",

@@ -111,6 +111,34 @@ public final class PreviewExport {
 		t.start();
 	}
 
+	/** Alle Ecken eines einzelnen Teils ueber eine ganze Bewegung (x, y, z in Bloecken); leer = Textur fehlt noch. */
+	static float[] shape(int entityId, Cosmetics.Item it, boolean block) {
+		ModelPart head = part(0, 0, 0), body = part(0, 0, 0), rightArm = part(-5, 2, 0), leftArm = part(5, 2, 0);
+		ModelPart rightLeg = part(-1.9f, 12, 0), leftLeg = part(1.9f, 12, 0);
+		Capture cap = new Capture();
+		boolean was = exporting, blocky = Cosmetics.blocky;
+		exporting = true;
+		Cosmetics.blocky = block;
+		try {
+			for (int f = 0; f < 8; f++) {
+				Motion.exportTime = 40 + f * 7.5f;
+				Cosmetics.render(entityId, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), null, head, body,
+						rightArm, leftArm, rightLeg, leftLeg, f * 7.5f - entityId * 7.3f, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
+			}
+		} catch (RuntimeException e) {
+			return new float[0];
+		} finally {
+			exporting = was;
+			Cosmetics.blocky = blocky;
+			Motion.endExport();
+		}
+		float[] a = cap.toArray(), out = new float[a.length / 13 * 12];
+		for (int q = 0; q < a.length / 13; q++) {
+			System.arraycopy(a, q * 13, out, q * 12, 12);
+		}
+		return out;
+	}
+
 	private static void write(Path dir, String uuid, List<float[]> frames, List<boolean[]> heads) {
 		int size = 10;
 		for (float[] f : frames) {

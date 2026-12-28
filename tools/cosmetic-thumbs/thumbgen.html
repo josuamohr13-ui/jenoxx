@@ -38,7 +38,7 @@ function best(fr, id, slot) {
   if (id === "storm_aura") return 9;
   if (slot !== "WINGS") return 5;
   let b = 0, m = -1;
-  fr.forEach((f, i) => { const p = new Int16Array(f.data); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let k = 0; k < p.length; k += 6) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]); } const a = Math.min(x1 - x0, y1 - y0); if (a > m) { m = a; b = i; } });
+  fr.forEach((f, i) => { const p = new Int16Array(f.data); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let k = 0; k < p.length; k += 6) { x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]); y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]); } const a = x1 - x0; if (a > m) { m = a; b = i; } });
   return b;
 }
 let atlas = null;

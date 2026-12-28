@@ -461,6 +461,15 @@ public final class Settings {
 			.withStatus(TexturePack::status);
 	public static final Setting TX_EDIT = TEXTURES.button("Item textures", "Open the studio...", TextureStudioScreen::open);
 
+	// ===================== Live Preview =====================
+	public static final ClientModule LIVE_PREVIEW = new ClientModule(
+			"live_preview", "Live Preview", "Shows how a mod looks right next to its settings. Pick the landscape behind it.",
+			true, ClientModule.none());
+	public static final Setting LP_SCENE = LIVE_PREVIEW.choice("scene", "Background", 0, SceneArt.names()).pictures();
+	public static final Setting LP_RANDOM = LIVE_PREVIEW.toggle("random", "Another background for every mod", false);
+	public static final Setting LP_MOVE = LIVE_PREVIEW.toggle("move", "Snow, petals, sparks and stars", true);
+	public static final Setting LP_BRIGHT = LIVE_PREVIEW.slider("bright", "Brightness", 40, 140, 5, 100, Setting.PCT);
+
 	// ===================== Custom Sky =====================
 	public static final ClientModule CUSTOM_SKY = new ClientModule(
 			"custom_sky", "Custom Sky", "Whole new skies around you: a galaxy, northern lights, planets with rings, a black hole, a neon nebula or painted clouds - or just new colours for day, night and sunset.",
@@ -1166,6 +1175,7 @@ public final class Settings {
 	/** Einzeln gewaehlt: "id=b" (Minecraft-Stil) oder "id=r" (realistisch), mit Komma getrennt. */
 	public static final Setting CO_STYLE_OWN = CLIENT.data("cosmetic_style_own", "");
 	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Minecraft style").visibleIf(() -> CO_OTHERS.bool());
+	public static final Setting CO_LIVE_TILES = CLIENT.toggle("live_tiles", "Moving cosmetics in the menu", true);
 	public static final Setting CO_WING = CLIENT.slider("wing_swing", "How far wings swing", 40, 160, 10, 100, Setting.PCT);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
 	public static final Setting CO_PET_FP = CLIENT.toggle("pet_first_person", "Show my pet in first person", true);

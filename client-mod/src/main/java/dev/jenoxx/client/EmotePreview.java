@@ -23,7 +23,7 @@ public final class EmotePreview {
 	private EmotePreview() {}
 
 	public static boolean isPreview(int entityId) {
-		return SHOWING.containsKey(entityId);
+		return SHOWING.containsKey(entityId) || CosmeticTiles.of(entityId) != null;
 	}
 
 	/** Pausenlaenge zwischen zwei Durchlaeufen (Ticks). */
@@ -44,6 +44,7 @@ public final class EmotePreview {
 		}
 		while (POOL.size() <= slot) {
 			RemotePlayer p = new RemotePlayer(mc.level, mc.player.getGameProfile());
+			p.setId(-1000 - POOL.size()); // ab 26.2 vergibt erst die Welt Nummern
 			p.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ());
 			POOL.add(p);
 		}

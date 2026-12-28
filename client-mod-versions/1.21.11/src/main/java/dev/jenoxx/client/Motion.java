@@ -124,8 +124,8 @@ final class Motion {
 	private void sample(Minecraft mc) {
 		if (gui) {
 			// Vorschau: leichte Brise, damit man die Physik auch im Menue sieht
-			tZ = 2.5f + 2.3f * (float) Math.sin(time * 0.10472); // genau eine Runde in 60 Ticks (Schleife im Shop)
-			tX = 1.8f * (float) Math.sin(time * 0.10472 + 1);
+			tZ = 3f + 3.4f * (float) Math.sin(time * 0.10472); // genau eine Runde in 60 Ticks (Schleife im Shop)
+			tX = 2.6f * (float) Math.sin(time * 0.10472 + 1);
 			return;
 		}
 		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
@@ -220,6 +220,9 @@ final class Motion {
 	float refresh() {
 		if (PreviewExport.exporting) {
 			return 0;
+		}
+		if (gui && CosmeticTiles.of(entityId) != null) {
+			return 0.3f; // viele Kacheln auf einmal
 		}
 		return far < 144 ? 0.14f : far < 576 ? 0.33f : far < 2304 ? 0.66f : 1.2f;
 	}

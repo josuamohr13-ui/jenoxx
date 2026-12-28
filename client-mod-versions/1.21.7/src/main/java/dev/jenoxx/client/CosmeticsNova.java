@@ -61,14 +61,13 @@ final class CosmeticsNova {
 		if (!raven && !id.equals("aurora_wings")) {
 			return false;
 		}
-		float spread = clamp01(st.spread);
+		float spread = st.fan();
 		for (int side = -1; side <= 1; side += 2) {
 			float open = st.back() - side * st.turn;
 			pose.pushPose();
-			pose.translate(side * (hasCape ? 4.4f : 1.2f) * PX, 2.6f * PX, (hasCape ? 3.4f : 2.6f) * PX);
+			pose.translate(side * st.hinge(hasCape) * PX, 2.6f * PX, (st.depth(hasCape) + 0.3f) * PX);
 			pose.mulPose(Axis.YP.rotationDegrees(-side * open));
-			// die Nordlicht-Schwingen stehen von selbst schon hoch: sonst wuerden sich die Spitzen ueber dem Kopf kreuzen
-			pose.mulPose(Axis.ZP.rotationDegrees(-side * (raven ? st.up() : st.up() * 0.8f - 16)));
+			pose.mulPose(Axis.ZP.rotationDegrees(-side * (raven ? st.up() + 20 : st.up() - 12)));
 			pose.scale(side, 1, 1);
 			mo.mesh(id, () -> raven ? raven(st, spread, t) : aurora(st, spread, t)).submit(sink, pose, light);
 			pose.popPose();

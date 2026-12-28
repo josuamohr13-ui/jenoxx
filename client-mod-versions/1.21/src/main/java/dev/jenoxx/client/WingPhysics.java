@@ -8,9 +8,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Fluegel-Physik je Spieler: Schlagrhythmus folgt der Bewegung (Ruhe, Laufen, Sprinten, Springen, Fallen), die
- * Fluegel werden vom Fahrtwind nach hinten gedrueckt, federn beim Springen und Landen nach und das aeussere Ende
- * haengt beim Drehen hinterher. Alles ueber gedaempfte Federn, damit es weich und echt wirkt.
+ * Fluegel-Physik je Spieler: die Fluegel klappen auf und zu. Offen zeigen sie flach nach aussen und sitzen aussen am
+ * Ruecken (der Umhang bleibt frei), dann klappen sie nach hinten und ihr Ansatz wandert zur Mitte. Der Rhythmus folgt
+ * der Bewegung, der Fahrtwind drueckt nach, Springen und Landen federn, das aeussere Ende haengt beim Drehen hinterher.
  */
 final class WingPhysics {
 	static final class State {
@@ -31,19 +31,41 @@ final class WingPhysics {
 		float spreadV;
 		float glide;         // 0..1: im Fall gleiten statt schlagen
 
-		/** Hoehe der Schwinge, -1 (ganz unten) bis 1 (ganz oben), mal Kraft: runter schnell, hoch etwas ruhiger. */
+		/** 1 = ganz offen, -1 = ganz zu; die Kurve verweilt kurz an beiden Enden. */
 		float beat() {
-			return amp * (float) Math.sin(phase + 0.4f * Math.sin(phase));
+			return Math.max(-1, Math.min(1, amp * (float) Math.sin(phase + 0.4f * Math.sin(phase))));
 		}
 
-		/** Ganzer Schlag in Grad: weit ueber die Schultern und tief hinunter. */
-		float up() {
-			return Math.max(-52, Math.min(64, 6 + 6 * spread + 42 * beat() + lift));
+		/** 0 = offen (zeigen nach aussen), 1 = hinter dem Ruecken zusammengeklappt. */
+		float fold() {
+			float f = (0.5f - 0.5f * beat()) * (1 - 0.9f * glide), duck = Math.max(0, Math.min(1, (0.22f - spread) * 6));
+			return f + (1 - f) * 0.5f * duck; // beim Schleichen halb angelegt
 		}
 
-		/** Wie weit die Schwinge nach hinten zeigt: beim Schlag nach unten flach ausgebreitet, beim Hochholen eingeklappt. */
+		/** Drehung nach hinten in Grad: offen fast flach zur Seite, zu fast gerade nach hinten. */
 		float back() {
-			return Math.max(-6, Math.min(72, 42 - 22 * spread + sweep + 27 * amp * (float) Math.cos(phase + 0.2f)));
+			float f = fold();
+			return Math.max(1, Math.min(84, 3 + 76 * f + sweep * 0.5f * (1 - f)));
+		}
+
+		/** Leichtes Heben beim Aufklappen, dazu Springen und Fallen. */
+		float up() {
+			return Math.max(-30, Math.min(40, 5 + 9 * beat() + lift * 0.8f));
+		}
+
+		/** Ansatz am Ruecken (Pixel von der Mitte): offen aussen neben dem Umhang, zu fast in der Mitte. */
+		float hinge(boolean cape) {
+			return 0.9f + ((cape ? 4.9f : 3.7f) - 0.9f) * (1 - Cosmetics.smooth(fold()));
+		}
+
+		/** Abstand vom Ruecken: zusammengeklappt hinter dem Umhang. */
+		float depth(boolean cape) {
+			return 2.3f + (cape ? 1.3f * fold() : 0);
+		}
+
+		/** Wie weit die Federn aufgefaechert sind. */
+		float fan() {
+			return Math.max(0, Math.min(1, 0.35f * spread + 0.75f * (1 - fold())));
 		}
 	}
 
@@ -97,8 +119,8 @@ final class WingPhysics {
 		boolean falling = air && vy < -0.25f;
 		if (fairy) {
 			// Feen-Fluegel summen schnell wie bei einer Libelle, in der Luft noch schneller
-			rate = 0.9f + move * 0.4f + (air ? 0.5f : 0);
-			amp = 0.45f + move * 0.25f + (air ? 0.3f : 0);
+			rate = 0.62f + move * 0.35f + (air ? 0.4f : 0);
+			amp = 0.6f + move * 0.2f + (air ? 0.2f : 0);
 		} else if (butterfly) {
 			// in Ruhe: langsam oeffnen und schliessen, ab und zu ein kurzes Flattern
 			float burst = Cosmetics.noise(t * 0.012f, entityId * 0.37f);

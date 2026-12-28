@@ -18,31 +18,40 @@
 .hero .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(5,8,20,.52),rgba(5,8,20,.16) 55%,transparent)}
 [data-mode=light] .hero .bg{background-image:url(img/day.webp)}
 [data-mode=light] .hero .bg::after{background:radial-gradient(760px 420px at 50% 360px,rgba(255,255,255,.62),transparent),linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,.12) 60%,transparent)}
-.hero h1{font-size:clamp(38px,6.4vw,86px);letter-spacing:-.045em;line-height:1.02;text-wrap:balance}
+.hero h1{letter-spacing:-.045em;line-height:1.02;text-wrap:balance}
+/* Kopf: links der Spruch, rechts eine echte Figur */
+.stagehero{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:10px;align-items:center;text-align:left}
+.hero h1{font-size:clamp(40px,5.5vw,76px)}
+.hero .stagehero .lead{margin-left:0}.hero .stagehero .cta{justify-content:flex-start}
+.fig{position:relative;height:580px}.fig canvas{position:absolute;inset:-50px -30px 34px;width:calc(100% + 60px);height:calc(100% + 16px)}
+.fig .seg{position:absolute;left:50%;bottom:0;transform:translateX(-50%);background:rgba(16,18,26,.42);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}[data-mode=light] .fig .seg{background:rgba(255,255,255,.72)}
+[data-mode=dark] .fig .seg button:not(.on){color:rgba(255,255,255,.8)}
 .hero .lead{font-size:clamp(17px,1.7vw,21px);max-width:620px;margin:22px auto 0;font-weight:500}
 .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
 .hero .cta .clear{background:rgba(16,18,26,.42);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}[data-mode=light] .hero .cta .clear{background:rgba(255,255,255,.72)}
 .hero .meta{margin-top:18px;font-size:14px;font-weight:600}
 
-/* Mod-Menue zum Ausprobieren, Aufbau wie im Spiel */
-.menu{display:grid;grid-template-columns:66px minmax(0,1fr);gap:14px;width:min(1080px,100%);margin:64px auto 0;text-align:left;align-items:start}
-.rail{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:33px}
+/* Mod-Menue zum Ausprobieren, Aufbau, Namen und Einstellungen wie im Spiel */
+.menu{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;width:min(1120px,100%);margin:46px auto 0;text-align:left;align-items:start}
+.rail{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 7px;border-radius:32px;height:592px}
 [data-corners=square] .rail{border-radius:8px}
-.rail img{width:30px;margin-bottom:10px}
-.rail button{width:50px;height:36px;border-radius:18px;display:grid;place-items:center;color:var(--ink-2);transition:.2s}
+.rail img{width:32px;margin-bottom:8px}
+.rail button{width:70px;height:48px;border-radius:17px;display:grid;place-items:center;align-content:center;gap:4px;font-size:10px;font-weight:600;line-height:1;color:var(--ink-2);transition:.2s}
 [data-corners=square] .rail button{border-radius:5px}
-.rail button .i{width:19px;height:19px}.rail button:hover{color:var(--ink);background:var(--fill)}
+.rail button .i{width:18px;height:18px}.rail button:hover{color:var(--ink);background:var(--fill)}
 .rail button.on{background:var(--accent);color:var(--on-accent)}
-.rail hr{width:34px;border:0;border-top:1px solid var(--line-2);margin:7px 0}
-.rail .gold .i{color:var(--gold)}.rail .gold.on .i{color:inherit}
-.acc{margin-top:12px;border-radius:26px;padding:12px 0 13px;width:66px;text-align:center;font-size:11px;font-weight:600;cursor:pointer;display:block}
-.acc canvas{width:34px;height:34px;margin:0 auto 5px;border-radius:9px;image-rendering:pixelated;display:block}
-.acclist{position:absolute;z-index:9;left:80px;bottom:0;width:262px;padding:14px;display:none}.acclist.on{display:block}
+.rail hr{width:44px;border:0;border-top:1px solid var(--line-2);margin:5px 0}
+.rail .gold:not(.on) .i{color:var(--gold)}
+.acc{margin-top:12px;border-radius:26px;padding:12px 0 11px;width:84px;height:76px;text-align:center;font-size:11px;font-weight:600;line-height:1.2;cursor:pointer;display:block}
+.acc canvas{width:32px;height:32px;margin:0 auto 5px;border-radius:9px;image-rendering:pixelated;display:block}
+.acclist{position:absolute;z-index:9;left:98px;bottom:0;width:262px;padding:14px;display:none}.acclist.on{display:block}
 .acclist b{display:block;font-size:14px;margin:0 6px 8px}
 .acclist button{display:flex;gap:11px;align-items:center;width:100%;padding:9px;border-radius:15px;text-align:left;font-size:14px;font-weight:600}
 .acclist button:hover{background:var(--fill)}.acclist canvas{width:30px;height:30px;border-radius:8px;image-rendering:pixelated}
 .acclist small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:500}.acclist .me small{color:var(--green)}
-.win{height:600px;padding:22px;overflow:hidden}
+.win{height:680px;padding:18px 22px 0;overflow:hidden;display:flex;flex-direction:column}
+.pgs{flex:1;min-height:0}
+.foot{flex:none;display:flex;justify-content:space-between;align-items:center;height:42px;font-size:12.5px;color:var(--ink-3);font-weight:600;position:relative;z-index:3}.foot span:last-child::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px}
 .pg{display:none;height:100%;flex-direction:column}.pg.on{display:flex}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex:none}
 .top h3{font-size:25px}.top .search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:var(--r-pill);height:38px;padding:0 15px;color:var(--ink-3);width:210px}
@@ -52,16 +61,43 @@
 .chips{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;flex:none}
 .chips button{padding:6px 14px;font-size:13px;font-weight:600;border-radius:var(--r-pill);background:var(--fill);color:var(--ink-2)}
 .chips button:hover{color:var(--ink)}.chips button.on{background:var(--accent);color:var(--on-accent)}
-.scroll{flex:1;min-height:0;overflow:auto;margin:0 -10px -22px 0;padding:2px 10px 22px 0;scrollbar-width:thin;scrollbar-color:var(--ink-4) transparent;overscroll-behavior:auto}
+.scroll{flex:1;min-height:0;overflow:auto;margin:0 -10px 0 0;padding:2px 10px 12px 0;scrollbar-width:thin;scrollbar-color:var(--ink-4) transparent;overscroll-behavior:auto}
 .mods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.mod{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 12px 12px;border-radius:26px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--hi2);cursor:pointer;transition:background .2s,transform .2s;min-width:0}
+.tabs{display:flex;gap:4px}.tabs button{white-space:nowrap;padding:9px 17px;border-radius:var(--r-pill);font-weight:600;font-size:15px;color:var(--ink-2)}.tabs button:hover{color:var(--ink)}.tabs button.on{background:var(--fill-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+.mod{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 12px 12px;border-radius:26px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 var(--hi2);cursor:pointer;transition:background .2s,transform .2s;min-width:0}
 [data-corners=square] .mod{border-radius:5px}
+.mod .gr,.mod .fv{position:absolute;top:10px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--ink-3);transition:.2s}.mod .gr{right:10px}.mod .fv{left:10px;opacity:0}.mod:hover .fv,.mod .fv.on,.mod .fv:focus-visible{opacity:1}.mod .gr:hover,.mod .fv:hover{background:var(--fill-2);color:var(--ink)}.mod .gr .i,.mod .fv .i{width:16px;height:16px}.mod .fv.on{color:var(--gold)}.mod .fv.on .i{fill:currentColor}
 .mod:hover{background:var(--fill-2)}.mod:active{transform:scale(.985)}
 .mod .ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--fill);transition:.25s}
 .mod .ic i{width:22px;height:22px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
 .mod b{font-size:15px;line-height:1.25;margin-top:10px}.mod small{font-size:12px;line-height:1.4;color:var(--ink-3);height:34px;margin-top:3px;overflow:hidden}
 .mod .st{width:100%;margin-top:9px;padding:6px 0;border-radius:var(--r-pill);background:var(--fill);font-size:12.5px;font-weight:700;color:var(--ink-2);transition:.2s}
 .mod.on{background:var(--fill-2)}.mod.on .ic,.mod.on .st{background:var(--accent);color:var(--on-accent)}
+/* Einstellungen einer Mod mit Live-Vorschau */
+.back{width:38px;height:38px;border-radius:50%;background:var(--fill);display:grid;place-items:center}.back:hover{background:var(--fill-2)}
+.top .ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--fill-2)}.top .ic i,.res .ic i{width:21px;height:21px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.top h3 small{display:block;font-size:12px;letter-spacing:0;font-weight:500;color:var(--ink-3);margin-top:3px}
+.top .state{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;color:var(--ink-3)}.top .state.on{color:var(--green)}
+.sett{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:18px;flex:1;min-height:0}
+.rows{border-radius:24px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);padding:4px 18px}
+.row{display:flex;align-items:center;gap:14px;min-height:50px;font-size:14px;font-weight:600}.row+.row{border-top:1px solid var(--line)}.row>span:first-child{flex:1;min-width:0}
+.row select{max-width:190px;height:34px;border:0;border-radius:var(--r-pill);background:var(--fill-2);padding:0 12px;font-size:13px;font-weight:600}.row select option{background:var(--bg)}
+.row input[type=range]{width:120px;accent-color:var(--accent)}.row output{font-size:12.5px;color:var(--ink-2);min-width:46px;text-align:right}.row input[type=color]{width:44px;height:28px;border:0;background:none;padding:0;cursor:pointer}
+.scene{position:relative;overflow:hidden;border-radius:22px;aspect-ratio:8/5;background:#0a0f2c center/cover;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:background-image .3s}
+[data-corners=square] .scene,[data-corners=square] .rows{border-radius:5px}
+.scene i{position:absolute;pointer-events:none;border-radius:50%;background:#fff;animation:fall var(--d) linear var(--w) infinite}
+@keyframes fall{from{transform:translate(0,-10px);opacity:0}12%,85%{opacity:.9}to{transform:translate(var(--sx),var(--sy));opacity:0}}
+.live{display:flex;align-items:center;gap:8px;margin:11px 4px;font-size:13px;color:var(--ink-2);font-weight:600}.live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green)}
+.scenes{display:grid;grid-template-columns:repeat(9,1fr);gap:7px}.scenes button{aspect-ratio:1;border-radius:11px;background:center/cover;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);transition:.2s}.scenes button:hover{transform:translateY(-2px)}.scenes button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.hud{position:absolute;color:#fff;font-weight:600;font-size:13px;text-shadow:0 1px 0 rgba(0,0,0,.5)}.hud.b{background:rgba(0,0,0,.45);padding:4px 10px;border-radius:5px}
+.hud.mid{left:50%;top:50%;transform:translate(-50%,-50%)}
+.keys{display:grid;grid-template-columns:repeat(6,17px);gap:3px}.keys b{grid-column:span 2;height:32px;display:grid;place-items:center;background:rgba(0,0,0,.45);border-radius:6px;font-size:13px;transition:.12s}.keys b.on{background:rgba(255,255,255,.88);color:#101010;text-shadow:none}.keys .w3{grid-column:span 3}.keys .w6{grid-column:span 6;height:15px}
+.song{display:flex;gap:11px;align-items:center;background:rgba(12,12,16,.62);padding:9px 16px 9px 9px;border-radius:15px;width:226px}.song>s{width:46px;height:46px;flex:none;border-radius:10px;background:conic-gradient(from 210deg,#ff8a5c,#f94f8c,#7b5cff,#ff8a5c)}.song div{flex:1;font-size:13px;line-height:1.3}.song small{color:#c3c6d0;font-size:11.5px}.song u{display:block;height:4px;border-radius:4px;margin-top:6px;background:linear-gradient(90deg,#fff 52%,rgba(255,255,255,.25) 0)}
+.hudbox{position:relative;flex:1;min-height:0;margin-bottom:0;aspect-ratio:auto}.hudbox .hud{cursor:grab;touch-action:none;user-select:none}.hudbox .hud:hover{outline:1.5px solid rgba(255,255,255,.75);outline-offset:4px;border-radius:5px}
+.res{display:grid;gap:8px}.res button{display:flex;align-items:center;gap:13px;padding:10px 14px;border-radius:18px;background:var(--fill);text-align:left;font-weight:600;font-size:14px}.res button:hover{background:var(--fill-2)}.res .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--fill-2);flex:none}.res small{display:block;color:var(--ink-3);font-size:12.5px;font-weight:500}
+.list{display:grid;gap:9px}.list>div{display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:18px;background:var(--fill);font-size:14px;font-weight:600}.list>div>span:last-child{margin-left:auto;color:var(--ink-3)}.list i{width:12px;height:12px;border-radius:4px;flex:none}
+.list .tk{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--ink-3);display:grid;place-items:center;flex:none}.list .tk .i{width:13px;height:13px;stroke-width:3;opacity:0}.list .done .tk{background:var(--accent);color:var(--on-accent);box-shadow:none}.list .done .tk .i{opacity:1}.list .done b{opacity:.5;text-decoration:line-through}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.shots figure{margin:0;position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/10}.shots img{width:100%;height:100%;object-fit:cover}.shots figcaption{position:absolute;inset:auto 0 0;padding:26px 13px 10px;color:#fff;font-size:13px;font-weight:600;background:linear-gradient(transparent,rgba(0,0,0,.7))}
 .cosm{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;flex:1;min-height:0}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:9px;align-content:start}
 .item{padding:8px 11px 11px;border-radius:21px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:.2s;min-width:0}
@@ -86,6 +122,7 @@ section{padding:140px 0 0}
 .bento{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
 .tile{position:relative;overflow:hidden;padding:30px;min-height:330px;grid-column:span 2;display:flex;flex-direction:column}
 .tile.w3{grid-column:span 3}.tile.w4{grid-column:span 4}
+.tile.w6{grid-column:1/-1}.split{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:34px;align-items:center}.split .scenes{grid-template-columns:repeat(5,1fr);gap:10px;margin-top:26px;max-width:340px}
 .tile h3{font-size:25px}.tile p{color:var(--ink-2);margin-top:10px;font-size:15.5px;max-width:44ch}
 .tile.photo{color:#fff;min-height:440px;justify-content:flex-end;box-shadow:none}
 .tile.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
@@ -144,12 +181,14 @@ p kbd,li kbd{background:var(--fill-2)}
 .faq details>:not(summary){color:var(--ink-2);padding:0 40px 22px 0}.faq ol{padding-left:20px}.faq code{font-size:.9em;overflow-wrap:anywhere}
 .final{text-align:center;padding:150px 0 40px}.final img{width:104px;margin:0 auto 20px}.final h2{font-size:clamp(38px,6vw,76px);letter-spacing:-.05em}
 
-@media(max-width:980px){.bento{grid-template-columns:1fr 1fr}.tile,.tile.w3{grid-column:span 1}.tile.w4{grid-column:span 2}.studio,.get{grid-template-columns:minmax(0,1fr)}.cosm{grid-template-columns:minmax(0,1fr) 220px}}
+@media(max-width:980px){.bento{grid-template-columns:1fr 1fr}.tile,.tile.w3{grid-column:span 1}.tile.w4{grid-column:span 2}.studio,.get{grid-template-columns:minmax(0,1fr)}.cosm{grid-template-columns:minmax(0,1fr) 220px}.sett{grid-template-columns:minmax(0,1fr) minmax(0,250px)}.fig{height:460px}}
 @media(max-width:700px){
   .hero{padding-top:120px}section{padding-top:96px}
-  .menu{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:44px}.rail{flex-direction:row;overflow-x:auto;padding:8px;border-radius:26px;justify-content:flex-start}.rail img,.rail hr{display:none}.rail button{flex:1 0 46px;height:42px}
-  .accbox{display:none}.win{height:560px;padding:16px}.mods{grid-template-columns:1fr 1fr}.top .search{width:150px}.cosm{grid-template-columns:1fr;grid-template-rows:230px minmax(0,1fr)}.show{order:-1}.plus,.perks{grid-template-columns:1fr}
-  .bento{grid-template-columns:1fr}.tile,.tile.w3,.tile.w4{grid-column:auto}.get .card,.tile{padding:24px}
+  .stagehero{grid-template-columns:minmax(0,1fr);text-align:center}.hero .stagehero .lead{margin-left:auto}.hero .stagehero .cta{justify-content:center}.fig{height:400px;margin-top:20px}.fig canvas{inset:-10px 0 34px;width:100%;height:calc(100% - 24px)}#lpScene .hud:last-child{display:none}.fig .seg button{padding:7px 11px}
+  .menu{grid-template-columns:minmax(0,1fr);gap:10px;margin-top:44px}.rail{height:auto;flex-direction:row;overflow-x:auto;padding:8px;border-radius:26px;justify-content:flex-start;scrollbar-width:none}.rail img,.rail hr{display:none}.rail button{flex:0 0 66px}
+  .sett{display:flex;flex-direction:column-reverse;overflow:auto;justify-content:flex-end;gap:12px}.sett>.scroll{overflow:visible;flex:none;margin:0;padding:0 0 12px}.shots{grid-template-columns:1fr 1fr}.tabs{overflow-x:auto;scrollbar-width:none;margin:0 -4px}.tabs button{padding:8px 12px;font-size:14px}#p-mods .top{flex-wrap:wrap}#p-mods .top .search{width:100%;margin:0}.row input[type=range]{width:84px}.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}.foot span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-right:12px}.foot span:last-child{white-space:nowrap}
+  .accbox{display:none}.win{height:620px;padding:14px 16px 0}.mods{grid-template-columns:1fr 1fr}.top .search{width:150px}.cosm{grid-template-columns:1fr;grid-template-rows:230px minmax(0,1fr)}.show{order:-1}.plus,.perks{grid-template-columns:1fr}
+  .bento{grid-template-columns:1fr}.tile,.tile.w3,.tile.w4{grid-column:auto}.get .card,.tile{padding:24px}.split{grid-template-columns:minmax(0,1fr);gap:20px}
 }
 </style>
 </head>
@@ -157,6 +196,10 @@ p kbd,li kbd{background:var(--fill-2)}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1" /> <path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3" /></symbol>
 <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="7 10 12 15 17 10" /> <line x1="12" x2="12" y1="15" y2="3" /></symbol>
+<symbol id="i-emote" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.3"/><path d="M5 6.5l4.5 4h5l4.5-4M9.5 10.5V15L7.5 21M14.5 10.5V15l2 6M9.5 15h5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 7.5h3.5L9 5h6l1.5 2.5H20a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="12" width="7.5" height="9" rx="1.5"/><rect x="3" y="16" width="7.5" height="5" rx="1.5"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
 <symbol id="i-palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" /></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol>
@@ -168,7 +211,7 @@ p kbd,li kbd{background:var(--fill-2)}
 <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.9 5.9 6.4.9-4.7 4.5 1.1 6.4L12 17.5l-5.7 3 1.1-6.4L2.7 9.6l6.4-.9z"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/></symbol>
-<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
@@ -182,37 +225,52 @@ p kbd,li kbd{background:var(--fill-2)}
 <header class="hero" id="top">
   <div class="bg" aria-hidden="true"></div>
   <div class="wrap">
-    <h1>Der Client so schön, <br>wie ein Stern am Himmel.</h1>
-    <p class="lead">__MOD_COUNT__ Mods, Cosmetics, die richtig schwingen, und deine Freunde auf einer Bank. JenoXx Client ist kostenlos und hält sich selbst aktuell.</p>
-    <div class="cta">
-      <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a>
-      <a class="btn clear big" href="shop.html">Cosmetics ansehen</a>
+    <div class="stagehero">
+      <div>
+        <h1>Der Client so schön, wie ein Stern am Himmel.</h1>
+        <p class="lead">__MOD_COUNT__ Mods, Flügel, die richtig schwingen, und Platz für deine Freunde. JenoXx Client ist kostenlos und hält sich selbst aktuell.</p>
+        <div class="cta">
+          <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a>
+          <a class="btn clear big" href="shop.html">Cosmetics ansehen</a>
+        </div>
+        <p class="meta"><span id="verText">Windows 10 und 11</span> · Minecraft <span id="mcRange">1.21 – 26.2</span></p>
+      </div>
+      <div class="fig"><canvas id="heroCv" role="img" aria-label="Spieler mit bewegten Cosmetics, zum Drehen ziehen"></canvas><div class="seg" id="heroSeg"></div></div>
     </div>
-    <p class="meta"><span id="verText">Windows 10 und 11</span> · Minecraft <span id="mcRange">1.21 – 26.2</span></p>
 
     <div class="menu" id="menu">
       <div style="position:relative">
         <div class="rail glass" id="rail">
           <img src="img/icon.png" alt="">
-          <button data-p="mods" class="on" title="Mods" aria-label="Mods"><svg class="i"><use href="#i-blocks"/></svg></button>
-          <button data-p="cosm" title="Cosmetics" aria-label="Cosmetics"><svg class="i"><use href="#i-shirt"/></svg></button>
-          <button data-p="emo" title="Emotes" aria-label="Emotes"><svg class="i"><use href="#i-user"/></svg></button>
-          <button data-p="friends" title="Friends" aria-label="Friends"><svg class="i"><use href="#i-users"/></svg></button>
-          <button data-p="plus" class="gold" title="JenoXx+" aria-label="JenoXx+"><svg class="i"><use href="#i-star"/></svg></button>
+          <button data-p="mods" class="on"><svg class="i"><use href="#i-blocks"/></svg>Mods</button>
+          <button data-p="cosm"><svg class="i"><use href="#i-shirt"/></svg>Cosmetics</button>
+          <button data-p="emo"><svg class="i"><use href="#i-emote"/></svg>Emotes</button>
+          <button data-p="friends"><svg class="i"><use href="#i-users"/></svg>Friends</button>
+          <button data-p="story"><svg class="i"><use href="#i-camera"/></svg>MCStory</button>
+          <button data-p="plus" class="gold"><svg class="i"><use href="#i-star"/></svg>JenoXx+</button>
           <hr>
-          <button data-p="look" title="Design" aria-label="Design"><svg class="i"><use href="#i-palette"/></svg></button>
+          <button data-p="hud"><svg class="i"><use href="#i-layout"/></svg>Edit HUD</button>
+          <button data-p="look"><svg class="i"><use href="#i-palette"/></svg>Design</button>
+          <button data-p="set"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+          <button data-p="all"><svg class="i"><use href="#i-search"/></svg>Search all</button>
         </div>
         <div class="accbox">
           <button class="acc glass" id="acc" aria-label="Konto wechseln"><canvas width="8" height="8" id="accHead"></canvas><span id="accName">Steve</span></button>
           <div class="acclist glass" id="accList"></div>
         </div>
       </div>
-      <div class="win glass">
+      <div class="win glass"><div class="pgs">
         <div class="pg on" id="p-mods">
-          <div class="top"><h3>Mods</h3><label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Mods suchen" aria-label="Mods suchen"><button class="sx" id="qx" type="button" aria-label="Suche löschen"><svg class="i"><use href="#i-x"/></svg></button></label></div>
+          <div class="top"><div class="tabs" id="tabs"></div><label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" placeholder="Search mods" aria-label="Mods suchen"><button class="sx" id="qx" type="button" aria-label="Suche löschen"><svg class="i"><use href="#i-x"/></svg></button></label></div>
           <div class="chips" id="cats"></div>
-          <div class="scroll"><div class="mods" id="mods"></div></div>
+          <div class="scroll" id="modBox"><div class="mods" id="mods"></div></div>
+          <div class="scroll list" id="tabBox" hidden></div>
         </div>
+        <div class="pg" id="p-mod"></div>
+        <div class="pg" id="p-story"><div class="top"><h3>MCStory</h3></div><div class="shots"><figure><img src="img/bench.webp" alt="" loading="lazy"><figcaption>Alex · vor 2 Stunden</figcaption></figure><figure><img src="img/land.webp" alt="" loading="lazy"><figcaption>Mia · vor 5 Stunden</figcaption></figure><figure><img src="img/day.webp" alt="" loading="lazy"><figcaption>Ben · vor 9 Stunden</figcaption></figure></div><p class="soft" style="margin-top:20px;max-width:56ch">Drück <kbd>F2</kbd> und teile deinen Screenshot als Story. Andere können ihn 24 Stunden lang ansehen, liken und kommentieren.</p></div>
+        <div class="pg" id="p-hud"><div class="top"><h3>Edit HUD</h3><span class="soft" style="margin-left:auto;font-size:13.5px">Zieh die Teile, wohin du willst.</span></div><div class="scene hudbox" id="hudBox"></div></div>
+        <div class="pg" id="p-set"><div class="top"><h3>Settings</h3></div><div class="scroll"><div class="rows" id="setRows"></div></div></div>
+        <div class="pg" id="p-all"><div class="top"><label class="search" style="width:100%;height:46px;margin:0"><svg class="i"><use href="#i-search"/></svg><input id="qa" placeholder="Mods, Einstellungen und Seiten durchsuchen" aria-label="Alles durchsuchen"><button class="sx" id="qax" type="button" aria-label="Suche löschen"><svg class="i"><use href="#i-x"/></svg></button></label></div><div class="scroll res" id="res" style="align-content:start"></div></div>
         <div class="pg" id="p-cosm">
           <div class="top"><h3>Cosmetics</h3><a class="btn clear sm" style="margin-left:auto" href="shop.html">Alle im Shop</a></div>
           <div class="cosm"><div class="scroll"><div class="items" id="items"></div></div><div class="show"><canvas id="cv"></canvas><span>Ziehen zum Drehen</span></div></div>
@@ -244,7 +302,7 @@ p kbd,li kbd{background:var(--fill-2)}
             <div class="opt"><b>Ecken</b><div class="seg" data-corner-seg></div></div>
           </div>
         </div>
-      </div>
+      </div><div class="foot"><span id="footL"></span><span>1 friend online</span></div></div>
     </div>
   </div>
 </header>
@@ -261,9 +319,9 @@ p kbd,li kbd{background:var(--fill-2)}
 </section>
 
 <section id="look" class="wrap">
-  <div class="sh"><h2>Dein Look, echt oder in Blöcken.</h2><p>Flügel schlagen weit aus, Umhänge wehen im Wind. Und du bestimmst, wie das aussieht.</p></div>
+  <div class="sh"><h2>Dein Look, echt oder in Blöcken.</h2><p>Flügel klappen weit nach außen und wieder zusammen, Umhänge wehen im Wind. Und du bestimmst, wie das aussieht.</p></div>
   <div class="bento">
-    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Flügeln und Umhang im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Minecraft-Look" loading="lazy"><div><h3><span id="cCount">133</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder kantig wie Minecraft? Das stellst du für jedes Teil einzeln ein.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Minecraft</button></div></div></div>
+    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Flügeln und Umhang im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Minecraft-Look" loading="lazy"><div><h3><span id="cCount">133</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder kantig wie Minecraft? Unter jedem Teil sitzt ein Schalter dafür.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Minecraft</button></div></div></div>
     <div class="tile card"><h3>Dein Begleiter, dein Platz.</h3><p>Lass ihn laufen, fliegen oder auf deiner Schulter sitzen.</p><div class="petshow" id="pet"><img src="cosmetics/thumbs/corgi.png" alt="Corgi" loading="lazy"></div><div class="seg" id="petSeg"><button data-v="" class="on">Laufen</button><button data-v="fly">Fliegen</button><button data-v="sit">Schulter</button></div></div>
     <div class="tile card w3"><h3>Umhänge von Spielern für Spieler.</h3><p>Lade im Launcher deinen eigenen Umhang hoch oder trag einen aus der Community. Du siehst, wie viele ihn benutzen.</p><div class="demo capes"><img src="cosmetics/thumbs/aurora_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/sakura.png" alt="" loading="lazy"><img src="cosmetics/thumbs/celestial_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/glass_cape.png" alt="" loading="lazy"></div></div>
     <div class="tile card w3"><h3>Emotes mit allem Drum und Dran.</h3><p>Gitarre, Lagerfeuer, Lichtschwert oder ein Amboss, der auf dich fällt. Viele kosten nichts.</p><div class="demo capes" id="emoDemo"></div></div>
@@ -271,10 +329,11 @@ p kbd,li kbd{background:var(--fill-2)}
 </section>
 
 <section id="spiel" class="wrap">
-  <div class="sh"><h2>Alles, was du beim Spielen brauchst.</h2><p>Und mehr FPS, ohne dass du etwas einstellen musst: JenoXx zeichnet nur, was du wirklich siehst.</p></div>
+  <div class="sh"><h2>Alles, was du beim Spielen brauchst.</h2><p>__MOD_COUNT__ Mods sind schon dabei. Jede schaltest du mit einem Klick an. Und JenoXx zeichnet nur, was du wirklich siehst, das bringt dir mehr FPS.</p></div>
   <div class="bento">
     <div class="tile card w4"><h3>Chat in mehreren Fenstern.</h3><p>Ein Tab für TPA, einer für private Nachrichten, einer nur für einen Spieler. Filter richtest du mit ein paar Klicks ein.</p><div class="demo"><div class="cw"><header id="cwTabs"></header><div id="cwMsg"></div></div></div></div>
     <div class="tile card"><h3>Wie gut ist dein Gegner?</h3><p>Der Tier Tagger zeigt PvP-Tiers direkt neben dem Namen.</p><div class="demo"><span class="tier"><i>HT1</i>Alex</span><span class="tier"><i class="s">LT2</i>Mia</span><span class="tier"><i class="b">HT3</i>Ben</span></div></div>
+    <div class="tile card w6 split"><div><h3>Sieh sofort, was du änderst.</h3><p>Neben jeder Einstellung zeigt die Live-Vorschau, wie es im Spiel aussieht. Den Hintergrund suchst du dir aus.</p><div class="scenes" id="lpPick"></div></div><div class="scene" id="lpScene"></div></div>
     <div class="tile card w3"><h3>Clips aufnehmen und gleich schneiden.</h3><p>Ein Tastendruck speichert die letzten Momente, mit Spielton und Simple Voice Chat. Text, Bilder und Schnitt machst du im Launcher.</p><div class="demo tl"><span class="v"><b>Clip</b><i></i></span><span><b>Spielton</b><i></i></span><span><b>Voice Chat</b><i></i></span></div></div>
     <div class="tile card w3"><h3>Ein Launcher, der mitdenkt.</h3><p>Er lädt Minecraft und alle Mods, zählt deine Spielzeit und Streaks und spricht acht Sprachen. Mit Freunden schreibst du direkt darin.</p><div class="demo" id="chatDemo"></div></div>
   </div>
@@ -362,30 +421,103 @@ jxOnTheme = () => {
 if (JX_THEME.preset === "custom") { $("cBg").value = JX_THEME.bg; $("cAc").value = JX_THEME.accent; }
 
 // ---------- Menue ----------
-all("#rail button").forEach((b) => b.onclick = () => {
-  all("#rail button").forEach((x) => x.classList.toggle("on", x === b));
-  all(".pg").forEach((x) => x.classList.toggle("on", x.id === "p-" + b.dataset.p));
-  if (b.dataset.p === "cosm") openStage();
-});
-const CATS = [["all", "Alle"], ["hud", "HUD"], ["camera", "Kamera"], ["visual", "Optik"], ["gameplay", "Gameplay"], ["chat", "Chat"], ["performance", "Leistung"], ["on", "Aktiv"]];
-let MODS = [], cat = "all", q = "";
-const ON = new Set(["zoom", "fps", "keystrokes", "coordinates", "crosshair", "toggle_sneak", "potion_status", "music_overlay", "block_overlay", "wavy_capes", "skin_layers", "shulker_tooltip", "chat", "tier_tagger", "custom_sky", "clips"]);
+const SCENES = [["lake", "Northern Lights", "star"], ["sunset", "Sunset Sea", "dust"], ["cherry", "Cherry Valley", "petal"], ["meadow", "Sunny Peaks", ""], ["winter", "Winter", "snow"], ["desert", "Desert", "dust"], ["city", "Neon City", "star"], ["nether", "Nether", "ember"], ["end", "The End", "star"]];
+let scene = 0; const views = new Set();
+const FXC = { snow: ["#fff", 26], petal: ["#ffc4da", 14], ember: ["#ffa040", 18], dust: ["#ffefc4", 9], star: ["#fff", 0] };
+function paintScene(box) {
+  const s = SCENES[scene]; box.style.backgroundImage = "url(img/scenes/" + s[0] + ".webp)"; box.querySelectorAll(":scope>i").forEach((x) => x.remove());
+  const [c, n] = FXC[s[2]] || ["", 0];
+  for (let i = 0; i < n; i++) { const p = el("i"), up = s[2] === "ember", z = 2 + Math.random() * 3; p.style.cssText = "left:" + Math.random() * 100 + "%;top:" + (up ? 96 : 0) + "%;width:" + z + "px;height:" + (s[2] === "petal" ? z / 2 : z) + "px;background:" + c + ";--d:" + (5 + Math.random() * 6) + "s;--w:-" + Math.random() * 9 + "s;--sx:" + (Math.random() * 60 - 20) + "px;--sy:" + (up ? -320 : 420) + "px"; box.prepend(p); }
+}
+const setScene = (i) => { scene = i; for (const b of views) if (b.isConnected) paintScene(b); else views.delete(b); all(".scenes button").forEach((b) => b.classList.toggle("on", +b.dataset.i === i)); };
+function picker(box) { SCENES.forEach((s, i) => { const b = el("button", i === scene ? "on" : ""); b.dataset.i = i; b.title = s[1]; b.setAttribute("aria-label", "Hintergrund " + s[1]); b.style.backgroundImage = "url(img/scenes/" + s[0] + ".webp)"; b.onclick = () => setScene(i); box.append(b); }); }
+const view = (box) => { views.add(box); paintScene(box); return box; };
+// kleine HUDs fuer die Vorschau
+const hud = (html, c) => { const h = el("div", "hud " + (c || "")); h.innerHTML = html; return h; };
+const KEYS = '<div class="keys"><span style="grid-column:span 2"></span><b>W</b><span style="grid-column:span 2"></span><b>A</b><b>S</b><b>D</b><b class="w3">LMB</b><b class="w3">RMB</b><b class="w6"></b></div>';
+const SONG = '<div class="song"><s></s><div>Dein Lieblingslied<br><small>Künstler</small><u></u></div></div>';
+const HUDS = { keystrokes: KEYS, music_overlay: SONG, fps: "240 FPS", coordinates: "X 128 &nbsp;Y 71 &nbsp;Z -64", cps: "9 | 4 CPS", ping: "18 ms", clock: "20:15", direction: "N 184°", memory: "Memory 38%", speed: "5,6 m/s", day_counter: "Day 128", server_ip: "play.example.net", combo: "4 Combo", reach: "2,84 Blocks", timer: "04:59", stopwatch: "01:12,4", uptime: "Playing 1h 24m", live_preview: "240 FPS", crosshair: '<svg class="i" style="width:34px;height:34px"><use href="#i-plus"/></svg>', nametags: "★ Steve", tier_tagger: '<span style="color:#ffcf5a">HT1</span> Alex' };
+setInterval(() => { if (document.hidden) return; all(".keys").forEach((k) => { const b = k.querySelectorAll("b"); b.forEach((x) => x.classList.remove("on")); b[Math.floor(Math.random() * b.length)].classList.add("on"); }); }, 620);
+
+const go = (p) => {
+  all("#rail button").forEach((x) => x.classList.toggle("on", x.dataset.p === (p === "mod" ? "mods" : p)));
+  all(".pg").forEach((x) => x.classList.toggle("on", x.id === "p-" + p));
+  if (p === "cosm") openStage();
+  if (p === "all") $("qa").focus({ preventScroll: true });
+};
+all("#rail button").forEach((b) => b.onclick = () => go(b.dataset.p));
+const toggle = (on, f) => { const t = el("button", "tg" + (on ? " on" : "")); t.setAttribute("role", "switch"); t.setAttribute("aria-checked", !!on); t.onclick = () => { const v = t.classList.toggle("on"); t.setAttribute("aria-checked", v); if (f) f(v); }; return t; };
+const VAL = {}; // was man hier umstellt, bleibt bis zum Neuladen
+function row(id, r) {
+  const [k, name, def, a, b, step, unit] = r, key = id + "/" + name, d = el("label", "row"), v = key in VAL ? VAL[key] : def; d.append(el("span", "", name));
+  if (k === "t") { const t = toggle(v, (x) => VAL[key] = x); t.setAttribute("aria-label", name); d.append(t); }
+  if (k === "f") { const c = el("input"); c.type = "color"; c.value = v; c.oninput = () => VAL[key] = c.value; d.append(c); }
+  if (k === "c") { const s = el("select"); a.forEach((o, i) => { const e = el("option", "", o); e.value = i; s.append(e); }); s.value = v; s.onchange = () => VAL[key] = s.value; d.append(s); }
+  if (k === "s") { const s = el("input"), o = el("output", "", v + unit); Object.assign(s, { type: "range", min: a, max: b, step }); s.value = v; s.oninput = () => { VAL[key] = s.value; o.textContent = s.value + unit; }; d.append(o, s); }
+  return d;
+}
+const maskIcon = (id) => { const ic = el("span", "ic"), i = el("i"); i.style.setProperty("--m", "url(img/mods/" + id + ".png)"); ic.append(i); return ic; };
+function openMod(m) {
+  const P = $("p-mod"); P.textContent = "";
+  const top = el("div", "top"), back = el("button", "back"), h = el("h3", "", m.name), st = el("span", "state"), cap = el("span");
+  back.innerHTML = ico("back"); back.setAttribute("aria-label", "Zurück"); back.onclick = () => { drawMods(); go("mods"); };
+  h.append(el("small", "", m.text));
+  const show = () => { const on = ON.has(m.id); st.classList.toggle("on", on); cap.textContent = on ? "Enabled" : "Disabled"; foot(); };
+  st.append(cap, toggle(ON.has(m.id), (v) => { v ? ON.add(m.id) : ON.delete(m.id); show(); })); show();
+  top.append(back, maskIcon(m.id), h, st);
+  const g = el("div", "sett"), sc = el("div", "scroll"), rows = el("div", "rows"), side = el("div"), box = view(el("div", "scene")), pick = el("div", "scenes");
+  if (!m.set.length) rows.append(el("p", "row soft", "Diese Mod hat eine eigene Seite im Spiel."));
+  m.set.forEach((r) => rows.append(row(m.id, r))); sc.append(rows);
+  if (HUDS[m.id]) box.append(hud(HUDS[m.id], "mid" + (/^</.test(HUDS[m.id]) && m.id !== "tier_tagger" ? "" : " b")));
+  picker(pick); side.append(box, el("div", "live", "Live preview"), pick); g.append(sc, side); P.append(top, g); go("mod");
+}
+view($("lpScene")).append(hud(KEYS, "mid"), hud("240 FPS", "b"), hud(SONG)); { const h = $("lpScene").querySelectorAll(".hud"); h[1].style.cssText = "left:16px;top:16px"; h[2].style.cssText = "right:16px;bottom:16px"; h[0].style.left = innerWidth < 700 ? "50%" : "26%"; } picker($("lpPick"));
+// HUD-Editor: Teile ziehen
+[["fps", 3, 4], ["coordinates", 3, 13], ["keystrokes", 5, 62], ["music_overlay", 62, 6], ["ping", 84, 90]].forEach(([id, x, y]) => {
+  const h = hud(HUDS[id], /^</.test(HUDS[id]) ? "" : "b"); h.style.left = x + "%"; h.style.top = y + "%"; let d = null;
+  h.onpointerdown = (e) => { d = [e.clientX - h.offsetLeft, e.clientY - h.offsetTop]; h.setPointerCapture(e.pointerId); };
+  h.onpointermove = (e) => { if (!d) return; const b = $("hudBox"); h.style.left = Math.max(4, Math.min(b.clientWidth - h.offsetWidth - 4, e.clientX - d[0])) + "px"; h.style.top = Math.max(4, Math.min(b.clientHeight - h.offsetHeight - 4, e.clientY - d[1])) + "px"; };
+  h.onpointerup = h.onpointercancel = () => d = null; $("hudBox").append(h);
+}); view($("hudBox"));
+[["t", "Moving cosmetics in the menu", 1], ["t", "Click sounds in menus", 1], ["t", "Description on the mod tiles", 1], ["t", "Show which server it is when adding one", 1], ["t", "JenoXx icon on nametags", 1], ["t", "Show cosmetics of other JenoXx players", 1], ["t", "Show community capes (choose yours in the launcher)", 1], ["t", "Hide the HUD while F3 is open", 0], ["t", "Hide the HUD while the chat is open", 0]].forEach((r) => $("setRows").append(row("client", r)));
+// Reiter ueber den Mods
+const TABS = { Mods: null, Waypoints: [["#4be07f", "Zuhause", "128, 71, -64"], ["#ff6961", "Netherportal", "402, 66, 210"], ["#66b8ff", "Dorf", "-880, 64, 1320"]], "To-Do": [["1", "Eisenfarm bauen"], ["", "Elytra holen"], ["", "Schilder am Lager beschriften"]], Profiles: [["#fff", "Default", "30 Mods an"], ["#ffcf6b", "PvP", "18 Mods an"], ["#bf5af2", "Bauen", "24 Mods an"]] };
+function tab(k) {
+  all("#tabs button").forEach((b) => b.classList.toggle("on", b.textContent === k)); const L = TABS[k], T = $("tabBox"); $("modBox").hidden = $("cats").hidden = !!L; $("modBox").style.display = $("cats").style.display = L ? "none" : ""; T.hidden = !L; T.style.display = L ? "" : "none"; T.textContent = "";
+  for (const l of L || []) { const d = el("div"); if (k === "To-Do") { const t = el("button", "tk"); t.innerHTML = ico("check"); t.setAttribute("aria-label", "Erledigt"); d.className = l[0] ? "done" : ""; t.onclick = () => d.classList.toggle("done"); d.append(t, el("b", "", l[1])); } else { const i = el("i"); i.style.background = l[0]; d.append(i, el("b", "", l[1]), el("span", "", l[2])); } T.append(d); }
+}
+Object.keys(TABS).forEach((k) => { const b = el("button", "", k); b.onclick = () => tab(k); $("tabs").append(b); }); $("tabBox").style.alignContent = "start"; tab("Mods");
+const foot = () => { $("footL").textContent = MODS.length + " mods · " + MODS.filter((m) => ON.has(m.id)).length + " enabled · Profile: Default"; };
+function searchAll() {
+  const s = $("qa").value.trim().toLowerCase(), R = $("res"); R.textContent = ""; if (!s) { R.append(el("p", "soft", "Zum Beispiel „fps“, „zoom“ oder „colour“.")); return; }
+  const add = (ic, t, sub, f) => { if (R.children.length >= 30) return; const b = el("button"), d = el("div", "", t); d.append(el("small", "", sub)); b.append(ic, d); b.onclick = f; R.append(b); };
+  all("#rail button").forEach((b) => { if (b.textContent.toLowerCase().includes(s)) { const i = el("span", "ic"); i.append(b.querySelector("svg").cloneNode(true)); add(i, b.textContent, "Page", () => go(b.dataset.p)); } });
+  for (const m of MODS) if ((m.name + " " + m.text).toLowerCase().includes(s)) add(maskIcon(m.id), m.name, m.text, () => openMod(m));
+  for (const m of MODS) for (const r of m.set) if (r[1].toLowerCase().includes(s)) add(maskIcon(m.id), r[1], "Setting in " + m.name, () => openMod(m));
+  if (!R.children.length) R.append(el("p", "soft", "Nichts gefunden."));
+}
+$("qa").oninput = searchAll; $("qax").onclick = (e) => { e.preventDefault(); $("qa").value = ""; searchAll(); $("qa").focus(); };
+const CATS = [["all", "All"], ["hud", "HUD"], ["camera", "Camera"], ["visual", "Visual"], ["gameplay", "Gameplay"], ["chat", "Chat"], ["performance", "Performance"], ["on", "Enabled"], ["fav", "Favorites"]];
+var MODS = [], cat = "all", q = ""; const FAVS = new Set(["zoom", "keystrokes"]);
+var ON = new Set(["zoom", "fps", "keystrokes", "coordinates", "crosshair", "toggle_sneak", "potion_status", "music_overlay", "block_overlay", "wavy_capes", "skin_layers", "shulker_tooltip", "chat", "tier_tagger", "custom_sky", "clips"]);
 const FIRST = ["zoom", "keystrokes", "music_overlay", "custom_sky", "chat", "clips", "tier_tagger", "crosshair", "freelook", "text_box", "wavy_capes", "shulker_tooltip"];
 function drawMods() {
   all("#cats button").forEach((b) => b.classList.toggle("on", b.dataset.k === cat));
   const g = $("mods"); g.textContent = "";
   for (const m of MODS) {
-    if (cat === "on" ? !ON.has(m.id) : cat !== "all" && m.cat !== cat) continue;
+    if (cat === "on" ? !ON.has(m.id) : cat === "fav" ? !FAVS.has(m.id) : cat !== "all" && m.cat !== cat) continue;
     if (q && !(m.name + " " + m.text).toLowerCase().includes(q)) continue;
-    const d = el("button", "mod"), ic = el("span", "ic"), i = el("i"), st = el("span", "st");
-    i.style.setProperty("--m", "url(img/mods/" + m.id + ".png)"); ic.append(i); d.append(ic, el("b", "", m.name), el("small", "", m.text), st);
-    const show = () => { const on = ON.has(m.id); d.classList.toggle("on", on); d.setAttribute("aria-pressed", on); st.textContent = on ? "Enabled" : "Disabled"; };
+    const d = el("div", "mod"), st = el("button", "st"), gr = el("button", "gr"), fv = el("button", "fv" + (FAVS.has(m.id) ? " on" : ""));
+    gr.innerHTML = ico("gear"); fv.innerHTML = ico("star"); gr.setAttribute("aria-label", m.name + " einstellen"); fv.setAttribute("aria-label", m.name + " als Favorit");
+    gr.onclick = (e) => { e.stopPropagation(); openMod(m); }; fv.onclick = (e) => { e.stopPropagation(); if (!FAVS.delete(m.id)) FAVS.add(m.id); fv.classList.toggle("on"); };
+    d.append(fv, gr, maskIcon(m.id), el("b", "", m.name), el("small", "", m.text), st);
+    const show = () => { const on = ON.has(m.id); d.classList.toggle("on", on); st.setAttribute("aria-pressed", on); foot(); st.textContent = on ? "Enabled" : "Disabled"; };
     d.onclick = () => { if (!ON.delete(m.id)) ON.add(m.id); show(); };
     show(); g.append(d);
   }
   if (!g.children.length && MODS.length) g.append(el("p", "soft", "Keine Mod gefunden."));
 }
-fetch("mods.json").then((r) => r.json()).then((l) => { const w = (m) => { const i = FIRST.indexOf(m.id); return i < 0 ? 99 : i; }; MODS = l.sort((a, b) => w(a) - w(b)); drawMods(); }).catch(() => {});
+fetch("mods.json").then((r) => r.json()).then((l) => { const w = (m) => { const i = FIRST.indexOf(m.id); return i < 0 ? 99 : i; }; MODS = l.sort((a, b) => w(a) - w(b)); foot(); drawMods(); searchAll(); }).catch(() => {});
 CATS.forEach(([k, n]) => { const b = el("button", "", n); b.dataset.k = k; b.onclick = () => { cat = k; drawMods(); }; $("cats").append(b); });
 $("q").oninput = () => { q = $("q").value.trim().toLowerCase(); drawMods(); };
 $("qx").onclick = (e) => { e.preventDefault(); $("q").value = ""; $("q").oninput(); $("q").focus(); };
@@ -438,6 +570,12 @@ function drawItems() {
   }
   mark();
 }
+const LOOKS = { Nordlicht: ["aurora_wings", "rocket_boots", "star_chain"], Winter: ["santa_hat", "santa_cape", "fir_wings", "reindeer"], Sturm: ["raven_wings", "chrome_cape", "rain_cloud"], Ente: ["duck_hat", "duck_ring", "duck_slippers", "duckling"] };
+function heroStage() {
+  const st = JX3D.stage($("heroCv"), { zoom: 112, base: 158, sway: 30 }); if (!st) return; JX3D.steve(st);
+  const put = (k) => { all("#heroSeg button").forEach((b) => b.classList.toggle("on", b.textContent === k)); st.clear(); for (const id of LOOKS[k]) { const it = CAT.items.find((x) => x.id === id); if (it) st.wear(it.slot, id, it.slot === "HAT").catch(() => {}); } };
+  Object.keys(LOOKS).forEach((k) => { const b = el("button", "", k); b.onclick = () => put(k); $("heroSeg").append(b); }); put("Nordlicht");
+}
 const mark = () => all("#items .item").forEach((b) => { const w = stage && stage.items.get(b.dataset.slot); b.classList.toggle("on", !!w && w.id === b.dataset.id); });
 const wear = (it) => { if (stage) stage.wear(it.slot, it.id, it.slot === "HAT" || it.slot === "HEADBAND").catch(() => {}).then(mark); };
 function openStage() {
@@ -455,7 +593,7 @@ function drawEmotes() {
   const [c, s] = await Promise.all([fetch("cosmetics/catalog.json").then((r) => r.json()).catch(() => null), fetch("shop/catalog").then((r) => r.ok ? r.json() : null).catch(() => null)]);
   if (s) { PRICES = s.prices; const m = PRICES.plus_month, y = PRICES.plus_year; if (m) $("pMonth").textContent = euro(m); if (y) $("pYear").textContent = euro(y); if (m && y) $("pSave").textContent = Math.round(100 - y * 100 / (m * 12)) + " % günstiger als monatlich"; }
   if (!c) return;
-  CAT = c; $("cCount").textContent = c.items.length; drawItems(); drawEmotes(); for (const id of ["guitar_solo", "campfire", "light_blade", "anvil"]) { const e = c.emotes.find((x) => x.id === id); if (e) { const p = el("div", "pic play"); p.style.cssText = "flex:1;aspect-ratio:1;border-radius:14px"; jxStrip(p, e); $("emoDemo").append(p); } }
+  CAT = c; $("cCount").textContent = c.items.length; heroStage(); drawItems(); drawEmotes(); for (const id of ["guitar_solo", "campfire", "light_blade", "anvil"]) { const e = c.emotes.find((x) => x.id === id); if (e) { const p = el("div", "pic play"); p.style.cssText = "flex:1;aspect-ratio:1;border-radius:14px"; jxStrip(p, e); $("emoDemo").append(p); } }
   if ($("p-cosm").classList.contains("on")) openStage();
 })();
 
