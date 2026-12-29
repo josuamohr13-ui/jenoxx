@@ -45,6 +45,7 @@ public class ModSettingsScreen extends Screen {
 		final int special;
 		final boolean header;
 		int y; // Position relativ zum Listenanfang (ohne Scroll)
+		ClientModule mod; // Seite "Hotkeys": die Mod, der diese Taste gehoert
 
 		Row(String label, Setting setting, int special, boolean header) {
 			this.label = label;
@@ -66,6 +67,7 @@ public class ModSettingsScreen extends Screen {
 	private int scroll = 0;
 	private final Glide glide = new Glide(), pickGlide = new Glide();
 	private boolean listeningKey = false;
+	private ClientModule listeningMod;
 	private Setting listeningSetting;
 	private Setting editingText;
 	private Setting dragging;
@@ -206,13 +208,16 @@ public class ModSettingsScreen extends Screen {
 		pw = f.pw;
 		ph = f.ph;
 		listX = f.cx;
-		listY = f.cy + 40;
+		listY = f.cy + (tabs() ? 66 : 40);
 		layoutList();
 		listH = py + ph - 12 - listY;
 	}
 
 	/** Baut die aktuell sichtbaren Zeilen auf (Einstellungen koennen sich gegenseitig ein-/ausblenden). */
 	private List<Row> rows() {
+		if (tabs() && keysTab) {
+			return keyRows();
+		}
 		List<Row> rows = new ArrayList<>();
 		if (module.status != null) {
 			rows.add(new Row("", null, SPECIAL_STATUS, false));
@@ -234,11 +239,11 @@ public class ModSettingsScreen extends Screen {
 		int headerCount = 0;
 		for (Setting s : module.settings) {
 			if (s.type == Setting.Type.HEADER) {
-				pendingHeader = new Row(s.label, s, SPECIAL_NONE, true);
+				pendingHeader = tabs() && headerCount == 0 ? null : new Row(s.label, s, SPECIAL_NONE, true); // "General" steht schon oben
 				headerCount++;
 				continue;
 			}
-			if (!s.isVisible()) {
+			if (!s.isVisible() || tabs() && s.type == Setting.Type.KEY) {
 				continue;
 			}
 			if (pendingHeader != null) {
@@ -248,12 +253,159 @@ public class ModSettingsScreen extends Screen {
 			rows.add(new Row(s.label, s, SPECIAL_NONE, false));
 		}
 
+		return stack(rows);
+	}
+
+	private static List<Row> stack(List<Row> rows) {
 		int y = 0;
 		for (Row r : rows) {
 			r.y = y;
 			y += r.height();
 		}
 		return rows;
+	}
+
+	// ---- Seite "Settings": oben umschalten zwischen General und Hotkeys ----
+
+	private static final String[] TABS = {"GENERAL", "HOTKEYS"};
+	private static boolean keysTab;
+	/** Suche auf der Hotkey-Seite. */
+	private String find = "";
+	private boolean finding;
+	/** Reihenfolge der Mods: belegte zuerst. Bleibt stehen, solange die Seite offen ist, sonst springen die Zeilen. */
+	private List<ClientModule> order;
+
+	private boolean tabs() {
+		return module == Settings.CLIENT;
+	}
+
+	private int[] tabRect(int i) {
+		int x = listX;
+		for (int k = 0; k < i; k++) {
+			x += tabRect(k)[2] + 6;
+		}
+		return new int[]{x, f.cy + 38, Ui.width(font, TABS[i], Ui.BOLD) + 24, 20};
+	}
+
+	private int[] findRect() {
+		int w = Math.min(150, f.cw - 220);
+		return new int[]{f.cx + f.cw - 8 - w, f.cy + 38, w, 20};
+	}
+
+	private void drawTabs(GuiGraphics g, int mx, int my) {
+		for (int i = 0; i < TABS.length; i++) {
+			int[] t = tabRect(i);
+			boolean on = keysTab == (i == 1), hov = in(mx, my, t[0], t[1], t[2], t[3]);
+			Ui.box(g, t[0], t[1], t[2], t[3], 10, on ? Ui.BLUE : hov ? Ui.TILE_HOVER : Ui.TILE, on ? Ui.BLUE : Look.alpha(Ui.TEXT, 0x50));
+			Ui.text(g, font, TABS[i], Ui.BOLD, t[0] + 12, t[1] + 6, on ? Ui.ON_ACCENT : hov ? Ui.TEXT : Ui.DIM);
+		}
+		if (keysTab) {
+			int[] s = findRect();
+			Ui.box(g, s[0], s[1], s[2], s[3], 10, Ui.FIELD, finding ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
+			Ui.icon(g, "search", s[0] + 7, s[1] + 5, 10, Ui.MUTE);
+			boolean blink = finding && (System.currentTimeMillis() / 400) % 2 == 0;
+			String shown = find.isEmpty() && !finding ? "Search hotkeys" : Ui.fit(font, find, s[2] - 46) + (blink ? "|" : "");
+			Ui.text(g, font, shown, s[0] + 22, s[1] + 6, find.isEmpty() ? Ui.MUTE : Ui.TEXT);
+			if (!find.isEmpty()) {
+				Ui.iconButton(g, "close", s[0] + s[2] - 18, s[1] + 2, 16, in(mx, my, s[0] + s[2] - 18, s[1] + 2, 16, 16), Ui.TILE_HOVER, Ui.TEXT);
+			}
+		}
+	}
+
+	/** Klick auf Umschalter oder Suche; true = verbraucht. */
+	private boolean tabsClick(double mx, double my) {
+		for (int i = 0; i < TABS.length; i++) {
+			int[] t = tabRect(i);
+			if (in(mx, my, t[0], t[1], t[2], t[3])) {
+				if (keysTab != (i == 1)) {
+					keysTab = i == 1;
+					scroll = 0;
+					order = null;
+					finding = false;
+				}
+				clickSound();
+				return true;
+			}
+		}
+		int[] s = findRect();
+		finding = keysTab && in(mx, my, s[0], s[1], s[2], s[3]);
+		if (finding && !find.isEmpty() && mx >= s[0] + s[2] - 20) {
+			find = "";
+			scroll = 0;
+		}
+		return finding;
+	}
+
+	private void keyGroup(List<Row> rows, String title, List<Row> group) {
+		String q = find.trim().toLowerCase(java.util.Locale.ROOT);
+		group.removeIf(r -> !q.isEmpty() && !r.label.toLowerCase(java.util.Locale.ROOT).contains(q) && !title.toLowerCase(java.util.Locale.ROOT).contains(q)
+				&& !(r.mod != null ? r.mod.isBound() ? r.mod.keyName() : "" : r.setting.isKeyBound() ? r.setting.display() : "").toLowerCase(java.util.Locale.ROOT).contains(q));
+		if (!group.isEmpty()) {
+			rows.add(new Row(title, null, SPECIAL_NONE, true));
+			rows.addAll(group);
+		}
+	}
+
+	private static Row key(String label, Setting s) {
+		return new Row(label, s, SPECIAL_NONE, false);
+	}
+
+	/** Alle Tasten von JenoXx auf einer Seite, nach Themen sortiert. */
+	private List<Row> keyRows() {
+		if (order == null) {
+			order = new ArrayList<>(ClientModule.ALL);
+			order.removeIf(m -> m.pageOnly || m.menuHidden || m.action != null);
+			order.sort(java.util.Comparator.comparing((ClientModule m) -> !m.isBound()).thenComparing(m -> m.name.toLowerCase(java.util.Locale.ROOT)));
+		}
+		List<Row> rows = new ArrayList<>();
+		keyGroup(rows, "General", new ArrayList<>(List.of(key("Open the menu", Settings.CL_MENU_KEY), key("Next profile", Settings.CL_PROFILE_KEY),
+				key("Hide / show the whole HUD", Settings.CL_HUD_KEY))));
+		keyGroup(rows, "Cosmetics & Emotes", new ArrayList<>(List.of(key("Emote wheel (hold)", Settings.CL_EMOTE_KEY), key("Open cosmetics", Settings.CL_COSMETICS_KEY),
+				key("Sit down on a bench", Settings.CO_BENCH_KEY))));
+		List<Row> hold = new ArrayList<>(), toggle = new ArrayList<>(), inside = new ArrayList<>();
+		for (ClientModule m : order) {
+			Row r = new Row(m.name, null, SPECIAL_KEY, false);
+			r.mod = m;
+			(m.keyMode != null ? hold : toggle).add(r);
+		}
+		for (ClientModule m : ClientModule.ALL) {
+			if (m == Settings.CLIENT || m.menuHidden && m != Settings.WAYPOINTS) {
+				continue;
+			}
+			for (Setting s : m.settings) {
+				if (s.type == Setting.Type.KEY && s.isVisible()) {
+					inside.add(key(m.name + ": " + s.label, s));
+				}
+			}
+		}
+		keyGroup(rows, "Use a mod", hold);
+		keyGroup(rows, "Actions in mods", inside);
+		keyGroup(rows, "Turn mods on and off", toggle);
+		return stack(rows);
+	}
+
+	/** Wer benutzt dieselbe Taste noch? "" = niemand. */
+	private String sameKey(Row r) {
+		InputConstants.Key k = r.mod != null ? r.mod.key : r.setting.getKey();
+		if (k == null || k.getValue() == -1) {
+			return "";
+		}
+		for (ClientModule m : ClientModule.ALL) {
+			if (m != r.mod && !m.pageOnly && !m.menuHidden && m.action == null && k.equals(m.key)) {
+				return m.name;
+			}
+			for (Setting s : m.settings) {
+				if (s.type == Setting.Type.KEY && s != r.setting && k.equals(s.getKey())) {
+					return m == Settings.CLIENT ? s.label : m.name + ": " + s.label;
+				}
+			}
+		}
+		for (var km : minecraft.options.keyMappings) {
+			if (km != JenoXxClient.menuKey && !km.getName().startsWith("key.debug") && km.saveString().equals(k.getName())) {
+				return "Minecraft: " + Component.translatable(km.getName()).getString();
+			}
+		}
+		return "";
 	}
 
 	private int contentHeight(List<Row> rows) {
@@ -417,6 +569,13 @@ public class ModSettingsScreen extends Screen {
 
 		layoutList();
 		List<Row> rows = rows();
+		if (tabs()) {
+			if (focus != null && focusAt == 0 && keysTab != (focus.type == Setting.Type.KEY)) {
+				keysTab = !keysTab;
+				rows = rows();
+			}
+			drawTabs(g, mx, my);
+		}
 		if (focus != null && focusAt == 0) {
 			focusAt = System.currentTimeMillis();
 			for (Row r : rows) {
@@ -486,7 +645,15 @@ public class ModSettingsScreen extends Screen {
 			}
 			int[] cr = controlRect(r);
 			int labelRoom = cr[0] - listX - 22 - (r.setting != null && r.setting.type == Setting.Type.INT ? Math.max(50, Ui.width(font, r.setting.display()) + 18) : 0);
-			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, Ui.TEXT);
+			String label = Ui.fit(font, r.label, Math.max(40, labelRoom));
+			Ui.text(g, font, label, listX + 12, y + 9, Ui.TEXT);
+			if (tabs() && keysTab) {
+				String other = sameKey(r);
+				int room = labelRoom - Ui.width(font, label) - 34;
+				if (!other.isEmpty() && room > 40) {
+					Ui.right(g, font, Ui.fit(font, "Also: " + other, room), cr[0] - 26, y + 9, Ui.RED);
+				}
+			}
 			drawControl(g, r, mx, my);
 		}
 		Gfx.pop(g);
@@ -515,9 +682,10 @@ public class ModSettingsScreen extends Screen {
 			return;
 		}
 		if (r.special == SPECIAL_KEY) {
-			pillField(g, c, listeningKey ? "PRESS A KEY..." : module.keyName(), hover, listeningKey,
-					listeningKey || module.isBound());
-			if (module.isBound() && !listeningKey) {
+			ClientModule m = r.mod != null ? r.mod : module;
+			boolean listening = listeningKey && listeningMod == m;
+			pillField(g, c, listening ? "PRESS A KEY..." : m.keyName(), hover, listening, listening || m.isBound());
+			if (m.isBound() && !listening) {
 				clearButton(g, c, mouseX, mouseY);
 			}
 			return;
@@ -927,7 +1095,7 @@ public class ModSettingsScreen extends Screen {
 		}
 		if (listeningKey) {
 			if (button >= 2) {
-				module.bind(InputConstants.Type.MOUSE.getOrCreate(button));
+				listeningMod.bind(InputConstants.Type.MOUSE.getOrCreate(button));
 			}
 			listeningKey = false;
 			return true;
@@ -946,6 +1114,9 @@ public class ModSettingsScreen extends Screen {
 		}
 		if (dropFor != null) {
 			return dropdownClick(mouseX, mouseY);
+		}
+		if (button == 0 && tabs() && tabsClick(mouseX, mouseY)) {
+			return true;
 		}
 		if (button == 0 && in(mouseX, mouseY, f.cx, f.cy + 2, 20, 20)) {
 			clickSound();
@@ -1004,11 +1175,11 @@ public class ModSettingsScreen extends Screen {
 				continue;
 			}
 			int[] c0 = controlRect(r);
-			boolean keyBound = r.special == SPECIAL_KEY ? module.isBound()
+			boolean keyBound = r.special == SPECIAL_KEY ? (r.mod != null ? r.mod : module).isBound()
 					: (r.setting != null && r.setting.type == Setting.Type.KEY && r.setting.isKeyBound());
 			if (button == 0 && keyBound && in(mouseX, mouseY, c0[0] - 20, c0[1], 16, 16)) {
 				if (r.special == SPECIAL_KEY) {
-					module.clearKey();
+					(r.mod != null ? r.mod : module).clearKey();
 				} else {
 					r.setting.setKey(InputConstants.UNKNOWN);
 					Settings.save();
@@ -1034,9 +1205,10 @@ public class ModSettingsScreen extends Screen {
 			} else if (r.special == SPECIAL_KEY) {
 				if (button == 0) {
 					listeningKey = true;
+					listeningMod = r.mod != null ? r.mod : module;
 					clickSound();
 				} else if (button == 1) {
-					module.clearKey();
+					(r.mod != null ? r.mod : module).clearKey();
 					clickSound();
 				}
 			} else {
@@ -1180,6 +1352,13 @@ public class ModSettingsScreen extends Screen {
 	public boolean charTyped(net.minecraft.client.input.CharacterEvent jxChar) {
 		char codePoint = (char) jxChar.codepoint();
 		int modifiers = jxChar.modifiers();
+		if (finding && editingText == null) {
+			if (codePoint >= 32 && codePoint != 127 && find.length() < 30) {
+				find += codePoint;
+				scroll = 0;
+			}
+			return true;
+		}
 		if (editingText != null) {
 			if (codePoint >= 32 && codePoint != '|' && codePoint != 127) {
 				editingText.setText(editingText.getText() + codePoint);
@@ -1230,11 +1409,20 @@ public class ModSettingsScreen extends Screen {
 		}
 		if (listeningKey) {
 			if (keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
-				module.clearKey();
+				listeningMod.clearKey();
 			} else if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
-				module.bind(InputConstants.getKey(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0)));
+				listeningMod.bind(InputConstants.getKey(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0)));
 			}
 			listeningKey = false;
+			return true;
+		}
+		if (finding) {
+			if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !find.isEmpty()) {
+				find = find.substring(0, find.length() - 1);
+				scroll = 0;
+			} else if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER) {
+				finding = false;
+			}
 			return true;
 		}
 		if (keyCode == GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {

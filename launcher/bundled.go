@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// JenoXx Client Mods: Mods, die der Client fest mitbringt (Performance, Armor HUD, Shulker-Vorschau, AppleSkin, Tier Tagger,
+// JenoXx Client Mods: Mods, die der Client fest mitbringt (Performance, Shulker-Vorschau, AppleSkin, Tier Tagger,
 // Voice Chat). Der Launcher laedt sie passend zur Minecraft-Version von Modrinth, haelt sie aktuell und zeigt sie
 // gesperrt an: Spieler koennen sie nicht ausschalten oder loeschen - geaendert wird die Liste nur mit einem Update.
 // Die Dateien heissen "jxb-<original>.jar" und stehen im mods-Ordner des Profils.
@@ -34,7 +34,6 @@ var bundledMods = []bundledMod{
 	{Slug: "badoptimizations", ModID: "badoptimizations", Title: "BadOptimizations", Desc: "Spart Rechenzeit bei Licht, Himmel und HUD"},
 	{Slug: "moreculling", ModID: "moreculling", Title: "More Culling", Desc: "Noch weniger unnoetige Bloecke zeichnen"},
 	{Slug: "modernfix", ModID: "modernfix", Title: "ModernFix", Desc: "Schnellerer Start, weniger RAM"},
-	{Slug: "ukus-armor-hud", ModID: "ukus-armor-hud", Title: "Uku's Armor HUD", Desc: "Ruestung und Haltbarkeit neben der Hotbar"},
 	{Slug: "shulkerboxtooltip", ModID: "shulkerboxtooltip", Title: "Shulker Box Tooltip", Desc: "Inhalt von Shulker-Kisten als Vorschau"},
 	{Slug: "appleskin", ModID: "appleskin", Title: "AppleSkin", Desc: "Saettigung und Essens-Werte an der Hungerleiste"},
 	{Slug: "tiertagger", ModID: "tier-tagger", Title: "Tier Tagger", Desc: "PvP-Tiers neben Spielernamen"},
@@ -286,14 +285,21 @@ func bundledFilesPresent(modsDir string, st bundledState) bool {
 	return len(st.Mods) > 0
 }
 
-// bundledListed: kennt der gespeicherte Stand schon alle Mods der Liste? (nach einem Launcher-Update kommen neue dazu)
+// bundledListed: passt der gespeicherte Stand zur Liste? (nach einem Launcher-Update kommen neue dazu oder fallen weg)
 func bundledListed(st bundledState) bool {
 	have := map[string]bool{}
 	for _, e := range st.Mods {
 		have[e.Slug] = true
 	}
+	listed := map[string]bool{}
 	for _, m := range bundledMods {
 		if !have[m.Slug] {
+			return false
+		}
+		listed[m.Slug] = true
+	}
+	for _, e := range st.Mods {
+		if !e.Dep && !listed[e.Slug] {
 			return false
 		}
 	}

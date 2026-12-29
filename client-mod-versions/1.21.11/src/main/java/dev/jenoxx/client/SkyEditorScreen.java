@@ -13,11 +13,12 @@ import java.util.concurrent.CompletableFuture;
 
 /** Himmel-Editor: einen fertigen Himmel umfaerben, live ansehen, benennen und speichern (siehe {@link MySkies}). */
 public class SkyEditorScreen extends Screen {
-	private static final int IW = 288, IH = 162, GLOW = 0, TOP = 1, HORIZON = 2, CLOUDS = 3;
+	private static final int GLOW = 0, TOP = 1, HORIZON = 2, CLOUDS = 3;
 	private static final String[] TARGETS = {"Glow", "Top", "Horizon", "Clouds"};
 	private static final int[] QUICK = {0xFF3B30, 0xFF8A1F, 0xFFD23C, 0x35E06A, 0x22D8D0, 0x3C8CFF, 0x8B5CFF, 0xFF5CB8, 0xFFFFFF};
 	private static Identifier tex;
 	private static DynamicTexture texture;
+	private static int texW, texH;
 
 	private final Screen parent;
 	private int id, base;
@@ -235,8 +236,6 @@ public class SkyEditorScreen extends Screen {
 		if (target == CLOUDS) {
 			clouds(g, py, 0xB0000000 | sc.cloud());
 		}
-		int up = ph * 42 / 100; // nur ein schmaler Streifen Land, es geht um den Himmel
-		Preview.hills(g, lx, py + up, lw, ph - up, sc.horizon(), sc.day() ? 0.75f : 0.3f);
 		Ui.ring(g, lx, py, lw, ph, 14, Ui.LINE);
 		if (drag != 3) {
 			String tip = "Drag to look around";
@@ -361,11 +360,14 @@ public class SkyEditorScreen extends Screen {
 	/** Bild berechnen (nebenbei) und umfaerben (sofort); false = noch keins da. */
 	private boolean picture() {
 		int deg = Math.floorMod(Math.round(turn), 360);
-		String want = base + "|" + deg;
+		// beim Umsehen klein und schnell, danach scharf
+		int iw = drag == 3 ? 240 : Preview.pixels(lw, 720), ih = Math.max(8, Math.round(ph * iw / (float) lw));
+		SkyGround.prepare();
+		String want = base + "|" + deg + "|" + iw + "x" + ih;
 		if (!want.equals(asked) && (job == null || job.isDone())) {
 			asked = want;
 			int b = base;
-			job = CompletableFuture.supplyAsync(() -> SkyScenes.raw(b, IW, IH, deg));
+			job = CompletableFuture.supplyAsync(() -> SkyScenes.raw(b, iw, ih, 0, deg));
 		}
 		if (job != null && job.isDone() && !job.isCompletedExceptionally()) {
 			raw = job.join();
@@ -376,16 +378,15 @@ public class SkyEditorScreen extends Screen {
 		String look = System.identityHashCode(raw) + "|" + edit();
 		if (!look.equals(painted)) {
 			painted = look;
-			int[] px = SkyScenes.compose(raw, edit(), 1f);
-			if (texture == null) {
-				texture = Gfx.texture(IW, IH);
+			int[] px = SkyScenes.compose(raw, edit(), SkyScenes.mood(base, edit(), 1f, 1f), dev.jenoxx.client.Look.r(14) * raw.w() / (float) lw);
+			if (texture == null || texW != raw.w() || texH != raw.h()) {
+				texW = raw.w();
+				texH = raw.h();
+				texture = Gfx.texture(texW, texH);
 				tex = Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/sky_editor");
 				Minecraft.getInstance().getTextureManager().register(tex, texture);
 			}
-			for (int i = 0; i < px.length; i++) {
-				Gfx.pixel(texture.getPixels(), i % IW, i / IW, px[i]);
-			}
-			texture.upload();
+			Preview.upload(texture, px, texW);
 		}
 		return true;
 	}

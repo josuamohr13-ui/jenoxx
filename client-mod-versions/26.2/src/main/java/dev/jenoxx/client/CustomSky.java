@@ -33,19 +33,62 @@ public final class CustomSky {
 
 	private CustomSky() {}
 
-	/** Nur in der Oberwelt (Nether/End haben eigene Himmel). */
+	/** Himmel dieser Welt: 0 = Oberwelt, 1 = Server-Welt mit anderem (oder ohne) Himmel, 2 = Ende, 3 = Nether. */
+	private static int place;
+	private static Object placeType, placeName;
+
+	private static int place(Level level) {
+		var type = level.dimensionType();
+		var key = level.dimension();
+		if (type == placeType && key == placeName) {
+			return place;
+		}
+		boolean over = type.skybox() == net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD;
+		String name = level.dimension().identifier().getPath();
+		placeType = type;
+		placeName = key;
+		// Server nennen ihre Welten, wie sie wollen, und nehmen fuer Lobbys oft den Typ vom Ende (kein Boden, kein Wetter)
+		place = Level.NETHER.equals(key) || type.hasCeiling() && !over ? 3
+				: Level.END.equals(key) || !over && (name.equals("the_end") || name.endsWith("_end")) ? 2 : over ? 0 : 1;
+		return place;
+	}
+
+	/** In dieser Welt malt Minecraft selbst keinen normalen Himmel - Custom Sky schon. */
+	public static boolean foreign() {
+		if (!Settings.CUSTOM_SKY.enabled) {
+			return false;
+		}
+		Level level = Minecraft.getInstance().level;
+		return level != null && place(level) > 0 && active();
+	}
+
+	/** Ueberall ausser im Nether; im Ende nur auf Wunsch. */
 	public static boolean active() {
 		if (!Settings.CUSTOM_SKY.enabled) {
 			return false;
 		}
 		Hooks.sky = true;
 		Minecraft mc = Minecraft.getInstance();
-		return mc.level != null && mc.level.dimension() == Level.OVERWORLD && (mc.player == null
+		if (mc.level == null) {
+			return false;
+		}
+		int where = place(mc.level);
+		return where < 2 + Settings.SKY_END.get() && (mc.player == null
 				|| !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS) && !mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DARKNESS));
 	}
 
 	/** Helligkeit des Tages (0 = Nacht, 1 = Tag), abgelesen aus der zuletzt gesehenen Himmelsfarbe. */
 	private static float daylight = 1;
+
+	/** Tageslicht auf dem Boden der Vorschau: so hell wie gerade in der Welt. */
+	static float groundLight() {
+		return Math.round((0.12f + 0.88f * daylight) * 12) / 12f;
+	}
+
+	/** Helligkeit der Sterne: ein Himmel, der immer zu sehen sein soll, bleibt auch bei Regen und Gewitter. */
+	public static float inRain(float brightness) {
+		return Settings.SKY_WHEN.get() == 0 && active() && scene() != null ? 1 : brightness;
+	}
 
 	/** Gewaehlte Himmel-Welt oder null (nur Farben). */
 	static SkyScenes.Scene scene() {
@@ -108,6 +151,9 @@ public final class CustomSky {
 
 	private static int recolor(int rgb, boolean fog) {
 		rgb &= 0xFFFFFF;
+		if (foreign()) {
+			rgb = fog ? 0xC0D8FF : 0x78A7FF; // dort ist der Himmel sonst schwarz: rechnen wie am hellen Tag
+		}
 		if (!fog) {
 			daylight = Math.min(1, lum(rgb) / SKY_REF);
 		}

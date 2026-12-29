@@ -45,3 +45,19 @@ func TestBundledSyncNet(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Faellt eine Mod aus der Liste, muss der Launcher sofort neu abgleichen (sonst bliebe ihre Datei noch Stunden liegen).
+func TestBundledListedAfterChange(t *testing.T) {
+	var st bundledState
+	for _, m := range bundledMods {
+		st.Mods = append(st.Mods, bundledEntry{Slug: m.Slug, Status: "ok"})
+	}
+	st.Mods = append(st.Mods, bundledEntry{Slug: "irgendeine-bibliothek", Dep: true})
+	if !bundledListed(st) {
+		t.Fatal("unveraenderte Liste muss passen")
+	}
+	st.Mods = append(st.Mods, bundledEntry{Slug: "ukus-armor-hud", Status: "ok"})
+	if bundledListed(st) {
+		t.Fatal("entfernte Mod nicht erkannt")
+	}
+}

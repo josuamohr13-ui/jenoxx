@@ -509,6 +509,7 @@ public final class Settings {
 	public static final Setting SKY_TURN = CUSTOM_SKY.slider("turn", "Turn the sky", 0, 355, 5, 0, v -> v + "\u00B0").visibleIf(() -> SKY_SCENE.get() > 0);
 	public static final Setting SKY_SPIN = CUSTOM_SKY.slider("spin", "Slow movement", 0, 20, 1, 3, v -> v == 0 ? "Off" : v * 2 + "\u00B0/min")
 			.visibleIf(() -> SKY_SCENE.get() > 0);
+	public static final Setting SKY_END = CUSTOM_SKY.toggle("end", "Also in the End", false);
 	public static final Setting SKY_FOG = CUSTOM_SKY.toggle("fog", "Tint fog and horizon too", true);
 	public static final Setting SKY_CLOUDS = CUSTOM_SKY.toggle("clouds", "Tint clouds", true);
 	public static final Setting SKY_SUN = CUSTOM_SKY.toggle("sun", "Show the sun", true);
@@ -1167,6 +1168,8 @@ public final class Settings {
 			"client", "Settings", "General settings of JenoXx Client.", true, ClientModule.none())
 			.settingsPage();
 	/** Alle selbst gemachten Himmel (gelten fuer jedes Profil), siehe MySkies. */
+	/** Echte FPS-Grenze, solange das Spiel im Hintergrund gebremst ist ("" = nicht gebremst). */
+	public static final Setting CL_REAL_FPS = CLIENT.data("real_fps", "");
 	public static final Setting MY_SKIES = CLIENT.data("my_skies", "").maxLength(20000).onText(MySkies::refresh);
 	public static final Setting CL_H_GENERAL = CLIENT.header("General");
 	public static final Setting CL_MENU_KEY = CLIENT.keyBind("menu_key", "Key to open the menu", null)
@@ -1208,7 +1211,7 @@ public final class Settings {
 	public static final Setting CO_WING = CLIENT.slider("wing_swing", "How far wings swing", 40, 160, 10, 100, Setting.PCT);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
 	public static final Setting CO_PET_FP = CLIENT.toggle("pet_first_person", "Show my pet in first person", true);
-	public static final Setting CO_RANGE = CLIENT.slider("cosmetics_range", "Show them up to", 8, 128, 8, 64, v -> v == 128 ? "Unlimited" : v + " blocks").visibleIf(() -> CO_OTHERS.bool());
+	public static final Setting CO_RANGE = CLIENT.slider("cosmetics_range", "Show them up to", 5, 35, 5, 35, v -> v + " blocks").visibleIf(() -> CO_OTHERS.bool());
 	public static final Setting CO_COMMUNITY = CLIENT.toggle("community_capes", "Show community capes (choose yours in the launcher)", true);
 	public static final Setting CO_MINE = CLIENT.toggle("cosmetics_mine", "Show my own cosmetics", true);
 	public static final Setting CO_PARTICLES = CLIENT.toggle("cosmetics_particles", "Cosmetic particles (petals, sparks, smoke)", true);
@@ -1313,7 +1316,7 @@ public final class Settings {
 	// ===================== Drop Stack =====================
 	public static final ClientModule DROP_STACK = new ClientModule(
 			"drop_stack", "Drop Stack", "One key drops the whole stack (hotbar and inventories).", false, ClientModule.none());
-	public static final Setting DS_KEY = DROP_STACK.keyBind("key", "Drop key", DropStack::inGame)
+	public static final Setting DS_KEY = DROP_STACK.keyBind("drop_key", "Drop key", DropStack::inGame)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_Z));
 	public static final Setting DS_INV = DROP_STACK.toggle("inventory", "Also in inventories (over a slot)", true);
 
@@ -1351,13 +1354,14 @@ public final class Settings {
 
 	// ===================== Armor HUD =====================
 	public static final ClientModule ARMOR_HUD = new ClientModule(
-			"armor_hud", "Armor HUD", "Your armor in hotbar-style slots next to the hotbar (uses your texture pack).",
-			false, ClientModule.none());
+			"armor_hud", "Armor HUD", "Your armor in a bar next to the hotbar, with a warning before it breaks (uses your texture pack).",
+			true, ClientModule.none());
 	public static final Setting AH_H_LOOK = ARMOR_HUD.header("Display");
 	public static final Setting AH_POS = ARMOR_HUD.choice("position", "Position", 0,
 			"Left of the hotbar", "Right of the hotbar", "Free (move in HUD editor)");
+	public static final Setting AH_FRAME = ARMOR_HUD.choice("frame", "Look", 0, "One bar", "Single slots", "No frame");
 	public static final Setting AH_ORIENT = ARMOR_HUD.choice("orientation", "Layout", 0, "Horizontal", "Vertical");
-	public static final Setting AH_SHOW = ARMOR_HUD.choice("show", "Slots", 0, "Only worn pieces", "Always (empty too)");
+	public static final Setting AH_SHOW = ARMOR_HUD.choice("show", "Slots", 2, "Only worn pieces", "Always all", "All while I wear armor");
 	public static final Setting AH_DURABILITY = ARMOR_HUD.choice("durability", "Durability", 0, "Minecraft bar", "Percent", "Number", "Off");
 	public static final Setting AH_COLOR = ARMOR_HUD.toggle("color", "Colour the number by durability", true)
 			.visibleIf(() -> AH_DURABILITY.get() == 1 || AH_DURABILITY.get() == 2);
@@ -1369,10 +1373,14 @@ public final class Settings {
 	public static final Setting AH_WARN = ARMOR_HUD.toggle("warn", "Warn when durability is low", true);
 	public static final Setting AH_WARN_PCT = ARMOR_HUD.slider("warn_pct", "Warn below", 5, 50, 5, 15, Setting.PCT)
 			.visibleIf(() -> AH_WARN.bool());
-	public static final Setting AH_BOB = ARMOR_HUD.slider("bob", "Wobble strength", 0, 8, 1, 3, v -> String.valueOf(v))
+	public static final Setting AH_WARN_LOOK = ARMOR_HUD.choice("warn_look", "Show the warning as", 0, "Red sign", "Red slot", "Both")
 			.visibleIf(() -> AH_WARN.bool());
+	public static final Setting AH_BOB = ARMOR_HUD.slider("bob", "Wobble strength", 0, 8, 1, 3, v -> String.valueOf(v))
+			.visibleIf(() -> AH_WARN.bool() && AH_WARN_LOOK.get() != 1);
 	public static final Setting AH_SOUND = ARMOR_HUD.toggle("sound", "Play a sound", true)
 			.visibleIf(() -> AH_WARN.bool());
+	/** 1 = der Client hat das neue Armor HUD schon einmal eingeschaltet (es ersetzt die Mod, die der Launcher frueher mitbrachte). */
+	public static final Setting AH_SEEN = ARMOR_HUD.data("seen", "");
 	public static final HudSettings AH_HUD = HudSettings.attach(ARMOR_HUD, HudSettings.BOTTOM_CENTER, -150, 30, false);
 
 	// ===================== Shield Status =====================
@@ -1760,6 +1768,12 @@ public final class Settings {
 			}
 			m.enabled = Boolean.parseBoolean(props.getProperty(m.id, String.valueOf(m.enabled)));
 			String keyName = props.getProperty(m.id + ".key");
+			if (m == DROP_STACK && keyName != null && props.getProperty(m.id + ".drop_key") == null) {
+				// frueher lagen hier beide Tasten: es war die Wurf-Taste, nicht die zum Ein- und Ausschalten
+				props = (Properties) props.clone();
+				props.setProperty(m.id + ".drop_key", keyName);
+				keyName = null;
+			}
 			if (keyName != null) {
 				try {
 					m.key = InputConstants.getKey(keyName);

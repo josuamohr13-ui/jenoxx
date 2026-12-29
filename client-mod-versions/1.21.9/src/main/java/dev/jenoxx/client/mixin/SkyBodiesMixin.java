@@ -13,14 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SkyBodiesMixin {
 	@Inject(method = "renderSun", at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$sun(CallbackInfo ci) {
-		if (!Settings.SKY_SUN.bool() && CustomSky.active()) {
+		if (!Settings.SKY_SUN.bool() && CustomSky.active() || CustomSky.foreign()) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "renderMoon", at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$moon(CallbackInfo ci) {
-		if (!Settings.SKY_MOON.bool() && CustomSky.active()) {
+		if (!Settings.SKY_MOON.bool() && CustomSky.active() || CustomSky.foreign()) {
 			ci.cancel();
 		}
 	}

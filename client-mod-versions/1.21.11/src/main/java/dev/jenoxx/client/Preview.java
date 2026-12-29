@@ -46,7 +46,7 @@ final class Preview {
 				if (!Settings.TIME_FREEZE.bool()) {
 					t = (t + now * Settings.TIME_SPEED.get() / 100) % 24000;
 				}
-				day(g, x, y, w, h, t, false);
+				day(g, x, y, w, h, t);
 				label(g, font, Settings.formatDayTime((int) t), x, y, w);
 				return;
 			}
@@ -181,18 +181,12 @@ final class Preview {
 		return d >= r ? 0 : (int) Math.ceil(r - Math.sqrt(r * r - (double) (r - d) * (r - d)));
 	}
 
-	/** Tageszeit wie in Minecraft (0 = morgens, 6000 = Mittag, 18000 = Mitternacht). custom = Farben von Custom Sky. */
-	private static void day(GuiGraphics g, int x, int y, int w, int h, long t, boolean custom) {
+	/** Tageszeit wie in Minecraft (0 = morgens, 6000 = Mittag, 18000 = Mitternacht). */
+	private static void day(GuiGraphics g, int x, int y, int w, int h, long t) {
 		double a = t / 24000.0 * Math.PI * 2;
 		float light = (float) Math.max(0, Math.min(1, Math.sin(a) * 2 + 0.5));
 		float glow = (float) Math.max(0, 1 - Math.abs(Math.sin(a)) * 3.2);
 		int sky = CustomSky.mix(0, 0x78A7FF, light), fog = CustomSky.mix(0x0B0C16, 0xC0D8FF, light), sunset = 0xFFFF9A4C;
-		if (custom) {
-			int[] c = CustomSky.preview(sky, fog, sunset);
-			sky = c[0];
-			fog = c[1];
-			sunset = c[2];
-		}
 		fog = CustomSky.mix(fog, sunset & 0xFFFFFF, glow * 0.8f);
 		Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | sky, 0xFF000000 | fog);
 		float night = 1 - light;
@@ -202,12 +196,8 @@ final class Preview {
 				g.fill(sx, sy, sx + 1, sy + 1, (int) (night * (90 + 160 * Cosmetics.rnd(i + 99))) << 24 | 0xFFFFFF);
 			}
 		}
-		if (!custom || Settings.SKY_SUN.bool()) {
-			disc(g, x, y, w, h, a, 0xFFFFF3B0, 0x50FFE27A);
-		}
-		if (!custom || Settings.SKY_MOON.bool()) {
-			disc(g, x, y, w, h, a + Math.PI, 0xFFE8ECF5, 0x30C8D4F0);
-		}
+		disc(g, x, y, w, h, a, 0xFFFFF3B0, 0x50FFE27A);
+		disc(g, x, y, w, h, a + Math.PI, 0xFFE8ECF5, 0x30C8D4F0);
 		hills(g, x, y, w, h, fog, 0.18f + 0.82f * light);
 	}
 
@@ -220,44 +210,126 @@ final class Preview {
 		g.fill(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2, color);
 	}
 
+	/** Custom Sky: genau der Himmel aus dem Spiel, ueber einer Landschaft aus echten Bloecken. */
 	private static void customSky(GuiGraphics g, Font font, int x, int y, int w, int h, long now) {
+		int index = Settings.SKY_SCENE.get();
 		SkyScenes.Scene sc = CustomSky.scene();
 		long t = now * 2 % 24000;
 		boolean night = t > 12500 && t < 23500;
+		float bright = Settings.SKY_BOX_BRIGHTNESS.get() / 100f;
 		if (sc == null || Settings.SKY_WHEN.get() == 1 && !night) {
-			day(g, x, y, w, h, t, true);
+			// ein ganzer Tag in ein paar Sekunden
+			double a = t / 24000.0 * Math.PI * 2;
+			float light = (float) Math.max(0, Math.min(1, Math.sin(a) * 2 + 0.5));
+			float glow = (float) Math.max(0, 1 - Math.abs(Math.sin(a)) * 3.2);
+			int[] c = CustomSky.preview(CustomSky.mix(0, 0x78A7FF, light), CustomSky.mix(0x0B0C16, 0xC0D8FF, light), 0xFFFF9A4C);
+			int fog = CustomSky.mix(c[1], c[2] & 0xFFFFFF, glow * 0.8f);
+			boolean box = Settings.SKY_BOX.bool() || sc != null;
+			SkyScenes.Mood mood = new SkyScenes.Mood(c[0], fog, box ? bright * Math.max(0, 1 - light * 1.4f) : 0, CustomSky.nightTint(), 0.1f + 0.9f * light);
+			sky(g, x, y, w, h, 0, 0, SkyScenes.Edit.NONE, mood);
+			if (!box && light < 0.9f) {
+				for (int i = 0; i < 46; i++) {
+					int sx = x + 6 + (int) (Cosmetics.rnd(i * 7 + 1) * (w - 12)), sy = y + 5 + (int) (Cosmetics.rnd(i * 5 + 3) * h * 0.55f);
+					g.fill(sx, sy, sx + 1, sy + 1, (int) ((1 - light) * (90 + 160 * Cosmetics.rnd(i + 99))) << 24 | 0xFFFFFF);
+				}
+			}
+			if (Settings.SKY_SUN.bool()) {
+				disc(g, x, y, w, h, a, 0xFFFFF3B0, 0x50FFE27A);
+			}
+			if (Settings.SKY_MOON.bool()) {
+				disc(g, x, y, w, h, a + Math.PI, 0xFFE8ECF5, 0x30C8D4F0);
+			}
 			label(g, font, night ? "Night" : t > 10800 || t > 23000 ? "Sunset" : "Day", x, y, w);
 			return;
 		}
 		if (small) {
-			Identifier pic = thumb(Settings.SKY_SCENE.get());
+			Identifier pic = thumb(index);
 			if (pic != null) {
 				Gfx.blit(g, pic, x, y, w, h);
 			} else {
 				Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | sc.zenith(), 0xFF000000 | sc.horizon());
 			}
-		} else if (picture(Settings.SKY_SCENE.get(), Settings.SKY_TURN.get(), Settings.SKY_BOX_BRIGHTNESS.get())) {
-			Gfx.blit(g, tex(), x, y, w, h);
 		} else {
-			Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | sc.zenith(), 0xFF000000 | sc.horizon());
+			MySkies.Sky sky = MySkies.at(index);
+			sky(g, x, y, w, h, sky.base(), Settings.SKY_TURN.get(), sky.edit(), SkyScenes.mood(sky.base(), sky.edit(), bright, CustomSky.groundLight()));
 		}
-		hills(g, x, y, w, h, sc.horizon(), sc.day() ? 0.75f : 0.3f);
 		label(g, font, sc.name(), x, y, w);
 	}
 
-	private static final int TW = 192, TH = 144;
+	// ---- Bild des Himmels, Punkt fuer Punkt so scharf wie der Bildschirm ----
+
 	private static Identifier tex;
 	private static DynamicTexture texture;
+	private static int texW, texH;
+	private static SkyScenes.Raw raw;
+	private static String rawKey = "", rawWanted = "";
+	private static CompletableFuture<SkyScenes.Raw> rawJob;
 	private static String wanted = "", shown = "";
 	private static CompletableFuture<int[]> job;
+	private static long composedAt;
 
-	private static Identifier tex() {
-		if (tex == null) {
-			tex = Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/sky_preview");
-		}
-		return tex;
+	/** Breite eines Bildes in echten Bildpunkten (Menue-Massstab eingerechnet). */
+	static int pixels(int w, int most) {
+		return (int) Math.max(16, Math.min(most, Math.round(w * Minecraft.getInstance().getWindow().getGuiScale() * MenuFrame.scale())));
 	}
 
+	private static void sky(GuiGraphics g, int x, int y, int w, int h, int scene, int turn, SkyScenes.Edit edit, SkyScenes.Mood mood) {
+		int tw = pixels(w, 900), th = Math.max(8, Math.round(h * tw / (float) w));
+		SkyGround.prepare();
+		String need = scene + "|" + turn + "|" + tw + "x" + th;
+		if (!need.equals(rawWanted) && (rawJob == null || rawJob.isDone())) {
+			rawWanted = need;
+			rawJob = CompletableFuture.supplyAsync(() -> SkyScenes.raw(scene, tw, th, turn, 0));
+		}
+		if (rawJob != null && rawJob.isDone() && !rawJob.isCompletedExceptionally() && !rawKey.equals(rawWanted)) {
+			raw = rawJob.join();
+			rawKey = rawWanted;
+		}
+		// Farben mischen: hoechstens 15 mal je Sekunde, nebenbei
+		long now = System.currentTimeMillis();
+		if (rawKey.equals(need) && raw != null && (job == null || job.isDone() && shown.equals(wanted)) && now - composedAt > 66) {
+			String look = need + edit + mood;
+			if (!look.equals(wanted)) {
+				wanted = look;
+				composedAt = now;
+				SkyScenes.Raw r = raw;
+				float corner = Look.r(14) * tw / (float) w;
+				job = CompletableFuture.supplyAsync(() -> SkyScenes.compose(r, edit, mood, corner));
+			}
+		}
+		if (job != null && job.isDone() && !shown.equals(wanted)) {
+			if (!job.isCompletedExceptionally() && raw != null && job.join().length == raw.w() * raw.h()) {
+				if (texture == null || texW != raw.w() || texH != raw.h()) {
+					texW = raw.w();
+					texH = raw.h();
+					texture = Gfx.texture(texW, texH);
+					if (tex == null) {
+						tex = Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/sky_preview");
+					}
+					Minecraft.getInstance().getTextureManager().register(tex, texture);
+				}
+				upload(texture, job.join(), texW);
+			}
+			shown = wanted;
+		}
+		if (texture != null && shown.startsWith(scene + "|")) {
+			Gfx.blit(g, tex, x, y, w, h);
+		} else {
+			Ui.gradient(g, x, y, w, h, 14, 0xFF000000 | mood.zenith(), 0xFF000000 | mood.horizon());
+		}
+	}
+
+	static void upload(DynamicTexture t, int[] px, int w) {
+		NativeImage img = t.getPixels();
+		if (img != null) {
+			for (int i = 0; i < px.length; i++) {
+				Gfx.pixel(img, i % w, i / w, px[i]);
+			}
+			t.upload();
+		}
+	}
+
+	private static final int SW = 384, SH = 216;
 	private static final java.util.Map<Integer, CompletableFuture<int[]>> THUMB_JOBS = new java.util.HashMap<>();
 	private static final java.util.Map<Integer, Identifier> THUMBS = new java.util.HashMap<>();
 	private static final java.util.concurrent.ExecutorService ONE = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
@@ -274,47 +346,19 @@ final class Preview {
 		if (done != null) {
 			return done;
 		}
-		var j = THUMB_JOBS.computeIfAbsent(scene, s -> CompletableFuture.supplyAsync(() -> SkyScenes.preview(sky.base(), sky.edit(), 128, 72, 0, 1f), ONE));
+		SkyGround.prepare();
+		var j = THUMB_JOBS.computeIfAbsent(scene, s -> CompletableFuture.supplyAsync(() -> SkyScenes.compose(SkyScenes.raw(sky.base(), SW, SH, 0, 0),
+				sky.edit(), SkyScenes.mood(sky.base(), sky.edit(), 1f, 1f), Look.r(14) * 2.6f), ONE));
 		if (!j.isDone() || j.isCompletedExceptionally()) {
 			return null;
 		}
-		int[] px = j.join();
-		DynamicTexture t = Gfx.texture(128, 72);
-		for (int i = 0; i < px.length; i++) {
-			Gfx.pixel(t.getPixels(), i % 128, i / 128, px[i]);
-		}
-		t.upload();
+		DynamicTexture t = Gfx.texture(SW, SH);
+		upload(t, j.join(), SW);
+		THUMB_JOBS.remove(scene);
 		done = Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/sky_thumb_" + scene);
 		Minecraft.getInstance().getTextureManager().register(done, t);
 		THUMBS.put(scene, done);
 		return done;
-	}
-
-	/** Bild der Himmel-Welt; wird nebenbei berechnet. false = noch keins da. */
-	private static boolean picture(int scene, int turn, int bright) {
-		MySkies.Sky sky = MySkies.at(scene);
-		String key = MySkies.key(scene) + "|" + turn + "|" + bright;
-		if (!key.equals(wanted) && (job == null || job.isDone())) {
-			wanted = key;
-			job = CompletableFuture.supplyAsync(() -> SkyScenes.preview(sky.base(), sky.edit(), TW, TH, turn, bright / 100f));
-		}
-		if (job != null && job.isDone() && !shown.equals(wanted) && !job.isCompletedExceptionally()) {
-			int[] px = job.join();
-			if (texture == null) {
-				texture = Gfx.texture(TW, TH);
-				Minecraft.getInstance().getTextureManager().register(tex(), texture);
-			}
-			NativeImage img = texture.getPixels();
-			if (img != null) {
-				for (int i = 0; i < px.length; i++) {
-					float in = PreviewScene.cover(i % TW + 0.5f, i / TW + 0.5f, TW, TH, Look.r(14) * TW / 200f);
-					Gfx.pixel(img, i % TW, i / TW, Math.round((px[i] >>> 24) * in) << 24 | px[i] & 0xFFFFFF);
-				}
-				texture.upload();
-			}
-			shown = wanted;
-		}
-		return texture != null && !shown.isEmpty();
 	}
 
 	private static void weather(GuiGraphics g, int x, int y, int w, int h, long now) {

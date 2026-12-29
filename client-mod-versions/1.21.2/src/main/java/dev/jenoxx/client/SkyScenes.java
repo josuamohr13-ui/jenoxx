@@ -111,6 +111,16 @@ public final class SkyScenes {
 	}
 
 	private static Painter painter(int scene) {
+		if (scene == 0) { // der Nachthimmel von "Colours + starry night"
+			SkyBox.Night night = new SkyBox.Night(SkyBox.NIGHT);
+			return (d, o) -> {
+				float cloud = night.paint(d, o, 0), keep = 1 - 0.9f * cloud;
+				o[0] = o[0] * keep + cloud * 0.082f;
+				o[1] = o[1] * keep + cloud * 0.088f;
+				o[2] = o[2] * keep + cloud * 0.1f;
+				o[3] = keep;
+			};
+		}
 		SkyBox.Noise n = new SkyBox.Noise(4711L + scene * 97L);
 		return switch (scene) {
 			case 1 -> galaxy(n);
@@ -123,35 +133,57 @@ public final class SkyScenes {
 		};
 	}
 
-	/** Kleines Bild (ARGB) dieses Himmels, wie man ihn vom Boden aus sieht. turn = gedreht in Grad. */
-	static int[] preview(int scene, Edit e, int w, int h, int turn, float bright) {
-		return compose(raw(scene, w, h, turn), e, bright);
-	}
+	/** Blickrichtung der Vorschau (Grad), bei der man das Schoenste von diesem Himmel sieht. */
+	private static final int[] LOOK = {30, 200, 200, 150, 142, 200, 200, 200};
+	private static final double PITCH = Math.toRadians(20);
 
-	/** Gemaltes Licht ohne Farben-Bearbeitung: light = {r, g, b, Sterne sichtbar} je Pixel, up = Hoehe ueber dem Horizont. */
-	record Raw(int scene, int w, int h, float[] light, float[] stars, float[] up) {}
+	/**
+	 * Gemaltes Licht ohne Farben: light = {r, g, b, Sterne sichtbar} je Pixel, up = Hoehe ueber dem Horizont, land = Boden davor.
+	 * turn = Himmel gedreht (Grad), look = man selbst schaut woanders hin (dann dreht sich auch der Boden).
+	 */
+	record Raw(int scene, int w, int h, float[] light, float[] stars, float[] up, SkyGround.Land land) {}
 
-	static Raw raw(int scene, int w, int h, int turn) {
+	static Raw raw(int scene, int w, int h, int turn, int look) {
 		Painter p = painter(scene);
-		Scene sc = ALL[scene];
-		double yaw = Math.toRadians(turn + 200), cy = Math.cos(yaw), sy = Math.sin(yaw), pitch = Math.toRadians(26), cp = Math.cos(pitch), sp = Math.sin(pitch);
+		double yaw = Math.toRadians(LOOK[scene] + turn + look), cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(PITCH), sp = Math.sin(PITCH);
 		float[] light = new float[w * h * 3];
-		double f = w * 0.62;
-		for (SkyBox.Star s : stars(new Random(99L + scene), sc.stars())) {
+		double f = Math.min(w * 0.58, h * 0.86);
+		SkyGround.Land land = SkyGround.paint(w, h, Math.toRadians(look), PITCH, f);
+		// Sterne so gross wie im Spiel (dort hat eine Wuerfelseite SkyBox.FACE Bildpunkte)
+		double zoom = f / (SkyBox.FACE / 2.0);
+		SkyBox.Star[] stars = scene == 0 ? new SkyBox.Night(SkyBox.NIGHT).stars : stars(new Random(99L + scene), ALL[scene].stars());
+		for (SkyBox.Star s : stars) {
 			double x = s.x() * cy + s.z() * sy, z = -s.x() * sy + s.z() * cy, y = s.y() * cp - z * sp, d = s.y() * sp + z * cp;
-			int px = (int) (w / 2.0 + x / d * f), py = (int) (h / 2.0 - y / d * f);
-			if (d > 0.1 && px >= 0 && py >= 0 && px < w && py < h) {
-				int k = (py * w + px) * 3;
-				light[k] += s.r();
-				light[k + 1] += s.g();
-				light[k + 2] += s.b();
+			if (d < 0.1) {
+				continue;
+			}
+			double px = w / 2.0 - x / d * f - 0.5, py = h / 2.0 - y / d * f - 0.5;
+			double real = (0.55 + 0.35 * Math.min(1.5, s.size())) * zoom, sigma = Math.max(0.42, real);
+			float k = (float) Math.min(1, real / sigma * 1.15);
+			boolean halo = s.size() > 1;
+			int r = halo ? (int) Math.ceil(9 * zoom) + 1 : 2;
+			for (int j = Math.max(0, (int) py - r); j <= Math.min(h - 1, (int) py + r + 1); j++) {
+				for (int i = Math.max(0, (int) px - r); i <= Math.min(w - 1, (int) px + r + 1); i++) {
+					double d2 = (i - px) * (i - px) + (j - py) * (j - py);
+					float v = (float) Math.exp(-d2 / (2 * sigma * sigma)) * k;
+					if (halo) {
+						v += 0.05f * (float) Math.exp(-d2 / (18 * zoom * zoom)) + 0.012f * (float) Math.exp(-d2 / (60 * zoom * zoom));
+					}
+					int at = (j * w + i) * 3;
+					light[at] += s.r() * v;
+					light[at + 1] += s.g() * v;
+					light[at + 2] += s.b() * v;
+				}
 			}
 		}
 		float[] paint = new float[w * h * 4], up = new float[w * h];
 		IntStream.range(0, h).parallel().forEach(j -> {
 			float[] c = new float[4];
 			for (int i = 0; i < w; i++) {
-				double x = (i + 0.5 - w / 2.0) / f, y = (h / 2.0 - j - 0.5) / f, ry = y * cp + sp, rz = -y * sp + cp;
+				if (land.color()[j * w + i] != 0) {
+					continue; // hier steht ein Block davor
+				}
+				double x = (w / 2.0 - i - 0.5) / f, y = (h / 2.0 - j - 0.5) / f, ry = y * cp + sp, rz = -y * sp + cp;
 				float[] d = SkyBox.norm((float) (x * cy - rz * sy), (float) ry, (float) (x * sy + rz * cy));
 				c[0] = c[1] = c[2] = 0;
 				c[3] = 1;
@@ -162,36 +194,56 @@ public final class SkyScenes {
 				up[j * w + i] = d[1];
 			}
 		});
-		return new Raw(scene, w, h, paint, light, up);
+		return new Raw(scene, w, h, paint, light, up, land);
 	}
 
-	/** Fertiges Bild mit den Farben der Bearbeitung (schnell, fuer die Live-Vorschau). */
-	static int[] compose(Raw raw, Edit e, float bright) {
-		int w = raw.w(), h = raw.h(), r = Look.r(14) * w / 176;
-		Scene sc = scene("", raw.scene(), e);
+	/** Farben und Licht fuer ein Bild: glow/tint = Staerke und Farbton des Leuchtens, day = Tageslicht auf dem Boden (0..1). */
+	record Mood(int zenith, int horizon, float glow, int tint, float day) {}
+
+	/** Fertiges Bild mit den Farben der Bearbeitung (schnell, fuer die Live-Vorschau). corner = runde Ecken in Pixeln. */
+	static int[] compose(Raw raw, Edit e, Mood m, float corner) {
+		int w = raw.w(), h = raw.h();
 		Tone tone = new Tone(e);
 		float more = e.stars() / 100f;
+		float[] tint = {((m.tint() >> 16) & 255) / 255f, ((m.tint() >> 8) & 255) / 255f, (m.tint() & 255) / 255f};
+		// nachts ist der Boden dunkel und etwas blau
+		float[] ground = {0.13f + 0.87f * m.day(), 0.16f + 0.84f * m.day(), 0.25f + 0.75f * m.day()};
 		int[] out = new int[w * h];
 		IntStream.range(0, h).parallel().forEach(j -> {
 			float[] v = new float[3];
 			for (int i = 0; i < w; i++) {
-				int at = j * w + i;
-				float up = raw.up()[at], fade = SkyBox.smooth(-0.03f, 0.17f, up);
-				for (int q = 0; q < 3; q++) {
-					v[q] = 1 - (float) Math.exp(-Math.max(0, raw.light()[at * 4 + q]) * 1.6f);
+				int at = j * w + i, argb = 0, block = raw.land().color()[at];
+				if (block != 0) {
+					float haze = raw.land().haze()[at];
+					for (int q = 0; q < 3; q++) {
+						int sh = 16 - 8 * q;
+						float c = ((block >> sh) & 255) / 255f * ground[q];
+						argb = argb << 8 | ch(c + (((m.horizon() >> sh) & 255) / 255f - c) * haze);
+					}
+				} else {
+					float up = raw.up()[at], fade = SkyBox.smooth(-0.03f, 0.17f, up);
+					for (int q = 0; q < 3; q++) {
+						v[q] = 1 - (float) Math.exp(-Math.max(0, raw.light()[at * 4 + q]) * 1.6f);
+					}
+					tone.apply(v);
+					// wie SkyHorizon: ein flacher Kegel in der Farbe des Horizonts
+					float tan = up / (float) Math.sqrt(Math.max(0.0001f, 1 - up * up));
+					int base = CustomSky.mix(m.horizon(), m.zenith(), SkyBox.clamp((tan * 100 - 2.4f) / (13.6f + tan * 100), 0, 1));
+					for (int q = 0; q < 3; q++) {
+						float star = (float) Math.exp(-raw.stars()[at * 3 + q] * raw.light()[at * 4 + 3] * more * 1.6f);
+						argb = argb << 8 | ch((1 - (1 - v[q]) * star) * fade * m.glow() * tint[q] + ((base >> (16 - 8 * q)) & 255) / 255f);
+					}
 				}
-				tone.apply(v);
-				int base = CustomSky.mix(sc.horizon(), sc.zenith(), SkyBox.smooth(0f, 0.7f, up)), argb = 0;
-				for (int q = 0; q < 3; q++) {
-					float star = (float) Math.exp(-raw.stars()[at * 3 + q] * raw.light()[at * 4 + 3] * more * 1.6f);
-					argb = argb << 8 | ch((1 - (1 - v[q]) * star) * fade * bright + ((base >> (16 - 8 * q)) & 255) / 255f);
-				}
-				int ex = Math.max(0, r - Math.min(i, w - 1 - i)), ey = Math.max(0, r - Math.min(j, h - 1 - j));
-				double edge = r + 0.5 - Math.sqrt(ex * ex + ey * ey);
-				out[j * w + i] = (ex > 0 && ey > 0 ? (int) (255 * Math.max(0, Math.min(1, edge))) : 255) << 24 | argb;
+				out[at] = Math.round(255 * PreviewScene.cover(i + 0.5f, j + 0.5f, w, h, corner)) << 24 | argb;
 			}
 		});
 		return out;
+	}
+
+	/** Dieser Himmel, wie er im Spiel ueber dem Boden steht. */
+	static Mood mood(int scene, Edit e, float bright, float day) {
+		Scene s = scene("", scene, e);
+		return new Mood(s.zenith(), s.horizon(), bright, 0xFFFFFF, day);
 	}
 
 	static int[] generate(int scene, Edit e) {

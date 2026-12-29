@@ -4,6 +4,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * FPS Boost: Das ganze HUD (von Minecraft, JenoXx und anderen Mods) wird nur so oft gemalt, wie man es sehen kann, und
@@ -17,6 +18,11 @@ public final class HudPicture {
 	private static float yaw, pitch;
 	private static long busyAt;
 	private static int w, h, scaled;
+	/** So oft je Sekunde: in Bewegung, wenn man etwas tut, sonst (oefter als 20 mal aendert Minecraft die Hotbar nicht). */
+	static int moveRate = 60, busyRate = 40, idleRate = 20;
+	private static ItemStack held = ItemStack.EMPTY;
+	private static float health;
+	private static int slot;
 
 	/** Vom Gui-Mixin umgesetzt: die Teile, die nicht ins Bild gehoeren. */
 	public interface Parts {
@@ -34,11 +40,7 @@ public final class HudPicture {
 
 	static boolean active(Minecraft mc) {
 		return HudCanvas.WORKS && !failed && Settings.FPS_BOOST.enabled && Settings.FB_HUD_DRAW.get() > 0 && mc.screen == null && mc.getOverlay() == null
-				&& mc.player != null && !mc.options.hideGui && !Settings.MOTION_BLUR.enabled && HudOverlay.fps() > rate() * 3 / 2;
-	}
-
-	private static int rate() {
-		return Settings.FB_HUD_DRAW.get() == 2 ? 30 : 60;
+				&& mc.player != null && !mc.options.hideGui && !Settings.MOTION_BLUR.enabled && HudOverlay.fps() > moveRate * 3 / 2;
 	}
 
 	private static boolean due(Minecraft mc) {
@@ -47,14 +49,21 @@ public final class HudPicture {
 		if (win.getWidth() != w || win.getHeight() != h || win.getGuiScaledWidth() != scaled) {
 			return true;
 		}
-		// Kompass, Karte und Wegpunkte anderer Mods drehen sich mit: beim Bewegen oefter malen. Steht man still und
-		// drueckt nichts, reicht die Haelfte
+		// Anderer Platz, anderes Item oder Schaden: sofort zeigen
+		if (p.getMainHandItem() != held || p.getHealth() != health || p.getInventory().selected != slot) {
+			held = p.getMainHandItem();
+			health = p.getHealth();
+			slot = p.getInventory().selected;
+			busyAt = System.nanoTime();
+			return true;
+		}
+		// Kompass, Karte und Wegpunkte anderer Mods drehen sich mit: beim Bewegen oefter malen
 		boolean moving = p.getYRot() != yaw || p.getXRot() != pitch || p.getX() != p.xo || p.getY() != p.yo || p.getZ() != p.zo;
 		long now = System.nanoTime();
 		if (moving || p.swinging || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown() || mc.options.keyJump.isDown() || mc.options.keyShift.isDown()) {
 			busyAt = now;
 		}
-		int r = moving ? Math.max(rate(), Math.min(120, win.getRefreshRate())) : now - busyAt < 700_000_000L ? rate() : 30;
+		int r = moving ? moveRate : now - busyAt < 700_000_000L ? busyRate : idleRate;
 		return now - paintedAt >= 1_000_000_000L / r;
 	}
 

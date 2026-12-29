@@ -608,7 +608,7 @@ public final class Cosmetics {
 			return Map.of();
 		}
 		int range = Settings.CO_RANGE.get();
-		if (range < 128 && mc.player != null && e.distanceToSqr(mc.player) > (double) range * range) {
+		if (mc.player != null && e.distanceToSqr(mc.player) > (double) range * range) {
 			return Map.of();
 		}
 		Map<Slot, String> m = REMOTE.get(e.getName().getString().toLowerCase(Locale.ROOT));

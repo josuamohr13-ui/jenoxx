@@ -19,7 +19,7 @@ public final class ExtraMods {
 	private ExtraMods() {}
 
 	/** Mods, die im Menue ein "NEW"-Abzeichen bekommen. */
-	public static final Set<String> NEW = Set.of("custom_sky", "pack_hud", "horse_stats");
+	public static final Set<String> NEW = Set.of("custom_sky", "armor_hud", "pack_hud");
 
 	/** Ohne JenoXx-Launcher gestartet (JenoXx Mod in einem anderen Client, z. B. NoRisk)? */
 	public static boolean standalone() {
@@ -61,9 +61,19 @@ public final class ExtraMods {
 		boolean idle = Settings.FB_MENU.get() > 0 && mc.screen != null && !HudEditorScreen.active && System.currentTimeMillis() - idleAt > 3000;
 		boolean limit = Settings.FPS_BOOST.enabled && (away || idle);
 		var opt = mc.options.framerateLimit();
+		if (savedLimit < 0 && !Settings.CL_REAL_FPS.getText().isEmpty()) {
+			// das letzte Mal im Hintergrund beendet oder abgestuerzt: sonst bliebe das Spiel fuer immer so langsam
+			try {
+				opt.set(Integer.parseInt(Settings.CL_REAL_FPS.getText()));
+			} catch (NumberFormatException ignored) {
+				// kaputter Wert: Grenze lassen, wie sie ist
+			}
+			remember("");
+		}
 		if (limit) {
 			if (savedLimit < 0) {
 				savedLimit = opt.get();
+				remember(String.valueOf(savedLimit));
 			}
 			int want = Math.max(10, (away ? Settings.FB_BG_FPS : Settings.FB_MENU).get() / 10 * 10);
 			if (opt.get() != want) {
@@ -79,7 +89,13 @@ public final class ExtraMods {
 		if (savedLimit >= 0) {
 			mc.options.framerateLimit().set(savedLimit);
 			savedLimit = -1;
+			remember("");
 		}
+	}
+
+	private static void remember(String limit) {
+		Settings.CL_REAL_FPS.setText(limit);
+		Settings.save();
 	}
 
 	private static void message(Minecraft mc, String text) {

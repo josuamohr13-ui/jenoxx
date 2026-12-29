@@ -55,7 +55,7 @@ public final class SkyBox {
 		Thread t = new Thread(() -> {
 			try {
 				long t0 = System.nanoTime();
-				int[] px = sky == null ? generate(20260205L) : SkyScenes.generate(sky.base(), sky.edit());
+				int[] px = sky == null ? generate(NIGHT) : SkyScenes.generate(sky.base(), sky.edit());
 				ready = want;
 				pixels = px;
 				loading = -1;
@@ -153,20 +153,69 @@ public final class SkyBox {
 
 	record Star(float x, float y, float z, float r, float g, float b, float size) {}
 
-	static int[] generate(long seed) {
-		Random rnd = new Random(seed);
-		Noise noise = new Noise(seed);
+	/** Der Nachthimmel mit seinen festen Teilen (Milchstrasse, Nebel, Sterne). */
+	static final class Night {
+		private static final int[] NEBULA = {0x6A3CFF, 0x2FB8C8, 0xD04A9A, 0x3F6BFF};
+		final Star[] stars;
+		private final Noise noise;
 		// Milchstrasse: Ebene (Normale) und Zentrum der Galaxis
-		float[] n = norm(0.35f, 0.42f, 0.84f);
-		float[] c = norm(cross(n, new float[]{0, 1, 0}));
-		float[] c2 = cross(n, c);
-		Star[] stars = stars(rnd, n);
-		// Nebel: ein paar farbige Wolken
-		float[][] neb = new float[4][];
-		int[] nebCol = {0x6A3CFF, 0x2FB8C8, 0xD04A9A, 0x3F6BFF};
-		for (int i = 0; i < neb.length; i++) {
-			neb[i] = norm((float) rnd.nextGaussian(), (float) rnd.nextGaussian() * 0.6f + 0.3f, (float) rnd.nextGaussian());
+		private final float[] n = norm(0.35f, 0.42f, 0.84f), c = norm(cross(n, new float[]{0, 1, 0})), c2 = cross(n, c);
+		private final float[][] neb = new float[4][]; // ein paar farbige Wolken
+
+		Night(long seed) {
+			Random rnd = new Random(seed);
+			noise = new Noise(seed);
+			stars = stars(rnd, n);
+			for (int i = 0; i < neb.length; i++) {
+				neb[i] = norm((float) rnd.nextGaussian(), (float) rnd.nextGaussian() * 0.6f + 0.3f, (float) rnd.nextGaussian());
+			}
 		}
+
+		/** Licht (r, g, b) in dieser Richtung ohne Sterne, wird zu light[k..] addiert; Ergebnis = Schleierwolke davor (0..1). */
+		float paint(float[] d, float[] light, int k) {
+			// Milchstrasse
+			float lat = dot(d, n);
+			float lon = (float) Math.atan2(dot(d, c2), dot(d, c));
+			float band = (float) Math.exp(-(lat * lat) / (0.17f * 0.17f));
+			float bulge = (float) (Math.exp(-(lat * lat) / (0.27f * 0.27f)) * Math.exp(-(lon * lon) / (0.55f * 0.55f)));
+			if (band + bulge > 0.004f) {
+				float f1 = noise.fbm(d[0] * 3.2f, d[1] * 3.2f, d[2] * 3.2f, 6);
+				float f2 = noise.fbm(d[0] * 9f + 7, d[1] * 9f, d[2] * 9f - 3, 4);
+				float dust = smooth(0.02f, 0.32f, noise.fbm(d[0] * 5.5f + 13, d[1] * 5.5f, d[2] * 5.5f, 5) + 0.12f * f2)
+						* (float) Math.exp(-(lat - 0.02f) * (lat - 0.02f) / (0.07f * 0.07f));
+				float glow = (band * 0.55f + bulge * 1.1f) * clamp(0.35f + 1.1f * f1 + 0.35f * f2, 0, 2) * (1 - 0.88f * dust);
+				glow *= 0.16f;
+				float warm = clamp(bulge * 1.4f, 0, 1);
+				light[k] += glow * (0.72f + 0.3f * warm);
+				light[k + 1] += glow * (0.78f + 0.1f * warm);
+				light[k + 2] += glow * (1.0f - 0.3f * warm);
+			}
+			// Nebel
+			for (int q = 0; q < neb.length; q++) {
+				float cosA = dot(d, neb[q]);
+				if (cosA > 0.86f) {
+					float w = smooth(0.86f, 1f, cosA);
+					float v = noise.fbm(d[0] * 6 + q * 3, d[1] * 6, d[2] * 6 - q, 5);
+					float g = w * w * clamp(v + 0.15f, 0, 1) * 0.06f;
+					int col = NEBULA[q];
+					light[k] += g * ((col >> 16) & 255) / 255f;
+					light[k + 1] += g * ((col >> 8) & 255) / 255f;
+					light[k + 2] += g * (col & 255) / 255f;
+				}
+			}
+			// Schleierwolken: grosse Felder, darin feine Struktur (Domain Warping)
+			float wx = noise.fbm(d[0] * 1.6f + 31, d[1] * 1.6f, d[2] * 1.6f, 3) * 0.9f;
+			float wz = noise.fbm(d[0] * 1.6f, d[1] * 1.6f - 17, d[2] * 1.6f, 3) * 0.9f;
+			float big = noise.fbm(d[0] * 1.3f - 5, d[1] * 1.3f + 9, d[2] * 1.3f, 3);
+			float detail = noise.fbm(d[0] * 4.2f + wx, d[1] * 4.2f, d[2] * 4.2f + wz, 6);
+			return smooth(-0.05f, 0.25f, big) * smooth(0.0f, 0.38f, detail + 0.25f * big);
+		}
+	}
+
+	static final long NIGHT = 20260205L;
+
+	static int[] generate(long seed) {
+		Night night = new Night(seed);
 
 		int[] out = new int[WIDTH * HEIGHT];
 		for (int f = 0; f < 6; f++) {
@@ -179,48 +228,11 @@ public final class SkyBox {
 				for (int i = 0; i < CELL; i++) {
 					float s = ((i - PAD + 0.5f) / FACE) * 2 - 1, t = ((j - PAD + 0.5f) / FACE) * 2 - 1;
 					dir(face, s, t, d);
-					int k = (j * CELL + i) * 3;
-					// Milchstrasse
-					float lat = dot(d, n);
-					float lon = (float) Math.atan2(dot(d, c2), dot(d, c));
-					float band = (float) Math.exp(-(lat * lat) / (0.17f * 0.17f));
-					float bulge = (float) (Math.exp(-(lat * lat) / (0.27f * 0.27f)) * Math.exp(-(lon * lon) / (0.55f * 0.55f)));
-					if (band + bulge > 0.004f) {
-						float f1 = noise.fbm(d[0] * 3.2f, d[1] * 3.2f, d[2] * 3.2f, 6);
-						float f2 = noise.fbm(d[0] * 9f + 7, d[1] * 9f, d[2] * 9f - 3, 4);
-						float dust = smooth(0.02f, 0.32f, noise.fbm(d[0] * 5.5f + 13, d[1] * 5.5f, d[2] * 5.5f, 5) + 0.12f * f2)
-								* (float) Math.exp(-(lat - 0.02f) * (lat - 0.02f) / (0.07f * 0.07f));
-						float glow = (band * 0.55f + bulge * 1.1f) * clamp(0.35f + 1.1f * f1 + 0.35f * f2, 0, 2) * (1 - 0.88f * dust);
-						glow *= 0.16f;
-						float warm = clamp(bulge * 1.4f, 0, 1);
-						light[k] += glow * (0.72f + 0.3f * warm);
-						light[k + 1] += glow * (0.78f + 0.1f * warm);
-						light[k + 2] += glow * (1.0f - 0.3f * warm);
-					}
-					// Nebel
-					for (int q = 0; q < neb.length; q++) {
-						float cosA = dot(d, neb[q]);
-						if (cosA > 0.86f) {
-							float w = smooth(0.86f, 1f, cosA);
-							float v = noise.fbm(d[0] * 6 + q * 3, d[1] * 6, d[2] * 6 - q, 5);
-							float g = w * w * clamp(v + 0.15f, 0, 1) * 0.06f;
-							int col = nebCol[q];
-							light[k] += g * ((col >> 16) & 255) / 255f;
-							light[k + 1] += g * ((col >> 8) & 255) / 255f;
-							light[k + 2] += g * (col & 255) / 255f;
-						}
-					}
-					// Schleierwolken: grosse Felder, darin feine Struktur (Domain Warping)
-					float wx = noise.fbm(d[0] * 1.6f + 31, d[1] * 1.6f, d[2] * 1.6f, 3) * 0.9f;
-					float wz = noise.fbm(d[0] * 1.6f, d[1] * 1.6f - 17, d[2] * 1.6f, 3) * 0.9f;
-					float big = noise.fbm(d[0] * 1.3f - 5, d[1] * 1.3f + 9, d[2] * 1.3f, 3);
-					float detail = noise.fbm(d[0] * 4.2f + wx, d[1] * 4.2f, d[2] * 4.2f + wz, 6);
-					float cov = smooth(-0.05f, 0.25f, big) * smooth(0.0f, 0.38f, detail + 0.25f * big);
-					cloud[j * CELL + i] = cov;
+					cloud[j * CELL + i] = night.paint(d, light, (j * CELL + i) * 3);
 				}
 			});
 			// 2) Sterne
-			for (Star st : stars) {
+			for (Star st : night.stars) {
 				splat(face, st, light);
 			}
 			// 3) Wolken verdecken Sterne und leuchten selbst schwach (Mondlicht)

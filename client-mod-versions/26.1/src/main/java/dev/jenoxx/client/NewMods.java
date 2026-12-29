@@ -17,7 +17,12 @@ public final class NewMods {
 
 	public static void init() {
 		// JenoXx Client Mods: wenn der Launcher die bessere Mod mitbringt, unsere Karte ausblenden (sonst doppelt)
-		hideFor("ukus-armor-hud", Settings.ARMOR_HUD);
+		hideFor("ukus-armor-hud", Settings.ARMOR_HUD); // nur noch, wenn sie jemand selbst installiert hat
+		if (!Settings.ARMOR_HUD.menuHidden && Settings.AH_SEEN.getText().isEmpty()) {
+			Settings.AH_SEEN.setText("1");
+			Settings.ARMOR_HUD.enabled = true;
+			Settings.AH_SHOW.set(2);
+		}
 		PartnerMods.init(); // AppleSkin und Shulker Box Tooltip werden ueber unsere Karten gesteuert
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			VoiceHud.tick(mc);
