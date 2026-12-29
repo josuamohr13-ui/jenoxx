@@ -1,29 +1,49 @@
 #!/usr/bin/env bash
-# setup.sh <adresse> <version> <neue exe> <public-ordner>
-# Datei fuer den Download auf der Webseite. Sie bleibt ueber viele Releases Byte fuer Byte gleich, damit Windows
-# (SmartScreen) und Virenscanner sie kennenlernen: Eine Datei, die bei jedem Update neu und unbekannt ist, wird immer
-# wieder gemeldet. Der Launcher darin aktualisiert sich beim ersten Start selbst.
-# Neue Datei veroeffentlichen: Zahl in ci/setup-rev.txt erhoehen.
+# Ermittelt Version, Webseiten-Adresse (Cloudflare) und die Liste der Minecraft-Versionen.
 set -euo pipefail
-site=$1; version=$2; exe=$3; out=$4/setup
-rev=$(tr -dc 0-9 < "$(dirname "$0")/setup-rev.txt")
-mkdir -p "$out"; tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-get() { node -p 'JSON.parse(require("fs").readFileSync(0,"utf8"))[process.argv[1]]' "$1" < "$tmp/setup.json"; }
-code=$(curl -sS -m 30 --retry ${SETUP_RETRY:-4} --retry-all-errors -o "$tmp/setup.json" -w '%{http_code}' "$site/setup/setup.json?t=$RANDOM") || code=000
-case "$code" in
-  200) old=$(get rev);;
-  404) old=0;;
-  *) echo "Setup: Server antwortet nicht ($code)"; exit 1;;
-esac
-if [ "$old" = "$rev" ]; then
-  curl -fsS -m 180 --retry 4 --retry-all-errors -o "$out/JenoXxClient.exe" "$site/setup/JenoXxClient.exe"
-  want=$(get sha256); got=$(sha256sum "$out/JenoXxClient.exe" | cut -d' ' -f1)
-  [ "$want" = "$got" ] || { echo "Setup: Pruefsumme stimmt nicht"; exit 1; }
-  cp "$tmp/setup.json" "$out/setup.json"
-  echo "Setup: unveraendert (Datei $rev, $got)"
-else
-  cp "$exe" "$out/JenoXxClient.exe"
-  node -e 'const [rev,version,sha256,size]=process.argv.slice(1);console.log(JSON.stringify({rev:+rev,version,sha256,size:+size}))' \
-    "$rev" "$version" "$(sha256sum "$exe" | cut -d' ' -f1)" "$(stat -c %s "$exe")" > "$out/setup.json"
-  echo "Setup: neue Datei $rev aus $version"
+out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+fail() { echo "::error::$1"; printf '### Einrichtung fehlt\n\n%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"; exit 1; }
+
+# Version: launcher/version.txt (z. B. 1.0.0-beta) + laufende Nummer -> 1.0.0-beta.7
+base=$(head -n1 launcher/version.txt | tr -d '\r[:space:]')
+base=$(echo "$base" | sed -E 's/(-[A-Za-z]+)\.[0-9]+$/\1/')   # alte Form 1.0.0-beta.1 -> 1.0.0-beta
+[ -n "$base" ] || base="1.0.0-beta"
+version="$base.$GITHUB_RUN_NUMBER"
+out version "$version"
+
+# Minecraft-Versionen: client-mod (Hauptversion) + alle Ordner in client-mod-versions
+main_mc=$(grep -E '^minecraft_version=' client-mod/gradle.properties | cut -d= -f2 | tr -d '\r[:space:]')
+list=$( { echo "$main_mc"; ls client-mod-versions 2>/dev/null; } | sort -u -V | jq -R . | jq -sc .)
+out mcs "$list"
+out main_mc "$main_mc"
+
+# Cloudflare
+[ -n "${CLOUDFLARE_API_TOKEN:-}" ] || fail "Das GitHub-Secret CLOUDFLARE_API_TOKEN fehlt. Siehe ANLEITUNG.txt, Schritt 1."
+api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "https://api.cloudflare.com/client/v4$@"; }
+acc="${CLOUDFLARE_ACCOUNT_ID:-}"
+if [ -z "$acc" ]; then
+  acc=$(api /accounts | jq -r '.result[0].id // empty')
 fi
+[ -n "$acc" ] || fail "Mit dem Cloudflare-Token wurde kein Konto gefunden. Token mit der Vorlage \"Edit Cloudflare Workers\" neu erstellen."
+out account "$acc"
+
+if [ -n "${SITE_URL:-}" ]; then
+  site="${SITE_URL%/}"
+else
+  sub=$(api "/accounts/$acc/workers/subdomain" | jq -r '.result.subdomain // empty')
+  if [ -z "$sub" ]; then
+    # Noch keine workers.dev-Adresse: einmalig anlegen
+    owner=$(echo "${GITHUB_REPOSITORY_OWNER:-jenoxx}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9\n' '-' | sed 's/^-*//; s/-*$//')
+    for name in "$owner" "$owner-jenoxx" "jenoxx-$owner-$RANDOM"; do
+      sub=$(api "/accounts/$acc/workers/subdomain" -X PUT --data "{\"subdomain\":\"$name\"}" | jq -r '.result.subdomain // empty')
+      [ -n "$sub" ] && break
+    done
+  fi
+  [ -n "$sub" ] || fail "Keine workers.dev-Adresse. Bei Cloudflare einmal \"Workers & Pages\" oeffnen und dort eine Subdomain waehlen."
+  # Die Subdomain (Teil vor .workers.dev) laesst sich nur im Cloudflare-Dashboard aendern:
+  # Workers & Pages -> rechts "Subdomain" -> Change. Die Adresse wird hier automatisch uebernommen.
+  worker=$(grep -E '^name *= *"' friend-server/wrangler.toml | head -n1 | sed -E 's/^name *= *"([^"]+)".*/\1/')
+  site="https://${worker:-client}.$sub.workers.dev"
+fi
+out site "$site"
+echo "Version $version, Adresse $site, Minecraft $list"
