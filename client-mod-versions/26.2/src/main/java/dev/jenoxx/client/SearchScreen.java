@@ -25,6 +25,7 @@ public class SearchScreen extends Screen {
 	private float uiScale = 1f;
 	private int vw, vh, x, y, w;
 	private int scroll, sel;
+	private final Glide glide = new Glide();
 	/** Geglaettete Hoehe des Treffer-Fensters. */
 	private float grown;
 	private long last = System.nanoTime();
@@ -222,7 +223,7 @@ public class SearchScreen extends Screen {
 			Ui.center(g, font, "Nothing found", x + w / 2, listY() + 18, Ui.DIM);
 			return;
 		}
-		scroll = Mth.clamp(scroll, 0, maxScroll());
+		scroll = glide.step(scroll, maxScroll());
 		g.enableScissor(x + 4, listY(), x + w - 4, listY() + listH());
 		for (int i = 0; i < hits.size(); i++) {
 			int ry = listY() + i * ROW - scroll;
@@ -341,7 +342,7 @@ public class SearchScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		scroll = Mth.clamp(scroll - (int) (scrollY * ROW), 0, maxScroll());
+		glide.wheel(scroll, -scrollY * ROW * 1.6, maxScroll());
 		return true;
 	}
 

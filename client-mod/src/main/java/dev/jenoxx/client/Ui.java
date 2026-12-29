@@ -215,6 +215,18 @@ public final class Ui {
 		ring(g, x, y, w, h, r, PANEL_RING);
 	}
 
+	/** Kleines Fenster ueber dem Menue (Auswahl, Farbwaehler): deckend, damit weder Spiel noch Text durchscheinen. */
+	public static void popup(GuiGraphics g, int x, int y, int w, int h, int r) {
+		int base = 0xFF000000 | PANEL;
+		shadow(g, x, y, w, h, r);
+		if (Look.square()) {
+			fill(g, x, y, w, h, r, base);
+		} else {
+			gradient(g, x, y, w, h, r, argbMix(base, 0xFFFFFFFF, Look.dark() ? 0.13 : 0.7), argbMix(base, 0xFFFFFFFF, Look.dark() ? 0.03 : 0.1));
+		}
+		ring(g, x, y, w, h, r, Look.dark() ? 0x52FFFFFF : 0x30000000);
+	}
+
 	/** Auswahl oder Hauptknopf in einer kraeftigen Farbe: Glas-Pille mit Glanz (ohne Glas-Effekt eine einfache Flaeche). */
 	public static void gem(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
 		if (Liquid.on()) {

@@ -427,6 +427,24 @@ public final class Settings {
 	public static final HudSettings DC_HUD = HudSettings.attach(
 			DAY_COUNTER, HudSettings.TOP_CENTER, 0, 4, true);
 
+	// ===================== HUD: Horse Stats =====================
+	public static final ClientModule HORSE_STATS = new ClientModule(
+			"horse_stats", "Horse Stats", "Speed, jump height and health of the horse you look at or ride. Compares it with your own horse.",
+			false, ClientModule.none());
+	public static final Setting HS_WHEN = HORSE_STATS.choice("when", "Show when", 0, "Looking at or riding", "Only looking at", "Only riding");
+	public static final Setting HS_RANGE = HORSE_STATS.slider("range", "How far away", 3, 24, 1, 8, v -> v + " blocks")
+			.visibleIf(() -> HS_WHEN.get() != 2);
+	public static final Setting HS_STYLE = HORSE_STATS.choice("style", "Look", 0, "Bars", "Compact");
+	public static final Setting HS_COMPARE = HORSE_STATS.toggle("compare", "Compare with the horse I rode last", true);
+	public static final Setting HS_COLORS = HORSE_STATS.toggle("colors", "Colour good and bad values", true);
+	public static final Setting HS_RATING = HORSE_STATS.toggle("rating", "Show the total rating", true);
+	public static final Setting HS_SPEED = HORSE_STATS.toggle("speed", "Show the speed", true);
+	public static final Setting HS_UNIT = HORSE_STATS.choice("unit", "Speed in", 0, "Blocks/s", "km/h")
+			.visibleIf(() -> HS_SPEED.bool());
+	public static final Setting HS_JUMP = HORSE_STATS.toggle("jump", "Show the jump height", true);
+	public static final Setting HS_HEALTH = HORSE_STATS.toggle("health", "Show the health", true);
+	public static final HudSettings HS_HUD = HudSettings.attach(HORSE_STATS, HudSettings.BOTTOM_CENTER, 150, 40, true).own();
+
 	// ===================== HUD: Height Limit =====================
 	public static final ClientModule HEIGHT_LIMIT = new ClientModule(
 			"height_limit", "Sky Limit", "A small altimeter: how many blocks you can still build up.",

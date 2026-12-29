@@ -90,6 +90,7 @@ public final class CosmeticsScreen extends Screen {
 	}
 
 	private static int scroll = 0;
+	private static final Glide GLIDE = new Glide(), SKIN_GLIDE = new Glide();
 
 	private final Screen parent;
 	private int px, py, pw, ph;
@@ -286,9 +287,12 @@ public final class CosmeticsScreen extends Screen {
 		return sb.toString();
 	}
 
+	private int maxScroll() {
+		return Math.max(0, contentHeight() - (listBottom() - listY()));
+	}
+
 	private void clampScroll() {
-		int max = Math.max(0, contentHeight() - (listBottom() - listY()));
-		scroll = Math.max(0, Math.min(scroll, max));
+		scroll = Math.max(0, Math.min(scroll, maxScroll()));
 	}
 
 	/** Karte i im Raster: {x, y, w, h} (y ohne Scroll). */
@@ -400,10 +404,9 @@ public final class CosmeticsScreen extends Screen {
 		return new int[]{contentX() + (i % cols) * (cw + 6), galleryY() + (i / cols) * (skinH() + 6) - skinScroll, cw, skinH()};
 	}
 
-	private void clampSkinScroll() {
+	private int maxSkinScroll() {
 		int rows = (galleryNames().size() + skinCols() - 1) / skinCols();
-		int max = Math.max(0, rows * (skinH() + 6) - (galleryBottom() - galleryY()));
-		skinScroll = Math.max(0, Math.min(skinScroll, max));
+		return Math.max(0, rows * (skinH() + 6) - (galleryBottom() - galleryY()));
 	}
 
 	// ---------- Skins ----------
@@ -708,6 +711,7 @@ public final class CosmeticsScreen extends Screen {
 
 	private void renderCosmetics(GuiGraphicsExtractor g, int mx, int my) {
 		var f = font;
+		scroll = GLIDE.step(scroll, maxScroll());
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
 		if (sets()) {
 			// Sets: Karte mit Akzentfarbe, ein Klick legt alle Teile an
@@ -856,6 +860,7 @@ public final class CosmeticsScreen extends Screen {
 		String key = Settings.CL_EMOTE_KEY.isKeyBound() ? Settings.CL_EMOTE_KEY.display() : "-";
 		List<Emotes.Emote> all = emoteList();
 		Emotes.Emote cur = Emotes.current();
+		scroll = GLIDE.step(scroll, maxScroll());
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
 		for (int i = 0; i < all.size(); i++) {
 			Emotes.Emote e = all.get(i);
@@ -918,6 +923,7 @@ public final class CosmeticsScreen extends Screen {
 					contentX(), galleryY() + 6, Ui.MUTE);
 			return;
 		}
+		skinScroll = SKIN_GLIDE.step(skinScroll, maxSkinScroll());
 		g.enableScissor(contentX() - 2, galleryY(), contentX() + contentW() + 2, galleryBottom());
 		for (int i = 0; i < names.size(); i++) {
 			int[] r = skinCard(i);
@@ -999,12 +1005,10 @@ public final class CosmeticsScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (tab != 2) {
-			scroll -= (int) Math.round(scrollY * 20);
-			clampScroll();
+			GLIDE.wheel(scroll, -scrollY * 46, maxScroll());
 			return true;
 		}
-		skinScroll -= (int) Math.round(scrollY * 24);
-		clampSkinScroll();
+		SKIN_GLIDE.wheel(skinScroll, -scrollY * 46, maxSkinScroll());
 		return true;
 	}
 

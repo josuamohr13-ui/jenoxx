@@ -282,6 +282,9 @@ public final class HudOverlay {
 		if (Settings.DAY_COUNTER.enabled) {
 			DayCounterHud.render(g, mc);
 		}
+		if (Settings.HORSE_STATS.enabled) {
+			HorseStats.render(g, mc);
+		}
 		if (Settings.HEIGHT_LIMIT.enabled) {
 			HeightLimitHud.render(g, mc);
 		}

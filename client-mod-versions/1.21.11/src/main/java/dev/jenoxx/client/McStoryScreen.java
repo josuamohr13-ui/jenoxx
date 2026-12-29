@@ -29,6 +29,8 @@ public class McStoryScreen extends Screen {
 	private float uiScale = 1f;
 	private MenuFrame f;
 	private int scroll;
+	private final Glide glide = new Glide(), commentGlide = new Glide();
+	private int commentMax;
 	private int view; // 0 Feed, 1 Story, 2 Upload
 	private String status = "Loading stories ...";
 	private boolean statusError;
@@ -441,7 +443,7 @@ public class McStoryScreen extends Screen {
 	private void renderFeed(GuiGraphics g, int mx, int my) {
 		Ui.textScaled(g, font, "MCStory", Ui.BOLD, cx(), py + 14, Ui.TEXT, 1.6f);
 		int listH = bottom() - top();
-		scroll = Math.max(0, Math.min(scroll, Math.max(0, contentHeight() - listH)));
+		scroll = glide.step(scroll, Math.max(0, contentHeight() - listH));
 		g.enableScissor(cx() - 2, top(), cx() + cw() + 2, bottom());
 		List<McStory.Story> list = feed.stories();
 		for (int i = 0; i < list.size(); i++) {
@@ -526,7 +528,8 @@ public class McStoryScreen extends Screen {
 		for (String[] l : lines) {
 			total += l[0].isEmpty() ? 10 : 21;
 		}
-		commentScroll = Math.max(0, Math.min(commentScroll, Math.max(0, total - lh)));
+		commentMax = Math.max(0, total - lh);
+		commentScroll = commentGlide.step(commentScroll, commentMax);
 		g.enableScissor(rx - 2, ly, rx + rw + 2, ly + lh);
 		int y = ly - commentScroll;
 		for (String[] l : lines) {
@@ -629,9 +632,9 @@ public class McStoryScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 		if (view == 1) {
-			commentScroll -= (int) (scrollY * 20);
+			commentGlide.wheel(commentScroll, -scrollY * 40, commentMax);
 		} else {
-			scroll -= (int) (scrollY * 30);
+			glide.wheel(scroll, -scrollY * 60, Math.max(0, contentHeight() - (bottom() - top())));
 		}
 		return true;
 	}

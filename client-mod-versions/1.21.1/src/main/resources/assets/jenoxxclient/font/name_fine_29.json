@@ -1,0 +1,11 @@
+{
+ "providers": [
+  {
+   "type": "ttf",
+   "file": "jenoxxclient:name_fine.ttf",
+   "shift": [0.0, -3.25],
+   "size": 8.0,
+   "oversample": 4.0
+  }
+ ]
+}

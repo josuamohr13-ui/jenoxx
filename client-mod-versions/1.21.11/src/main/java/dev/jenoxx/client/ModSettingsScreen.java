@@ -64,6 +64,7 @@ public class ModSettingsScreen extends Screen {
 	private final Screen parent;
 	private final ClientModule module;
 	private int scroll = 0;
+	private final Glide glide = new Glide(), pickGlide = new Glide();
 	private boolean listeningKey = false;
 	private Setting listeningSetting;
 	private Setting editingText;
@@ -424,11 +425,13 @@ public class ModSettingsScreen extends Screen {
 				}
 			}
 		}
-		scroll = Mth.clamp(scroll, 0, maxScroll(rows));
+		scroll = glide.step(scroll, maxScroll(rows));
 		findHover(rows, mouseX, mouseY);
 		drawPreview(g, mx, my);
 
 		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+		Gfx.push(g);
+		Gfx.translate(g, 0, -glide.rest(uiScale));
 		// beta.70: zusammenhaengende Zeilen liegen in einer Glas-Karte, getrennt durch feine Linien
 		java.util.Set<Row> firstInGroup = new java.util.HashSet<>();
 		Row gStart = null, gEnd = null;
@@ -486,6 +489,7 @@ public class ModSettingsScreen extends Screen {
 			Ui.text(g, font, Ui.fit(font, r.label, Math.max(40, labelRoom)), listX + 12, y + 9, Ui.TEXT);
 			drawControl(g, r, mx, my);
 		}
+		Gfx.pop(g);
 		g.disableScissor();
 
 		int max = maxScroll(rows);
@@ -662,12 +666,12 @@ public class ModSettingsScreen extends Screen {
 
 	private void renderPictures(GuiGraphics g, int mouseX, int mouseY) {
 		int[] b = pickBox();
-		pickScroll = Mth.clamp(pickScroll, 0, Math.max(0, b[6] - b[3]));
+		pickScroll = pickGlide.step(pickScroll, Math.max(0, b[6] - b[3]));
 		int hov = pickAt(mouseX, mouseY), now = dropFor.get();
 		g.pose().pushMatrix();
 		g.pose().translate(0, 0);
 		g.fill(0, 0, vw, vh, 0x70000000);
-		Ui.glass(g, b[0], b[1], b[2], b[3] + 40, 18, Ui.PANEL);
+		Ui.popup(g, b[0], b[1], b[2], b[3] + 40, 18);
 		Ui.text(g, font, dropFor.label, Ui.BOLD, b[0] + 14, b[1] + 11, Ui.TEXT);
 		Ui.right(g, font, hov >= 0 ? dropFor.choices[hov] : dropFor.display(), b[0] + b[2] - 14, b[1] + 11, Ui.DIM);
 		g.enableScissor(b[0] + 2, b[1] + 28, b[0] + b[2] - 2, b[1] + 32 + b[3]);
@@ -705,7 +709,10 @@ public class ModSettingsScreen extends Screen {
 			return;
 		}
 		dropW = c[2];
-		dropX = c[0];
+		for (String name : s.choices) { // so breit, dass jede Auswahl ganz zu lesen ist
+			dropW = Math.max(dropW, Math.min(vw - 8, Ui.width(font, name) + 32));
+		}
+		dropX = Math.max(4, Math.min(c[0] + c[2], vw - 4) - dropW);
 		int h = s.choices.length * DROP_ROW + 6;
 		dropY = c[1] + c[3] + 3;
 		if (dropY + h > vh - 4) {
@@ -722,8 +729,7 @@ public class ModSettingsScreen extends Screen {
 		int h = dropFor.choices.length * DROP_ROW + 6;
 		g.pose().pushMatrix();
 		g.nextStratum();
-		Ui.shadow(g, dropX, dropY, dropW, h, 8);
-		Ui.glass(g, dropX, dropY, dropW, h, 10, Ui.PANEL);
+		Ui.popup(g, dropX, dropY, dropW, h, 10);
 		for (int i = 0; i < dropFor.choices.length; i++) {
 			int iy = dropY + 3 + i * DROP_ROW;
 			boolean sel = dropFor.get() == i;
@@ -811,8 +817,7 @@ public class ModSettingsScreen extends Screen {
 	private void renderColorPicker(GuiGraphics g, int mouseX, int mouseY) {
 		g.pose().pushMatrix();
 		g.nextStratum();
-		Ui.shadow(g, cpX, cpY, CP_W, CP_H, 10);
-		Ui.glass(g, cpX, cpY, CP_W, CP_H, 12, Ui.PANEL);
+		Ui.popup(g, cpX, cpY, CP_W, CP_H, 12);
 
 		// Farbton: Regenbogen-Leiste
 		int bx = hueBarX();
@@ -1134,13 +1139,14 @@ public class ModSettingsScreen extends Screen {
 		mouseX /= uiScale;
 		mouseY /= uiScale;
 		if (dropFor != null && dropFor.pictures) {
-			pickScroll -= (int) (scrollY * 24); // begrenzt wird beim Zeichnen
+			int[] b = pickBox();
+			pickGlide.wheel(pickScroll, -scrollY * 48, Math.max(0, b[6] - b[3]));
 			return true;
 		}
 		if (colorTarget != null || dropFor != null) {
 			return true;
 		}
-		scroll = Mth.clamp(scroll - (int) (scrollY * 20), 0, maxScroll(rows()));
+		glide.wheel(scroll, -scrollY * 40, maxScroll(rows()));
 		return true;
 	}
 

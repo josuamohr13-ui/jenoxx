@@ -46,6 +46,7 @@ public class FriendsScreen extends Screen {
 	int vw, vh;
 	private MenuFrame f;
 	private int scroll = 0;
+	private final Glide glide = new Glide(), chatGlide = new Glide();
 	private String addText = "";
 	private boolean addFocus;
 
@@ -54,7 +55,7 @@ public class FriendsScreen extends Screen {
 	private String chatTarget;
 	private boolean chatGroup;
 	private String chatText = "";
-	private int chatScroll = 0;
+	private int chatScroll = 0, chatMax, listMax;
 
 	// Aktions-Menue
 	private record Action(String label, Runnable run, boolean danger) {}
@@ -197,7 +198,8 @@ public class FriendsScreen extends Screen {
 		List<Row> rows = rows();
 		int contentH = rows.size() * (ROW_H + 4);
 		int viewH = listBottom() - listTop();
-		scroll = Mth.clamp(scroll, 0, Math.max(0, contentH - viewH));
+		listMax = Math.max(0, contentH - viewH);
+		scroll = glide.step(scroll, listMax);
 		g.enableScissor(x() - 2, listTop(), x() + w() + 2, listBottom());
 		for (int i = 0; i < rows.size(); i++) {
 			int y = listTop() + i * (ROW_H + 4) - scroll;
@@ -482,8 +484,7 @@ public class FriendsScreen extends Screen {
 		int ph = popup.size() * 18 + 6;
 		g.pose().pushMatrix();
 		g.nextStratum();
-		Ui.shadow(g, popX, popY, pw, ph, 8);
-		Ui.box(g, popX, popY, pw, ph, 10, Ui.PANEL, Ui.PANEL_RING);
+		Ui.popup(g, popX, popY, pw, ph, 10);
 		for (int i = 0; i < popup.size(); i++) {
 			Action a = popup.get(i);
 			int iy = popY + 3 + i * 18;
@@ -579,7 +580,8 @@ public class FriendsScreen extends Screen {
 			total += h;
 		}
 		int view = bottom - top;
-		chatScroll = Mth.clamp(chatScroll, 0, Math.max(0, total - view));
+		chatMax = Math.max(0, total - view);
+		chatScroll = chatGlide.step(chatScroll, chatMax);
 		g.enableScissor(x() - 2, top, x() + w() + 2, bottom);
 		int y = bottom + chatScroll;
 		SimpleDateFormat fmt = new SimpleDateFormat("HH:mm");
@@ -830,9 +832,9 @@ public class FriendsScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double sx, double sy) {
 		if (conv != null) {
-			chatScroll = Math.max(0, chatScroll + (int) (sy * 20));
+			chatGlide.wheel(chatScroll, sy * 40, chatMax);
 		} else {
-			scroll = Math.max(0, scroll - (int) (sy * 20));
+			glide.wheel(scroll, -sy * 40, listMax);
 		}
 		return true;
 	}

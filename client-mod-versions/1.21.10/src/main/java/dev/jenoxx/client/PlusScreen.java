@@ -669,7 +669,10 @@ public class PlusScreen extends Screen {
 
 	/** Vorschau: Stern + Name gross in einer dunklen Leiste. */
 	private void preview(GuiGraphics g, int cxMid, int y, float scale) {
-		Plus.Style d = draft();
+		preview(g, cxMid, y, scale, draft());
+	}
+
+	private void preview(GuiGraphics g, int cxMid, int y, float scale, Plus.Style d) {
 		String me = minecraft.getUser().getName();
 		Component icon = NameStyle.icon(d, true);
 		Component name = NameStyle.build(me, d);
@@ -687,18 +690,26 @@ public class PlusScreen extends Screen {
 
 	private void renderName(GuiGraphics g, int cx, int cw, int top, int mouseX, int mouseY) {
 		Plus.Style d = draft();
+		int[][] lay = fxLayout(cx, cw, fxTop(top));
+		Plus.Style shown = d;
+		for (int i = 0; i < Plus.FX.length; i++) { // Maus auf einem Effekt: gleich oben zeigen
+			if (!d.fx().contains(Plus.FX[i]) && Ui.in(mouseX, mouseY, lay[i][0], lay[i][1], lay[i][2], rowH() - 4)) {
+				List<String> fx = new ArrayList<>(d.fx());
+				fx.add(Plus.FX[i]);
+				shown = d.withFx(fx);
+			}
+		}
 		if (big()) {
 			Ui.iosTile(g, cx, top, cw, 74, 16, 0f, 0.1f);
-			preview(g, cx + cw / 2, top + 18, 2.4f);
+			preview(g, cx + cw / 2, top + 18, 2.4f, shown);
 		} else {
-			preview(g, cx + cw / 2, top - 4, 1.25f);
+			preview(g, cx + cw / 2, top - 4, 1.25f, shown);
 		}
 		Ui.text(g, font, "Colour", cx, nameRowY + 4, Ui.DIM);
 		Ui.segmented(g, font, cx + 40, nameRowY, Ui.segmentedWidth(font, NAME_MODES), 16, NAME_MODES, d.nc(), mouseX, mouseY);
 		int sx = cx + 40 + Ui.segmentedWidth(font, NAME_MODES) + 8;
 		Ui.text(g, font, "Effects " + d.fx().size() + "/" + Plus.MAX_FX + (Plus.active() ? "" : " - try them, saving needs JenoXx+"),
 				cx, fxTop(top) - (big() ? 16 : 11), Plus.active() ? Ui.DIM : 0xFFFFB84D);
-		int[][] lay = fxLayout(cx, cw, fxTop(top));
 		for (int gi = 0; gi < Plus.FX_GROUP_START.length; gi++) {
 			int[] at = lay[Plus.FX.length + gi];
 			Ui.text(g, font, Plus.FX_GROUP_NAMES[gi], at[0], at[1] + (rowH() - 4 - 8) / 2, Ui.MUTE);
@@ -766,7 +777,7 @@ public class PlusScreen extends Screen {
 	private void renderPicker(GuiGraphics g) {
 		int mx = (vw - mw()) / 2, my = (vh - mh()) / 2;
 		g.fill(-4, -4, vw + 4, vh + 4, 0x88000000);
-		Theme.panel(g, mx, my, mw(), mh());
+		Ui.popup(g, mx, my, mw(), mh(), 16);
 		Ui.text(g, font, picker <= 2 ? "Name colour " + (picker == 1 ? "A" : "B") : "Star colour " + (picker == 3 ? "A" : "B"),
 				Ui.BOLD, mx + 12, my + 11, Ui.TEXT);
 		// Feld: links -> rechts Saettigung, oben -> unten Helligkeit

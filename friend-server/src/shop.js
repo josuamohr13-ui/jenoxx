@@ -116,7 +116,7 @@ export function plusDays(key) {
 
 export const PLUS_FX = ["shake", "wave", "hop", "ripple", "float", "drop", "zigzag", "bounce", "spin", "wobble", "jump", "glitch", "pulse", "blink", "glow", "sparkle", "shimmer",
 	"heartbeat", "typewriter", "neon", "rainbow", "metallic", "fire", "chromatic", "aurora", "ocean", "sunset", "frost", "toxic", "candy", "gold",
-	"outline", "slant", "gradient"];
+	"outline", "slant", "gradient", "flip", "twirl", "roll", "tumble", "domino", "swing", "pop", "swell"];
 export const MAX_FX = 4;
 
 /** JenoXx+ Mitglieder zahlen im Shop 15 % weniger (nicht auf JenoXx+ selbst). */
@@ -337,6 +337,63 @@ async function curseforge(request, env, url) {
 	return new Response(r.body, { status: r.status, headers: { "content-type": r.headers.get("content-type") || "application/json", "cache-control": "public, max-age=120" } });
 }
 
+const SKIN_TEXTURE = /^https?:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]+$/;
+const UA = { headers: { "User-Agent": "JenoXx-Shop" } };
+
+async function json(url) {
+	const r = await fetch(url, { ...UA, signal: AbortSignal.timeout(4000) });
+	return r.ok ? r.json() : null;
+}
+
+async function image(url) {
+	const r = await fetch(url, { ...UA, signal: AbortSignal.timeout(4000) });
+	return r.ok && (r.headers.get("content-type") || "").startsWith("image/png") ? r : null;
+}
+
+/** Skin aus einem Mojang-Profil: { url, slim } oder null. */
+function skinOf(profile) {
+	const tex = profile && (profile.properties || []).find((x) => x.name === "textures");
+	const skin = tex ? (JSON.parse(atob(tex.value)).textures || {}).SKIN : null;
+	return skin && SKIN_TEXTURE.test(skin.url) ? { url: skin.url.replace("http://", "https://"), slim: !!(skin.metadata && skin.metadata.model === "slim") } : null;
+}
+
+/**
+ * Skin-Bild zu einem Minecraft-Namen. Mojang selbst antwortet dem Cloudflare-Netz oft nicht; dann liefert playerdb.co dasselbe
+ * Profil, sonst minotar.net das Bild. mc-heads.net kommt zuletzt: es schickt fuer manche Spieler einfach Steve.
+ */
+export async function playerSkin(name) {
+	const mojang = async () => {
+		const p = await json("https://api.mojang.com/users/profiles/minecraft/" + name);
+		return p && p.id ? skinOf(await json("https://sessionserver.mojang.com/session/minecraft/profile/" + p.id)) : null;
+	};
+	let unknown = false;
+	const playerdb = async () => {
+		const r = await fetch("https://playerdb.co/api/player/minecraft/" + name, { ...UA, signal: AbortSignal.timeout(4000) });
+		const j = await r.json();
+		unknown = j.code === "minecraft.invalid_username"; // diesen Spieler gibt es nicht
+		return skinOf((j.data || {}).player);
+	};
+	const reply = (r, slim) => {
+		const h = { "content-type": "image/png", "cache-control": "public, max-age=300", "x-name": name };
+		if (slim !== undefined) h["x-slim"] = slim ? "1" : "0";
+		return new Response(r.body, { headers: h });
+	};
+	for (const find of [mojang, playerdb]) {
+		try {
+			const s = await find();
+			const png = s && await image(s.url);
+			if (png) return reply(png, s.slim);
+		} catch (e) { /* naechste Quelle */ }
+	}
+	for (const url of unknown ? [] : ["https://minotar.net/skin/", "https://mc-heads.net/skin/"]) {
+		try {
+			const png = await image(url + name);
+			if (png && png.headers.get("x-account-valid") !== "false") return reply(png);
+		} catch (e) { /* naechste Quelle */ }
+	}
+	return new Response("unknown", { status: 404 });
+}
+
 /** Wege des Workers fuer den Shop. null = nicht zustaendig. */
 export async function shopRoute(request, env, url, path) {
 	if (path === "/pay/checkout") return checkout(request, env, url);
@@ -353,28 +410,7 @@ export async function shopRoute(request, env, url, path) {
 		// Skin eines Minecraft-Namens fuer die 3D-Vorschau im Shop (ueber Mojang, nur textures.minecraft.net)
 		const name = (url.searchParams.get("name") || "").trim();
 		if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) return new Response("bad name", { status: 400 });
-		// Mojang sperrt Anfragen aus dem Cloudflare-Netz oft - dann ueber mc-heads.net (liefert dieselbe Skin-Datei)
-		const viaHeads = async () => {
-			const r = await fetch("https://mc-heads.net/skin/" + name, { headers: { "User-Agent": "JenoXx-Shop" } });
-			if (!r.ok || !(r.headers.get("content-type") || "").startsWith("image/png") || r.headers.get("x-account-valid") === "false") {
-				return new Response("unknown", { status: 404 });
-			}
-			return new Response(r.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600", "x-name": name } });
-		};
-		try {
-			const p = await fetch("https://api.mojang.com/users/profiles/minecraft/" + name).then((r) => (r.ok ? r.json() : null));
-			if (!p || !p.id) return viaHeads();
-			const prof = await fetch("https://sessionserver.mojang.com/session/minecraft/profile/" + p.id).then((r) => (r.ok ? r.json() : null));
-			const tex = prof && (prof.properties || []).find((x) => x.name === "textures");
-			const skin = tex ? JSON.parse(atob(tex.value)).textures.SKIN : null;
-			if (!skin || !/^https?:\/\/textures\.minecraft\.net\/texture\/[0-9a-f]+$/.test(skin.url)) return new Response("no skin", { status: 404 });
-			const png = await fetch(skin.url.replace("http://", "https://"));
-			if (!png.ok) return viaHeads();
-			return new Response(png.body, { headers: { "content-type": "image/png", "cache-control": "public, max-age=600",
-				"x-slim": skin.metadata && skin.metadata.model === "slim" ? "1" : "0", "x-name": prof.name || name } });
-		} catch (e) {
-			return viaHeads().catch(() => new Response("error", { status: 502 }));
-		}
+		return playerSkin(name);
 	}
 	if (path === "/shop/player") {
 		const name = (url.searchParams.get("name") || "").trim();

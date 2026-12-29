@@ -7,7 +7,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * JenoXx+ Namens-Stil: eigene Namensfarbe oder Verlauf (auch laufend) und bis zu vier Effekte.
- * Jeder Buchstabe bekommt eigene Farbe und (ueber verschobene Schriften) eine eigene Hoehe.
+ * Jeder Buchstabe bekommt eigene Farbe, Hoehe und Drehung (ueber eigene Schriften, siehe tools/name-font/TurnFont.java).
  * Funktioniert im Namensschild, in der Tab-Liste und in Menues, weil nur ein normales Component gebaut wird.
  * Ausserdem der Stern vor dem Namen: weiss, eine Farbe, Verlauf (laeuft von links unten nach rechts oben) oder Regenbogen.
  */
@@ -21,6 +21,65 @@ public final class NameStyle {
 			Identifier.fromNamespaceAndPath("jenoxxclient", "shift_0"),
 			Identifier.fromNamespaceAndPath("jenoxxclient", "shift_u1"),
 			Identifier.fromNamespaceAndPath("jenoxxclient", "shift_u2")};
+
+	/** Alles, was in den gedrehten Schriften steckt, in dieser Reihenfolge. */
+	private static final String TURN_CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+	private static final int TURN_FIRST = 0xF0000;
+	/** Gerade Buchstaben in Viertel-Pixeln (-4 bis 4) und gedrehte in ganzen (-2 bis 2). */
+	private static final Identifier[] FINE = fonts("name_fine_", 33), TURN = fonts("name_turn_", 5);
+	private static final int[] ROLL = {0, 5, 10, 15, 20, 25, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 335, 340, 345, 350, 355, 360};
+	private static final int[] SIZE = {40, 60, 80, 90, 110, 120, 130, 140, 150, 160};
+
+	private static Identifier[] fonts(String name, int n) {
+		Identifier[] out = new Identifier[n];
+		for (int i = 0; i < n; i++) {
+			out[i] = Identifier.fromNamespaceAndPath("jenoxxclient", name + i);
+		}
+		return out;
+	}
+
+	private static int nearest(int[] list, float v) {
+		int best = 0;
+		for (int i = 1; i < list.length; i++) {
+			if (Math.abs(list[i] - v) < Math.abs(list[best] - v)) {
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	/** Bild in der Schrift: in der Flaeche gedreht (Grad, im Uhrzeigersinn). 0 = gerade. */
+	private static int rolled(float deg) {
+		return nearest(ROLL, ((deg % 360) + 360) % 360) % 32;
+	}
+
+	/** Um die senkrechte Achse gedreht (wie eine Muenze). */
+	private static int turned(float deg) {
+		int k = Math.floorMod(Math.round(deg / 15), 24);
+		return k == 0 ? 0 : 31 + k;
+	}
+
+	/** Um die waagerechte Achse gedreht (Salto). */
+	private static int tumbled(float deg) {
+		int k = Math.floorMod(Math.round(deg / 15), 24);
+		return k == 0 ? 0 : 54 + k;
+	}
+
+	/** Groesser oder kleiner (Prozent). */
+	private static int sized(float pct) {
+		return Math.abs(pct - 100) < 5 ? 0 : 78 + nearest(SIZE, pct);
+	}
+
+	/** Weicher Anlauf und Auslauf 0..1; davor 0, danach 1. */
+	private static float ease(float p) {
+		p = Math.max(0, Math.min(1, p));
+		return p * p * (3 - 2 * p);
+	}
+
+	/** Buchstabe i ist nacheinander dran: gap Ticks Abstand, len Ticks lang, danach rest Ticks Pause. */
+	private static float turn(float t, int i, int n, float gap, float len, float rest) {
+		return (t % ((n - 1) * gap + len + rest) - i * gap) / len;
+	}
 
 	/** Streifen des Sterns (links unten -> rechts oben) und das Zeichen, das um eine Sternbreite zurueckspringt. */
 	private static final int BANDS = 8;
@@ -59,7 +118,8 @@ public final class NameStyle {
 		boolean glitchNow = fx.contains("glitch") && rnd((int) (t / 3) * 7 + 3) > 0.7f;
 		for (int i = 0; i < n; i++) {
 			int color = base(st, i, n, t);
-			int y = 0;
+			float y = 0;
+			int pic = 0; // Bild in der gedrehten Schrift, 0 = gerade
 			for (String f : fx) {
 				switch (f) {
 					// ---- Farbe ----
@@ -126,28 +186,28 @@ public final class NameStyle {
 						}
 					}
 					// ---- Bewegung ----
-					case "wave" -> y += Math.round(2.2f * (float) Math.sin(t * 0.24f - i * 0.42f));
+					case "wave" -> y += 2.6f * (float) Math.sin(t * 0.24f - i * 0.5f);
 					case "hop" -> {
 						// ein Buchstabe nach dem anderen springt schnell hoch und wieder runter, dann kurze Pause
 						float cyc = (t * 0.9f) % (n * 1.6f + 10);
-						y += Math.round(2.4f * arc((cyc - i * 1.6f) / 3.2f));
+						y += 3.6f * arc((cyc - i * 1.6f) / 5f);
 					}
 					case "ripple" -> {
 						// Welle laeuft von der Mitte nach aussen
 						float d = Math.abs(i - (n - 1) / 2f);
-						y += Math.round(2.2f * (float) Math.sin(t * 0.32f - d * 0.9f));
+						y += 2.6f * (float) Math.sin(t * 0.32f - d * 0.9f);
 					}
-					case "float" -> y += Math.round(1.5f * (float) Math.sin(t * 0.12f));
+					case "float" -> y += 2f * (float) Math.sin(t * 0.12f);
 					case "drop" -> {
 						// Buchstaben fallen nacheinander nach unten und federn zurueck
 						float cyc = (t * 0.8f) % (n * 1.4f + 14);
 						float p = (cyc - i * 1.4f) / 6f;
 						if (p > 0 && p < 1) {
-							y -= Math.round(4f * (p < 0.35f ? p / 0.35f : (float) Math.cos((p - 0.35f) / 0.65f * Math.PI / 2)));
+							y -= 4f * (p < 0.35f ? p / 0.35f : (float) Math.cos((p - 0.35f) / 0.65f * Math.PI / 2));
 						}
 					}
-					case "zigzag" -> y += (i % 2 == 0 ? 1 : -1) * Math.round(2f * (float) Math.sin(t * 0.2f));
-					case "bounce" -> y += Math.round(1.8f * Math.abs((float) Math.sin(t * 0.22f - i * 0.45f)));
+					case "zigzag" -> y += (i % 2 == 0 ? 2.4f : -2.4f) * (float) Math.sin(t * 0.2f);
+					case "bounce" -> y += 3f * Math.abs((float) Math.sin(t * 0.2f - i * 0.45f));
 					case "jump" -> {
 						int at = (int) (t / 2.5f) % (n + 5);
 						if (at == i) {
@@ -157,8 +217,35 @@ public final class NameStyle {
 						}
 					}
 					case "shake" -> y += (int) ((rnd(i * 31 + (int) t) * 3) - 1);
-					case "wobble" -> y += (i % 2 == 0 ? 1 : -1) * Math.round((float) Math.sin(t * 0.18f));
-					case "spin" -> y += Math.round(2f * (float) Math.sin(t * 0.45f - i * 1.05f));
+					case "wobble" -> {
+						y += 0.8f * (float) Math.sin(t * 0.3f + i * 1.9f);
+						pic = rolled(12f * (float) Math.sin(t * 0.35f + i * 1.3f));
+					}
+					// ---- Drehen: jeder Buchstabe um die eigene Mitte ----
+					case "flip" -> pic = turned(360 * ease(turn(t, i, n, 2.4f, 16, 14)));
+					case "twirl" -> pic = turned(t * 9 - i * 24);
+					case "roll" -> {
+						float p = turn(t, i, n, 2.4f, 14, 14);
+						pic = rolled(360 * ease(p));
+						y += 2.5f * arc(p);
+					}
+					case "spin" -> pic = rolled(360 * ease((t % 50) / 26f));
+					case "tumble" -> {
+						float p = turn(t, i, n, 2f, 16, 12);
+						pic = tumbled(360 * ease(p));
+						y += 2f * arc(p);
+					}
+					case "domino" -> {
+						// einer nach dem anderen kippt um, dann stehen alle der Reihe nach wieder auf
+						float c = t % (n * 3.2f + 44);
+						float down = Math.max(0, Math.min(1, (c - i * 1.6f) / 5f));
+						float up = ease((c - 6 - (n + i) * 1.6f) / 7f);
+						pic = rolled(75 * down * down * (1 - up));
+						y -= 1.5f * down * down * (1 - up);
+					}
+					case "swing" -> pic = rolled(26f * (float) Math.sin(t * 0.22f - i * 0.5f));
+					case "pop" -> pic = sized(100 + 60 * arc(turn(t, i, n, 2.4f, 9, 12)));
+					case "swell" -> pic = sized(105 + 35 * (float) Math.sin(t * 0.25f - i * 0.7f));
 					case "glitch" -> {
 						if (glitchNow && rnd(i * 53 + (int) (t / 3)) > 0.6f) {
 							y += rnd(i * 7 + (int) t) > 0.5f ? 1 : -1;
@@ -168,12 +255,21 @@ public final class NameStyle {
 					default -> { }
 				}
 			}
-			y = Math.max(-4, Math.min(2, y));
+			y = Math.max(-4, Math.min(4, y));
 			final int c = color;
-			final Identifier font = SHIFT[y + 4];
+			int ch = name.charAt(i), at = TURN_CHARS.indexOf(ch), q = Math.round(y * 4);
+			Identifier shape = SHIFT[Math.max(0, Math.min(6, Math.round(y) + 4))]; // ganze Pixel: die normale Schrift
+			if (at >= 0 && pic > 0) {
+				ch = TURN_FIRST + pic * 64 + at;
+				shape = TURN[Math.max(0, Math.min(4, Math.round(y) + 2))];
+			} else if (at >= 0 && (q % 4 != 0 || q > 8)) {
+				ch = TURN_FIRST + at;
+				shape = FINE[q + 16];
+			}
+			final Identifier font = shape;
 			final boolean b = bold;
 			final boolean it = italic;
-			out.append(Component.literal(String.valueOf(name.charAt(i))).withStyle(s0 -> {
+			out.append(Component.literal(Character.toString(ch)).withStyle(s0 -> {
 				Style s = s0.withColor(c).withBold(b).withItalic(it);
 				return s.withFont(new net.minecraft.network.chat.FontDescription.Resource(font));
 			}));

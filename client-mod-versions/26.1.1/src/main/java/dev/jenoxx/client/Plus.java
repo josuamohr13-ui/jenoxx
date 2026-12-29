@@ -21,20 +21,22 @@ import java.util.concurrent.ConcurrentHashMap;
  * anderer JenoXx-Spieler, Kaufen ueber den Browser und die Besitzer-Werkzeuge.
  */
 public final class Plus {
-	/** Namens-Effekte (Reihenfolge wie im Menue, in Gruppen: Bewegung, Licht, Farbe, Form). */
+	/** Namens-Effekte (Reihenfolge wie im Menue, in Gruppen: Bewegung, Drehen, Licht, Farbe, Form). */
 	public static final String[] FX = {
-			"wave", "hop", "ripple", "float", "drop", "zigzag", "bounce", "jump", "shake", "spin", "wobble", "glitch",
+			"wave", "hop", "ripple", "float", "drop", "zigzag", "bounce", "jump", "shake", "wobble", "glitch",
+			"flip", "twirl", "roll", "spin", "tumble", "domino", "swing", "pop", "swell",
 			"pulse", "heartbeat", "blink", "glow", "sparkle", "shimmer", "typewriter", "neon",
 			"rainbow", "aurora", "ocean", "sunset", "fire", "frost", "toxic", "candy", "gold", "metallic", "chromatic",
 			"outline", "slant"};
 	public static final String[] FX_NAMES = {
-			"Wave", "Hop", "Ripple", "Float", "Drop", "Zigzag", "Bounce", "Jump", "Shake", "Spin", "Wobble", "Glitch",
+			"Wave", "Hop", "Ripple", "Float", "Drop", "Zigzag", "Bounce", "Jump", "Shake", "Wobble", "Glitch",
+			"Flip", "Twirl", "Roll", "Spin", "Tumble", "Domino", "Swing", "Pop", "Swell",
 			"Pulse", "Heartbeat", "Blink", "Glow", "Sparkle", "Shimmer", "Typewriter", "Neon",
 			"Rainbow", "Aurora", "Ocean", "Sunset", "Fire", "Frost", "Toxic", "Candy", "Gold", "Metallic", "Chroma",
 			"Bold", "Italic"};
 	/** Wo im FX-Feld eine neue Gruppe beginnt, und ihr Name. */
-	public static final int[] FX_GROUP_START = {0, 12, 20, 31};
-	public static final String[] FX_GROUP_NAMES = {"MOTION", "LIGHT", "COLOUR", "SHAPE"};
+	public static final int[] FX_GROUP_START = {0, 11, 20, 28, 39};
+	public static final String[] FX_GROUP_NAMES = {"MOTION", "TURN", "LIGHT", "COLOUR", "SHAPE"};
 	/** So viele Effekte gleichzeitig. */
 	public static final int MAX_FX = 4;
 

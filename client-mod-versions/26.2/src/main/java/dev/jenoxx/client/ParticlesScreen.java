@@ -20,6 +20,7 @@ public class ParticlesScreen extends Screen {
 	private String search = "";
 	private boolean searchFocus;
 	private int scroll;
+	private final Glide glide = new Glide();
 	private boolean dragBar;
 	private int dragGrab;
 	/** Gerade gezogener Regler: Zeilen-ID und Spalte (1 = Menge, 2 = Groesse). */
@@ -118,7 +119,7 @@ public class ParticlesScreen extends Screen {
 		Ui.textScaled(g, font, "ON", Ui.BOLD, switchX() + 4, listY - 10, Ui.MUTE, 0.7f);
 
 		List<String> list = filtered();
-		scroll = Mth.clamp(scroll, 0, maxScroll(list.size()));
+		scroll = glide.step(scroll, maxScroll(list.size()));
 		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
 		for (int i = 0; i < list.size(); i++) {
 			int y = listY + i * ROW - scroll;
@@ -271,7 +272,7 @@ public class ParticlesScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-		scroll = Mth.clamp(scroll - (int) (sy * 24), 0, maxScroll(filtered().size()));
+		glide.wheel(scroll, -sy * 44, maxScroll(filtered().size()));
 		return true;
 	}
 

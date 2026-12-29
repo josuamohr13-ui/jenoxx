@@ -33,6 +33,7 @@ public class ItemPickerScreen extends Screen {
 	private String search = "";
 	private boolean searchFocus = true;
 	private int scroll;
+	private final Glide glide = new Glide();
 	private boolean dragBar;
 	private int dragGrab;
 	private String hoverName = "";
@@ -193,7 +194,7 @@ public class ItemPickerScreen extends Screen {
 
 		// Raster
 		List<Entry> list = filtered();
-		scroll = Mth.clamp(scroll, 0, maxScroll(list.size()));
+		scroll = glide.step(scroll, maxScroll(list.size()));
 		hoverName = "";
 		g.enableScissor(gridX - 2, gridY, gridX + gridW + 2, gridY + gridH);
 		for (int i = 0; i < list.size(); i++) {
@@ -312,7 +313,7 @@ public class ItemPickerScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
-		scroll = Mth.clamp(scroll - (int) (sy * CELL * 2), 0, maxScroll(filtered().size()));
+		glide.wheel(scroll, -sy * CELL * 2.5, maxScroll(filtered().size()));
 		return true;
 	}
 

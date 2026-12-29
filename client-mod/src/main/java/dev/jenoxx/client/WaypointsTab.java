@@ -25,6 +25,7 @@ public class WaypointsTab {
 	private final ModMenuScreen screen;
 	private final Minecraft mc = Minecraft.getInstance();
 	private int scroll = 0;
+	private final Glide glide = new Glide();
 	private boolean dragBar;
 	private int dragGrab;
 	private Waypoints.Waypoint armedDelete;
@@ -93,7 +94,7 @@ public class WaypointsTab {
 		// Dimensionen: alle direkt waehlbar
 		Ui.segmented(g, font, segX(), segY(), segW(), 18, dimLabels(), dim, mouseX, mouseY);
 
-		scroll = Mth.clamp(scroll, 0, maxScroll(list.size()));
+		scroll = glide.step(scroll, maxScroll(list.size()));
 		if (list.isEmpty()) {
 			int cy = rowsTop() + rowsHeight() / 2 - 14;
 			Ui.icon(g, "pin", screen.listX + screen.listW / 2 - 8, cy - 18, 16, Ui.MUTE);
@@ -189,7 +190,7 @@ public class WaypointsTab {
 		int ty = my + 12;
 		g.pose().pushPose();
 		g.pose().translate(0, 0, 300);
-		Ui.box(g, tx, ty, tw, 16, 6, Ui.PANEL, Ui.PANEL_RING);
+		Ui.box(g, tx, ty, tw, 16, 6, 0xFF000000 | Ui.PANEL, Ui.PANEL_RING);
 		Ui.text(g, font, tip, tx + 6, ty + 4, Ui.TEXT);
 		g.pose().popPose();
 	}
@@ -296,7 +297,7 @@ public class WaypointsTab {
 	}
 
 	boolean mouseScrolled(double dy) {
-		scroll = Mth.clamp(scroll - (int) (dy * 20), 0, maxScroll(Waypoints.inDim(dim).size()));
+		glide.wheel(scroll, -dy * 40, maxScroll(Waypoints.inDim(dim).size()));
 		return true;
 	}
 

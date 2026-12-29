@@ -60,6 +60,7 @@ public class ModMenuScreen extends Screen {
 	private String searchText = "";
 	private boolean searchFocused = false;
 	private int scroll = 0;
+	private final Glide glide = new Glide();
 	private boolean dragBar = false;
 	private int dragGrab = 0;
 	private WaypointsTab waypointsTab;
@@ -243,7 +244,7 @@ public class ModMenuScreen extends Screen {
 		}
 		renderSearch(g, mouseX, mouseY);
 
-		scroll = Mth.clamp(scroll, 0, maxScroll(mods.size()));
+		scroll = glide.step(scroll, maxScroll(mods.size()));
 		if (mods.isEmpty()) {
 			boolean favEmpty = category == CAT_FAV && searchText.isBlank();
 			Ui.center(g, font, favEmpty ? "No favorites yet" : "No mods found", listX + listW / 2, listY + listH / 2 - 4, Ui.DIM);
@@ -252,6 +253,8 @@ public class ModMenuScreen extends Screen {
 			}
 		}
 		g.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+		Gfx.push(g);
+		Gfx.translate(g, 0, -glide.rest(uiScale));
 		int w = tileW();
 		for (int i = 0; i < mods.size(); i++) {
 			int x = tileX(i);
@@ -261,6 +264,7 @@ public class ModMenuScreen extends Screen {
 			}
 			renderTile(g, mods.get(i), x, y, w, inList(mouseX, mouseY) && !dragBar ? mouseX : -1, mouseY);
 		}
+		Gfx.pop(g);
 		g.disableScissor();
 
 		f.footer(g, font, mods.size() + " mods  ·  " + on + " enabled  ·  Profile: " + Profiles.current(), Ui.MUTE);
@@ -535,7 +539,7 @@ public class ModMenuScreen extends Screen {
 		if (tab == TAB_TODO) {
 			return true;
 		}
-		scroll = Mth.clamp(scroll - (int) (scrollY * 34), 0, maxScroll(filtered().size()));
+		glide.wheel(scroll, -scrollY * 56, maxScroll(filtered().size()));
 		return true;
 	}
 

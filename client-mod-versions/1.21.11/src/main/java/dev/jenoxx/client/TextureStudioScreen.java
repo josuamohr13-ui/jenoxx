@@ -42,7 +42,8 @@ public class TextureStudioScreen extends Screen {
 	private final Screen parent;
 	private FlatEditBox search, hex;
 	private boolean changedOnly;
-	private int scroll;
+	private int scroll, scrollMax;
+	private final Glide glide = new Glide();
 	private String hoverName = "";
 
 	private String item;
@@ -495,7 +496,8 @@ public class TextureStudioScreen extends Screen {
 		List<Entry> list = filtered();
 		int gh = bottom() - gridTop();
 		int content = (list.size() + LCOLS - 1) / LCOLS * CELL;
-		scroll = Mth.clamp(scroll, 0, Math.max(0, content - gh));
+		scrollMax = Math.max(0, content - gh);
+		scroll = glide.step(scroll, scrollMax);
 		hoverName = "";
 		g.enableScissor(lx() - 2, gridTop(), lx() + lw() + 2, bottom());
 		for (int i = 0; i < list.size(); i++) {
@@ -744,7 +746,7 @@ public class TextureStudioScreen extends Screen {
 	@Override
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
 		if (mx < lx() + lw() + 6) {
-			scroll -= (int) (sy * CELL * 2);
+			glide.wheel(scroll, -sy * CELL * 2.5, scrollMax);
 		}
 		return true;
 	}
