@@ -206,6 +206,13 @@ public final class Pings {
 		}
 	}
 
+	/** Vorschau in den Einstellungen: ein Ping auf Diamanterz, alle paar Sekunden neu. */
+	static void preview(GuiGraphicsExtractor g, Font font, int x, int y) {
+		long now = System.currentTimeMillis();
+		drawPing(g, font, new Ping("You", Settings.PG_COLOR.argb() & 0xFFFFFF, "", 0, 0, 0, -1, "Diamond Ore", now - now % 5000, 5000, true),
+				net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState(), x, y, 12);
+	}
+
 	private static void drawPing(GuiGraphicsExtractor g, Font font, Ping p, BlockState icon, int sx, int sy, float dist) {
 		float age = p.age();
 		float left = p.lifeMs() / 1000f - age;

@@ -12,6 +12,9 @@ final class CapeCloth {
 	/** Aktuelle Flaeche des Umhangs in Rumpf-Koordinaten (Gitter gx * gy, siehe {@link Cloth#surface}). */
 	static float[] surface(Motion m, ModelPart root, ModelPart body, ModelPart rightLeg, ModelPart leftLeg, int gx, int gy,
 						   float wind, float flutter, float speed) {
+		if (Cosmetics.tiled) {
+			return hanging((float) m.time, gx, gy);
+		}
 		boolean stiff = !Settings.WAVY_CAPES.enabled && !PreviewExport.exporting;
 		Cloth c = m.cloth(stiff ? "cape_stiff" : "cape", () -> Cloth.sheet(6, 12, 0, 0, 2.5f, 10, 16, Cloth.Body.BACK));
 		c.windScale = stiff ? 0 : wind;
@@ -23,6 +26,30 @@ final class CapeCloth {
 		Quaternionf q = Motion.rotation(root, body);
 		c.update(m, q, body.x, body.y, body.z);
 		return stiff ? plate(c.surface(1, 4), gx, gy) : c.surface(gx, gy);
+	}
+
+	/** Kachel im Menue: haengt gerade herunter, Wellen laufen sanft durch den Stoff. So sieht man das ganze Bild. */
+	private static float[] hanging(float t, int gx, int gy) {
+		int w = gx + 1;
+		float[] s = new float[w * (gy + 1) * 6];
+		for (int j = 0, o = 0; j <= gy; j++) {
+			float f = j / (float) gy, y = 16 * f, k = f * (0.35f + 0.65f * f);
+			for (int i = 0; i <= gx; i++, o += 6) {
+				float a = (i / (float) gx - 0.5f) * 10;
+				float p = t * 0.13f - y * 0.4f + a * 0.17f, q = t * 0.079f - y * 0.21f - a * 0.3f;
+				s[o] = a + k * 0.45f * (float) Math.sin(t * 0.065f - y * 0.12f);
+				s[o + 1] = y;
+				s[o + 2] = 2.6f + y * 0.09f + k * (1.05f * (float) Math.sin(p) + 0.6f * (float) Math.sin(q));
+				// Neigung der Wellen quer und laengs
+				float dx = k * (1.05f * 0.17f * (float) Math.cos(p) - 0.6f * 0.3f * (float) Math.cos(q));
+				float dy = 0.09f - k * (1.05f * 0.4f * (float) Math.cos(p) + 0.6f * 0.21f * (float) Math.cos(q));
+				float l = (float) Math.sqrt(dx * dx + dy * dy + 1);
+				s[o + 3] = -dx / l;
+				s[o + 4] = -dy / l;
+				s[o + 5] = 1 / l;
+			}
+		}
+		return s;
 	}
 
 	/** Wavy Capes aus: eine gerade Platte wie bei Minecraft, die nur beim Laufen und Fallen nach hinten schwingt. */

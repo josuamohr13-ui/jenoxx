@@ -3,15 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JenoXx Client</title>
-<meta name="description" content="JenoXx Client für Minecraft: __MOD_COUNT__ Mods, Cosmetics und Emotes mit Physik, Freunde und Welt-Hosting ohne Port-Freigabe. Kostenlos für Windows.">
-<meta property="og:title" content="JenoXx Client">
+<title>JenoXx Client – kostenloser Minecraft-Client für Java 1.21 bis 26.2</title>
+<meta name="description" content="JenoXx Client für Minecraft Java: __MOD_COUNT__ Mods, Cosmetics und Emotes, mehr FPS, Freunde und Welt-Hosting ohne Port-Freigabe. Kostenlos für Windows laden.">
+<link rel="canonical" href="https://client.jenoxx-client.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JenoXx Client">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="https://client.jenoxx-client.workers.dev/">
+<meta property="og:image" content="https://client.jenoxx-client.workers.dev/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:title" content="JenoXx Client für Minecraft">
 <meta property="og:description" content="Der Client so schön, wie ein Stern am Himmel. __MOD_COUNT__ Mods, Cosmetics und Emotes mit Physik, Freunde und Welt-Hosting. Kostenlos für Windows.">
 <meta name="theme-color" content="#060607">
 <link rel="icon" href="img/icon.png">
 <link rel="preload" href="fonts/montserrat_700.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="site.css">
 <script src="theme.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://client.jenoxx-client.workers.dev/#website","url":"https://client.jenoxx-client.workers.dev/","name":"JenoXx Client","alternateName":["JenoXx","JenoXx Client Minecraft"],"inLanguage":"de"},{"@type":"SoftwareApplication","@id":"https://client.jenoxx-client.workers.dev/#app","name":"JenoXx Client","url":"https://client.jenoxx-client.workers.dev/","applicationCategory":"GameApplication","operatingSystem":"Windows 10, Windows 11","description":"Kostenloser Minecraft-Client mit __MOD_COUNT__ Mods, Cosmetics und Emotes für Minecraft Java 1.21 bis 26.2.","image":"https://client.jenoxx-client.workers.dev/img/share.jpg","downloadUrl":"https://client.jenoxx-client.workers.dev/#laden","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}]}</script>
 <style>
 .hero{position:relative;padding:150px 0 0;text-align:center;isolation:isolate}
 .hero .bg{position:absolute;z-index:-1;inset:0 0 -90px;background:url(img/land.webp) center 30%/cover;-webkit-mask:linear-gradient(#000 72%,transparent);mask:linear-gradient(#000 72%,transparent)}
@@ -153,7 +163,7 @@ p kbd,li kbd{background:var(--fill-2)}
 .tl{display:grid;gap:7px}.tl span{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;color:var(--ink-2)}.tl span>b{width:92px;flex:none;font-weight:600}
 .tl i{flex:1;height:26px;border-radius:9px;background:repeating-linear-gradient(90deg,var(--ink-3) 0 2px,transparent 2px 6px) center/100% 45% no-repeat,var(--fill-2)}
 .tl .v i{height:44px;background:linear-gradient(90deg,var(--fill) 14%,transparent 14% 80%,var(--fill) 80%),url(img/day.webp) center 40%/76px 44px;box-shadow:inset 0 0 0 2px var(--line-2)}
-.capes{display:flex;gap:10px}.capes img{width:calc(25% - 8px);border-radius:14px;background:var(--fill);padding:6px}
+.capes{display:flex;gap:10px}.capes img{width:calc(25% - 8px);border-radius:14px;background:var(--fill);padding:6px}.capes.duo{flex-wrap:wrap}.capes.duo img:nth-child(n+5){background:#17171c}.capes.duo img:nth-child(-n+4){background:#8fa3c4}
 
 .studio>*,.get>*,.bento>*{min-width:0}
 .studio{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -182,6 +192,7 @@ p kbd,li kbd{background:var(--fill-2)}
 .faq details>:not(summary){color:var(--ink-2);padding:0 40px 22px 0}.faq ol{padding-left:20px}.faq code{font-size:.9em;overflow-wrap:anywhere}
 .final{text-align:center;padding:150px 0 40px}.final img{width:104px;margin:0 auto 20px}.final h2{font-size:clamp(38px,6vw,76px);letter-spacing:-.05em}
 
+@media(max-width:620px){.brand .wd{display:none}}
 @media(max-width:980px){.bento{grid-template-columns:1fr 1fr}.tile,.tile.w3{grid-column:span 1}.tile.w4{grid-column:span 2}.studio,.get{grid-template-columns:minmax(0,1fr)}.cosm{grid-template-columns:minmax(0,1fr) 220px}.sett{grid-template-columns:minmax(0,1fr) minmax(0,250px)}.fig{height:460px}}
 @media(max-width:700px){
   .hero{padding-top:120px}section{padding-top:96px}
@@ -217,7 +228,7 @@ p kbd,li kbd{background:var(--fill-2)}
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
 </svg>
 <nav class="nav glass" aria-label="Hauptnavigation">
-  <a class="brand" href="#top"><img src="img/icon.png" alt="">JenoXx</a>
+  <a class="brand" href="#top"><img src="img/icon.png" alt="">JenoXx<span class="wd">&nbsp;Client</span></a>
   <div class="links"><a href="#neu">Funktionen</a><a href="#look">Cosmetics</a><a href="shop.html">Shop</a><a href="#design">Design</a><a href="#laden">Laden</a><a href="#faq">FAQ</a></div>
   <button class="mode" id="modeBtn" aria-label="Hell oder dunkel"></button>
   <button class="btn clear" id="acct">Anmelden</button>
@@ -230,7 +241,7 @@ p kbd,li kbd{background:var(--fill-2)}
     <div class="stagehero">
       <div>
         <h1>Der Client so schön, wie ein Stern am Himmel.</h1>
-        <p class="lead">__MOD_COUNT__ Mods, Flügel, die richtig schwingen, und Platz für deine Freunde. JenoXx Client ist kostenlos und hält sich selbst aktuell.</p>
+        <p class="lead">JenoXx Client ist ein kostenloser Minecraft-Client mit __MOD_COUNT__ Mods, Flügeln, die richtig schwingen, und Platz für deine Freunde. Er hält sich selbst aktuell.</p>
         <div class="cta">
           <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a>
           <a class="btn clear big" href="shop.html">Cosmetics ansehen</a>
@@ -323,10 +334,11 @@ p kbd,li kbd{background:var(--fill-2)}
 <section id="look" class="wrap">
   <div class="sh"><h2>Dein Look, echt oder in Blöcken.</h2><p>Flügel klappen weit nach außen und wieder zusammen, Umhänge wehen im Wind. Und du bestimmst, wie das aussieht.</p></div>
   <div class="bento">
-    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Flügeln und Umhang im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Minecraft-Look" loading="lazy"><div><h3><span id="cCount">133</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder kantig wie Minecraft? Unter jedem Teil sitzt ein Schalter dafür.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Minecraft</button></div></div></div>
+    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Flügeln und Umhang im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Minecraft-Look" loading="lazy"><div><h3><span id="cCount">145</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder kantig wie Minecraft? Unter jedem Teil sitzt ein Schalter dafür.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Minecraft</button></div></div></div>
     <div class="tile card"><h3>Dein Begleiter, dein Platz.</h3><p>Lass ihn laufen, fliegen oder auf deiner Schulter sitzen.</p><div class="petshow" id="pet"><img src="cosmetics/thumbs/corgi.png" alt="Corgi" loading="lazy"></div><div class="seg" id="petSeg"><button data-v="" class="on">Laufen</button><button data-v="fly">Fliegen</button><button data-v="sit">Schulter</button></div></div>
     <div class="tile card w3"><h3>Umhänge von Spielern für Spieler.</h3><p>Lade im Launcher deinen eigenen Umhang hoch oder trag einen aus der Community. Du siehst, wie viele ihn benutzen.</p><div class="demo capes"><img src="cosmetics/thumbs/aurora_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/sakura.png" alt="" loading="lazy"><img src="cosmetics/thumbs/celestial_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/glass_cape.png" alt="" loading="lazy"></div></div>
     <div class="tile card w3"><h3>Emotes mit allem Drum und Dran.</h3><p>Gitarre, Lagerfeuer, Lichtschwert oder ein Amboss, der auf dich fällt. Viele kosten nichts.</p><div class="demo capes" id="emoDemo"></div></div>
+    <div class="tile card w6 split"><div><h3>Engel oder gefallener Engel?</h3><p>Das Angel Set ist hell und golden, mit Heiligenschein und einem Lamm, das dir folgt. Das Dark Angel Set brennt an den Federn, und dich begleitet ein Rabe.</p><a class="btn clear" href="shop.html#SET" style="margin-top:20px">Sets ansehen</a></div><div class="capes duo"><img src="cosmetics/thumbs/seraph_wings.png" alt="Seraph Wings" loading="lazy"><img src="cosmetics/thumbs/seraph_halo.png" alt="Seraph Halo" loading="lazy"><img src="cosmetics/thumbs/heaven_cape.png" alt="Heaven Cape" loading="lazy"><img src="cosmetics/thumbs/cloud_lamb.png" alt="Cloud Lamb" loading="lazy"><img src="cosmetics/thumbs/fallen_wings.png" alt="Fallen Wings" loading="lazy"><img src="cosmetics/thumbs/broken_halo.png" alt="Broken Halo" loading="lazy"><img src="cosmetics/thumbs/fallen_cape.png" alt="Fallen Cape" loading="lazy"><img src="cosmetics/thumbs/night_raven.png" alt="Night Raven" loading="lazy"></div></div>
   </div>
 </section>
 
@@ -383,6 +395,7 @@ p kbd,li kbd{background:var(--fill-2)}
 <section id="faq" class="wrap">
   <div class="sh"><h2>Fragen und Antworten</h2></div>
   <div class="faq">
+    <details><summary>Was ist der JenoXx Client?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ein Client für Minecraft: Java Edition auf Windows. Er bringt __MOD_COUNT__ Mods, Cosmetics, Emotes und eine Freundesliste mit und läuft mit Minecraft 1.21 bis 26.2. Du kannst den Launcher laden oder nur die Mod für Fabric.</p></details>
     <details><summary>Ist JenoXx kostenlos?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Du brauchst nur ein gekauftes Minecraft: Java Edition.</p></details>
     <details><summary>Wie öffne ich das Mod-Menü?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Spiel die <kbd>Rechte Shift-Taste</kbd> drücken. Dort findest du alle Mods, Cosmetics, Emotes, Freunde, Waypoints, das Design, JenoXx+ und den HUD-Editor.</p></details>
     <details><summary>Wie stelle ich Farbe, Hell/Dunkel und Ecken ein?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Launcher unter <b>Optionen</b>, im Spiel im Mod-Menü unter <b>Design</b>. Zehn fertige Farben, eigene Farben für Hintergrund und Knöpfe und abgerundete oder eckige Ecken.</p></details>
@@ -402,7 +415,7 @@ p kbd,li kbd{background:var(--fill-2)}
 <div class="final wrap"><img src="img/logo.png" alt=""><h2>Bereit?</h2><div class="cta"><a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a></div></div>
 </main>
 
-<footer><div class="wrap"><span>© <span id="year">2026</span> JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden. „Minecraft“ ist eine Marke von Mojang AB.</span><span><a href="shop.html">Shop</a> · <a href="#faq">FAQ</a> · <a href="#top">Nach oben</a></span></div></footer>
+<footer><div class="wrap"><span>© <span id="year">2026</span> JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden. „Minecraft“ ist eine Marke von Mojang AB.</span><span><a href="shop.html">Shop</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/josuamohr13-ui/jenoxx">GitHub</a> · <a href="#top">Nach oben</a></span></div></footer>
 
 <script src="viewer.js"></script>
 <script src="login.js"></script>
@@ -580,7 +593,7 @@ function drawItems() {
   }
   mark();
 }
-const LOOKS = { Nordlicht: ["aurora_wings", "rocket_boots", "star_chain"], Winter: ["santa_hat", "santa_cape", "fir_wings", "reindeer"], Sturm: ["raven_wings", "chrome_cape", "rain_cloud"], Ente: ["duck_hat", "duck_ring", "duck_slippers", "duckling"] };
+const LOOKS = { Nordlicht: ["aurora_wings", "rocket_boots", "star_chain"], Winter: ["santa_hat", "santa_cape", "fir_wings", "reindeer"], Engel: ["seraph_wings", "seraph_halo", "heaven_cape", "cloud_lamb"], "Dark Angel": ["fallen_wings", "broken_halo", "fallen_cape", "night_raven"] };
 function heroStage() {
   const st = JX3D.stage($("heroCv"), { zoom: 112, base: 158, sway: 30 }); if (!st) return; JX3D.steve(st);
   const put = (k) => { all("#heroSeg button").forEach((b) => b.classList.toggle("on", b.textContent === k)); st.clear(); for (const id of LOOKS[k]) { const it = CAT.items.find((x) => x.id === id); if (it) st.wear(it.slot, id, it.slot === "HAT").catch(() => {}); } };

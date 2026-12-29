@@ -40,6 +40,11 @@ public final class Gfx {
 		g.pose().popPose();
 	}
 
+	/** Nach vorn: ueber Items, die schon gezeichnet sind. */
+	public static void front(GuiGraphics g) {
+		g.pose().translate(0, 0, 200);
+	}
+
 	public static void translate(GuiGraphics g, float x, float y) {
 		g.pose().translate(x, y, 0);
 	}

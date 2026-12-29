@@ -38,6 +38,11 @@ public final class Gfx {
 		g.pose().popMatrix();
 	}
 
+	/** Nach vorn: ueber Items, die schon gezeichnet sind. */
+	public static void front(GuiGraphicsExtractor g) {
+		g.nextStratum();
+	}
+
 	public static void translate(GuiGraphicsExtractor g, float x, float y) {
 		g.pose().translate(x, y);
 	}

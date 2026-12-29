@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /cf/
+Disallow: /relay/
+Disallow: /discord/
+Disallow: /beta/
+Disallow: /dl/
+
+Sitemap: https://client.jenoxx-client.workers.dev/sitemap.xml

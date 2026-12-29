@@ -37,6 +37,19 @@ public final class Cosmetics {
 	public record Item(String id, Slot slot, String name, String desc) {}
 
 	public static final List<Item> ITEMS = List.of(
+			// ---- Angel Set und Dark Angel Set ----
+			new Item("seraph_wings", Slot.WINGS, "Seraph Wings", "Six white wings with golden tips"),
+			new Item("heaven_cape", Slot.CAPE, "Heaven Cape", "Ivory satin, a golden sun over the clouds"),
+			new Item("seraph_halo", Slot.HEADBAND, "Seraph Halo", "Turning golden rays above your head"),
+			new Item("winged_sandals", Slot.SHOES, "Winged Sandals", "Golden straps and little flapping wings"),
+			new Item("feather_fall", Slot.AURA, "Feather Fall", "White feathers drift down through the light"),
+			new Item("cloud_lamb", Slot.PET, "Cloud Lamb", "Fluffy as a cloud, with halo and wings"),
+			new Item("fallen_wings", Slot.WINGS, "Fallen Wings", "Six torn black wings, the edges still glow"),
+			new Item("fallen_cape", Slot.CAPE, "Fallen Cape", "A blood moon, the hem burns like coal"),
+			new Item("broken_halo", Slot.HEADBAND, "Broken Halo", "Black, cracked and floating in pieces"),
+			new Item("fallen_boots", Slot.SHOES, "Fallen Boots", "Black plates, thorns and glowing cracks"),
+			new Item("ash_fall", Slot.AURA, "Ash Circle", "Black feathers, embers and a burning circle"),
+			new Item("night_raven", Slot.PET, "Night Raven", "Red eyes, watches everyone"),
 			// ---- Christmas Set ----
 			// ---- Space, Storm und Rubber Duck Set, Ballons, neue Haustiere ----
 			new Item("aurora_wings", Slot.WINGS, "Aurora Wings", "Curtains of northern light"),
@@ -186,6 +199,12 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
+			new Set("angel", "Angel Set", "Six white wings, cape, halo, winged sandals, falling feathers and a cloud lamb", 0xFFFFE3A0,
+					Map.of(Slot.WINGS, "seraph_wings", Slot.CAPE, "heaven_cape", Slot.HEADBAND, "seraph_halo", Slot.SHOES, "winged_sandals",
+							Slot.AURA, "feather_fall", Slot.PET, "cloud_lamb")),
+			new Set("dark_angel", "Dark Angel Set", "Six torn wings, blood moon cape, broken halo, boots, burning circle and a raven", 0xFFFF5A48,
+					Map.of(Slot.WINGS, "fallen_wings", Slot.CAPE, "fallen_cape", Slot.HEADBAND, "broken_halo", Slot.SHOES, "fallen_boots",
+							Slot.AURA, "ash_fall", Slot.PET, "night_raven")),
 			new Set("space", "Space Set", "Aurora wings and cape, helmet, rocket boots, planets and Little Earth", 0xFF6C8CFF,
 					Map.of(Slot.WINGS, "aurora_wings", Slot.CAPE, "aurora_cape", Slot.HAT, "astro_helmet", Slot.SHOES, "rocket_boots",
 							Slot.AURA, "solar_system", Slot.PET, "planet_pet")),
@@ -1311,6 +1330,10 @@ public final class Cosmetics {
 			CosmeticsXmas.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
 			return;
 		}
+		if (id.equals("seraph_wings") || id.equals("fallen_wings")) {
+			CosmeticsAngel.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
+			return;
+		}
 		if (CosmeticsNova.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light)) {
 			return;
 		}
@@ -1552,6 +1575,11 @@ public final class Cosmetics {
 					.submit(sink, pose, light);
 			return;
 		}
+		if (CosmeticsAngel.isCape(id)) {
+			motion.mesh(id, () -> CosmeticsAngel.cape(id, CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, CosmeticsAngel.GX, CosmeticsAngel.GY, 1, 1, 1), t))
+					.submit(sink, pose, light);
+			return;
+		}
 		if (CosmeticsNova.isCape(id)) {
 			motion.mesh(id, () -> CosmeticsNova.cape(id, CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, CosmeticsNova.GX, CosmeticsNova.GY, 1, 1, 1), t))
 					.submit(sink, pose, light);
@@ -1776,6 +1804,9 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
+		if (CosmeticsAngel.shoe(id, pose, sink, t, light, side)) {
+			return;
+		}
 		if (blocky) {
 			BlockCosmetics.shoe(id, pose, sink, t, light, side);
 			return;
@@ -1792,6 +1823,9 @@ public final class Cosmetics {
 	// ---- Stirnbaender ----
 
 	private static void headband(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (CosmeticsAngel.headband(id, motion, pose, sink, t)) {
+			return;
+		}
 		if (blocky) {
 			BlockCosmetics.headband(id, pose, sink, t, light);
 			return;
@@ -1840,6 +1874,9 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
+		if (CosmeticsAngel.aura(id, motion, pose, sink, t)) {
+			return;
+		}
 		if (blocky) {
 			BlockCosmetics.aura(id, pose, sink, t);
 			return;
@@ -1949,6 +1986,9 @@ public final class Cosmetics {
 	}
 
 	static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (CosmeticsAngel.pet(id, motion, pose, sink, t, light)) {
+			return;
+		}
 		if (blocky) {
 			BlockCosmetics.petModel(id, pose, sink, t, light);
 			return;

@@ -2981,7 +2981,18 @@ async function mr(path) {
   return r.json();
 }
 const CATS = [["", "Alle"], ["optimization", "Leistung"], ["utility", "Werkzeuge"], ["decoration", "Deko"], ["adventure", "Abenteuer"], ["technology", "Technik"], ["magic", "Magie"], ["storage", "Lager"], ["worldgen", "Welt"], ["food", "Essen"], ["equipment", "Ausrüstung"], ["library", "Bibliotheken"]];
-let browse = { src: "mr", q: "", cat: "", sort: "downloads", offset: 0, total: 0, loaded: false, built: false };
+/* dieselben Kategorien und Sortierungen bei CurseForge (Nummern der CurseForge-API) */
+const CF_CATS = { optimization: 6814, utility: 5191, decoration: 424, adventure: 422, technology: 412, magic: 419, storage: 420, worldgen: 406, food: 436, equipment: 434, library: 421 };
+const CF_SORT = { downloads: 6, relevance: 1, follows: 2, newest: 11, updated: 3 };
+/* Ist die Mod schon da? Vergleicht Kennung und Name ohne Sonderzeichen ("Cloth Config API (Fabric)" = "cloth-config"). */
+const modKey = s => String(s || "").toLowerCase().replace(/\(.*?\)|\[.*?\]/g, "").replace(/\b(fabric|forge|neoforge|quilt|edition|version|api|mod)\b/g, "").replace(/[^a-z0-9]/g, "");
+function isInstalled(slug, name) {
+  if (installedIDs.has(String(slug || "").toLowerCase())) return true;
+  const have = new Set(); for (const m of modsCache) { have.add(modKey(m.id)); have.add(modKey(m.name)); }
+  for (const b of bundledCache) if (b.status === "ok") { have.add(modKey(b.slug)); have.add(modKey(b.modId)); have.add(modKey(b.title)); }
+  have.delete(""); return have.has(modKey(slug)) || have.has(modKey(name));
+}
+let browse = { src: "mr", q: "", cat: "", sort: "downloads", offset: 0, total: 0, loaded: false, built: false, run: 0 };
 function resetBrowse() { upd = {}; updChecked = false; browse.offset = 0; browse.loaded = false; if ($("bRes")) $("bRes").textContent = ""; updSummary(); }
 function buildBrowse() {
   if (browse.built) return; browse.built = true;
@@ -2992,7 +3003,7 @@ function buildBrowse() {
   const sort = h("select", { class: "field", style: "width:160px" }, h("option", { value: "downloads" }, "Beliebt"), h("option", { value: "relevance" }, "Relevanz"), h("option", { value: "follows" }, "Favoriten"), h("option", { value: "newest" }, "Neu"), h("option", { value: "updated" }, "Aktualisiert"));
   sort.onchange = () => { browse.sort = sort.value; doSearch(true); };
   const src = h("div", { class: "seg" }, h("button", { class: "on", "data-s": "mr" }, "Modrinth"), h("button", { "data-s": "cf" }, "CurseForge"));
-  src.onclick = e => { const b = e.target.closest("button"); if (!b) return; browse.src = b.dataset.s; src.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("bCats").classList.toggle("hide", browse.src === "cf"); sort.classList.toggle("hide", browse.src === "cf"); doSearch(true); };
+  src.onclick = e => { const b = e.target.closest("button"); if (!b) return; browse.src = b.dataset.s; src.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); doSearch(true); };
   const cats = h("div", { class: "cats", id: "bCats" });
   for (const [k, l] of CATS) cats.append(h("button", { class: k === "" ? "on" : "", onclick: e => { browse.cat = k; cats.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === e.currentTarget)); doSearch(true); } }, l));
   box.append(h("div", { class: "toolbar" }, h("div", { class: "search" }, icon("search"), q), sort, h("div", { class: "sp" }), src), cats, h("div", { class: "info", id: "bInfo" }), h("div", { class: "grid mgrid", id: "bRes" }),
@@ -3002,19 +3013,21 @@ async function doSearch(fresh) {
   const p = cur(); if (!p) return; buildBrowse();
   if (fresh) { browse.offset = 0; $("bRes").textContent = ""; browse.q = $("bQ").value.trim(); }
   browse.loaded = true;
-  if (browse.src === "cf") return doSearchCF(p, fresh);
+  const run = ++browse.run; // nur die letzte Suche darf Treffer anzeigen
+  if (browse.src === "cf") return doSearchCF(p, fresh, run);
   const facets = [["project_type:mod"], ["categories:fabric"], ["versions:" + p.mc]];
   if (browse.cat) facets.push(["categories:" + browse.cat]);
   const index = browse.q && browse.sort === "downloads" ? "relevance" : browse.sort;
   $("bInfo").textContent = "Suche...";
   try {
     const j = await mr("/search?query=" + enc(browse.q) + "&limit=24&offset=" + browse.offset + "&index=" + index + "&facets=" + enc(JSON.stringify(facets)));
+    if (run !== browse.run) return;
     browse.total = j.total_hits; browse.offset += j.hits.length;
     $("bInfo").textContent = (browse.q ? j.total_hits + " Treffer für „" + browse.q + "“" : fmtNum(j.total_hits) + " Mods") + " · Minecraft " + p.mc + " · Fabric";
     j.hits.forEach(x => $("bRes").append(modCard(x, p)));
     $("bMore").classList.toggle("hide", browse.offset >= browse.total);
     if (!j.hits.length && fresh) $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Keine Mods gefunden."));
-  } catch (e) { $("bInfo").textContent = ""; $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Modrinth ist nicht erreichbar (" + e.message + "). Prüfe Internet, VPN oder Firewall.")); }
+  } catch (e) { if (run !== browse.run) return; $("bInfo").textContent = ""; $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Modrinth ist nicht erreichbar (" + e.message + "). Prüfe Internet, VPN oder Firewall.")); }
 }
 function installBtn(label, done, run) {
   const b = h("button", { class: "btn sm " + (done ? "" : "primary"), disabled: done }, done ? icon("check", 13) : icon("download", 13), done ? "Installiert" : label);
@@ -3022,7 +3035,7 @@ function installBtn(label, done, run) {
   return b;
 }
 function modCard(x, p) {
-  const done = installedIDs.has((x.slug || "").toLowerCase());
+  const done = isInstalled(x.slug, x.title);
   return h("div", { class: "mcard" }, x.icon_url ? h("img", { src: x.icon_url, alt: "", loading: "lazy" }) : h("div", { class: "noimg" }),
     h("div", { class: "mi" }, h("div", { class: "mt" }, x.title), h("div", { class: "ma" }, "von " + x.author + " · " + fmtNum(x.downloads) + " Downloads"), h("div", { class: "md" }, x.description),
       h("div", { class: "mb" }, h("button", { class: "btn sm ghost", title: "Auf Modrinth ansehen", onclick: () => openExternal("https://modrinth.com/mod/" + x.slug) }, icon("ext", 13)),
@@ -3051,24 +3064,28 @@ async function installFile(p, f, replace) {
 }
 async function installProject(projectId, p) { const files = await resolveMod(projectId, p.mc, new Set(), 0); let n = 0; for (const f of files) { const r = await installFile(p, f); if (!r.skipped) n++; } return n; }
 let cfHasKey = false;
-async function doSearchCF(p, fresh) {
+async function doSearchCF(p, fresh, run) {
   try { cfHasKey = (await api("cf/status")).hasKey; } catch (e) { cfHasKey = false; }
+  if (run !== browse.run) return;
   if (!cfHasKey) { $("bInfo").textContent = ""; $("bRes").textContent = ""; $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, icon("info"), "CurseForge braucht einen eigenen API-Schlüssel.", h("div", { style: "margin-top:12px" }, h("button", { class: "btn primary", onclick: () => showModal("mCF") }, "CurseForge verbinden")))); $("bMore").classList.add("hide"); return; }
   $("bInfo").textContent = "Suche bei CurseForge...";
   try {
-    const j = await api("cf/search?id=" + enc(p.id) + "&q=" + enc(browse.q) + "&offset=" + browse.offset);
+    const j = await api("cf/search?id=" + enc(p.id) + "&q=" + enc(browse.q) + "&sort=" + (CF_SORT[browse.q && browse.sort === "downloads" ? "follows" : browse.sort] || 6) + "&cat=" + (CF_CATS[browse.cat] || 0) + "&offset=" + browse.offset);
+    if (run !== browse.run) return;
     browse.total = (j.pagination && j.pagination.totalCount) || 0; browse.offset += j.data.length;
-    $("bInfo").textContent = (browse.q ? browse.total + " Treffer für „" + browse.q + "“" : "Beliebte Mods") + " · Minecraft " + p.mc + " · CurseForge";
+    $("bInfo").textContent = (browse.q ? browse.total + " Treffer für „" + browse.q + "“" : fmtNum(browse.total) + " Mods") + " · Minecraft " + p.mc + " · Fabric";
+    if (!j.data.length && fresh) $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Keine Mods gefunden."));
     for (const x of j.data) {
       const ic = x.logo && (x.logo.thumbnailUrl || x.logo.url);
       $("bRes").append(h("div", { class: "mcard" }, ic ? h("img", { src: ic, alt: "", loading: "lazy" }) : h("div", { class: "noimg" }),
         h("div", { class: "mi" }, h("div", { class: "mt" }, x.name), h("div", { class: "ma" }, "von " + ((x.authors && x.authors[0] && x.authors[0].name) || "?") + " · " + fmtNum(x.downloadCount) + " Downloads"), h("div", { class: "md" }, x.summary),
-          h("div", { class: "mb" }, installBtn("Installieren", false, async () => {
+          h("div", { class: "mb" }, h("button", { class: "btn sm ghost", title: "Auf CurseForge ansehen", onclick: () => openExternal((x.links && x.links.websiteUrl) || "https://www.curseforge.com/minecraft/mc-mods/" + x.slug) }, icon("ext", 13)),
+            installBtn("Installieren", isInstalled(x.slug, x.name), async () => {
             try { const r = await api("cf/install", { id: p.id, modId: x.id }); toast(x.name + (r.installed.length ? " installiert" : " ist schon vorhanden"), "ok"); loadModsQuiet(); refresh(); }
             catch (e) { if (/ausserhalb von CurseForge/.test(e.message) && x.links && x.links.websiteUrl) openExternal(x.links.websiteUrl); throw e; } })))));
     }
     $("bMore").classList.toggle("hide", browse.offset >= browse.total);
-  } catch (e) { $("bInfo").textContent = ""; $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "CurseForge: " + e.message)); }
+  } catch (e) { if (run !== browse.run) return; $("bInfo").textContent = ""; $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "CurseForge: " + e.message)); }
 }
 $("cfSave").onclick = async () => {
   const k = $("cfKey").value.trim(); if (!k) return; $("cfMsg").textContent = "Prüfe Schlüssel...";

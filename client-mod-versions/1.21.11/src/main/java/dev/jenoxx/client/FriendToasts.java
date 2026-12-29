@@ -11,7 +11,7 @@ import java.util.List;
 public final class FriendToasts {
 	public static final int GREEN = 0xFF3DDC84, GREY = 0xFF8A94A6, BLUE = 0xFF4C8DFF, GOLD = 0xFFFFB84D, RED = 0xFFFF5C5C;
 
-	private record Toast(String title, String text, String who, String letter, int color, long start) {}
+	private record Toast(String title, String text, String who, String letter, int color, long start, String pic) {}
 
 	private static final List<Toast> TOASTS = new ArrayList<>();
 	private static final long SLIDE = 260;
@@ -28,11 +28,30 @@ public final class FriendToasts {
 	public static void show(String title, String text, String who, int color) {
 		String letter = who == null || who.isEmpty() ? "!" : who.substring(0, 1).toUpperCase(java.util.Locale.ROOT);
 		synchronized (TOASTS) {
-			TOASTS.add(new Toast(title, text, who, letter, color, System.currentTimeMillis()));
+			TOASTS.add(new Toast(title, text, who, letter, color, System.currentTimeMillis(), ""));
 			while (TOASTS.size() > 5) {
 				TOASTS.remove(0);
 			}
 		}
+	}
+
+	/** Geschenk mit Bild ("set:x", "item:x", "emote:x", "plus"). */
+	static void gift(String title, String text, String key) {
+		synchronized (TOASTS) {
+			TOASTS.add(new Toast(title, text, "", "", GOLD, System.currentTimeMillis(), key));
+			while (TOASTS.size() > 5) {
+				TOASTS.remove(0);
+			}
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) {
+			mc.player.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.5f, 1.3f);
+		}
+	}
+
+	/** Geschenke bleiben laenger stehen. */
+	private static long time(Toast t, long normal) {
+		return t.pic().isEmpty() ? normal : normal + 4000;
 	}
 
 	private static float ease(float t) {
@@ -52,9 +71,9 @@ public final class FriendToasts {
 	public static void render(GuiGraphics g) {
 		List<Toast> list;
 		long now = System.currentTimeMillis();
-		long SHOW = show();
+		long normal = show();
 		synchronized (TOASTS) {
-			TOASTS.removeIf(t -> now - t.start() > SHOW + SLIDE);
+			TOASTS.removeIf(t -> now - t.start() > time(t, normal) + SLIDE);
 			if (TOASTS.isEmpty()) {
 				return;
 			}
@@ -65,7 +84,7 @@ public final class FriendToasts {
 		int y = 6;
 		for (int i = list.size() - 1; i >= 0; i--) { // neueste oben
 			Toast t = list.get(i);
-			long age = now - t.start();
+			long age = now - t.start(), SHOW = time(t, normal);
 			float in = ease(age / (float) SLIDE);
 			float out = age > SHOW ? ease((age - SHOW) / (float) SLIDE) : 0;
 			// so breit wie noetig (z. B. "Join schulsmp.de" ganz), Text etwas kleiner
@@ -76,7 +95,10 @@ public final class FriendToasts {
 			// Kopf des Spielers, sonst ein Glas-Kreis mit Anfangsbuchstabe; der Punkt zeigt die Art der Meldung
 			Identifier head = Heads.get(t.who());
 			int hx = x + 9, hy = y + (H - HEAD) / 2;
-			if (head != null) {
+			if (!t.pic().isEmpty()) {
+				Ui.fill(g, hx - 2, hy - 2, HEAD + 4, HEAD + 4, 8, Look.dark() ? 0x30FFFFFF : 0x18000000);
+				GiftPage.picture(g, t.pic(), hx, hy, HEAD);
+			} else if (head != null) {
 				Gfx.blit(g, head, hx, hy, HEAD, HEAD);
 			} else {
 				boolean dark = Look.dark();

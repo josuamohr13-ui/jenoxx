@@ -93,6 +93,15 @@ public final class TexturePack {
 		}
 		if (models.isEmpty()) {
 			models.add(p[0] + ":item/" + p[1]);
+			// bis 1.21.3 stehen gespannter Bogen und Co. als "overrides" im Modell
+			String json = readText(loc(p[0], "models/item/" + p[1] + ".json"));
+			int at = json == null ? -1 : json.indexOf("\"overrides\"");
+			Matcher m = MODEL.matcher(at < 0 ? "" : json.substring(at));
+			while (m.find() && models.size() < 6) {
+				if (!models.contains(m.group(1))) {
+					models.add(m.group(1));
+				}
+			}
 		}
 		for (String model : models) {
 			out.addAll(modelTextures(model));
@@ -149,12 +158,15 @@ public final class TexturePack {
 			}
 		}
 		if (out.isEmpty()) {
-			for (String k : new String[] {"all", "side", "front", "top", "texture", "cross", "particle"}) {
+			for (String k : new String[] {"all", "front", "side", "top", "end", "bottom", "texture", "cross", "overlay", "plant", "pane"}) {
 				String t = resolve(textures, k);
-				if (t != null) {
+				if (t != null && !out.contains(t)) {
 					out.add(t);
-					break;
 				}
+			}
+			String t = out.isEmpty() ? resolve(textures, "particle") : null;
+			if (t != null) {
+				out.add(t);
 			}
 		}
 		if (out.isEmpty()) {
@@ -184,7 +196,25 @@ public final class TexturePack {
 		return null;
 	}
 
-	private static boolean exists(String texId) {
+	/** Ist es ein ganzer Block? (Vorschau als Wuerfel) */
+	static boolean cube(String itemId) {
+		String[] p = split(itemId);
+		String cur = p[0] + ":block/" + p[1];
+		for (int depth = 0; depth < 8 && cur != null; depth++) {
+			String[] q = split(cur);
+			if (q[1].startsWith("block/cube") || q[1].startsWith("block/orientable")) {
+				return true;
+			}
+			String json = readText(loc(q[0], "models/" + q[1] + ".json"));
+			Matcher m = PARENT.matcher(json == null ? "" : json);
+			cur = m.find() ? m.group(1) : null;
+		}
+		return p[1].equals("grass_block");
+	}
+
+	private static final Pattern PARENT = Pattern.compile("\"parent\"\\s*:\\s*\"([^\"]+)\"");
+
+	static boolean exists(String texId) {
 		String[] p = split(texId);
 		return Minecraft.getInstance().getResourceManager().getResource(loc(p[0], "textures/" + p[1] + ".png")).isPresent();
 	}
@@ -312,6 +342,10 @@ public final class TexturePack {
 		}
 		boolean first = lastEnabled == null;
 		lastEnabled = on;
+		if (first && on && WornLook.upgrade()) {
+			apply();
+			return;
+		}
 		if (first && on == selected(mc)) {
 			return;
 		}
@@ -329,6 +363,7 @@ public final class TexturePack {
 			Settings.save();
 		}
 		lastEnabled = true;
+		WornLook.forget();
 		status = "";
 		if (selected(mc)) {
 			mc.getResourcePackRepository().reload();

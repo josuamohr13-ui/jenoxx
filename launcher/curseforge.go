@@ -466,11 +466,17 @@ func (s *server) cfSearch(w http.ResponseWriter, r *http.Request) {
 	if query != "" {
 		sortField = "2" // Beliebtheit
 	}
+	if n, _ := strconv.Atoi(r.URL.Query().Get("sort")); n >= 1 && n <= 12 {
+		sortField = strconv.Itoa(n)
+	}
 	q := url.Values{
 		"gameId": {strconv.Itoa(cfGameMinecraft)}, "classId": {strconv.Itoa(cfClassMods)},
 		"gameVersion": {p.MC}, "modLoaderType": {strconv.Itoa(cfLoaderFabric)},
 		"searchFilter": {query}, "sortField": {sortField}, "sortOrder": {"desc"},
-		"pageSize": {"20"}, "index": {strconv.Itoa(offset)},
+		"pageSize": {"24"}, "index": {strconv.Itoa(offset)},
+	}
+	if cat, _ := strconv.Atoi(r.URL.Query().Get("cat")); cat > 0 {
+		q.Set("categoryId", strconv.Itoa(cat))
 	}
 	code, data, err := cfRequest("/mods/search", q)
 	if err != nil {

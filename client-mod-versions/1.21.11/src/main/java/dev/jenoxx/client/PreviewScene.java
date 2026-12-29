@@ -27,6 +27,17 @@ final class PreviewScene {
 
 	/** Der gewaehlte Hintergrund (Mod "Live Preview") mit seinen Teilchen. */
 	static void chosen(GuiGraphics g, int x, int y, int w, int h, Object owner) {
+		int scene = pick(owner);
+		SceneArt.Scene s = SceneArt.ALL[scene];
+		float bright = Settings.LP_BRIGHT.get() / 100f;
+		picture(g, x, y, w, h, "c" + (Preview.small ? scene : ""), scene + "|" + bright, (tw, th) -> SceneArt.paint(scene, tw, th, bright), s.top(), s.low());
+		if (Settings.LP_MOVE.bool() && !Preview.small) {
+			effects(g, x, y, w, h, s.fx());
+		}
+	}
+
+	/** Welche Landschaft gerade dran ist. */
+	static int pick(Object owner) {
 		int n = Settings.LP_SCENE.get();
 		if (Settings.LP_RANDOM.bool() && !Preview.small && owner != Settings.LIVE_PREVIEW) {
 			if (owner != luckyFor || lucky < 0) {
@@ -35,13 +46,7 @@ final class PreviewScene {
 			}
 			n = lucky;
 		}
-		int scene = n;
-		SceneArt.Scene s = SceneArt.ALL[scene];
-		float bright = Settings.LP_BRIGHT.get() / 100f;
-		picture(g, x, y, w, h, "c" + (Preview.small ? scene : ""), scene + "|" + bright, (tw, th) -> SceneArt.paint(scene, tw, th, bright), s.top(), s.low());
-		if (Settings.LP_MOVE.bool() && !Preview.small) {
-			effects(g, x, y, w, h, s.fx());
-		}
+		return n;
 	}
 
 	private interface Painter {

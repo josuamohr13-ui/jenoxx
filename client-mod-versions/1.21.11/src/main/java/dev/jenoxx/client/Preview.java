@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
  */
 final class Preview {
 	private static final Set<String> OWN = Set.of("custom_sky", "time_changer", "weather_changer", "crosshair", "hitbox", "block_overlay",
-			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright", "live_preview",
+			"nametags", "tier_tagger", "glint", "skin_layers", "player_preview", "low_health", "no_fog", "no_clouds", "fullbright", "live_preview",
 			"smooth_hotbar", "hit_color");
 	/** HUD, das gerade als Vorschau gezeichnet wird (alle anderen landen ausserhalb des Bildes). */
 	static HudSettings hud;
@@ -31,10 +31,22 @@ final class Preview {
 	private Preview() {}
 
 	static boolean has(ClientModule m) {
-		return (Settings.LIVE_PREVIEW.enabled || m == Settings.LIVE_PREVIEW) && (m.hud != null || OWN.contains(m.id));
+		return (Settings.LIVE_PREVIEW.enabled || m == Settings.LIVE_PREVIEW) && (m.hud != null || OWN.contains(m.id) || EyeView.IDS.contains(m.id) || FlatPreview.IDS.contains(m.id));
 	}
 
 	static void draw(GuiGraphics g, Font font, ClientModule m, int x, int y, int w, int h) {
+		if (EyeView.IDS.contains(m.id)) {
+			String s = EyeView.draw(g, font, m, x, y, w, h);
+			if (s != null) {
+				label(g, font, s, x, y, w);
+			}
+			return;
+		}
+		if (FlatPreview.IDS.contains(m.id)) {
+			PreviewScene.chosen(g, x, y, w, h, m);
+			FlatPreview.draw(g, font, m, x, y, w, h);
+			return;
+		}
 		long now = System.currentTimeMillis();
 		int sky = 0x78A7FF, fog = 0xC0D8FF;
 		switch (m.id) {
@@ -70,7 +82,15 @@ final class Preview {
 				label(g, font, clear ? "No Fog" : "Normal", x, y, w);
 				return;
 			}
-			case "no_clouds" -> land(g, x, y, w, h, sky, fog, 1);
+			case "no_clouds" -> {
+				boolean clear = now / 1500 % 2 == 0;
+				land(g, x, y, w, h, sky, fog, 1);
+				if (!clear) {
+					clip(g, x, y, w, h, () -> clouds(g, x, y, w, h, now));
+				}
+				label(g, font, clear ? "No Clouds" : "Normal", x, y, w);
+				return;
+			}
 			default -> PreviewScene.chosen(g, x, y, w, h, m);
 		}
 		int cx = x + w / 2, cy = y + h / 2;
@@ -110,24 +130,25 @@ final class Preview {
 				figure(g, cx, y + h - 14, s, now);
 				hitbox(g, cx, y + h - 14, s);
 			}
-			case "wavy_capes", "skin_layers", "hide_armor" -> figure(g, cx, y + h - 6, Math.round(h * 0.4f), now);
+			case "skin_layers" -> figure(g, cx, y + h - 6, Math.round(h * 0.4f), now);
 			case "block_overlay" -> block(g, cx, cy, now);
 			case "glint" -> {
 				float s = Math.min(2.6f, h / 40f);
 				item(g, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), cx - w / 5, cy, s);
 				item(g, new ItemStack(Items.NETHER_STAR), cx + w / 5, cy, s);
 			}
-			case "low_fire" -> fire(g, x, y, w, h, Settings.LOW_FIRE_HEIGHT.get() / 100f, now);
-			case "low_shield" -> {
-				float s = h / 26f * Settings.SHIELD_SIZE.get() / 100f;
-				clip(g, x, y, w, h, () -> item(g, new ItemStack(Items.SHIELD), x + w / 4, y + h * 3 / 4 + h * Settings.SHIELD_LOWER.get() / 100, s));
-			}
 			case "low_health" -> {
 				int a = (int) (90 + 50 * Math.sin(now / 200.0));
 				Ui.gradient(g, x, y, w, h, 14, a << 24 | 0xD01818, 0x08D01818);
 				Ui.gradient(g, x, y, w, h, 14, 0x08D01818, a << 24 | 0xD01818);
 			}
-			case "no_clouds" -> { }
+			case "player_preview" -> {
+				int s = Math.round(h * 0.4f * Settings.PP_SIZE.get() / 46f), half = s * 2, feet = cy + Math.min(h / 2 - 6, Math.round(s * 1.05f));
+				var p = Minecraft.getInstance().player;
+				if (p != null) {
+					clip(g, x, y, w, h, () -> Gfx.figure(g, cx - half, feet - Math.round(s * 2.2f), cx + half, feet + Math.round(s * 0.28f), s, Settings.PP_TURN.get() * 1.6f, p));
+				}
+			}
 			case "live_preview" -> {
 				if (!small) {
 					int bw = Math.round(Ui.width(font, "240 FPS") + 14); // so steht ein HUD davor
@@ -404,6 +425,22 @@ final class Preview {
 		}
 	}
 
+	/** Eckige Wolken wie im Spiel, sie ziehen langsam vorbei. */
+	private static void clouds(GuiGraphics g, int x, int y, int w, int h, long now) {
+		int c = 8, move = (int) (now / 90 % (c * 24));
+		for (int j = 0; j < 4; j++) {
+			for (int i = -1; i * c < w + c * 24; i++) {
+				if (Cosmetics.noise((i % 24) * 0.33f + 3, j * 0.6f) > 0.5f) {
+					int cx = x + i * c - move, cy = y + 10 + j * 6;
+					g.fill(cx, cy, cx + c, cy + 6, 0xD8FFFFFF);
+					if (j == 3 || Cosmetics.noise((i % 24) * 0.33f + 3, (j + 1) * 0.6f) <= 0.5f) {
+						g.fill(cx, cy + 6, cx + c, cy + 9, 0xD0C4D2EA);
+					}
+				}
+			}
+		}
+	}
+
 	private static void nametag(GuiGraphics g, Font font, int cx, int y) {
 		String name = Minecraft.getInstance().getUser().getName();
 		boolean icon = Settings.NAME_ICON.get() > 0;
@@ -494,20 +531,4 @@ final class Preview {
 		Gfx.pop(g);
 	}
 
-	private static void fire(GuiGraphics g, int x, int y, int w, int h, float k, long now) {
-		int r = Look.r(14);
-		for (int i = 0; i * P < w && k > 0; i++) {
-			int cx = x + i * P, cw = Math.min(P, x + w - cx), end = y + h - corner(Math.min(cx - x, x + w - cx - cw), r);
-			float n = Cosmetics.noise(i * 0.55f, now / 160f) * 0.7f + Cosmetics.noise(i * 1.7f + 40, now / 90f) * 0.3f;
-			int fh = Math.round(h * k * (0.45f + 0.5f * n) / P) * P;
-			for (int j = 0; j < fh; j += P) {
-				float q = j / (float) Math.max(1, fh);
-				int c = q < 0.35f ? 0xFFE27A : q < 0.7f ? 0xFF9A2E : 0xE2521A;
-				int top = y + h - j - P;
-				if (top < end) {
-					g.fill(cx, top, cx + cw, Math.min(end, top + P), Math.round(210 - 120 * q) << 24 | c);
-				}
-			}
-		}
-	}
 }

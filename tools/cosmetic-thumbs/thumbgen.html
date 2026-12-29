@@ -47,7 +47,7 @@ async function render(id, slot) {
   atlas = atlas || JX3D.texture(gl, await JX3D.picture("cosmetics/atlas.png"));
   const art = file.art ? JX3D.texture(gl, await JX3D.picture("cosmetics/" + id + ".webp")) : atlas;
   // Auren/Partikel: mehrere Bilder der Animation uebereinander, sonst sieht man nur einzelne Punkte
-  const single = ["christmas_lights", "solar_system", "storm_aura", "music_aura", "koi", "rings"].includes(id) || id.endsWith("_runes");
+  const single = ["christmas_lights", "solar_system", "storm_aura", "music_aura", "koi", "rings", "ash_fall", "feather_fall"].includes(id) || id.endsWith("_runes");
   const cell = JX3D.cellOf(best(fr, id, slot));
   const quads = (slot === "AURA" && !single ? fr.filter((f, i) => i % 8 === 2) : [fr[best(fr, id, slot)] || fr[0]]).flatMap(quadsOf);
   if (id.endsWith("_runes")) { // einzelne Zeichen vergroessern, sonst sieht man im kleinen Bild nichts

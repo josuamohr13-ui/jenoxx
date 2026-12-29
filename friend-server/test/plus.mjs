@@ -118,6 +118,21 @@ o.send("ADMIN", "ITEM", u.name, "space");
 ok(!!(await u.wait((p) => p[0] === "PERKS" && ["aurora_wings", "aurora_cape", "astro_helmet", "rocket_boots", "solar_system", "planet_pet"].every((i) => JSON.parse(p[1]).items.includes(i)))), "Space Set schaltet alle 6 Teile frei");
 u.send("COS", "pet:planet_pet@s,pet2:corgi@w"); await sleep(150); v.inbox = []; v.send("WHO", u.name);
 ok((((await v.wait((p) => p[0] === "JXCOS")) || [])[1] || "").includes("pet:planet_pet@s"), "Haustier mit Position kommt an");
+// Geschenke: Meldung bleibt liegen, bis das Spiel sie gezeigt hat; der Besitzer sieht, was ein Spieler hat
+const un = (s) => JSON.parse(Buffer.from(s, "base64").toString("utf8"));
+u.inbox = []; o.inbox = []; o.send("ADMIN", "ITEM", u.name, "angel");
+let gi = await u.wait((p) => p[0] === "GIFT");
+ok(gi && un(gi[1]).some((g) => g.item === "set:angel" && g.text === "Angel Set" && g.src === "JenoXx"), "Geschenk kommt mit Bild-Schluessel an");
+let pl = await o.wait((p) => p[0] === "PLAYER");
+ok(pl && un(pl[1]).n === u.name && un(pl[1]).on && ["seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb"].every((i) => un(pl[1]).items.includes(i)), "Besitzer sieht den neuen Stand");
+u.inbox = []; u.send("GIFTS"); gi = await u.wait((p) => p[0] === "GIFT");
+ok(gi && un(gi[1]).some((g) => g.item === "set:angel"), "ohne Bestaetigung kommt es noch einmal");
+u.send("GIFTSEEN", String(Math.max(...un(gi[1]).map((g) => g.id)))); await sleep(100); u.inbox = []; u.send("GIFTS");
+ok(!(await u.wait((p) => p[0] === "GIFT", 500)), "bestaetigte Geschenke sind weg");
+o.inbox = []; o.send("ADMIN", "PLUS", "NeverSeen_1", "31"); pl = await o.wait((p) => p[0] === "PLAYER");
+ok(pl && !un(pl[1]).known && un(pl[1]).plus && un(pl[1]).waiting === 1, "Geschenk wartet auf neuen Spieler");
+v.inbox = []; v.send("ADMIN", "PLAYER", u.name); ok(!(await v.wait((p) => p[0] === "PLAYER", 500)), "PLAYER nur fuer den Besitzer");
+o.inbox = [];
 // JXC+ entfernen
 o.send("ADMIN", "PLUS", u.name, "0");
 await o.wait((p) => p[0] === "NOTICE");

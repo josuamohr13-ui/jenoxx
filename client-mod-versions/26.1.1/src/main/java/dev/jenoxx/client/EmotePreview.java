@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.world.entity.player.PlayerModelPart;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,9 @@ public final class EmotePreview {
 	static final int GAP = 12;
 	private static final java.util.Set<String> LOW = java.util.Set.of("bench", "throne", "campfire", "fishing", "anvil", "tornado");
 
+	/** Emotes, die hoch hinausgehen: kleiner, damit oben nichts abgeschnitten wird. */
+	private static final Map<String, Float> SMALLER = Map.of("tornado", 0.72f, "throne", 0.86f, "campfire", 0.92f, "rocket", 0.8f);
+
 	private static RemotePlayer dummy(int slot) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) {
@@ -43,7 +47,14 @@ public final class EmotePreview {
 			poolLevel = mc.level;
 		}
 		while (POOL.size() <= slot) {
-			RemotePlayer p = new RemotePlayer(mc.level, mc.player.getGameProfile());
+			RemotePlayer p = new RemotePlayer(mc.level, mc.player.getGameProfile()) {
+				/** Hut, Jacke, Aermel und Hose wie beim eigenen Spieler (ein neuer Doppelgaenger haette keine). */
+				@Override
+				public boolean isModelPartShown(PlayerModelPart part) {
+					var me = Minecraft.getInstance().player;
+					return part != PlayerModelPart.CAPE && me != null && me.isModelPartShown(part);
+				}
+			};
 			p.setId(-1000 - POOL.size()); // ab 26.2 vergibt erst die Welt Nummern
 			p.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ());
 			POOL.add(p);
@@ -79,7 +90,8 @@ public final class EmotePreview {
 		int ly = lookY;
 		// tief liegende Emotes (Sitzen, Liegen) etwas hoeher ins Bild
 		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") || shown.id().equals("campfire") ? -0.3f : 0.0625f;
-		Gfx.lift(g, scale, () -> InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, y, lookX, ly, p));
+		int size = Math.round(scale * SMALLER.getOrDefault(shown.id(), 1f));
+		Gfx.lift(g, size, () -> InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, size, y, lookX, ly, p));
 		return true;
 	}
 

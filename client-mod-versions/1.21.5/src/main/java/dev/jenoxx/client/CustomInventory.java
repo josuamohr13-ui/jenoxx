@@ -45,6 +45,8 @@ public final class CustomInventory {
 			new Theme(0x56606E, 0xB9C2CF, 0xD9DFE8, 0xEEF2F7, 0xFFFFFF, 0x3D8BFF, 255),
 	};
 
+	static final Theme MINECRAFT = new Theme(0x000000, 0x555555, 0x8B8B8B, 0xC6C6C6, 0xFFFFFF, 0x3D8BFF, 255);
+
 	private static String applied;
 	private static String wanted = "";
 	private static int stable;
@@ -59,9 +61,11 @@ public final class CustomInventory {
 
 	/** Aktuelles Thema (null = aus). */
 	public static Theme theme() {
-		if (!Settings.CUSTOM_INV.enabled) {
-			return null;
-		}
+		return Settings.CUSTOM_INV.enabled ? look() : null;
+	}
+
+	/** So sieht es mit den Einstellungen aus - auch wenn die Mod noch aus ist. */
+	static Theme look() {
 		int t = Settings.CI_THEME.get();
 		if (t <= 0 || t >= THEMES.length) {
 			int bg = Settings.CI_BG.rgb();

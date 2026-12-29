@@ -110,10 +110,11 @@ final class CosmeticTiles {
 		long now = System.nanoTime();
 		float dt = Math.min(0.1f, (now - s.last) / 1e9f);
 		s.last = now;
-		// unter der Maus dreht es sich ganz herum, sonst schwenkt es hin und her
-		s.spin += hover > 0.4f ? dt * 110 : -s.spin * Math.min(1, dt * 5);
+		// unter der Maus dreht es sich ganz herum, sonst schwenkt es hin und her. Umhaenge schwenken nur weiter: hinten ist nur Futter.
+		boolean cape = it.slot() == Cosmetics.Slot.CAPE;
+		s.spin += hover > 0.4f && !cape ? dt * 110 : -s.spin * Math.min(1, dt * 5);
 		s.spin = s.spin > 180 ? s.spin - 360 : s.spin;
-		s.yaw = side(it.slot()) + (it.slot() == Cosmetics.Slot.CAPE ? 14 : 26) * (float) Math.sin(now / 1e9 % 3600 * 0.9 + place * 0.8);
+		s.yaw = side(it.slot()) + (cape ? 14 + 22 * hover : 26) * (float) Math.sin(now / 1e9 % 3600 * 0.9 + place * 0.8);
 		int w = x2 - x1, h = y2 - y1, scale = Math.max(8, h / 2);
 		float units = 0.9375f * PX * scale; // Bildpunkte je Modell-Pixel
 		s.size = Math.min(4.5f, Math.min(w * 0.45f / (s.fit[3] * units), h * 0.44f / (s.fit[4] * units))) * (1 + 0.09f * hover);

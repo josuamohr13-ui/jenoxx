@@ -36,8 +36,9 @@ public class TextureStudioScreen extends Screen {
 	private record Entry(String id, ItemStack stack, String name) {}
 
 	private static List<Entry> items;
-	/** Item -> Texturen (nur einmal ermitteln). */
-	private static final Map<String, List<String>> TEXTURES = new HashMap<>();
+	/** Getragene Ruestung und Co. uebernimmt die Farben des Symbols von selbst. */
+	private static boolean follow = true;
+	private static final String[] FOLLOW = {"Worn: copy icon", "Own"}, FOLLOW_BLOCK = {"Others: copy", "Own"};
 
 	private final Screen parent;
 	private FlatEditBox search, hex;
@@ -47,7 +48,12 @@ public class TextureStudioScreen extends Screen {
 	private String hoverName = "";
 
 	private String item;
-	private List<String> layers = List.of();
+	private List<WornLook.Part> layers = List.of();
+	private boolean cube;
+	/** Zuletzt selbst eingefaerbte Bereiche (Textur + Item -> Bild): nur die duerfen wieder ueberschrieben werden. */
+	private final Map<String, int[]> copied = new HashMap<>();
+	private final LiveImage live = new LiveImage();
+	private long opened = System.nanoTime();
 	private int layer;
 	private TexturePack.Tex tex;
 	/** Bearbeitete, noch nicht gespeicherte Bilder (Textur-ID -> Bild). */
@@ -70,6 +76,9 @@ public class TextureStudioScreen extends Screen {
 		this.parent = parent;
 	}
 
+	private float uiScale = 1;
+	private boolean inScaled;
+
 	public static void open() {
 		Minecraft mc = Minecraft.getInstance();
 		mc.setScreen(new TextureStudioScreen(mc.screen));
@@ -86,7 +95,7 @@ public class TextureStudioScreen extends Screen {
 	private int rx() { return px + pw - 12 - rw(); }
 	private int cl() { return lx() + lw() + 14; }
 	private int cr() { return rx() - 14; }
-	private int ctop() { return top() + 22; }
+	private int ctop() { return top() + (layers.size() > 1 ? 44 : 22); }
 	private int cbot() { return bottom() - 16; }
 
 	private int cellSize() {
@@ -101,10 +110,13 @@ public class TextureStudioScreen extends Screen {
 
 	@Override
 	protected void init() {
-		pw = Math.min(720, width - 12);
-		ph = Math.min(400, height - 12);
-		px = (width - pw) / 2;
-		py = (height - ph) / 2;
+		// so gross wie die anderen Menues, im kleinen Fenster noch etwas kleiner, damit alles Platz hat
+		uiScale = Math.max(0.4f, Math.min(MenuFrame.scale(), Math.min(width / 640f, height / 392f)));
+		int vw = (int) (width / uiScale), vh = (int) (height / uiScale);
+		pw = Math.min(760, vw - 12);
+		ph = Math.min(430, vh - 12);
+		px = (vw - pw) / 2;
+		py = (vh - ph) / 2;
 		edited = TexturePack.edited();
 		String q = search == null ? "" : search.getValue();
 		search = new FlatEditBox(font, lx(), top(), lw(), 16, Component.literal("Search")).icon("search");
@@ -137,13 +149,6 @@ public class TextureStudioScreen extends Screen {
 		addRenderableWidget(new GlassButton(cr() - 40, top(), 40, 16, "Redo", 0, b -> redo()));
 		int n = dirtyCount();
 		addRenderableWidget(new GlassButton(rx, by + 20, rw, 18, n == 0 ? "Saved" : "Save & apply (" + n + ")", n == 0 ? 0 : 2, b -> saveAll()));
-		if (layers.size() > 1) {
-			addRenderableWidget(new GlassButton(cr() - 84 - 64, top(), 60, 16, "Layer " + (layer + 1) + "/" + layers.size(), 0, b -> {
-				layer = (layer + 1) % layers.size();
-				loadLayer();
-				rebuildWidgets();
-			}));
-		}
 		if (item == null) {
 			select(firstHeld());
 		}
@@ -175,13 +180,71 @@ public class TextureStudioScreen extends Screen {
 		return items;
 	}
 
-	private static List<String> texturesOf(String itemId) {
-		return TEXTURES.computeIfAbsent(itemId, TexturePack::texturesOf);
+	/** Reiter ueber der Leinwand: Symbol, am Koerper ... */
+	private int[] tabBox(int i) {
+		int n = layers.size(), gap = 3, w = Math.min(86, (cr() - cl() - gap * (n - 1)) / n);
+		return new int[] {cl() + i * (w + gap), top() + 21, w, 16};
+	}
+
+	/** Gibt es ein Bild, das die Farben des Symbols uebernehmen kann? */
+	private String[] follows() {
+		return layers.get(0).label().equals("Icon") ? FOLLOW : FOLLOW_BLOCK;
+	}
+
+	private boolean canFollow() {
+		return layers.stream().anyMatch(p -> p.from() != null);
+	}
+
+	private TexturePack.Tex now(String id) {
+		TexturePack.Tex d = drafts.get(id);
+		return d != null ? d : cache.computeIfAbsent(id, k -> java.util.Optional.ofNullable(TexturePack.current(k))).orElse(null);
+	}
+
+	private final Map<String, java.util.Optional<TexturePack.Tex>> cache = new HashMap<>();
+
+	/** Nach jedem Strich am Symbol: die getragenen Bilder bekommen dieselben Farben. force = auch selbst gemalte. */
+	private void copyColours(boolean force) {
+		for (WornLook.Part p : layers) {
+			if (p.from() == null || !drafts.containsKey(p.from()) && !force) {
+				continue;
+			}
+			TexturePack.Tex a = TexturePack.original(p.from()), b = now(p.from()), was = TexturePack.original(p.tex()), cur = now(p.tex());
+			if (a == null || b == null || was == null || cur == null || was.w() != cur.w() || was.h() != cur.h()) {
+				continue;
+			}
+			String key = p.tex() + "|" + item;
+			int[] mine = copied.get(key);
+			if (mine == null) {
+				mine = WornLook.recolor(a, java.util.Objects.requireNonNullElse(TexturePack.current(p.from()), a), was, p);
+			}
+			if (!force && !WornLook.same(cur.argb(), was.argb(), p, was.w()) && !WornLook.same(cur.argb(), mine, p, was.w())) {
+				continue; // von Hand bemalt
+			}
+			int[] px = WornLook.recolor(a, b, was, p);
+			copied.put(key, px);
+			drafts.put(p.tex(), new TexturePack.Tex(p.tex(), cur.w(), cur.h(), WornLook.merge(cur.argb(), px, p, was.w())));
+		}
+	}
+
+	private void painted() {
+		if (follow && tex != null && layers.stream().anyMatch(p -> tex.id().equals(p.from()))) {
+			int before = drafts.size();
+			copyColours(false);
+			if (drafts.size() != before) {
+				rebuildWidgets();
+			}
+		}
 	}
 
 	private boolean isEdited(String itemId) {
-		for (String t : texturesOf(itemId)) {
-			if (edited.contains(t) || drafts.containsKey(t)) {
+		// geteilte Bilder (Ruestung am Koerper) zaehlen nur beim Item, dessen Symbol geaendert ist
+		if (edited.isEmpty() && drafts.isEmpty()) {
+			return false;
+		}
+		List<WornLook.Part> parts = WornLook.of(itemId);
+		for (int i = 0; i < parts.size(); i++) {
+			WornLook.Part p = parts.get(i);
+			if ((edited.contains(p.tex()) || drafts.containsKey(p.tex())) && (i == 0 || p.area() == null)) {
 				return true;
 			}
 		}
@@ -202,8 +265,10 @@ public class TextureStudioScreen extends Screen {
 
 	private void select(String itemId) {
 		item = itemId;
-		layers = texturesOf(itemId);
+		layers = WornLook.of(itemId);
 		layer = 0;
+		cube = TexturePack.cube(itemId);
+		opened = System.nanoTime();
 		loadLayer();
 		rebuildWidgets();
 	}
@@ -217,7 +282,7 @@ public class TextureStudioScreen extends Screen {
 			status = "This item has no texture that can be painted (it is drawn by code).";
 			return;
 		}
-		String id = layers.get(layer);
+		String id = layers.get(layer).tex();
 		TexturePack.Tex d = drafts.get(id);
 		tex = d != null ? d : TexturePack.current(id);
 		if (tex == null) {
@@ -240,7 +305,7 @@ public class TextureStudioScreen extends Screen {
 		}
 		Map<Integer, Integer> count = new HashMap<>();
 		for (int c : t.argb()) {
-			if ((c >>> 24) > 0) {
+			if ((c >>> 24) > 40) {
 				count.merge(c, 1, Integer::sum);
 			}
 		}
@@ -284,6 +349,7 @@ public class TextureStudioScreen extends Screen {
 		TexturePack.Tex d = draft();
 		redo.push(d.argb().clone());
 		System.arraycopy(undo.pop(), 0, d.argb(), 0, d.argb().length);
+		painted();
 	}
 
 	private void redo() {
@@ -293,6 +359,7 @@ public class TextureStudioScreen extends Screen {
 		TexturePack.Tex d = draft();
 		undo.push(d.argb().clone());
 		System.arraycopy(redo.pop(), 0, d.argb(), 0, d.argb().length);
+		painted();
 	}
 
 	private void resetToOriginal() {
@@ -312,6 +379,7 @@ public class TextureStudioScreen extends Screen {
 			tex = drafts.get(o.id());
 			undo.clear();
 		}
+		painted();
 		status = "Back to the original - press Save to keep it.";
 	}
 
@@ -321,6 +389,7 @@ public class TextureStudioScreen extends Screen {
 		}
 		pushUndo();
 		java.util.Arrays.fill(draft().argb(), 0);
+		painted();
 	}
 
 	private void set(int x, int y, int c) {
@@ -454,6 +523,7 @@ public class TextureStudioScreen extends Screen {
 			return;
 		}
 		drafts.clear();
+		cache.clear();
 		edited = TexturePack.edited();
 		status = n + (n == 1 ? " texture saved" : " textures saved") + " - reloading ...";
 		TexturePack.apply();
@@ -464,6 +534,18 @@ public class TextureStudioScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (inScaled) { // hier ist schon verkleinert: fuer den Hintergrund zurueck auf den ganzen Bildschirm
+			Gfx.push(g);
+			Gfx.scale(g, 1 / uiScale);
+			behind(g, Math.round(mouseX * uiScale), Math.round(mouseY * uiScale), partialTick);
+			Gfx.pop(g);
+		} else {
+			behind(g, mouseX, mouseY, partialTick);
+		}
+		panel(g);
+	}
+
+	private void behind(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		if (minecraft.level != null) {
 			if (!Liquid.on()) {
 				renderBlurredBackground();
@@ -471,6 +553,13 @@ public class TextureStudioScreen extends Screen {
 			g.fill(0, 0, width, height, 0x40000000);
 		} else {
 			super.renderBackground(g, mouseX, mouseY, partialTick);
+		}
+	}
+
+	private void panel(GuiGraphics g) {
+		Gfx.push(g);
+		if (!inScaled) {
+			Gfx.scale(g, uiScale);
 		}
 		Ui.shadow(g, px, py, pw, ph, 14);
 		Ui.glass(g, px, py, pw, ph, 18, Ui.BG);
@@ -480,15 +569,22 @@ public class TextureStudioScreen extends Screen {
 		Ui.textScaled(g, font, "Texture Studio", Ui.BOLD, px + 16, py + 13, Ui.TEXT, 1.25f);
 		Ui.textScaled(g, font, "Repaint any item - saved as the \"JenoXx Textures\" pack", Ui.REG, px + 16, py + 27, Ui.MUTE, 0.8f);
 		g.fill(px + 12, py + 37, px + pw - 12, py + 38, Ui.LINE);
+		Gfx.pop(g);
 	}
 
 	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+	public void render(GuiGraphics g, int realX, int realY, float partialTick) {
+		int mouseX = (int) (realX / uiScale), mouseY = (int) (realY / uiScale);
+		Gfx.push(g);
+		Gfx.scale(g, uiScale);
+		inScaled = true;
 		super.render(g, mouseX, mouseY, partialTick);
+		inScaled = false;
 		Ui.iconButton(g, "close", px + pw - 30, py + 10, 20, Ui.in(mouseX, mouseY, px + pw - 30, py + 10, 20, 20), Ui.TILE_HOVER, Ui.DIM);
 		renderList(g, mouseX, mouseY);
 		renderCanvas(g, mouseX, mouseY);
 		renderTools(g, mouseX, mouseY);
+		Gfx.pop(g);
 	}
 
 	private void renderList(GuiGraphics g, int mx, int my) {
@@ -527,7 +623,18 @@ public class TextureStudioScreen extends Screen {
 
 	private void renderCanvas(GuiGraphics g, int mx, int my) {
 		String title = hoverName.isEmpty() ? (item == null ? "" : nameOf(item)) : hoverName;
-		Ui.text(g, font, Ui.fit(font, title, cr() - cl() - (layers.size() > 1 ? 152 : 90)), Ui.BOLD, cl(), top() + 4, Ui.TEXT);
+		Ui.text(g, font, Ui.fit(font, title, cr() - cl() - 92), Ui.BOLD, cl(), top() + 4, Ui.TEXT);
+		if (layers.size() > 1) {
+			for (int i = 0; i < layers.size(); i++) {
+				int[] b = tabBox(i);
+				boolean on = i == layer, hov = Ui.in(mx, my, b[0], b[1], b[2], b[3]);
+				Ui.fill(g, b[0], b[1], b[2], b[3], 8, on ? 0xE6FFFFFF : hov ? Ui.TILE_HOVER : Ui.TILE);
+				Ui.center(g, font, Ui.fit(font, layers.get(i).label(), b[2] - 8), b[0] + b[2] / 2, b[1] + 4, on ? 0xFF101014 : Ui.TEXT);
+				if (drafts.containsKey(layers.get(i).tex()) || edited.contains(layers.get(i).tex())) {
+					g.fill(b[0] + b[2] - 6, b[1] + 3, b[0] + b[2] - 3, b[1] + 6, 0xFF3DDC84);
+				}
+			}
+		}
 		if (tex == null) {
 			Ui.center(g, font, Ui.fit(font, status, cr() - cl()), (cl() + cr()) / 2, (ctop() + cbot()) / 2, Ui.MUTE);
 			return;
@@ -553,6 +660,16 @@ public class TextureStudioScreen extends Screen {
 				}
 			}
 		}
+		// Bild, das sich mehrere Teile teilen: was nicht zu diesem Item gehoert, abdunkeln
+		WornLook.Part part = layers.get(layer);
+		if (part.area() != null) {
+			int k = Math.max(1, w / 64), ax = part.area()[0] * k, ay = part.area()[1] * k, bx = Math.min(w, part.area()[2] * k), by = Math.min(h, part.area()[3] * k);
+			g.fill(x0, y0, x0 + w * cs, y0 + ay * cs, 0xB0101014);
+			g.fill(x0, y0 + by * cs, x0 + w * cs, y0 + h * cs, 0xB0101014);
+			g.fill(x0, y0 + ay * cs, x0 + ax * cs, y0 + by * cs, 0xB0101014);
+			g.fill(x0 + bx * cs, y0 + ay * cs, x0 + w * cs, y0 + by * cs, 0xB0101014);
+			Ui.ring(g, x0 + ax * cs - 1, y0 + ay * cs - 1, (bx - ax) * cs + 2, (by - ay) * cs + 2, 0, Ui.blue(0xC0));
+		}
 		if (cs >= 8) {
 			for (int x = 1; x < w; x++) {
 				g.fill(x0 + x * cs, y0, x0 + x * cs + 1, y0 + h * cs, 0x16000000);
@@ -572,7 +689,7 @@ public class TextureStudioScreen extends Screen {
 		}
 		String id = tex.id();
 		String info = (p != null ? p[0] + ", " + p[1] + "   " : "Left click paints, right click erases - keys B E G I M   ") + w + "x" + h + "   " + id
-				+ (id.contains(":block/") ? "  (block texture - the block changes too)" : "");
+				+ (id.contains(":block/") ? "  (block texture - the block changes too)" : part.area() != null ? "  (the dark part belongs to other armor)" : "");
 		Ui.textScaled(g, font, Ui.fit(font, status.isEmpty() ? info : status, (int) ((cr() - cl()) / 0.8f)), Ui.REG, cl(), bottom() - 8,
 				status.isEmpty() ? Ui.MUTE : Ui.GREEN, 0.8f);
 	}
@@ -598,19 +715,25 @@ public class TextureStudioScreen extends Screen {
 			int[] p = swatchPos(i);
 			swatch(g, all[i], p[0], p[1], mx, my);
 		}
-		// Vorschau in echter Groesse (1x und 2x), wenn Platz ist
 		int end = swatchPos(all.length - 1)[1] + SW + 6;
-		if (tex != null && tex.w() <= 32 && tex.h() <= 32 && bottom() - 42 - end >= tex.h() * 2) {
-			int py0 = end + (bottom() - 42 - end - tex.h() * 2) / 2;
-			for (int y = 0; y < tex.h(); y++) {
-				for (int x = 0; x < tex.w(); x++) {
-					int c = tex.argb()[y * tex.w() + x];
-					if ((c >>> 24) > 0) {
-						g.fill(rx + x, py0 + y, rx + x + 1, py0 + y + 1, c);
-						g.fill(rx + tex.w() + 8 + x * 2, py0 + y * 2, rx + tex.w() + 10 + x * 2, py0 + y * 2 + 2, c);
-					}
-				}
+		if (canFollow()) {
+			Ui.segmented(g, font, rx, end, rw, 16, follows(), follow ? 0 : 1, mx, my);
+			end += 20;
+		}
+		// so sieht es im Spiel aus
+		int room = bottom() - 42 - end;
+		if (item != null && !layers.isEmpty() && room >= 44) {
+			Ui.fill(g, rx, end, rw, room, 12, 0x38000000);
+			String id = item;
+			List<WornLook.Part> parts = layers;
+			boolean block = cube;
+			SkinTools.Skin skin = ItemFigure.skin();
+			Map<String, TexturePack.Tex> snap = new HashMap<>();
+			for (WornLook.Part p : parts) {
+				snap.put(p.tex(), now(p.tex()));
 			}
+			float angle = 24 + (System.nanoTime() - opened) / 1e9f * 32 % 360;
+			live.draw(g, rx + 2, end + 2, rw - 4, room - 4, 420, (w, h) -> ItemFigure.paint(w, h, id, parts, block, snap::get, skin, angle));
 		}
 	}
 
@@ -653,6 +776,8 @@ public class TextureStudioScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
+		mx /= uiScale;
+		my /= uiScale;
 		if (Ui.in(mx, my, px + pw - 30, py + 10, 20, 20)) {
 			onClose();
 			return true;
@@ -678,6 +803,29 @@ public class TextureStudioScreen extends Screen {
 			scroll = 0;
 			return true;
 		}
+		if (canFollow()) {
+			s = Ui.segmentAt(font, rx, swatchPos(colours().length - 1)[1] + SW + 6, rw, 16, follows(), mx, my);
+			if (s >= 0) {
+				follow = s == 0;
+				if (follow) {
+					copyColours(true);
+					loadLayer();
+					rebuildWidgets();
+				}
+				MenuFrame.click();
+				return true;
+			}
+		}
+		for (int i = 0; i < layers.size() && layers.size() > 1; i++) {
+			int[] b = tabBox(i);
+			if (Ui.in(mx, my, b[0], b[1], b[2], b[3])) {
+				MenuFrame.click();
+				layer = i;
+				loadLayer();
+				rebuildWidgets();
+				return true;
+			}
+		}
 		int sw = swatchAt(mx, my);
 		if (sw != 0) {
 			pickColor(sw);
@@ -702,6 +850,7 @@ public class TextureStudioScreen extends Screen {
 			pushUndo();
 			if (tool == 2 && button == 0) {
 				fill(p[0], p[1], color);
+				painted();
 				return true;
 			}
 			painting = true;
@@ -714,6 +863,8 @@ public class TextureStudioScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+		mx /= uiScale;
+		my /= uiScale;
 		if (painting) {
 			int[] p = pixelAt(mx, my);
 			if (p != null) {
@@ -728,6 +879,11 @@ public class TextureStudioScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(double mx, double my, int button) {
+		mx /= uiScale;
+		my /= uiScale;
+		if (painting) {
+			painted();
+		}
 		painting = false;
 		lastX = -1;
 		return super.mouseReleased(mx, my, button);
@@ -735,6 +891,8 @@ public class TextureStudioScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+		mx /= uiScale;
+		my /= uiScale;
 		if (mx < lx() + lw() + 6) {
 			glide.wheel(scroll, -sy * CELL * 2.5, scrollMax);
 		}
@@ -791,6 +949,7 @@ public class TextureStudioScreen extends Screen {
 		if (!drafts.isEmpty()) {
 			saveAll();
 		}
+		live.close();
 		minecraft.setScreen(parent);
 	}
 }

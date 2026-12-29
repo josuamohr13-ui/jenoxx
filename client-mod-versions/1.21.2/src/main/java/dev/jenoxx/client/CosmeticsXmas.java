@@ -177,7 +177,7 @@ final class CosmeticsXmas {
 		return o;
 	}
 
-	private static void line(Soft m, float[] srf, int gx, int gy, float x0, float y0, float x1, float y1, float half, int col) {
+	static void line(Soft m, float[] srf, int gx, int gy, float x0, float y0, float x1, float y1, float half, int col) {
 		float dx = x1 - x0, dy = y1 - y0, l = Math.max(0.01f, (float) Math.hypot(dx, dy)), nx = -dy / l * half, ny = dx / l * half;
 		int o = (Math.round(clamp01(0.42f + y0 / 16f) * gy) * (gx + 1) + Math.round(clamp01(0.5f + x0 / 10f) * gx)) * 6 + 3;
 		for (int k = 0; k < 4; k++) {

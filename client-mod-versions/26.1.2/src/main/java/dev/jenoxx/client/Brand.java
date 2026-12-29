@@ -9,7 +9,7 @@ public final class Brand {
 	private Brand() {}
 
 	public static void render(Screen screen, GuiGraphicsExtractor g) {
-		if (!Settings.CL_SHOW_ICON.bool() || !Settings.CL_BRAND.bool() || screen instanceof HudEditorScreen || screen instanceof JenoTitleScreen) {
+		if (!Settings.CL_SHOW_ICON.bool() || !Settings.CL_BRAND.bool() || screen instanceof HudEditorScreen || screen instanceof TextureStudioScreen || screen instanceof JenoTitleScreen) {
 			return;
 		}
 		var font = Minecraft.getInstance().font;

@@ -100,7 +100,7 @@ public final class SaturationOverlay {
 	}
 
 	/** Goldene Umrisse fuer die Saettigungs-Punkte von 'from' bis 'to' (2 Punkte = eine Keule, von rechts gefuellt). */
-	private static void outlines(GuiGraphicsExtractor g, int y, int right, float from, float to, int argb) {
+	static void outlines(GuiGraphicsExtractor g, int y, int right, float from, float to, int argb) {
 		for (int i = 0; i < 10; i++) {
 			float a = Math.max(0f, Math.min(1f, (to - i * 2f) / 2f));
 			float b = Math.max(0f, Math.min(1f, (from - i * 2f) / 2f));
@@ -121,7 +121,7 @@ public final class SaturationOverlay {
 	}
 
 	/** Duenne Leiste direkt ueber den Keulen (rechts beginnend). */
-	private static void bar(GuiGraphicsExtractor g, int y, int right, float sat, int argb) {
+	static void bar(GuiGraphicsExtractor g, int y, int right, float sat, int argb) {
 		int len = Math.round(80 * Math.min(20f, sat) / 20f);
 		if (len <= 0) {
 			return;

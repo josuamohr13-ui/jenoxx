@@ -44,6 +44,7 @@ public final class Plus {
 	public static final Set<String> PAID = Set.of("fairy_wings", "slime_pet", "bubble_aura", "frost_crown", "frost_cape",
 			"frost_aura", "frost_boots", "comet_cape", "ember_dragon", "celestial_wings", "celestial_cape", "celestial_halo",
 			"celestial_aura", "moon_pet",
+			"seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb", "fallen_wings", "fallen_cape", "broken_halo", "fallen_boots", "ash_fall", "night_raven",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
 			"christmas_lights", "reindeer", "kitsune_mask", "glass_medallion", "glass_sneakers", "paper_crane", "ink_cape",
 			"astro_helmet", "santa_hat", "jingle_bell", "candy_cane", "santa_boots",
@@ -55,6 +56,7 @@ public final class Plus {
 	/** Besondere Cosmetics (6 EUR statt 2 EUR). */
 	public static final Set<String> PREMIUM = Set.of("comet_cape", "ember_dragon", "celestial_wings", "celestial_cape",
 			"celestial_halo", "celestial_aura", "moon_pet",
+			"seraph_wings", "heaven_cape", "feather_fall", "cloud_lamb", "fallen_wings", "fallen_cape", "ash_fall", "night_raven",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
 			"christmas_lights", "reindeer",
 			"aurora_wings", "aurora_cape", "solar_system", "planet_pet", "raven_wings", "storm_aura", "balloons");
@@ -181,6 +183,11 @@ public final class Plus {
 		return !PAID.contains(id) || owner || items.contains(id) || free.contains(id);
 	}
 
+	/** Bezahltes, das gerade alle benutzen duerfen. */
+	static Set<String> freeItems() {
+		return free;
+	}
+
 	/** Darf ich dieses Emote abspielen? (in der Besitz-Liste steht "emote_" davor) */
 	public static boolean ownsEmote(String id) {
 		return !PAID_EMOTES.contains(id) || owner || items.contains("emote_" + id) || free.contains("emote_" + id);
@@ -196,7 +203,7 @@ public final class Plus {
 			case "plus_month" -> 599;
 			case "plus_year" -> 4499;
 			case "set:frost", "set:duck" -> 450;
-			case "set:celestial", "set:mono", "set:christmas", "set:space", "set:storm" -> 950;
+			case "set:angel", "set:dark_angel", "set:celestial", "set:mono", "set:christmas", "set:space", "set:storm" -> 950;
 			default -> key.startsWith("emote:") ? 299 : key.startsWith("item:") && PREMIUM.contains(key.substring(5)) ? 600 : 200;
 		};
 	}
@@ -414,6 +421,7 @@ public final class Plus {
 			return;
 		}
 		lastMusicCheck = now;
+		GiftPage.deliver();
 		String want = "";
 		if (plus && Settings.PLUS_MUSIC.bool() && MediaBridge.supported()) {
 			MediaBridge.want();
@@ -435,5 +443,6 @@ public final class Plus {
 	static void onConnected() {
 		lastMusic = "";
 		SkinSync.resend();
+		FriendClient.send("GIFTS");
 	}
 }

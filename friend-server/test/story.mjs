@@ -58,10 +58,10 @@ r = await api("/story/img/" + id);
 ok(r.status === 404, "weg");
 // Geschenk mit eigener Dauer (3 Stunden)
 o.send("ADMIN", "PLUS", b.name, String(3 / 24));
-const n = dec(await b.wait((p) => p[0] === "NOTICE" && dec(p).includes("JenoXx+")));
+const n = dec(await b.wait((p) => p[0] === "GIFT" && dec(p).includes("JenoXx+")));
 ok(n.includes("for 3 hours"), "Geschenk 3 Stunden (" + n + ")");
 o.send("ADMIN", "PLUS", b.name, String(5 * 365));
-const n2 = dec(await b.wait((p) => p[0] === "NOTICE" && dec(p).includes("JenoXx+")));
+const n2 = dec(await b.wait((p) => p[0] === "GIFT" && dec(p).includes("JenoXx+")));
 ok(n2.includes("for 5 years"), "Geschenk 5 Jahre (" + n2 + ")");
 a.close(); b.close(); o.close();
 console.log(failed ? failed + " FEHLER" : "alles ok");

@@ -745,6 +745,8 @@ public final class FriendClient {
 			case "JXCOS" -> mc.execute(() -> Cosmetics.setRemote(p.length > 1 ? p[1] : ""));
 			case "JXEXTRA" -> mc.execute(() -> Plus.onExtra(p.length > 1 ? p[1] : "{}"));
 			case "PERKS" -> mc.execute(() -> Plus.onPerks(p.length > 1 ? p[1] : "{}"));
+			case "PLAYER" -> GiftPage.onPlayer(p[1]);
+			case "GIFT" -> mc.execute(() -> GiftPage.onGifts(p[1]));
 			case "ROLES" -> mc.execute(() -> Roles.onList(p.length > 1 ? p[1] : "[]"));
 			case "TOKEN" -> Plus.onToken(p.length > 1 ? p[1] : "", p.length > 2 ? p[2] : "");
 			case "MARK" -> {

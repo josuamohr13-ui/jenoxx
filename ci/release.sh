@@ -38,6 +38,7 @@ cp -r website/. "$pub/"
 mods=$(node "$root/ci/site-mods.js" "$root" "$pub")
 sed -i "s/__MOD_COUNT__/$mods/g" "$pub/index.html"
 echo "Mods auf der Webseite: $mods"
+sed -i "s/__DATE__/$(date -u +%F)/g" "$pub/sitemap.xml"
 cd friend-server
 if [ -n "${DRY_RUN:-}" ]; then npx --yes wrangler@4 deploy --dry-run --outdir "$root/dist/worker"; else npx --yes wrangler@4 deploy; fi
 
@@ -56,6 +57,11 @@ if [ -z "${DRY_RUN:-}" ]; then
     case "$bot" in *ready*|*no_token*|*invite*|*bad_token*) break;; esac
   done
   echo "Discord-Bot: $bot"
+  # Suchmaschinen (Bing, DuckDuckGo, Yandex ...) sagen, dass es Neues gibt. Der Schluessel ist oeffentlich. Google liest sitemap.xml.
+  key=$(cat "$root/website/indexnow.txt")
+  for p in / /shop; do
+    curl -s -m 20 -o /dev/null -w "IndexNow $p: %{http_code}\n" "https://api.indexnow.org/indexnow?url=$site$p&key=$key&keyLocation=$site/indexnow.txt" || true
+  done
 fi
 
 {

@@ -14,7 +14,7 @@ import java.util.List;
  * Farben werden in einem eigenen Farbwaehler (Feld, Farbton, Vorlagen, Hex) ausgesucht.
  */
 public class PlusScreen extends Screen {
-	private static final String[] TABS = {"JenoXx+", "Name", "Music", "Roles", "Owner"};
+	private static final String[] TABS = {"JenoXx+", "Name", "Music", "Roles", "Gifts"};
 	private static final String[] PERKS = {
 			"Unlimited friends (instead of 100)",
 			"75 groups (instead of 10)",
@@ -31,23 +31,6 @@ public class PlusScreen extends Screen {
 
 	private static int tab;
 	private static String giftName = "";
-	private static String adminName = "";
-	private static int adminItem;
-	/** Owner: eigene Dauer fuer JenoXx+ (Zahl + Einheit). */
-	private static String customAmount = "3";
-	private static int customUnit = 1;
-	private static final String[] UNITS = {"hours", "days", "weeks", "months", "years"};
-	private static final double[] UNIT_DAYS = {1 / 24d, 1, 7, 31, 365};
-
-	/** Eigene Dauer in Tagen (Stunden als Bruchteil), 0 = ungueltig. */
-	private static double customDays() {
-		try {
-			double n = Double.parseDouble(customAmount.replace(',', '.'));
-			return n > 0 && n <= 100000 ? n * UNIT_DAYS[customUnit] : 0;
-		} catch (NumberFormatException e) {
-			return 0;
-		}
-	}
 	/** Entwurf des Stils (bis "Save"). */
 	private static Plus.Style draft;
 	/** Farbwaehler: 0 = zu, 1 = Name A, 2 = Name B. */
@@ -77,29 +60,6 @@ public class PlusScreen extends Screen {
 
 	private String[] tabs() {
 		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1], TABS[2]};
-	}
-
-	private static final String[] CATALOG = catalog();
-
-	/** Alles, was der Besitzer verschenken oder freigeben kann: Sets, einzelne Cosmetics, Emotes. */
-	private static String[] catalog() {
-		List<String> out = new ArrayList<>();
-		for (Cosmetics.Set s : Cosmetics.SETS) {
-			if (s.pieces().values().stream().anyMatch(Plus.PAID::contains)) {
-				out.add("set:" + s.id());
-			}
-		}
-		for (Cosmetics.Item it : Cosmetics.ITEMS) {
-			if (Plus.PAID.contains(it.id())) {
-				out.add("item:" + it.id());
-			}
-		}
-		for (Emotes.Emote e : Emotes.ALL) {
-			if (Plus.PAID_EMOTES.contains(e.id())) {
-				out.add("emote:" + e.id());
-			}
-		}
-		return out.toArray(new String[0]);
 	}
 
 	private static Plus.Style draft() {
@@ -263,52 +223,29 @@ public class PlusScreen extends Screen {
 	}
 
 	private void initOwner(int cx, int cw, int top) {
-		FlatEditBox name = new FlatEditBox(font, cx + 70, top + 4, 150, 18, Component.literal("Player"));
+		GiftPage.layout(cx, top, cw, py + ph - 6);
+		int[] r = GiftPage.nameBox();
+		FlatEditBox name = new FlatEditBox(font, r[0], r[1], r[2], r[3], Component.literal("Player"));
 		name.setMaxLength(16);
 		name.setHint(Component.literal("player name"));
-		name.setValue(adminName);
-		name.setResponder(v -> adminName = v.replaceAll("[^A-Za-z0-9_]", ""));
+		name.setValue(GiftPage.name);
+		name.setResponder(GiftPage::named);
 		addRenderableWidget(name);
-		int y = top + 30;
-		int bw = (cw - 18) / 4;
-		addRenderableWidget(new GlassButton(cx, y, bw, 20, "+ 31 days", 2, b -> Plus.admin("PLUS", adminName, "31")));
-		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "+ 1 year", 2, b -> Plus.admin("PLUS", adminName, "366")));
-		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "+ forever", 2, b -> Plus.admin("PLUS", adminName, "-1")));
-		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Remove", 3, b -> Plus.admin("PLUS", adminName, "0")));
-		// eigene Dauer: z. B. 3 hours, 4 days, 5 years
-		y += 24;
-		FlatEditBox amount = new FlatEditBox(font, cx + 70, y + 1, 50, 18, Component.literal("Amount"));
-		amount.setMaxLength(7);
-		amount.setValue(customAmount);
-		amount.setResponder(v -> customAmount = v.replaceAll("[^0-9.,]", ""));
-		addRenderableWidget(amount);
-		addRenderableWidget(new GlassButton(cx + 126, y, 70, 20, UNITS[customUnit], 0, b -> {
-			customUnit = (customUnit + 1) % UNITS.length;
-			((GlassButton) b).setLabel(UNITS[customUnit]);
-		}));
-		addRenderableWidget(new GlassButton(cx + 202, y, 90, 20, "+ give", 2, b -> {
-			double d = customDays();
-			if (d > 0) {
-				Plus.admin("PLUS", adminName, String.format(java.util.Locale.ROOT, "%.5f", d));
-			}
-		}));
-		y += 50;
-		addRenderableWidget(new GlassButton(cx, y, 20, 20, "<", 0, b -> {
-			adminItem = (adminItem - 1 + CATALOG.length) % CATALOG.length;
-			rebuildWidgets();
-		}));
-		addRenderableWidget(new GlassButton(cx + 190, y, 20, 20, ">", 0, b -> {
-			adminItem = (adminItem + 1) % CATALOG.length;
-			rebuildWidgets();
-		}));
-		String id = CATALOG[adminItem].substring(CATALOG[adminItem].indexOf(':') + 1);
-		String send = CATALOG[adminItem].startsWith("emote:") ? "emote_" + id : id;
-		y += 26;
-		addRenderableWidget(new GlassButton(cx, y, bw, 20, "Give", 2, b -> Plus.admin("ITEM", adminName, send)));
-		addRenderableWidget(new GlassButton(cx + (bw + 6), y, bw, 20, "Take away", 3, b -> Plus.admin("UNITEM", adminName, send)));
-		addRenderableWidget(new GlassButton(cx + 2 * (bw + 6), y, bw, 20, "Free for all", 1, b -> Plus.admin("FREE", send)));
-		addRenderableWidget(new GlassButton(cx + 3 * (bw + 6), y, bw, 20, "Paid again", 0, b -> Plus.admin("UNFREE", send)));
-		addRenderableWidget(new GlassButton(cx + 230, top + 3, 110, 20, "Show info", 0, b -> Plus.admin("INFO", adminName)));
+		boolean time = GiftPage.timePage();
+		r = time ? GiftPage.own(0) : GiftPage.searchBox();
+		FlatEditBox box = new FlatEditBox(font, r[0], r[1], r[2], r[3], Component.literal(time ? "Amount" : "Search"));
+		if (time) {
+			box.setMaxLength(6);
+			box.setValue(GiftPage.amount);
+			box.setResponder(v -> GiftPage.amount = v.replaceAll("[^0-9.,]", ""));
+		} else {
+			box.icon("search");
+			box.setMaxLength(30);
+			box.setHint(Component.literal("Search all gifts"));
+			box.setValue(GiftPage.search);
+			box.setResponder(v -> GiftPage.search = v);
+		}
+		addRenderableWidget(box);
 	}
 
 	// ---------- Farbwaehler ----------
@@ -440,11 +377,18 @@ public class PlusScreen extends Screen {
 			if (tab == 3) {
 				Plus.admin("ROLES");
 			}
+			if (tab == 4) {
+				GiftPage.open();
+			}
 			rebuildWidgets();
 			return true;
 		}
 		int cx = px + PAD, top = py + TOP;
 		if (tab == 3 && button == 0 && rolesClick(mx, my, cx, pw - 2 * PAD, top)) {
+			return true;
+		}
+		if (tab == 4 && button == 0 && GiftPage.click(font, mx, my)) {
+			rebuildWidgets();
 			return true;
 		}
 		if (tab == 2 && button == 0) {
@@ -551,7 +495,7 @@ public class PlusScreen extends Screen {
 		} else if (tab == 3) {
 			renderRoles(g, cx, cw, top, mouseX, mouseY);
 		} else {
-			renderOwner(g, cx, cw, top);
+			GiftPage.render(g, font, mouseX, mouseY);
 		}
 		if (picker != 0) {
 			renderPicker(g);
@@ -718,11 +662,11 @@ public class PlusScreen extends Screen {
 		FlatEditBox name = new FlatEditBox(font, cx + 44, top, 136, 20, Component.literal("Player"));
 		name.setMaxLength(16);
 		name.setHint(Component.literal("player name"));
-		name.setValue(adminName);
-		name.setResponder(v -> adminName = v.replaceAll("[^A-Za-z0-9_]", ""));
+		name.setValue(GiftPage.name);
+		name.setResponder(GiftPage::named);
 		addRenderableWidget(name);
-		addRenderableWidget(new GlassButton(cx + 188, top, 84, 20, "Give role", 1, b -> Plus.admin("ROLE", adminName, Roles.GIVE.get(rolePick).id())));
-		addRenderableWidget(new GlassButton(cx + 278, top, 84, 20, "Remove role", 3, b -> Plus.admin("ROLE", adminName, "none")));
+		addRenderableWidget(new GlassButton(cx + 188, top, 84, 20, "Give role", 1, b -> Plus.admin("ROLE", GiftPage.name, Roles.GIVE.get(rolePick).id())));
+		addRenderableWidget(new GlassButton(cx + 278, top, 84, 20, "Remove role", 3, b -> Plus.admin("ROLE", GiftPage.name, "none")));
 	}
 
 	private boolean rolesClick(double mx, double my, int cx, int cw, int top) {
@@ -741,7 +685,7 @@ public class PlusScreen extends Screen {
 				if (mx >= r[0] + r[2] - 24) {
 					Plus.admin("ROLE", all.get(i).name(), "none");
 				} else {
-					adminName = all.get(i).name();
+					GiftPage.named(all.get(i).name());
 					rolePick = Roles.GIVE.indexOf(all.get(i).role());
 					rebuildWidgets();
 				}
@@ -763,7 +707,7 @@ public class PlusScreen extends Screen {
 
 	private void renderRoles(GuiGraphics g, int cx, int cw, int top, int mouseX, int mouseY) {
 		Ui.text(g, font, "Player", cx, top + 6, Ui.DIM);
-		String shown = adminName.isEmpty() ? "Name" : adminName;
+		String shown = GiftPage.name.isEmpty() ? "Name" : GiftPage.name;
 		for (int i = 0; i <= Roles.GIVE.size(); i++) {
 			Roles.Role role = i == 0 ? Roles.OWNER : Roles.GIVE.get(i - 1);
 			int[] r = roleTile(cx, cw, top, i);
@@ -819,17 +763,11 @@ public class PlusScreen extends Screen {
 			roleScroll = Math.max(0, roleScroll - (int) Math.signum(dy));
 			return true;
 		}
+		if (picker == 0 && tab == 4) {
+			GiftPage.wheel(dy);
+			return true;
+		}
 		return super.mouseScrolled(mx, my, dx, dy);
-	}
-
-	private void renderOwner(GuiGraphics g, int cx, int cw, int top) {
-		Ui.text(g, font, "Player:", cx, top + 9, Ui.DIM);
-		String key = CATALOG[adminItem];
-		Ui.text(g, font, "Custom time:", cx, top + 60, Ui.DIM);
-		Ui.text(g, font, "Cosmetic / set / emote:", cx, top + 92, Ui.DIM);
-		Ui.center(g, font, key.substring(key.indexOf(':') + 1) + "  (" + Plus.euro(Plus.price(key)) + ")", cx + 105, top + 110, Ui.TEXT);
-		Ui.text(g, font, Ui.fit(font, "Gifts and changes are saved on the server and show up for the player right away.", cw), cx, top + 160, Ui.MUTE);
-		Ui.text(g, font, Ui.fit(font, "\"Free for all\" unlocks a paid cosmetic or set for every player.", cw), cx, top + 174, Ui.MUTE);
 	}
 
 	private void renderPicker(GuiGraphics g) {

@@ -48,6 +48,11 @@ public final class Gfx {
 		g.pose().scale(s, s, 1f);
 	}
 
+	/** Nach vorn: ueber Items, die schon gezeichnet sind. */
+	public static void front(GuiGraphics g) {
+		g.pose().translate(0, 0, 200);
+	}
+
 	public static void rotate(GuiGraphics g, float degrees) {
 		g.pose().mulPose(Axis.ZP.rotationDegrees(degrees));
 	}

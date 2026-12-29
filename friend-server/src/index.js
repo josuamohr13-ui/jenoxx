@@ -215,6 +215,7 @@ export class FriendHub {
 			CREATE INDEX IF NOT EXISTS messages_conv ON messages (conv, seq);
 			CREATE TABLE IF NOT EXISTS relays (code TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS perks (uid TEXT PRIMARY KEY, plus_until INTEGER NOT NULL DEFAULT 0, items TEXT NOT NULL DEFAULT '', discord TEXT, discord_name TEXT, role INTEGER NOT NULL DEFAULT 0, style TEXT);
+			CREATE TABLE IF NOT EXISTS gifts (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, item TEXT NOT NULL, text TEXT NOT NULL, src TEXT NOT NULL, time INTEGER);
 			CREATE TABLE IF NOT EXISTS roles (uid TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, since INTEGER);
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
@@ -450,8 +451,10 @@ export class FriendHub {
 			this.sql.exec("INSERT INTO payments (ref, uid, item, buyer, time) VALUES (?, ?, ?, ?, ?)", b.ref, lc(b.uid), b.item, lc(b.buyer || ""), Date.now());
 			await this.grant(lc(b.uid), b.item);
 			if (plusDays(b.item) && this.bot.ready() && !(this.perkRow(lc(b.uid)) || {}).discord) this.notice(lc(b.uid), "Keep Discord open: you get the JenoXx+ role on our Discord by itself.");
-			if (b.buyer && lc(b.buyer) !== lc(b.uid)) this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
-			this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
+			if (b.buyer && lc(b.buyer) !== lc(b.uid)) {
+				this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
+				this.addGift(lc(b.uid), b.item, (CATALOG[b.item] || {}).name || b.item, this.display(lc(b.buyer)));
+			} else this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
 			return Response.json({ ok: true });
 		}
 		if (url.pathname === "/discordlink" && request.method === "POST") {
@@ -582,6 +585,11 @@ export class FriendHub {
 			}
 			case "FREQ":
 				return this.friendRequest(ws, me, p[1]);
+			case "GIFTS": // nach dem Verbinden: Geschenke, die noch niemand gesehen hat
+				return this.sendGifts(me);
+			case "GIFTSEEN":
+				this.sql.exec("DELETE FROM gifts WHERE uid = ? AND id <= ?", me, Number(p[1]) || 0);
+				return;
 			case "PERKS":
 				return this.sendPerks(me);
 			case "WEBOK": // Anmeldung auf der Website: der Spieler hat einen Code angeklickt
@@ -955,6 +963,25 @@ export class FriendHub {
 		return r && ROLES[r.role] ? r.role : "";
 	}
 
+	/** Geschenk merken und zeigen. Es bleibt liegen, bis das Spiel meldet, dass es zu sehen war (auch wenn der Spieler gerade offline ist). */
+	addGift(uid, item, text, src) {
+		this.sql.exec("INSERT INTO gifts (uid, item, text, src, time) VALUES (?, ?, ?, ?, ?)", uid, item, text, src, Date.now());
+		this.sql.exec("DELETE FROM gifts WHERE uid = ? AND id NOT IN (SELECT id FROM gifts WHERE uid = ? ORDER BY id DESC LIMIT 20)", uid, uid);
+		this.sendGifts(uid);
+	}
+
+	sendGifts(uid) {
+		const all = this.all("SELECT id, item, text, src FROM gifts WHERE uid = ? ORDER BY id", uid);
+		if (all.length) this.sendUser(uid, "GIFT", b64(JSON.stringify(all)));
+	}
+
+	/** Fuer die Verschenken-Seite des Besitzers: was ein Spieler schon hat. */
+	sendPlayer(ws, name) {
+		const uid = lc(name), u = this.user(uid), pj = this.perksJson(uid);
+		this.send(ws, "PLAYER", b64(JSON.stringify({ n: u ? u.name : name, known: !!u, on: this.online(uid), plus: pj.plus, until: pj.until, items: pj.items, role: pj.role || "",
+			discord: pj.discord, waiting: this.one("SELECT COUNT(*) AS c FROM gifts WHERE uid = ?", uid).c })));
+	}
+
 	sendRoles(ws) {
 		this.send(ws, "ROLES", JSON.stringify(this.all("SELECT uid, name, role FROM roles ORDER BY since DESC").filter((r) => ROLES[r.role])
 			.map((r) => ({ n: this.user(r.uid) ? this.display(r.uid) : r.name, r: r.role }))));
@@ -1083,6 +1110,7 @@ export class FriendHub {
 			return CATALOG["set:" + id] ? "set:" + id : "item:" + id;
 		};
 		if (op === "ROLES") return this.sendRoles(ws);
+		if (op === "PLAYER") return NAME_RE.test(p[2] || "") ? this.sendPlayer(ws, p[2]) : undefined;
 		if (op === "ROLE") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
 			if (target === this.ownerId()) return this.error(ws, "You are the owner - that is already the highest role.");
@@ -1110,12 +1138,14 @@ export class FriendHub {
 				await this.syncRole(target);
 				this.sendPerks(target);
 				this.syncAround(target);
+				this.sendPlayer(ws, p[2]);
 				return done("JenoXx+ removed from " + p[2] + ".");
 			}
 			if (days > 0 && days < 1 / 24 - 1e-9) return this.error(ws, "At least 1 hour.");
 			await this.grant(target, "", days < 0 ? -1 : days);
 			const span = days < 0 ? "forever" : "for " + spanText(days);
-			this.notice(target, "You got JenoXx+ " + span + " from JenoXx!");
+			this.addGift(target, "plus", "JenoXx+ " + span, "JenoXx");
+			this.sendPlayer(ws, p[2]);
 			return done("JenoXx+ given to " + p[2] + " (" + span + ").");
 		}
 		if (op === "ITEM" || op === "UNITEM") {
@@ -1125,7 +1155,8 @@ export class FriendHub {
 			if (!list.length) return this.error(ws, "Unknown cosmetic or set: " + (p[3] || ""));
 			if (op === "ITEM") {
 				await this.grant(target, key, 0);
-				this.notice(target, "You got " + CATALOG[key].name + " from JenoXx!");
+				this.addGift(target, key, CATALOG[key].name, "JenoXx");
+				this.sendPlayer(ws, p[2]);
 				return done(CATALOG[key].name + " given to " + p[2] + ".");
 			}
 			this.ensurePerks(target);
@@ -1133,6 +1164,8 @@ export class FriendHub {
 			list.forEach((i) => set.delete(i));
 			this.sql.exec("UPDATE perks SET items = ? WHERE uid = ?", [...set].join(","), target);
 			this.sendPerks(target);
+			this.sql.exec("DELETE FROM gifts WHERE uid = ? AND item = ?", target, key);
+			this.sendPlayer(ws, p[2]);
 			return done(CATALOG[key].name + " taken from " + p[2] + ".");
 		}
 		if (op === "FREE" || op === "UNFREE") {
