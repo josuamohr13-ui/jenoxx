@@ -816,18 +816,22 @@ public final class Settings {
 	public static final ClientModule CLEAR_WATER = new ClientModule(
 			"clear_water", "Clear Water", "See through water from above and under water.", false, ClientModule.none())
 			.needsHook(() -> Hooks.fluids, "restart Minecraft");
-	public static final Setting CW_SURFACE = CLEAR_WATER.slider("surface", "Water surface", 5, 100, 5, 35, v -> v >= 100 ? "Normal" : v + "%");
-	public static final Setting CW_VIEW = CLEAR_WATER.slider("view", "View distance", 16, ClearFluids.FREE, 8, ClearFluids.FREE, Settings::fluidView);
-	public static final Setting CW_OVERLAY = CLEAR_WATER.toggle("overlay", "Remove the blue layer under water", true);
-	public static final Setting CW_EYES = CLEAR_WATER.toggle("eyes", "See clearly at once", true);
+	public static final Setting CW_INSIDE = CLEAR_WATER.toggle("inside", "Clear when you are in it", true);
+	public static final Setting CW_ABOVE = CLEAR_WATER.toggle("above", "Clear from above", false);
+	public static final Setting CW_SURFACE = CLEAR_WATER.slider("surface", "Water surface", 5, 100, 5, 35, v -> v >= 100 ? "Normal" : v + "%").visibleIf(() -> CW_INSIDE.bool() || CW_ABOVE.bool());
+	public static final Setting CW_VIEW = CLEAR_WATER.slider("view", "View distance", 16, ClearFluids.FREE, 8, ClearFluids.FREE, Settings::fluidView).visibleIf(() -> CW_INSIDE.bool());
+	public static final Setting CW_OVERLAY = CLEAR_WATER.toggle("overlay", "Remove the blue layer under water", true).visibleIf(() -> CW_INSIDE.bool());
+	public static final Setting CW_EYES = CLEAR_WATER.toggle("eyes", "See clearly at once", true).visibleIf(() -> CW_INSIDE.bool());
 	public static final Setting CW_TINT = CLEAR_WATER.toggle("tint", "Own water colour", false);
 	public static final Setting CW_COLOR = CLEAR_WATER.color("color", "Water colour", 0x3FC8E4).visibleIf(() -> CW_TINT.bool());
 	public static final ClientModule CLEAR_LAVA = new ClientModule(
 			"clear_lava", "Clear Lava", "See through lava from above and inside it.", false, ClientModule.none())
 			.needsHook(() -> Hooks.fluids, "restart Minecraft");
-	public static final Setting CL_SURFACE = CLEAR_LAVA.slider("surface", "Lava surface", 5, 100, 5, 45, v -> v >= 100 ? "Normal" : v + "%");
-	public static final Setting CL_VIEW = CLEAR_LAVA.slider("view", "View distance", 8, ClearFluids.FREE, 8, 64, Settings::fluidView);
-	public static final Setting CL_FIRE = CLEAR_LAVA.toggle("fire", "Hide the fire on screen in lava", true);
+	public static final Setting CL_INSIDE = CLEAR_LAVA.toggle("inside", "Clear when you are in it", true);
+	public static final Setting CL_ABOVE = CLEAR_LAVA.toggle("above", "Clear from above", false);
+	public static final Setting CL_SURFACE = CLEAR_LAVA.slider("surface", "Lava surface", 5, 100, 5, 45, v -> v >= 100 ? "Normal" : v + "%").visibleIf(() -> CL_INSIDE.bool() || CL_ABOVE.bool());
+	public static final Setting CL_VIEW = CLEAR_LAVA.slider("view", "View distance", 8, ClearFluids.FREE, 8, 64, Settings::fluidView).visibleIf(() -> CL_INSIDE.bool());
+	public static final Setting CL_FIRE = CLEAR_LAVA.toggle("fire", "Hide the fire on screen in lava", true).visibleIf(() -> CL_INSIDE.bool());
 
 	// ===================== Crosshair =====================
 	public static final ClientModule CROSSHAIR = new ClientModule(

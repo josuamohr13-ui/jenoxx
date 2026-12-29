@@ -476,11 +476,12 @@ final class EyeView {
 			}
 			case "clear_water", "clear_lava" -> {
 				boolean lava = m.id.equals("clear_lava"), mod = t % 5 > 2;
-				label = mod ? m.name : "Normal";
+				boolean above = (lava ? Settings.CL_ABOVE : Settings.CW_ABOVE).bool(), inside = (lava ? Settings.CL_INSIDE : Settings.CW_INSIDE).bool();
+				label = above ? mod ? m.name : "Normal" : mod && inside ? "When you are in it" : "From above";
 				TexturePack.Tex still = tex(lava ? "block/lava_still" : "block/water_still"), under = tex(lava ? "block/magma" : "block/sand"), wall = tex(lava ? "block/netherrack" : "block/dirt");
 				TexturePack.Tex ore = tex("block/diamond_ore"), gold = tex("block/gold_block"), log = tex("block/oak_log"), logTop = tex("block/oak_log_top");
 				int own = ClearFluids.previewColor(), rgb = lava ? 0xFFFFFF : mod && own >= 0 ? own : 0x3F76E4;
-				int alpha = 255 * (mod ? (lava ? Settings.CL_SURFACE : Settings.CW_SURFACE).get() : 100) / 100;
+				int alpha = 255 * (!mod ? 100 : above ? (lava ? Settings.CL_SURFACE : Settings.CW_SURFACE).get() : inside ? 0 : 100) / 100;
 				int frames = still == null ? 1 : Math.max(1, still.h() / still.w()), frame = (int) (t * (lava ? 6 : 10)) % frames;
 				p = (pw, ph) -> {
 					Raster r = new Raster(pw * 2, ph * 2).clear(62);

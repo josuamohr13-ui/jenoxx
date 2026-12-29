@@ -6,27 +6,50 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.material.FogType;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
- * Clear Water und Clear Lava: durchsichtige Oberflaeche und freie Sicht darin.
- * Die Oberflaeche wird schon beim Laden der Texturen durchsichtig gemacht, deshalb geht es auch mit Sodium.
+ * Clear Water und Clear Lava: durchsichtig von oben, von innen oder beides.
+ * Geaendert wird nur die Deckkraft der Wasser- und Lava-Bilder, die schon geladen sind. Minecraft muss nichts neu laden.
  */
 public final class ClearFluids {
 	/** Sichtweite ab hier = ganz ohne Nebel. */
 	public static final int FREE = 136;
 
-	/** Deckkraft (Prozent), mit der die Texturen gerade geladen sind. */
-	private static volatile int water = 100, lava = 100;
-	private static int askedWater = 100, askedLava = 100;
+	/** Eine geladene Fluessigkeits-Textur (SpriteContentsMixin). */
+	public interface Sprite {
+		NativeImage[] jenoxx$images();
+
+		/** Geaenderte Bilder auf die Grafikkarte bringen. */
+		void jenoxx$push();
+	}
+
+	private static final class Fluid {
+		final Sprite sprite;
+		/** Urspruengliche Deckkraft je Mip-Stufe und Pixel. */
+		byte[][] alpha;
+		int now = 100;
+
+		Fluid(Sprite sprite) {
+			this.sprite = sprite;
+		}
+	}
+
+	private static final Map<String, Fluid> LOADED = new ConcurrentHashMap<>();
+	/** Lava wird gerade wie Wasser gezeichnet (kann also durchsichtig sein). */
+	private static volatile boolean lavaLayer;
 	private static int tint = -1;
 
 	private ClearFluids() {}
 
-	private static int wantWater() {
-		return Settings.CLEAR_WATER.enabled ? Settings.CW_SURFACE.get() : 100;
-	}
-
-	private static int wantLava() {
-		return Settings.CLEAR_LAVA.enabled ? Settings.CL_SURFACE.get() : 100;
+	private static int wanted(boolean lava, FogType in) {
+		boolean inside = in == (lava ? FogType.LAVA : FogType.WATER);
+		if (!(lava ? Settings.CLEAR_LAVA : Settings.CLEAR_WATER).enabled) {
+			return 100;
+		}
+		Setting where = lava ? inside ? Settings.CL_INSIDE : Settings.CL_ABOVE : inside ? Settings.CW_INSIDE : Settings.CW_ABOVE;
+		return where.bool() ? (lava ? Settings.CL_SURFACE : Settings.CW_SURFACE).get() : 100;
 	}
 
 	/** Eigene Wasserfarbe, -1 = die vom Biom. */
@@ -39,36 +62,43 @@ public final class ClearFluids {
 		return Settings.CW_TINT.bool() ? Settings.CW_COLOR.argb() & 0xFFFFFF : -1;
 	}
 
-	/** Eine Block-Textur wird geladen. @return true, wenn das Bild durchsichtiger geworden ist */
-	public static boolean loaded(String path, NativeImage img) {
-		boolean w = path.equals("block/water_still") || path.equals("block/water_flow") || path.equals("block/water_overlay");
-		if (!w && !path.equals("block/lava_still") && !path.equals("block/lava_flow")) {
-			return false;
+	/** Eine Block-Textur wird geladen. */
+	public static void loaded(String path, Sprite sprite) {
+		if (path.equals("block/water_still") || path.equals("block/water_flow") || path.equals("block/lava_still") || path.equals("block/lava_flow")) {
+			Hooks.fluids = true;
+			lavaLayer = Settings.CLEAR_LAVA.enabled;
+			LOADED.put(path, new Fluid(sprite));
 		}
-		Hooks.fluids = true;
-		int pct = w ? wantWater() : wantLava();
-		if (w) {
-			water = pct;
-		} else {
-			lava = pct;
-		}
-		if (pct >= 100) {
-			return false;
-		}
-		for (int y = 0; y < img.getHeight(); y++) {
-			for (int x = 0; x < img.getWidth(); x++) {
-				int c = img.getPixel(x, y), a = c >>> 24;
-				if (a > 0) {
-					img.setPixel(x, y, Math.max(6, a * pct / 100) << 24 | c & 0xFFFFFF);
+	}
+
+	private static void set(Fluid f, int pct) {
+		NativeImage[] imgs = f.sprite.jenoxx$images();
+		if (f.alpha == null) {
+			f.alpha = new byte[imgs.length][];
+			for (int i = 0; i < imgs.length; i++) {
+				int w = imgs[i].getWidth(), h = imgs[i].getHeight();
+				f.alpha[i] = new byte[w * h];
+				for (int k = 0; k < w * h; k++) {
+					f.alpha[i][k] = (byte) (imgs[i].getPixel(k % w, k / w) >>> 24);
 				}
 			}
 		}
-		return true;
+		for (int i = 0; i < imgs.length; i++) {
+			int w = imgs[i].getWidth();
+			for (int k = 0; k < f.alpha[i].length; k++) {
+				int a = f.alpha[i][k] & 255;
+				if (a > 0) {
+					imgs[i].setPixel(k % w, k / w, Math.max(6, a * pct / 100) << 24 | imgs[i].getPixel(k % w, k / w) & 0xFFFFFF);
+				}
+			}
+		}
+		f.now = pct;
+		f.sprite.jenoxx$push();
 	}
 
-	/** Ist die Lava-Textur gerade durchsichtig (dann muss Minecraft sie wie Wasser zeichnen)? */
+	/** Muss Minecraft Lava gerade wie Wasser zeichnen? */
 	public static boolean lavaClear() {
-		return lava < 100;
+		return lavaLayer;
 	}
 
 	/** Sichtweite in der Fluessigkeit vor den Augen in Bloecken; -1 = nichts aendern, ab {@link #FREE} ohne Nebel. */
@@ -81,44 +111,41 @@ public final class ClearFluids {
 			return -1;
 		}
 		FogType type = camera.getFluidInCamera();
-		return type == FogType.WATER && Settings.CLEAR_WATER.enabled ? Settings.CW_VIEW.get() : type == FogType.LAVA && Settings.CLEAR_LAVA.enabled ? Settings.CL_VIEW.get() : -1;
+		return type == FogType.WATER && Settings.CLEAR_WATER.enabled && Settings.CW_INSIDE.bool() ? Settings.CW_VIEW.get() : type == FogType.LAVA && Settings.CLEAR_LAVA.enabled && Settings.CL_INSIDE.bool() ? Settings.CL_VIEW.get() : -1;
 	}
 
 	/** Kein blaues Bild vor den Augen unter Wasser? */
 	public static boolean noOverlay() {
-		return Settings.CLEAR_WATER.enabled && Settings.CW_OVERLAY.bool();
+		return Settings.CLEAR_WATER.enabled && Settings.CW_INSIDE.bool() && Settings.CW_OVERLAY.bool();
 	}
 
 	/** Augen gewoehnen sich sofort ans Wasser? */
 	public static boolean eyes() {
-		return Settings.CLEAR_WATER.enabled && Settings.CW_EYES.bool();
+		return Settings.CLEAR_WATER.enabled && Settings.CW_INSIDE.bool() && Settings.CW_EYES.bool();
 	}
 
 	/** Feuer vor den Augen weglassen, solange man in Lava steht? */
 	public static boolean noFire() {
 		var p = Minecraft.getInstance().player;
-		return p != null && Settings.CLEAR_LAVA.enabled && Settings.CL_FIRE.bool() && p.isInLava();
+		return p != null && Settings.CLEAR_LAVA.enabled && Settings.CL_INSIDE.bool() && Settings.CL_FIRE.bool() && p.isInLava();
 	}
 
-	/** Neue Deckkraft oder Farbe: erst nach dem Schliessen der Menues neu laden, und je Aenderung nur einmal. */
+	/** Deckkraft an das anpassen, worin die Kamera gerade ist. */
 	public static void tick(Minecraft mc) {
-		if (mc.level == null || mc.screen != null || mc.getOverlay() != null || !Hooks.fluids) {
+		if (mc.level == null || mc.getOverlay() != null || LOADED.isEmpty()) {
 			return;
 		}
-		int w = wantWater(), l = wantLava(), t = waterColor();
-		if ((w != water || l != lava) && (w != askedWater || l != askedLava)) {
-			askedWater = w;
-			askedLava = l;
+		FogType in = mc.gameRenderer.getMainCamera().getFluidInCamera();
+		LOADED.forEach((path, f) -> {
+			int pct = wanted(path.startsWith("block/lava"), in);
+			if (pct != f.now) {
+				set(f, pct);
+			}
+		});
+		int t = waterColor();
+		if (t != tint || lavaLayer != Settings.CLEAR_LAVA.enabled) {
 			tint = t;
-			mc.reloadResourcePacks();
-			return;
-		}
-		if (w == water && l == lava) {
-			askedWater = w;
-			askedLava = l;
-		}
-		if (t != tint) {
-			tint = t;
+			lavaLayer = Settings.CLEAR_LAVA.enabled;
 			redraw(mc);
 		}
 	}

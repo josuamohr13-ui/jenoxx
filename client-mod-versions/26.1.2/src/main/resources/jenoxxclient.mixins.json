@@ -6,6 +6,8 @@
 	"mixins": [],
 	"client": [
 		"BiomeMixin",
+		"FluidFramesAccessor",
+		"FluidLayerMixin",
 		"SpriteContentsMixin",
 		"BossFogMixin",
 		"ConnectScreenMixin",
