@@ -25,6 +25,7 @@ import { WEB_TABLES, WebAsk, webHub, webRoute } from "./weblogin.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
+const GOOGLE_FILE = "googlecaa2a0c1af5ed917.html";
 const MAX_TEXT = 256;
 const MAX_HISTORY = 100;
 const KEEP_MESSAGES = 200;
@@ -110,6 +111,8 @@ export default {
 		// Downloads von der Webseite: zaehlen, dann zur Datei weiterleiten (Launcher oder JenoXx Mod fuer eine Version)
 		const dl = path.match(/^\/dl\/(launcher|mod)(?:\/([0-9][0-9.]{0,15}))?$/);
 		if (dl) return downloadRoute(env, url, dl[1], dl[2]);
+		// Google Search Console: Nachweis, dass die Seite uns gehoert. Als Datei in website/ wuerde Cloudflare auf die Adresse ohne .html umleiten.
+		if (path === "/" + GOOGLE_FILE) return new Response("google-site-verification: " + GOOGLE_FILE, { headers: { "content-type": "text/html; charset=utf-8" } });
 		if (path === "/stats") {
 			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/stats");
 			return new Response(await r.text(), { headers: { "content-type": "application/json", "access-control-allow-origin": "*", "cache-control": "max-age=60" } });
