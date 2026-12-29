@@ -235,17 +235,22 @@ public final class HostWorld {
 		connectTo(mc, rawAddress);
 	}
 
+	/** Die jetzige Welt (wird gespeichert) oder den Server verlassen. */
+	static void leave(Minecraft mc) {
+		if (mc.level != null) {
+			boolean local = mc.isLocalServer();
+			mc.level.disconnect(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
+			if (local) {
+				mc.disconnectWithSavingScreen();
+			} else {
+				mc.disconnectWithProgressScreen();
+			}
+		}
+	}
+
 	private static void connectTo(Minecraft mc, String address) {
 		mc.execute(() -> {
-			if (mc.level != null) {
-				boolean local = mc.isLocalServer();
-				mc.level.disconnect(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE);
-				if (local) {
-					mc.disconnectWithSavingScreen();
-				} else {
-					mc.disconnectWithProgressScreen();
-				}
-			}
+			leave(mc);
 			ServerData data = new ServerData("Friend world", address, ServerData.Type.OTHER);
 			ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(address), data, false, null);
 		});

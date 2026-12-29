@@ -294,37 +294,9 @@ public final class NameStyle {
 
 	// ---------- Stern ----------
 
-	/** Der Stern vor dem Namen: Component mit der Icon-Schrift. */
-	public static MutableComponent icon(Plus.Style st, boolean plus) {
-		return icon(st, plus, time());
-	}
-
-	public static MutableComponent icon(Plus.Style st, boolean plus, float t) {
-		if (st == null || st.im() == 0) {
-			return Component.literal(plus ? "" : "").withStyle(s -> s.withFont(NameIcon.ICON_FONT));
-		}
-		if (st.im() == 1) {
-			int c = st.i1() & 0xFFFFFF;
-			return Component.literal("").withStyle(s -> s.withFont(NameIcon.ICON_FONT).withColor(c));
-		}
-		// Verlauf/Regenbogen: acht Streifen uebereinander (nach jedem Streifen zurueckspringen)
-		MutableComponent out = Component.empty();
-		for (int k = 0; k < BANDS; k++) {
-			float f = k / (float) (BANDS - 1);
-			int c;
-			if (st.im() == 3) {
-				c = hsv(f * 0.45f - t * 0.015f, 0.75f, 1f);
-			} else if (st.ia()) {
-				// die beiden Farben wandern laufend von links unten nach rechts oben
-				c = mix(st.i1(), st.i2(), wave(f * 3.14159f - t * 0.12f));
-			} else {
-				c = mix(st.i1(), st.i2(), f);
-			}
-			final int col = c;
-			String glyph = String.valueOf((char) (BAND0 + k)) + (k < BANDS - 1 ? BACK : "");
-			out.append(Component.literal(glyph).withStyle(s -> s.withFont(NameIcon.ICON_FONT).withColor(col)));
-		}
-		return out;
+	/** Der Stern vor dem Namen: Farbe der Rolle, sonst schwarz-weiss mit JenoXx+, sonst weiss. */
+	public static MutableComponent icon(Roles.Role role, boolean plus) {
+		return Component.literal(role != null ? role.glyph() : plus ? "\ue001" : "\ue000").withStyle(s -> s.withFont(NameIcon.ICON_FONT));
 	}
 
 	// ---------- Helfer ----------

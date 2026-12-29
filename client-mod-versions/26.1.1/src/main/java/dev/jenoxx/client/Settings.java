@@ -1184,6 +1184,7 @@ public final class Settings {
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_SERVER_PREVIEW = CLIENT.toggle("server_preview", "Show which server it is when adding one", true);
+	public static final Setting CL_SERVERS = CLIENT.toggle("server_button", "Multiplayer button in the pause menu (switch servers right from the game)", true);
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
 	public static final Setting CL_PROFILE = CLIENT.data("profile", "Default");

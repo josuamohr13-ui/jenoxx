@@ -25,18 +25,22 @@ public final class HostButton {
 		}
 		boolean ownWorld = mc.hasSingleplayerServer();
 		List<AbstractWidget> buttons = Screens.getWidgets(screen);
-		for (int i = 0; i < buttons.size(); i++) {
-			AbstractWidget w = buttons.get(i);
+		AbstractWidget old = null; // der breiteste passende Knopf (neue Versionen haben zusaetzlich ein kleines Symbol)
+		for (AbstractWidget w : buttons) {
 			if (w.getMessage().getContents() instanceof TranslatableContents tc
-					&& (tc.getKey().equals("menu.shareToLan") || (ownWorld && tc.getKey().equals("menu.playerReporting")))) {
-				Button host = Button.builder(Component.literal(HostWorld.active() ? "World Online" : "Host World"),
-								b -> mc.setScreen(new HostWorldScreen(screen)))
-						.bounds(w.getX(), w.getY(), w.getWidth(), w.getHeight()).build();
-				host.active = mc.hasSingleplayerServer();
-				buttons.remove(i);
-				buttons.add(host);
-				return;
+					&& (tc.getKey().equals("menu.shareToLan") || tc.getKey().equals("menu.multiplayerOptions.button") || (ownWorld && tc.getKey().equals("menu.playerReporting")))) {
+				if (old == null || w.getWidth() > old.getWidth()) {
+					old = w;
+				}
 			}
+		}
+		if (old != null) {
+			Button host = Button.builder(Component.literal(HostWorld.active() ? "World Online" : "Host World"),
+							b -> mc.setScreen(new HostWorldScreen(screen)))
+					.bounds(old.getX(), old.getY(), old.getWidth(), old.getHeight()).build();
+			host.active = mc.hasSingleplayerServer();
+			buttons.remove(old);
+			buttons.add(host);
 		}
 	}
 }

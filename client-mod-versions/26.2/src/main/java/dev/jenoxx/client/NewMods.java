@@ -8,17 +8,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public final class NewMods {
 	private NewMods() {}
 
-	private static void hideFor(String modId, ClientModule m) {
-		if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded(modId)) {
-			m.menuHidden = true;
-			m.enabled = false;
-		}
-	}
-
 	public static void init() {
-		// JenoXx Client Mods: wenn der Launcher die bessere Mod mitbringt, unsere Karte ausblenden (sonst doppelt)
-		hideFor("ukus-armor-hud", Settings.ARMOR_HUD); // nur noch, wenn sie jemand selbst installiert hat
-		if (!Settings.ARMOR_HUD.menuHidden && Settings.AH_SEEN.getText().isEmpty()) {
+		if (Settings.AH_SEEN.getText().isEmpty()) { // einmal einschalten, danach entscheidet der Spieler
 			Settings.AH_SEEN.setText("1");
 			Settings.ARMOR_HUD.enabled = true;
 			Settings.AH_SHOW.set(2);
@@ -27,6 +18,7 @@ public final class NewMods {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			VoiceHud.tick(mc);
 			PartnerMods.tick();
+			UkuHud.tick();
 			CommunityCapes.tick(mc);
 		});
 	}

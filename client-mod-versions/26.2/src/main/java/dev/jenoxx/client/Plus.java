@@ -60,34 +60,29 @@ public final class Plus {
 			"aurora_wings", "aurora_cape", "solar_system", "planet_pet", "raven_wings", "storm_aura", "balloons");
 
 	/**
-	 * Namens- und Stern-Stil.
-	 * nc: Namensfarbe 0 = normal, 1 = eigene Farbe (n1), 2 = Verlauf n1 -> n2 (na = laeuft).
-	 * im: Stern 0 = normal, 1 = eine Farbe (i1), 2 = Verlauf i1 -> i2 (ia = laeuft von links unten nach rechts oben), 3 = Regenbogen.
+	 * Namens-Stil. nc: Namensfarbe 0 = normal, 1 = eigene Farbe (n1), 2 = Verlauf n1 -> n2 (na = laeuft).
 	 */
-	public record Style(List<String> fx, int nc, int n1, int n2, boolean na, int im, int i1, int i2, boolean ia) {
-		public static final Style NONE = new Style(List.of(), 0, 0xFFFFFF, 0x5C9DFF, true, 0, 0x5C9DFF, 0xB45CFF, true);
+	public record Style(List<String> fx, int nc, int n1, int n2, boolean na) {
+		public static final Style NONE = new Style(List.of(), 0, 0xFFFFFF, 0x5C9DFF, true);
 
 		boolean empty() {
-			return fx.isEmpty() && nc == 0 && im == 0;
+			return fx.isEmpty() && nc == 0;
 		}
 
 		public Style withFx(List<String> f) {
-			return new Style(List.copyOf(f), nc, n1, n2, na, im, i1, i2, ia);
+			return new Style(List.copyOf(f), nc, n1, n2, na);
 		}
 
 		public Style withName(int mode, int a, int b, boolean anim) {
-			return new Style(fx, mode, a, b, anim, im, i1, i2, ia);
-		}
-
-		public Style withIcon(int mode, int a, int b, boolean anim) {
-			return new Style(fx, nc, n1, n2, na, mode, a, b, anim);
+			return new Style(fx, mode, a, b, anim);
 		}
 	}
 
 	/** Was andere JenoXx-Spieler zeigen (aus JXEXTRA). */
-	public record Extra(boolean plus, Style style, String musicTitle, String musicArtist, String skinUrl, boolean slim) {}
+	public record Extra(boolean plus, Roles.Role role, Style style, String musicTitle, String musicArtist, String skinUrl, boolean slim) {}
 
 	private static volatile boolean plus, owner, shop, discordReady;
+	private static volatile Roles.Role role;
 	private static volatile long until;
 	private static volatile Set<String> items = Set.of(), free = Set.of();
 	private static volatile Map<String, Integer> prices = Map.of();
@@ -109,6 +104,21 @@ public final class Plus {
 
 	public static boolean owner() {
 		return owner;
+	}
+
+	/** Eigene Rolle, null = keine. */
+	public static Roles.Role role() {
+		return role;
+	}
+
+	/** Rolle eines Spielers in der Naehe (oder die eigene), null = keine. */
+	public static Roles.Role roleOf(String name) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null && name.equalsIgnoreCase(mc.player.getName().getString())) {
+			return role;
+		}
+		Extra e = extra(name);
+		return e == null ? null : e.role();
 	}
 
 	public static long until() {
@@ -218,6 +228,7 @@ public final class Plus {
 			JsonObject o = JsonParser.parseString(json).getAsJsonObject();
 			plus = o.get("plus").getAsBoolean();
 			owner = o.has("owner") && o.get("owner").getAsBoolean();
+			role = Roles.of(str(o, "role"));
 			until = o.has("until") ? o.get("until").getAsLong() : 0;
 			items = strings(o.getAsJsonArray("items"));
 			free = strings(o.getAsJsonArray("free"));
@@ -260,7 +271,7 @@ public final class Plus {
 					ku = str(e.getAsJsonObject("k"), "u");
 					slim = e.getAsJsonObject("k").has("slim") && e.getAsJsonObject("k").get("slim").getAsBoolean();
 				}
-				EXTRA.put(en.getKey().toLowerCase(Locale.ROOT), new Extra(e.has("p"), st, mt, ma, ku, slim));
+				EXTRA.put(en.getKey().toLowerCase(Locale.ROOT), new Extra(e.has("p"), Roles.of(str(e, "r")), st, mt, ma, ku, slim));
 				SkinSync.remote(en.getKey(), ku, slim);
 			}
 			// wer nicht mehr dabei ist, verliert seine Zusatzinfos (nur Spieler, nach denen gefragt wurde, sind im JSON)
@@ -301,8 +312,7 @@ public final class Plus {
 			}
 		}
 		Style d = Style.NONE;
-		return new Style(List.copyOf(fx), num(s, "nc", 0), num(s, "n1", d.n1()), num(s, "n2", d.n2()), num(s, "na", 1) != 0,
-				num(s, "im", 0), num(s, "i1", d.i1()), num(s, "i2", d.i2()), num(s, "ia", 1) != 0);
+		return new Style(List.copyOf(fx), num(s, "nc", 0), num(s, "n1", d.n1()), num(s, "n2", d.n2()), num(s, "na", 1) != 0);
 	}
 
 	private static int num(JsonObject o, String k, int def) {
@@ -367,10 +377,6 @@ public final class Plus {
 		o.addProperty("n1", st.n1() & 0xFFFFFF);
 		o.addProperty("n2", st.n2() & 0xFFFFFF);
 		o.addProperty("na", st.na() ? 1 : 0);
-		o.addProperty("im", st.im());
-		o.addProperty("i1", st.i1() & 0xFFFFFF);
-		o.addProperty("i2", st.i2() & 0xFFFFFF);
-		o.addProperty("ia", st.ia() ? 1 : 0);
 		style = st.withFx(fx);
 		FriendClient.send("STYLE", b64(o.toString()));
 	}

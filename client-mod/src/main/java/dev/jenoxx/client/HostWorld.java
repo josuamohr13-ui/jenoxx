@@ -235,12 +235,17 @@ public final class HostWorld {
 		connectTo(mc, rawAddress);
 	}
 
+	/** Die jetzige Welt (wird gespeichert) oder den Server verlassen. */
+	static void leave(Minecraft mc) {
+		if (mc.level != null) {
+			mc.level.disconnect();
+			mc.disconnect();
+		}
+	}
+
 	private static void connectTo(Minecraft mc, String address) {
 		mc.execute(() -> {
-			if (mc.level != null) {
-				mc.level.disconnect();
-				mc.disconnect();
-			}
+			leave(mc);
 			ServerData data = new ServerData("Friend world", address, ServerData.Type.OTHER);
 			ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(address), data, false, null);
 		});

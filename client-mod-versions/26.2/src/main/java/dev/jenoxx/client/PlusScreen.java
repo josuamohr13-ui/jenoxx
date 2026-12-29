@@ -10,22 +10,21 @@ import java.util.List;
 
 /**
  * JenoXx+ Seite im Menue (eigener Eintrag in der Leiste): kaufen oder verschenken, Vorteile, Namens-Stil (Effekte,
- * eigene Farbe, Verlauf), eigener Stern (Farbe, Verlauf, Regenbogen) und fuer den Besitzer die Verwaltung.
+ * eigene Farbe, Verlauf), Musik-Schild und fuer den Besitzer die Rollen und die Verwaltung.
  * Farben werden in einem eigenen Farbwaehler (Feld, Farbton, Vorlagen, Hex) ausgesucht.
  */
 public class PlusScreen extends Screen {
-	private static final String[] TABS = {"JenoXx+", "Name", "Star", "Music", "Owner"};
+	private static final String[] TABS = {"JenoXx+", "Name", "Music", "Roles", "Owner"};
 	private static final String[] PERKS = {
 			"Unlimited friends (instead of 100)",
 			"75 groups (instead of 10)",
 			"50 outfit slots (instead of 10)",
 			"15% off everything in the shop",
-			"33 name effects, own colours + gradients",
-			"Colour your star - even animated",
+			Plus.FX.length + " name effects, own colours + gradients",
+			"Your own black star in front of your name",
 			"Show what you listen to",
 			"JenoXx+ role on Discord"};
 	private static final String[] NAME_MODES = {"White", "Colour", "Gradient"};
-	private static final String[] ICON_MODES = {"White", "Colour", "Gradient", "Rainbow"};
 	/** Schnell-Farben im Farbwaehler. */
 	private static final int[] PRESETS = {0xFFFFFF, 0xFF4D6A, 0xFF8A3D, 0xFFD23D, 0x7CFF6B, 0x2BD9A0, 0x3DD8FF, 0x5C9DFF,
 			0x7B5CFF, 0xC45CFF, 0xFF5CC8, 0x9AA3AF};
@@ -51,7 +50,7 @@ public class PlusScreen extends Screen {
 	}
 	/** Entwurf des Stils (bis "Save"). */
 	private static Plus.Style draft;
-	/** Farbwaehler: 0 = zu, 1 = Name A, 2 = Name B, 3 = Stern A, 4 = Stern B. */
+	/** Farbwaehler: 0 = zu, 1 = Name A, 2 = Name B. */
 	private static int picker;
 	private static float pHue, pSat, pVal;
 
@@ -77,7 +76,7 @@ public class PlusScreen extends Screen {
 	}
 
 	private String[] tabs() {
-		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1], TABS[2], TABS[3]};
+		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1], TABS[2]};
 	}
 
 	private static final String[] CATALOG = catalog();
@@ -135,8 +134,8 @@ public class PlusScreen extends Screen {
 			initPlans(cx, cw, top);
 		} else if (tab == 1) {
 			initName(cx, cw, top);
-		} else if (tab == 2) {
-			initStar(cx, cw, top);
+		} else if (tab == 3) {
+			initRoles(cx, cw, top);
 		} else if (tab == 4) {
 			initOwner(cx, cw, top);
 		}
@@ -249,29 +248,6 @@ public class PlusScreen extends Screen {
 		return top + (big() ? 128 : 54);
 	}
 
-	private void initStar(int cx, int cw, int top) {
-		Plus.Style d = draft();
-		int rx = cx + starBox() + 16;
-		int sy = top + 40;
-		if (d.im() == 1 || d.im() == 2) {
-			addRenderableWidget(new GlassButton(rx + 70, sy, 18, 16, "", 0, b -> openPicker(3)));
-		}
-		if (d.im() == 2) {
-			addRenderableWidget(new GlassButton(rx + 92, sy, 18, 16, "", 0, b -> openPicker(4)));
-			addRenderableWidget(new GlassButton(rx, sy + 26, 120, 16, "Moving: " + (d.ia() ? "On" : "Off"), d.ia() ? 1 : 0, b -> {
-				Plus.Style s = draft();
-				draft = s.withIcon(s.im(), s.i1(), s.i2(), !s.ia());
-				rebuildWidgets();
-			}));
-		}
-		addSave(cx, cw);
-	}
-
-	/** Groesse der Stern-Vorschau (kleiner bei wenig Platz). */
-	private int starBox() {
-		return Math.max(60, Math.min(190, ph - TOP - 48));
-	}
-
 	private void addSave(int cx, int cw) {
 		GlassButton save = new GlassButton(cx + cw - 100, py + ph - 28, 100, 18, "Save", 1, b -> {
 			Plus.saveStyle(draft());
@@ -339,12 +315,7 @@ public class PlusScreen extends Screen {
 
 	private static int pickedColor() {
 		Plus.Style d = draft();
-		return switch (picker) {
-			case 1 -> d.n1();
-			case 2 -> d.n2();
-			case 3 -> d.i1();
-			default -> d.i2();
-		};
+		return picker == 1 ? d.n1() : d.n2();
 	}
 
 	private static void setPicked(int rgb) {
@@ -353,8 +324,6 @@ public class PlusScreen extends Screen {
 		switch (picker) {
 			case 1 -> draft = d.withName(d.nc(), rgb, d.n2(), d.na());
 			case 2 -> draft = d.withName(d.nc(), d.n1(), rgb, d.na());
-			case 3 -> draft = d.withIcon(d.im(), rgb, d.i2(), d.ia());
-			case 4 -> draft = d.withIcon(d.im(), d.i1(), rgb, d.ia());
 			default -> { }
 		}
 	}
@@ -472,11 +441,17 @@ public class PlusScreen extends Screen {
 		int seg = Ui.segmentAt(font, px + PAD, py + 48, tw, 20, t, mx, my);
 		if (seg >= 0 && seg != tab) {
 			tab = seg;
+			if (tab == 3) {
+				Plus.admin("ROLES");
+			}
 			rebuildWidgets();
 			return true;
 		}
 		int cx = px + PAD, top = py + TOP;
-		if (tab == 3 && button == 0) {
+		if (tab == 3 && button == 0 && rolesClick(mx, my, cx, pw - 2 * PAD, top)) {
+			return true;
+		}
+		if (tab == 2 && button == 0) {
 			for (int i = 0; i < MUSIC_ROWS.length; i++) {
 				if (Ui.in(mx, my, cx, musicRow(top, i), pw - 2 * PAD, 28)) {
 					MUSIC_ROWS[i].set(MUSIC_ROWS[i].bool() ? 0 : 1);
@@ -491,14 +466,6 @@ public class PlusScreen extends Screen {
 			if (m >= 0) {
 				Plus.Style d = draft();
 				draft = d.withName(m, d.n1(), d.n2(), d.na());
-				rebuildWidgets();
-				return true;
-			}
-		} else if (tab == 2) {
-			int m = Ui.segmentAt(font, cx + starBox() + 16, top + 14, Ui.segmentedWidth(font, ICON_MODES), 16, ICON_MODES, mx, my);
-			if (m >= 0) {
-				Plus.Style d = draft();
-				draft = d.withIcon(m, d.i1(), d.i2(), d.ia());
 				rebuildWidgets();
 				return true;
 			}
@@ -575,6 +542,9 @@ public class PlusScreen extends Screen {
 		} else {
 			state = "Support JenoXx Client and get the extras below.";
 		}
+		if (Plus.role() != null && Plus.role() != Roles.OWNER) {
+			state = "Your role: " + Plus.role().name() + ". " + state;
+		}
 		frame.title(g, font, "JenoXx+", state, frame.cx, Plus.active() ? Ui.pick(0xFFFFD27A, 0xFF9A6A00) : Ui.DIM);
 		String[] t = tabs();
 		Ui.segmented(g, font, px + PAD, py + 48, Ui.segmentedWidth(font, t), 20, t, tab, mouseX, mouseY);
@@ -584,9 +554,9 @@ public class PlusScreen extends Screen {
 		} else if (tab == 1) {
 			renderName(g, cx, cw, top, mouseX, mouseY);
 		} else if (tab == 2) {
-			renderStar(g, cx, cw, top, mouseX, mouseY);
-		} else if (tab == 3) {
 			renderMusic(g, cx, cw, top, mouseX, mouseY);
+		} else if (tab == 3) {
+			renderRoles(g, cx, cw, top, mouseX, mouseY);
 		} else {
 			renderOwner(g, cx, cw, top);
 		}
@@ -623,7 +593,7 @@ public class PlusScreen extends Screen {
 		Gfx.push(g);
 		Gfx.translate(g, cx + cw / 2f, top + 60);
 		Gfx.scale(g, 1.9f);
-		Component name = NameStyle.build(me, draft()), icon = NameStyle.icon(draft(), true);
+		Component name = NameStyle.build(me, draft()), icon = NameStyle.icon(Plus.role(), true);
 		int w = font.width(icon) + 3 + font.width(name);
 		g.fill(-w / 2 - 2, 0, w / 2 + 2, 11, Math.round(bg * 255) << 24);
 		g.text(font, icon, -w / 2, 2, 0xFFFFFFFF, false);
@@ -674,7 +644,7 @@ public class PlusScreen extends Screen {
 
 	private void preview(GuiGraphicsExtractor g, int cxMid, int y, float scale, Plus.Style d) {
 		String me = minecraft.getUser().getName();
-		Component icon = NameStyle.icon(d, true);
+		Component icon = NameStyle.icon(Plus.role(), true);
 		Component name = NameStyle.build(me, d);
 		int w = font.width(icon) + 4 + font.width(name);
 		int bw = Math.round(w * scale) + 28;
@@ -722,46 +692,141 @@ public class PlusScreen extends Screen {
 		}
 	}
 
-	private void renderStar(GuiGraphicsExtractor g, int cx, int cw, int top, int mouseX, int mouseY) {
-		Plus.Style d = draft();
-		// grosser Stern links
-		int box = starBox();
-		float k = (box - 28) / 9f;
-		Ui.iosTile(g, cx, top, box, box, 20, 0f, 0.1f);
-		var pose = g.pose();
-		pose.pushMatrix();
-		pose.translate(cx + box / 2f - 5 * k, top + box / 2f - 5 * k);
-		pose.scale(k, k);
-		Txt.drawString(g, font, NameStyle.icon(d, true), 0, 1, 0xFFFFFFFF, false);
-		pose.popMatrix();
-		int rx = cx + box + 16;
-		Ui.text(g, font, "Your star", Ui.BOLD, rx, top + 2, Ui.TEXT);
-		Ui.segmented(g, font, rx, top + 14, Ui.segmentedWidth(font, ICON_MODES), 16, ICON_MODES, d.im(), mouseX, mouseY);
-		if (d.im() == 1 || d.im() == 2) {
-			Ui.text(g, font, d.im() == 1 ? "Colour" : "Colours", rx, top + 44, Ui.DIM);
-			swatch(g, rx + 70, top + 40, d.i1());
+	// ---------- Rollen (nur Besitzer) ----------
+
+	private static int rolePick;
+	private static int roleScroll;
+
+	private int roleTileH() {
+		return big() ? 92 : 50;
+	}
+
+	/** Kachel i der Rollen: 0 = Owner (fest), danach die vergebbaren. */
+	private int[] roleTile(int cx, int cw, int top, int i) {
+		int n = Roles.GIVE.size() + 1, w = (cw - 6 * (n - 1)) / n;
+		return new int[]{cx + i * (w + 6), top + 28, w, roleTileH()};
+	}
+
+	private int roleListY(int top) {
+		return top + 28 + roleTileH() + 24;
+	}
+
+	/** Sichtbare Zeilen der Liste (zwei Spieler je Zeile). */
+	private int roleRows(int top) {
+		return Math.max(1, (py + ph - 6 - roleListY(top)) / 28);
+	}
+
+	private int[] memberRect(int cx, int cw, int top, int i) {
+		int w = (cw - 6) / 2, k = i - roleScroll * 2;
+		return new int[]{cx + (i % 2) * (w + 6), roleListY(top) + (k / 2) * 28, w, 24};
+	}
+
+	private void initRoles(int cx, int cw, int top) {
+		FlatEditBox name = new FlatEditBox(font, cx + 44, top, 136, 20, Component.literal("Player"));
+		name.setMaxLength(16);
+		name.setHint(Component.literal("player name"));
+		name.setValue(adminName);
+		name.setResponder(v -> adminName = v.replaceAll("[^A-Za-z0-9_]", ""));
+		addRenderableWidget(name);
+		addRenderableWidget(new GlassButton(cx + 188, top, 84, 20, "Give role", 1, b -> Plus.admin("ROLE", adminName, Roles.GIVE.get(rolePick).id())));
+		addRenderableWidget(new GlassButton(cx + 278, top, 84, 20, "Remove role", 3, b -> Plus.admin("ROLE", adminName, "none")));
+	}
+
+	private boolean rolesClick(double mx, double my, int cx, int cw, int top) {
+		for (int i = 0; i < Roles.GIVE.size(); i++) {
+			int[] r = roleTile(cx, cw, top, i + 1);
+			if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+				rolePick = i;
+				MenuFrame.click();
+				return true;
+			}
 		}
-		if (d.im() == 2) {
-			swatch(g, rx + 92, top + 40, d.i2());
-			Ui.text(g, font, Ui.fit(font, d.ia() ? "Flows from bottom left to top right" : "Bottom left to top right",
-					cw - (rx - cx) - 130), rx + 126, top + 70, Ui.MUTE);
-		} else if (d.im() == 3) {
-			Ui.text(g, font, "All colours, always moving.", rx, top + 44, Ui.MUTE);
-		} else if (d.im() == 0) {
-			Ui.text(g, font, "The classic JenoXx+ star.", rx, top + 44, Ui.MUTE);
+		List<Roles.Member> all = Roles.members();
+		for (int i = roleScroll * 2; i < Math.min(all.size(), (roleScroll + roleRows(top)) * 2); i++) {
+			int[] r = memberRect(cx, cw, top, i);
+			if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+				if (mx >= r[0] + r[2] - 24) {
+					Plus.admin("ROLE", all.get(i).name(), "none");
+				} else {
+					adminName = all.get(i).name();
+					rolePick = Roles.GIVE.indexOf(all.get(i).role());
+					rebuildWidgets();
+				}
+				MenuFrame.click();
+				return true;
+			}
 		}
-		int pvW = cw - (rx - cx);
-		boolean large = box >= 170;
-		if (large) {
-			Ui.iosTile(g, rx, top + 94, pvW, 96, 16, 0f, 0.1f);
-			preview(g, rx + pvW / 2, top + 112, 2.2f);
-			Ui.center(g, font, Ui.fit(font, "Everyone with JenoXx sees it like this.", pvW - 16), rx + pvW / 2, top + 168, Ui.MUTE);
-			return;
+		return false;
+	}
+
+	/** Stern in Gross, Kantenlaenge size, Mitte bei cx. */
+	private void star(GuiGraphicsExtractor g, Roles.Role role, float cx, float y, float size) {
+		Gfx.push(g);
+		Gfx.translate(g, cx - size / 2, y);
+		Gfx.scale(g, size / 9f);
+		Txt.drawString(g, font, NameStyle.icon(role, true), 0, 1, 0xFFFFFFFF, false);
+		Gfx.pop(g);
+	}
+
+	private void renderRoles(GuiGraphicsExtractor g, int cx, int cw, int top, int mouseX, int mouseY) {
+		Ui.text(g, font, "Player", cx, top + 6, Ui.DIM);
+		String shown = adminName.isEmpty() ? "Name" : adminName;
+		for (int i = 0; i <= Roles.GIVE.size(); i++) {
+			Roles.Role role = i == 0 ? Roles.OWNER : Roles.GIVE.get(i - 1);
+			int[] r = roleTile(cx, cw, top, i);
+			int mid = r[0] + r[2] / 2;
+			boolean sel = i - 1 == rolePick, hov = i > 0 && Ui.in(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 14, hov ? 1f : 0f, sel ? 0.6f : 0f);
+			if (sel) {
+				Ui.ring(g, r[0], r[1], r[2], r[3], 14, 0xFF000000 | role.rgb());
+			}
+			star(g, role, mid, r[1] + (big() ? 10 : 6), big() ? 30 : 18);
+			Ui.center(g, font, Ui.fit(font, role.name(), r[2] - 6), mid, r[1] + (big() ? 45 : 28), Ui.TEXT);
+			String sub = role.text();
+			float k = Math.min(0.74f, (r[2] - 8) / (float) Math.max(1, Ui.width(font, sub)));
+			Ui.textScaled(g, font, sub, Ui.REG, mid - Ui.width(font, sub) * k / 2, r[1] + (big() ? 57 : 39), Ui.MUTE, k);
+			if (big()) {
+				// so sieht der Name im Spiel aus
+				String who = i == 0 ? minecraft.getUser().getName() : shown;
+				Component icon = NameStyle.icon(role, true);
+				int w = font.width(icon) + 3 + font.width(who);
+				float q = Math.min(1f, (r[2] - 12) / (float) (w + 4));
+				Gfx.push(g);
+				Gfx.translate(g, mid - w * q / 2, r[1] + 73);
+				Gfx.scale(g, q);
+				g.fill(-2, -1, w + 2, 10, 0x70000000);
+				Txt.drawString(g, font, icon, 0, 1, 0xFFFFFFFF, false);
+				Txt.drawString(g, font, who, font.width(icon) + 3, 1, 0xFFFFFFFF, false);
+				Gfx.pop(g);
+			}
 		}
-		preview(g, rx + pvW / 2, top + 92, 1.25f);
-		if (top + 124 < py + ph - 32) {
-			Ui.text(g, font, Ui.fit(font, "Everyone with JenoXx sees it like this.", pvW), rx, top + 118, Ui.MUTE);
+		List<Roles.Member> all = Roles.members();
+		int rows = roleRows(top), max = Math.max(0, (all.size() + 1) / 2 - rows);
+		roleScroll = Math.max(0, Math.min(max, roleScroll));
+		Ui.text(g, font, "Players with a role: " + all.size(), Ui.BOLD, cx, roleListY(top) - 14, Ui.TEXT);
+		if (all.isEmpty()) {
+			Ui.text(g, font, Ui.fit(font, "Nobody yet. Roles only change the star - they give no extra rights.", cw), cx, roleListY(top) + 4, Ui.MUTE);
 		}
+		for (int i = roleScroll * 2; i < Math.min(all.size(), (roleScroll + rows) * 2); i++) {
+			Roles.Member m = all.get(i);
+			int[] r = memberRect(cx, cw, top, i);
+			boolean hov = Ui.in(mouseX, mouseY, r[0], r[1], r[2], r[3]), x = hov && mouseX >= r[0] + r[2] - 24;
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 11, hov ? 1f : 0f, 0f);
+			star(g, m.role(), r[0] + 14, r[1] + 6, 12);
+			Ui.text(g, font, m.name(), Ui.BOLD, r[0] + 26, r[1] + 8, Ui.TEXT);
+			int nx = r[0] + 32 + Ui.width(font, m.name(), Ui.BOLD);
+			Ui.text(g, font, Ui.fit(font, m.role().name(), r[0] + r[2] - 28 - nx), nx, r[1] + 8, Ui.MUTE);
+			Ui.icon(g, "close", r[0] + r[2] - 17, r[1] + 8, 8, x ? Ui.RED : Ui.MUTE);
+		}
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+		if (picker == 0 && tab == 3) {
+			roleScroll = Math.max(0, roleScroll - (int) Math.signum(dy));
+			return true;
+		}
+		return super.mouseScrolled(mx, my, dx, dy);
 	}
 
 	private void renderOwner(GuiGraphicsExtractor g, int cx, int cw, int top) {
@@ -778,7 +843,7 @@ public class PlusScreen extends Screen {
 		int mx = (vw - mw()) / 2, my = (vh - mh()) / 2;
 		g.fill(-4, -4, vw + 4, vh + 4, 0x88000000);
 		Ui.popup(g, mx, my, mw(), mh(), 16);
-		Ui.text(g, font, picker <= 2 ? "Name colour " + (picker == 1 ? "A" : "B") : "Star colour " + (picker == 3 ? "A" : "B"),
+		Ui.text(g, font, "Name colour " + (picker == 1 ? "A" : "B"),
 				Ui.BOLD, mx + 12, my + 11, Ui.TEXT);
 		// Feld: links -> rechts Saettigung, oben -> unten Helligkeit
 		for (int x = 0; x < sqW; x++) {

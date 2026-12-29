@@ -545,7 +545,7 @@ addEventListener("click", () => $("accList").classList.remove("on"));
 const friend = (n, t, join) => { const r = el("div", "fr"), d = el("div", "", n); d.append(el("small", "", t)); r.append(headOf(n), d); if (join) r.append(el("span", "btn solid sm", "Join")); return r; };
 $("friends").append(friend("Alex", "Hostet eine Welt", 1), friend("Mia", "Spielt auf einem Server"), friend("Ben", "Zuletzt vor 2 Stunden"));
 $("hostDemo").append(friend("Alex", "Hostet eine Welt", 1), friend("Ben", "In der Welt von Alex"));
-["Unbegrenzt viele Freunde", "15 % Rabatt im Shop", "33 Namens-Effekte und eigene Farben", "Eigener Stern, auch mit Verlauf", "Musik-Schild über dem Kopf", "50 Outfit-Plätze statt 10", "75 Gruppen statt 10", "JenoXx+ Rolle auf Discord"].forEach((t) => { const l = el("li"); l.innerHTML = ico("check"); l.append(t); $("perks").append(l); });
+["Unbegrenzt viele Freunde", "15 % Rabatt im Shop", "41 Namens-Effekte und eigene Farben", "Eigener schwarzer Stern vor dem Namen", "Musik-Schild über dem Kopf", "50 Outfit-Plätze statt 10", "75 Gruppen statt 10", "JenoXx+ Rolle auf Discord"].forEach((t) => { const l = el("li"); l.innerHTML = ico("check"); l.append(t); $("perks").append(l); });
 all("#petSeg button").forEach((b) => b.onclick = () => { all("#petSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("pet").className = "petshow " + b.dataset.v; });
 
 all("#styleSeg button").forEach((b, i) => b.onclick = () => { all("#styleSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("style").classList.toggle("alt", i === 1); });

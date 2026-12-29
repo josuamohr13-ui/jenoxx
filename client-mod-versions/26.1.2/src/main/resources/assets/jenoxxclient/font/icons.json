@@ -20,81 +20,53 @@
   },
   {
    "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_0.png",
+   "file": "jenoxxclient:font/logo_owner.png",
    "ascent": 8,
    "height": 9,
    "chars": [
-    "\ue010"
+    "\ue002"
    ]
   },
   {
    "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_1.png",
+   "file": "jenoxxclient:font/logo_dev.png",
    "ascent": 8,
    "height": 9,
    "chars": [
-    "\ue011"
+    "\ue003"
    ]
   },
   {
    "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_2.png",
+   "file": "jenoxxclient:font/logo_vip.png",
    "ascent": 8,
    "height": 9,
    "chars": [
-    "\ue012"
+    "\ue004"
    ]
   },
   {
    "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_3.png",
+   "file": "jenoxxclient:font/logo_special.png",
    "ascent": 8,
    "height": 9,
    "chars": [
-    "\ue013"
+    "\ue005"
    ]
   },
   {
    "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_4.png",
+   "file": "jenoxxclient:font/logo_tester.png",
    "ascent": 8,
    "height": 9,
    "chars": [
-    "\ue014"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_5.png",
-   "ascent": 8,
-   "height": 9,
-   "chars": [
-    "\ue015"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_6.png",
-   "ascent": 8,
-   "height": 9,
-   "chars": [
-    "\ue016"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "jenoxxclient:font/star_band_7.png",
-   "ascent": 8,
-   "height": 9,
-   "chars": [
-    "\ue017"
+    "\ue006"
    ]
   },
   {
    "type": "space",
    "advances": {
-    " ": 3,
-    "\ue0ff": -10
+    " ": 3
    }
   }
  ]

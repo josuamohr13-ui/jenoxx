@@ -130,19 +130,18 @@ export function priceFor(key, plus) {
 	return Math.round((c.price * (100 - PLUS_DISCOUNT)) / 100);
 }
 
-/** Namens- und Symbol-Stil pruefen (alles, was nicht passt, faellt weg). */
+/** Namens-Stil pruefen (alles, was nicht passt, faellt weg). */
 export function cleanStyle(st) {
 	st = st && typeof st === "object" ? st : {};
 	const col = (v) => (Number.isInteger(v) && v >= 0 && v <= 0xffffff ? v : 0xffffff);
 	const fx = [...new Set((Array.isArray(st.fx) ? st.fx : []).filter((x) => PLUS_FX.includes(x)))].slice(0, MAX_FX);
 	const nc = [0, 1, 2].includes(st.nc) ? st.nc : 0;
-	const im = [0, 1, 2, 3].includes(st.im) ? st.im : 0;
-	return { fx, nc, n1: col(st.n1), n2: col(st.n2), na: st.na ? 1 : 0, im, i1: col(st.i1), i2: col(st.i2), ia: st.ia ? 1 : 0 };
+	return { fx, nc, n1: col(st.n1), n2: col(st.n2), na: st.na ? 1 : 0 };
 }
 
 /** Hat der Stil ueberhaupt etwas Besonderes? */
 export function styleUsed(st) {
-	return !!st && (st.fx.length > 0 || st.nc > 0 || st.im > 0);
+	return !!st && (st.fx.length > 0 || st.nc > 0);
 }
 
 function html(title, body, status = 200) {

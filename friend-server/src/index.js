@@ -28,6 +28,8 @@ const MAX_TEXT = 256;
 const MAX_HISTORY = 100;
 const KEEP_MESSAGES = 200;
 const MAX_GROUP_SIZE = 30;
+/** Rollen, die der Besitzer vergeben kann (reine Anzeige, keine Rechte). */
+const ROLES = { dev: "Developer", vip: "VIP", special: "Special", tester: "Tester" };
 const MAX_OWNED_GROUPS = 10, MAX_OWNED_GROUPS_PLUS = 75;
 const MAX_RELAY_STREAMS = 16;
 // Privatsphaere-Bits (Reihenfolge wie in der Mod): Server zeigen, Welt-Einladungen, Nachrichten, Anfragen, Gruppen, unsichtbar
@@ -200,6 +202,7 @@ export class FriendHub {
 			CREATE INDEX IF NOT EXISTS messages_conv ON messages (conv, seq);
 			CREATE TABLE IF NOT EXISTS relays (code TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS perks (uid TEXT PRIMARY KEY, plus_until INTEGER NOT NULL DEFAULT 0, items TEXT NOT NULL DEFAULT '', discord TEXT, discord_name TEXT, role INTEGER NOT NULL DEFAULT 0, style TEXT);
+			CREATE TABLE IF NOT EXISTS roles (uid TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, since INTEGER);
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
@@ -735,6 +738,8 @@ export class FriendHub {
 					const uid = lc(n);
 					const pres = this.presence(uid);
 					const e = {};
+					const role = this.roleOf(uid);
+					if (role) e.r = role;
 					if (this.hasPlus(uid)) {
 						e.p = 1;
 						const st = this.styleOf(uid);
@@ -898,6 +903,18 @@ export class FriendHub {
 		return !!r && (r.plus_until === -1 || r.plus_until > Date.now());
 	}
 
+	/** Rolle eines Spielers (nur Anzeige: Farbe des Sterns), "" = keine. "owner" ist fest, die anderen vergibt der Besitzer. */
+	roleOf(uid) {
+		if (uid === this.ownerId()) return "owner";
+		const r = this.one("SELECT role FROM roles WHERE uid = ?", uid);
+		return r && ROLES[r.role] ? r.role : "";
+	}
+
+	sendRoles(ws) {
+		this.send(ws, "ROLES", JSON.stringify(this.all("SELECT uid, name, role FROM roles ORDER BY since DESC").filter((r) => ROLES[r.role])
+			.map((r) => ({ n: this.user(r.uid) ? this.display(r.uid) : r.name, r: r.role }))));
+	}
+
 	ownedItems(uid) {
 		const r = this.perkRow(uid);
 		return new Set(r && r.items ? r.items.split(",").filter(Boolean) : []);
@@ -938,6 +955,7 @@ export class FriendHub {
 			items: [...this.ownedItems(uid)],
 			free: [...this.freeItems()],
 			owner,
+			role: this.roleOf(uid),
 			maxFriends: this.maxFriends(uid),
 			style: this.styleOf(uid) || cleanStyle({}),
 			maxGroups: this.maxGroups(uid),
@@ -1009,6 +1027,24 @@ export class FriendHub {
 			if (id.startsWith("emote_")) return "emote:" + id.slice(6);
 			return CATALOG["set:" + id] ? "set:" + id : "item:" + id;
 		};
+		if (op === "ROLES") return this.sendRoles(ws);
+		if (op === "ROLE") {
+			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
+			if (target === this.ownerId()) return this.error(ws, "You are the owner - that is already the highest role.");
+			const role = lc(p[3] || "");
+			const had = this.roleOf(target);
+			if (role === "none") {
+				this.sql.exec("DELETE FROM roles WHERE uid = ?", target);
+			} else {
+				if (!ROLES[role]) return this.error(ws, "Unknown role.");
+				this.sql.exec("INSERT INTO roles (uid, name, role, since) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET name = excluded.name, role = excluded.role, since = excluded.since",
+					target, p[2], role, Date.now());
+				if (role !== had) this.notice(target, "You are now " + ROLES[role] + " on JenoXx Client! Your star has a new colour.");
+			}
+			this.sendPerks(target);
+			this.sendRoles(ws);
+			return done(role === "none" ? (had ? p[2] + " has no role anymore." : p[2] + " had no role.") : p[2] + " is now " + ROLES[role] + ".");
+		}
 		if (op === "PLUS") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
 			const days = Number(p[3]);
@@ -1062,7 +1098,7 @@ export class FriendHub {
 			if (!this.user(target)) return this.error(ws, (p[2] || "?") + " has never used JenoXx.");
 			const pj = this.perksJson(target);
 			const until = pj.until === -1 ? "forever" : pj.until > Date.now() ? "until " + new Date(pj.until).toISOString().slice(0, 10) : "no";
-			return done(this.display(target) + ": JenoXx+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
+			return done(this.display(target) + ": " + (pj.role ? "role " + (ROLES[pj.role] || "Owner") + ", " : "") + "JenoXx+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
 		}
 		return this.error(ws, "Unknown admin command.");
 	}

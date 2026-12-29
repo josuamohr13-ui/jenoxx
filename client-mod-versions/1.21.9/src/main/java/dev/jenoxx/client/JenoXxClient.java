@@ -115,6 +115,7 @@ public class JenoXxClient implements ClientModInitializer {
 		// Freunde-Meldungen auch in Menues ausserhalb einer Welt (in der Welt zeichnet sie das HUD)
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
 			Brand.render(s, g);
+			ServerButton.render(s, g);
 			if (ServerPreview.wants(s)) {
 				ServerPreview.render(s, g);
 			}
@@ -127,6 +128,11 @@ public class JenoXxClient implements ClientModInitializer {
 			HostButton.onInit(client, screen);
 			JenoMenus.onInit(client, screen);
 		});
+
+		// erst nach Mod Menu, Flashback und Co., damit deren Knoepfe schon an ihrem Platz sind
+		var late = NameIcon.ICON_FONT.withPath("late");
+		ScreenEvents.AFTER_INIT.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, late);
+		ScreenEvents.AFTER_INIT.register(late, (client, screen, w, h) -> ServerButton.onInit(client, screen));
 
 		// Chat: Aliase, Verlauf
 		ClientSendMessageEvents.MODIFY_COMMAND.register(ChatAliases::expand);

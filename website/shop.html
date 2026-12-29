@@ -346,7 +346,7 @@ $("findX").onclick = () => { $("find").value = ""; renderList(); $("find").focus
 $("onlyPaid").onchange = renderList;
 $("clearBtn").onclick = () => { if (ST) { ST.clear(); mark(); } };
 $("spinBtn").onclick = () => { if (ST) { ST.spin = !ST.spin; $("spinBtn").classList.toggle("on", ST.spin); } };
-["Unbegrenzt viele Freunde und 75 Gruppen", "15 % Rabatt im ganzen Shop", "50 Outfit-Plätze statt 10", "33 Namens-Effekte und eigene Farben", "Eigener Stern mit Farbe, Verlauf oder Regenbogen", "Musik-Schild mit Cover über deinem Kopf", "JenoXx+ Rolle auf Discord"].forEach((t) => { const l = document.createElement("li"); l.innerHTML = ico("check") + "<span>" + t + "</span>"; $("perks").append(l); });
+["Unbegrenzt viele Freunde und 75 Gruppen", "15 % Rabatt im ganzen Shop", "50 Outfit-Plätze statt 10", "41 Namens-Effekte und eigene Farben", "Eigener schwarzer Stern vor dem Namen", "Musik-Schild mit Cover über deinem Kopf", "JenoXx+ Rolle auf Discord"].forEach((t) => { const l = document.createElement("li"); l.innerHTML = ico("check") + "<span>" + t + "</span>"; $("perks").append(l); });
 
 const ticket = location.hash; if (ticket.startsWith("#ticket=")) history.replaceState(null, "", location.pathname); // einmaliger Schluessel vom Launcher, sofort aus der Adresse nehmen
 (async () => {

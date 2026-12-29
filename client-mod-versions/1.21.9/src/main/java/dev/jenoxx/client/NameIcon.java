@@ -44,10 +44,8 @@ public final class NameIcon {
 		if (!show) {
 			return styled;
 		}
-		// JenoXx+: eigener Stern (Farbe, Verlauf, Regenbogen) oder der graue Verlauf, sonst der weisse Stern
-		boolean plus = who != null && Plus.plusUser(who);
 		return Component.empty()
-				.append(NameStyle.icon(plus ? st : null, plus))
+				.append(who == null ? NameStyle.icon(null, false) : NameStyle.icon(Plus.roleOf(who), Plus.plusUser(who)))
 				.append(Component.literal(" "))
 				.append(styled);
 	}
@@ -84,9 +82,8 @@ public final class NameIcon {
 		if (!show) {
 			return styled;
 		}
-		boolean plus = Plus.plusUser(player);
 		return Component.empty()
-				.append(NameStyle.icon(plus ? st : null, plus))
+				.append(NameStyle.icon(Plus.roleOf(player), Plus.plusUser(player)))
 				.append(Component.literal(" "))
 				.append(styled);
 	}

@@ -29,7 +29,7 @@ public class JenoPauseScreen extends Screen {
 	protected void init() {
 		Look.update();
 		v = JenoMenus.buttons(vanilla);
-		ph = 44 + 5 * (BH + GAP) + 10;
+		ph = 44 + 6 * (BH + GAP) + 10;
 		px = width / 2 - W / 2;
 		py = Math.max(6, height / 2 - ph / 2);
 		int x = px + 14;
@@ -41,6 +41,8 @@ public class JenoPauseScreen extends Screen {
 		y += BH + GAP;
 		addRenderableWidget(button(x, y, half, "Advancements", "gui.advancements"));
 		addRenderableWidget(button(x + half + GAP, y, half, "Statistics", "gui.stats"));
+		y += BH + GAP;
+		addRenderableWidget(new GlassButton(x, y, w, BH, "Multiplayer", 0, b -> ServerButton.open(minecraft, this)));
 		y += BH + GAP;
 		addRenderableWidget(button(x, y, half, "Options", "menu.options"));
 		addRenderableWidget(new GlassButton(x + half + GAP, y, half, BH, "JenoXx Mods", 0,

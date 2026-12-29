@@ -57,7 +57,22 @@ const ex = await v.wait((p) => p[0] === "JXEXTRA");
 const e = ex ? JSON.parse(ex[1])[u.name] : null;
 ok(e && e.p === 1 && e.s && e.s.fx.join() === "wave,aurora,glow,spin" && e.s.l2 === undefined, "Stil: max 4 bekannte Effekte, keine 2. Zeile");
 ok(e && e.s.nc === 2 && e.s.n1 === 16711680 && e.s.n2 === 255 && e.s.na === 1, "Stil: eigener Namens-Verlauf");
-ok(e && e.s.im === 2 && e.s.i1 === 65280 && e.s.i2 === 0xffffff && e.s.ia === 0, "Stil: Stern-Verlauf (ungueltige Farbe -> weiss)");
+ok(e && e.s.im === undefined && e.s.i1 === undefined, "Stil: eigene Stern-Farben gibt es nicht mehr");
+// Rollen: nur der Besitzer vergibt sie, sie aendern nur die Farbe des Sterns
+ok(po.role === "owner" && pu.role === "" && !e.r, "Besitzer hat die Rolle owner, andere keine");
+u.inbox = []; u.send("ADMIN", "ROLE", u.name, "vip");
+ok(!!(await u.wait((p) => p[0] === "ERROR")) && (await u.perks()).role === "", "Rolle: Spieler koennen sich keine geben");
+o.inbox = []; o.send("ADMIN", "ROLE", v.name, "special");
+let rl = await o.wait((p) => p[0] === "ROLES");
+ok(rl && JSON.parse(rl[1]).some((x) => x.n === v.name && x.r === "special"), "Rolle ohne JenoXx+ vergeben, Liste kommt zurueck");
+u.inbox = []; u.send("WHO", v.name); await u.wait((p) => p[0] === "JXUSERS");
+let xr = JSON.parse((await u.wait((p) => p[0] === "JXEXTRA"))[1])[v.name];
+ok(xr && xr.r === "special" && !xr.p, "andere sehen die Rolle auch ohne JenoXx+");
+for (const r of ["dev", "vip", "tester"]) { o.send("ADMIN", "ROLE", v.name, r); await sleep(80); ok((await v.perks()).role === r, "Rolle wechseln: " + r); }
+o.inbox = []; o.send("ADMIN", "ROLE", v.name, "owner"); o.send("ADMIN", "ROLE", o.name, "vip"); o.send("ADMIN", "ROLE", "x y", "vip"); await sleep(200);
+ok(o.inbox.filter((p) => p[0] === "ERROR").length === 3 && (await v.perks()).role === "tester" && (await o.perks()).role === "owner", "Rolle: owner nicht vergebbar, eigene bleibt, falscher Name abgelehnt");
+o.inbox = []; o.send("ADMIN", "ROLE", v.name, "none"); rl = await o.wait((p) => p[0] === "ROLES");
+ok(rl && !JSON.parse(rl[1]).some((x) => x.n === v.name) && (await v.perks()).role === "", "Rolle entfernt");
 ok(e && e.m && e.m.t === "Blinding Lights", "Musik sichtbar");
 ok(e && e.k && e.k.slim === true, "Skin-Sync");
 // fremde Skin-URLs werden ignoriert
