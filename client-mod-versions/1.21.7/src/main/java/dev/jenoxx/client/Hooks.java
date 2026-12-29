@@ -38,6 +38,7 @@ public final class Hooks {
 	public static boolean scoreboard;
 	public static boolean clicks;
 	public static boolean fog;
+	public static boolean fluids;
 	public static boolean crosshair;
 	public static boolean glint;
 	public static boolean particles;

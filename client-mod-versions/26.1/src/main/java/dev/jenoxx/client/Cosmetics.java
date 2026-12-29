@@ -675,6 +675,29 @@ public final class Cosmetics {
 		default void submit(PoseStack pose, net.minecraft.resources.Identifier texture, Geometry g) {
 			submit(pose, g);
 		}
+
+		/** Eine Art von Flaechen ({@link Take#SOLID} ...); texture = null: die gemeinsame. */
+		default void layer(PoseStack pose, net.minecraft.resources.Identifier texture, int kind, Geometry g) {
+			if (texture == null) {
+				submit(pose, g);
+			} else {
+				submit(pose, texture, g);
+			}
+		}
+
+		/** Fertige Form, nach Arten getrennt. */
+		default void take(PoseStack pose, net.minecraft.resources.Identifier texture, Take t) {
+			for (int k = 0; k < 3; k++) {
+				if (t.has(k, texture == null)) {
+					int kind = k;
+					layer(pose, texture, kind, (p, vc) -> t.play(vc, p, kind));
+				}
+			}
+		}
+
+		/** Der Spieler ist fertig: jetzt kommt, was zurueckgestellt wurde. */
+		default void end() {
+		}
 	}
 
 	public static final int FULL_BRIGHT = 0xF000F0;
@@ -971,19 +994,21 @@ public final class Cosmetics {
 	/** Wird gerade eine Kachel im Menue gezeichnet oder vermessen? */
 	static boolean tiled;
 
-	private static void draw(int entityId, PoseStack pose, Sink sink, ModelPart root, ModelPart head, ModelPart body,
+	private static void draw(int entityId, PoseStack pose, Sink to, ModelPart root, ModelPart head, ModelPart body,
 							 ModelPart rightArm, ModelPart leftArm, ModelPart rightLeg, ModelPart leftLeg, float age, float walk, int light) {
 		baseMirror = pose.last().pose().determinant3x3() < 0;
 		org.joml.Vector3f up = pose.last().normal().transform(new org.joml.Vector3f(0, -1, 0));
 		upward = new float[]{up.x, up.y, up.z};
 		face(entityId, light);
 		boolean export = PreviewExport.exporting;
+		Sink sink = export ? to : Layers.begin(to);
 		if (!export) {
 			blocky = Settings.CO_STYLE.get() == 1; // Requisiten der Emotes
 		}
 		try {
 			EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
 			wear(entityId, pose, sink, root, head, body, rightArm, rightLeg, leftLeg, age, walk, light);
+			sink.end();
 		} finally {
 			Soft.detail = 1;
 			if (!export) {
@@ -1202,11 +1227,11 @@ public final class Cosmetics {
 		Take take = k.takes[k.now];
 		k.pics[k.now].forEach((texture, one) -> {
 			if (!one.empty()) {
-				sink.submit(pose, texture, (p, vc) -> one.play(vc, p));
+				sink.take(pose, texture, one);
 			}
 		});
 		if (!take.empty()) {
-			sink.submit(pose, (p, vc) -> take.play(vc, p));
+			sink.take(pose, null, take);
 		}
 		if (now - keptSweep > 10_000_000_000L) { // wer weg ist, braucht keinen Platz mehr
 			keptSweep = now;

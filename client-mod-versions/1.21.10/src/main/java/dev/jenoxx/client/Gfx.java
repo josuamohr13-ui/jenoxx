@@ -130,6 +130,14 @@ public final class Gfx {
 		return MESH;
 	}
 
+	private static final net.minecraft.client.renderer.RenderType GLOW = net.minecraft.client.renderer.RenderType.entityNoOutline(
+			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png"));
+
+	/** Wie {@link #meshType}, verdeckt aber nichts dahinter: Leuchten und Partikel. */
+	public static net.minecraft.client.renderer.RenderType glowType() {
+		return GLOW;
+	}
+
 	/** Licht an einer Stelle der Welt. */
 	public static int lightAt(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.core.BlockPos pos) {
 		return net.minecraft.client.renderer.LevelRenderer.getLightColor(level, pos);

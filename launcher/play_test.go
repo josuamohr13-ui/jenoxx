@@ -69,12 +69,26 @@ func TestGameOptions(t *testing.T) {
 	if v := gameOptions(launcherSettings{Language: "fr", LangOnlyHere: true}); len(v) != 0 {
 		t.Errorf("nur Launcher: %v", v)
 	}
+	for _, c := range []struct {
+		st   launcherSettings
+		want string
+	}{
+		{launcherSettings{Language: "de", GameLanguage: "en"}, "en_us"},
+		{launcherSettings{Language: "de", GameLanguage: "en", LangOnlyHere: true}, "en_us"},
+		{launcherSettings{GameLanguage: "ja"}, "ja_jp"},
+		{launcherSettings{Language: "de"}, "de_de"},
+		{launcherSettings{Language: "de", LangOnlyHere: true}, ""},
+	} {
+		if got := gameOptions(c.st)["lang"]; got != c.want {
+			t.Errorf("Sprache %q/%q/%v: %q statt %q", c.st.Language, c.st.GameLanguage, c.st.LangOnlyHere, got, c.want)
+		}
+	}
 	if v := gameOptions(launcherSettings{}); len(v) != 0 {
 		t.Errorf("ohne Einstellung: %v", v)
 	}
-	st := launcherSettings{Language: "xx", Font: "comic", AfterLaunch: "x", GameWindow: "x", GameWidth: 5, GameHeight: 5}
+	st := launcherSettings{Language: "xx", GameLanguage: "de_de", Font: "comic", AfterLaunch: "x", GameWindow: "x", GameWidth: 5, GameHeight: 5}
 	cleanPlaySettings(&st)
-	if st.Language+st.Font+st.AfterLaunch+st.GameWindow != "" || st.GameWidth != 0 {
+	if st.Language+st.GameLanguage+st.Font+st.AfterLaunch+st.GameWindow != "" || st.GameWidth != 0 {
 		t.Errorf("Unsinn blieb stehen: %+v", st)
 	}
 }

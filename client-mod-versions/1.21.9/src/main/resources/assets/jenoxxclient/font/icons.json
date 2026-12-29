@@ -64,6 +64,15 @@
    ]
   },
   {
+   "type": "bitmap",
+   "file": "jenoxxclient:font/logo_friend.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\ue007"
+   ]
+  },
+  {
    "type": "space",
    "advances": {
     " ": 3

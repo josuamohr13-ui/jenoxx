@@ -68,9 +68,16 @@ ok(rl && JSON.parse(rl[1]).some((x) => x.n === v.name && x.r === "special"), "Ro
 u.inbox = []; u.send("WHO", v.name); await u.wait((p) => p[0] === "JXUSERS");
 let xr = JSON.parse((await u.wait((p) => p[0] === "JXEXTRA"))[1])[v.name];
 ok(xr && xr.r === "special" && !xr.p, "andere sehen die Rolle auch ohne JenoXx+");
-for (const r of ["dev", "vip", "tester"]) { o.send("ADMIN", "ROLE", v.name, r); await sleep(80); ok((await v.perks()).role === r, "Rolle wechseln: " + r); }
-o.inbox = []; o.send("ADMIN", "ROLE", v.name, "owner"); o.send("ADMIN", "ROLE", o.name, "vip"); o.send("ADMIN", "ROLE", "x y", "vip"); await sleep(200);
-ok(o.inbox.filter((p) => p[0] === "ERROR").length === 3 && (await v.perks()).role === "tester" && (await o.perks()).role === "owner", "Rolle: owner nicht vergebbar, eigene bleibt, falscher Name abgelehnt");
+for (const r of ["dev", "vip", "friend", "tester"]) { o.send("ADMIN", "ROLE", v.name, r); await sleep(80); ok((await v.perks()).role === r, "Rolle wechseln: " + r); }
+o.inbox = []; o.send("ADMIN", "ROLE", v.name, "owner"); o.send("ADMIN", "ROLE", o.name, "admin"); o.send("ADMIN", "ROLE", "x y", "vip"); o.send("ADMIN", "ROLE", v.name, "white"); await sleep(200);
+ok(o.inbox.filter((p) => p[0] === "ERROR").length === 4 && (await v.perks()).role === "tester" && (await o.perks()).role === "owner", "Rolle: owner und white nicht vergebbar, falscher Stern und Name abgelehnt");
+// Der Besitzer sucht sich seinen Stern aus, bleibt aber Besitzer und steht nicht in der Liste
+for (const r of ["friend", "white", "plus"]) { o.send("ADMIN", "ROLE", o.name, r); await sleep(80); const p = await o.perks(); ok(p.role === r && p.owner, "Eigener Stern: " + r); }
+v.inbox = []; v.send("WHO", o.name); await v.wait((p) => p[0] === "JXUSERS");
+ok((JSON.parse((await v.wait((p) => p[0] === "JXEXTRA"))[1])[o.name] || {}).r === "plus", "andere sehen den eigenen Stern des Besitzers");
+o.inbox = []; o.send("ADMIN", "ROLES"); const ol = await o.wait((p) => p[0] === "ROLES");
+ok(ol && !JSON.parse(ol[1]).some((x) => x.n === o.name), "Besitzer steht nicht in der Liste");
+o.send("ADMIN", "ROLE", o.name, "none"); await sleep(80); ok((await o.perks()).role === "owner", "Eigener Stern zurueckgesetzt");
 o.inbox = []; o.send("ADMIN", "ROLE", v.name, "none"); rl = await o.wait((p) => p[0] === "ROLES");
 ok(rl && !JSON.parse(rl[1]).some((x) => x.n === v.name) && (await v.perks()).role === "", "Rolle entfernt");
 ok(e && e.m && e.m.t === "Blinding Lights", "Musik sichtbar");

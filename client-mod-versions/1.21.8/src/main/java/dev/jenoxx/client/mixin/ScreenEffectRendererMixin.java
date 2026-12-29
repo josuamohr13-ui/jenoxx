@@ -23,10 +23,21 @@ public class ScreenEffectRendererMixin {
 
 	private static boolean jenoxx$pushed = false;
 
+	@Inject(method = "renderWater(Lnet/minecraft/client/Minecraft;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V", at = @At("HEAD"), cancellable = true, require = 0)
+	private static void jenoxx$noWater(net.minecraft.client.Minecraft mc, PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
+		if (dev.jenoxx.client.ClearFluids.noOverlay()) {
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = FIRE, at = @At("HEAD"), cancellable = true, require = 0)
 	private static void jenoxx$fireStart(PoseStack pose, MultiBufferSource buffers, CallbackInfo ci) {
 		Hooks.fire = true;
 		jenoxx$pushed = false;
+		if (dev.jenoxx.client.ClearFluids.noFire()) {
+			ci.cancel();
+			return;
+		}
 		if (!Settings.LOW_FIRE.enabled) {
 			return;
 		}

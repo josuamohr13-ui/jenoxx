@@ -18,6 +18,11 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 		super(parent);
 	}
 
+	private static RenderType type(Identifier texture, int kind) {
+		Identifier t = texture == null ? WHITE : texture;
+		return kind == Take.GLOW ? RenderTypes.entityNoOutline(t) : RenderTypes.entityTranslucent(t);
+	}
+
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState st, float yRot, float xRot) {
 		if (st.isInvisible && CosmeticTiles.of(st.id) == null) {
@@ -33,6 +38,11 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 			@Override
 			public void submit(PoseStack ps, Identifier texture, Cosmetics.Geometry geo) {
 				collector.submitCustomGeometry(ps, RenderTypes.entityTranslucent(texture), geo::draw);
+			}
+
+			@Override
+			public void layer(PoseStack ps, Identifier texture, int kind, Cosmetics.Geometry geo) {
+				collector.order(kind).submitCustomGeometry(ps, type(texture, kind), geo::draw);
 			}
 		}, m.root(), m.head, m.body,
 				m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, st.ageInTicks, st.walkAnimationSpeed,

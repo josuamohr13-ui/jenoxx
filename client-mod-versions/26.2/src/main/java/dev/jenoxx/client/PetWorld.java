@@ -414,6 +414,8 @@ public final class PetWorld {
 		double tan = Math.tan(half) * Math.sqrt(1 + asp * asp), cos = 1 / Math.sqrt(1 + tan * tan), back = 1.2 / Math.max(0.2, Math.sqrt(1 - cos * cos));
 		long now = System.nanoTime();
 		VertexConsumer vc = null;
+		java.util.List<PoseStack.Pose> glowAt = new java.util.ArrayList<>();
+		java.util.List<Take> glow = new java.util.ArrayList<>();
 		for (Map.Entry<Integer, Pet> e : ALL.entrySet()) {
 			Pet p = e.getValue();
 			Entity o = mc.level.getEntity(e.getKey());
@@ -443,11 +445,26 @@ public final class PetWorld {
 			pose.mulPose(Axis.YP.rotationDegrees(180 - Mth.rotLerp(pt, p.oyaw, p.yaw)));
 			float s = 0.9375f * show * (p.low ? 1.12f : 1);
 			pose.scale(s, s, s);
-			p.body.play(vc, pose.last());
+			for (int k = Take.SOLID; k <= Take.GLASS; k++) {
+				if (p.body.has(k, true)) {
+					p.body.play(vc, pose.last(), k);
+				}
+			}
+			if (p.body.has(Take.GLOW, true)) { // Funken zuletzt, sonst stanzen sie Loecher in das, was dahinter ist
+				glowAt.add(pose.last().copy());
+				glow.add(p.body);
+			}
 			pose.popPose();
 		}
 		if (vc != null && src instanceof MultiBufferSource.BufferSource b) {
 			b.endBatch(Gfx.meshType());
+			if (!glow.isEmpty()) {
+				VertexConsumer soft = src.getBuffer(Gfx.glowType());
+				for (int i = 0; i < glow.size(); i++) {
+					glow.get(i).play(soft, glowAt.get(i), Take.GLOW);
+				}
+				b.endBatch(Gfx.glowType());
+			}
 		}
 	}
 

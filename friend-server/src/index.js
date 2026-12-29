@@ -31,7 +31,9 @@ const MAX_HISTORY = 100;
 const KEEP_MESSAGES = 200;
 const MAX_GROUP_SIZE = 30;
 /** Rollen, die der Besitzer vergeben kann (reine Anzeige, keine Rechte). */
-const ROLES = { dev: "Developer", vip: "VIP", special: "Special", tester: "Tester" };
+const ROLES = { dev: "Developer", vip: "VIP", special: "Special", tester: "Tester", friend: "Friends" };
+// Sterne, die sich der Besitzer selbst geben kann (seine Rechte aendern sich dadurch nie)
+const STARS = { ...ROLES, owner: "Owner", plus: "JenoXx+", white: "White" };
 const MAX_OWNED_GROUPS = 10, MAX_OWNED_GROUPS_PLUS = 75;
 const MAX_RELAY_STREAMS = 16;
 // Privatsphaere-Bits (Reihenfolge wie in der Mod): Server zeigen, Welt-Einladungen, Nachrichten, Anfragen, Gruppen, unsichtbar
@@ -959,10 +961,10 @@ export class FriendHub {
 		return !!r && (r.plus_until === -1 || r.plus_until > Date.now());
 	}
 
-	/** Rolle eines Spielers (nur Anzeige: Farbe des Sterns), "" = keine. "owner" ist fest, die anderen vergibt der Besitzer. */
+	/** Rolle eines Spielers (nur Anzeige: Farbe des Sterns), "" = keine. Der Besitzer hat "owner" oder den Stern, den er sich ausgesucht hat. */
 	roleOf(uid) {
-		if (uid === this.ownerId()) return "owner";
 		const r = this.one("SELECT role FROM roles WHERE uid = ?", uid);
+		if (uid === this.ownerId()) return r && STARS[r.role] ? r.role : "owner";
 		return r && ROLES[r.role] ? r.role : "";
 	}
 
@@ -986,7 +988,7 @@ export class FriendHub {
 	}
 
 	sendRoles(ws) {
-		this.send(ws, "ROLES", JSON.stringify(this.all("SELECT uid, name, role FROM roles ORDER BY since DESC").filter((r) => ROLES[r.role])
+		this.send(ws, "ROLES", JSON.stringify(this.all("SELECT uid, name, role FROM roles ORDER BY since DESC").filter((r) => ROLES[r.role] && r.uid !== this.ownerId())
 			.map((r) => ({ n: this.user(r.uid) ? this.display(r.uid) : r.name, r: r.role }))));
 	}
 
@@ -1116,8 +1118,15 @@ export class FriendHub {
 		if (op === "PLAYER") return NAME_RE.test(p[2] || "") ? this.sendPlayer(ws, p[2]) : undefined;
 		if (op === "ROLE") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
-			if (target === this.ownerId()) return this.error(ws, "You are the owner - that is already the highest role.");
 			const role = lc(p[3] || "");
+			if (target === this.ownerId()) {
+				// der eigene Stern: nur das Aussehen, der Besitzer bleibt Besitzer
+				const star = role === "none" ? "owner" : role;
+				if (!STARS[star]) return this.error(ws, "Unknown star.");
+				this.sql.exec("INSERT INTO roles (uid, name, role, since) VALUES (?, ?, ?, ?) ON CONFLICT(uid) DO UPDATE SET role = excluded.role, since = excluded.since", target, this.display(target), star, Date.now());
+				this.sendPerks(target);
+				return done("Your star is now: " + STARS[star] + ".");
+			}
 			const had = this.roleOf(target);
 			if (role === "none") {
 				this.sql.exec("DELETE FROM roles WHERE uid = ?", target);

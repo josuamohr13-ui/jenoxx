@@ -11,8 +11,51 @@ final class Take implements VertexConsumer {
 	private int[] c = new int[3 * 512]; // Farbe, Overlay, Licht
 	private int n;
 
+	/** Reihenfolge beim Zeichnen: erst alles Deckende, dann Glas, zuletzt Leuchten und Partikel (die verdecken nichts). */
+	static final int SOLID = 0, GLASS = 1, GLOW = 2;
+	private byte[] kind = new byte[128];
+	private final int[] count = new int[3];
+	private int sorted = -1;
+
 	void clear() {
 		n = 0;
+		sorted = -1;
+	}
+
+	/** Gibt es Flaechen dieser Art? atlas = gemeinsame Textur, dort sind Flaechen mit Bild immer weich. */
+	boolean has(int k, boolean atlas) {
+		if (sorted != n) {
+			sorted = n;
+			count[0] = count[1] = count[2] = 0;
+			if (kind.length < n / 4) {
+				kind = new byte[Math.max(n / 4, kind.length * 2)];
+			}
+			for (int q = 0; q < n / 4; q++) {
+				int a = 255;
+				boolean picture = false;
+				for (int i = q * 4; i < q * 4 + 4; i++) {
+					a = Math.min(a, c[i * 3] >>> 24);
+					picture |= atlas && (Math.abs(f[i * 8 + 3] - 0.5f) > 0.01f || Math.abs(f[i * 8 + 4] - 0.5f) > 0.01f);
+				}
+				int is = picture || a < 64 ? GLOW : a < 250 ? GLASS : SOLID;
+				kind[q] = (byte) is;
+				count[is]++;
+			}
+		}
+		return count[k] > 0;
+	}
+
+	/** Nur die Flaechen einer Art (vorher {@link #has} fragen). */
+	void play(VertexConsumer to, PoseStack.Pose pose, int only) {
+		Emit e = new Emit(to, pose);
+		for (int q = 0; q < sorted / 4; q++) {
+			if (kind[q] == only) {
+				for (int i = q * 4; i < q * 4 + 4; i++) {
+					int o = i * 8, k = i * 3;
+					e.put(f[o], f[o + 1], f[o + 2], c[k], f[o + 3], f[o + 4], c[k + 1], c[k + 2], f[o + 5], f[o + 6], f[o + 7]);
+				}
+			}
+		}
 	}
 
 	boolean empty() {

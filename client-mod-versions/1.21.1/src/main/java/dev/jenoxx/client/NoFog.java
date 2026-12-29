@@ -16,6 +16,16 @@ public final class NoFog {
 		Hooks.fog = true;
 		float start = RenderSystem.getShaderFogStart();
 		float end = RenderSystem.getShaderFogEnd();
+		int view = ClearFluids.view(camera);
+		if (view >= 0) {
+			if (view >= ClearFluids.FREE) {
+				FogRenderer.setupNoFog();
+			} else {
+				RenderSystem.setShaderFogStart(view * 0.25f);
+				RenderSystem.setShaderFogEnd(view);
+			}
+			return;
+		}
 		if (!Settings.NO_FOG.enabled || start >= Float.MAX_VALUE) {
 			return;
 		}

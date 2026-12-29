@@ -48,8 +48,9 @@ type launcherSettings struct {
 	DefaultHeight     int    `json:"defaultHeight"`
 	// Allgemein und Minecraft-Fenster (siehe play.go)
 	Font         string `json:"font"`         // Schrift der Oberflaeche ("" = Montserrat)
-	Language     string `json:"language"`     // "" = Deutsch, Spielsprache bleibt; sonst Launcher und Minecraft
-	LangOnlyHere bool   `json:"langOnlyHere"` // Sprache nicht ins Spiel uebernehmen
+	Language     string `json:"language"`     // Sprache des Launchers ("" = Deutsch)
+	GameLanguage string `json:"gameLanguage"` // eigene Sprache fuer Minecraft; "" = siehe LangOnlyHere
+	LangOnlyHere bool   `json:"langOnlyHere"` // ohne GameLanguage: Minecraft behaelt seine Sprache, sonst dieselbe wie der Launcher
 	AfterLaunch  string `json:"afterLaunch"`  // Launcher nach dem Spielstart: "" = offen, min, close
 	ReopenAfter  bool   `json:"reopenAfter"`  // nach dem Spielen wieder oeffnen (bei close)
 	GameWindow   string `json:"gameWindow"`   // "" = wie im Profil, full, window

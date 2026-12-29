@@ -18,7 +18,7 @@ import java.util.Set;
  */
 final class EyeView {
 	static final Set<String> IDS = Set.of("low_shield", "shield_status", "low_fire", "item_model", "zoom", "fov_changer", "freelook", "motion_blur", "no_hurtcam",
-			"skin_totem", "hide_armor", "wavy_capes", "item_physics", "light_overlay", "tnt_timer", "pings", "chest_search", "clear_background");
+			"skin_totem", "hide_armor", "wavy_capes", "item_physics", "light_overlay", "tnt_timer", "pings", "chest_search", "clear_background", "clear_water", "clear_lava");
 
 	private static final LiveImage LIVE = new LiveImage();
 	private static final Map<String, Optional<TexturePack.Tex>> TEX = new HashMap<>();
@@ -163,6 +163,33 @@ final class EyeView {
 					int k = Math.min(t.w(), t.h());
 					r.quad(cam, new float[] {x, 0, z, x + 1, 0, z, x + 1, 0, z + 1, x, 0, z + 1}, new float[] {0, 0, k, 0, k, k, 0, k}, t, a << 24 | tint, false, 0);
 				}
+			}
+		}
+	}
+
+	/** Boden mit einem zwei Bloecke tiefen Becken (x -3..3, z -7..-2). */
+	private static void pool(Raster r, Matrix4f cam, TexturePack.Tex top, int tint, TexturePack.Tex under, TexturePack.Tex wall) {
+		int n = 13;
+		for (int x = -n; x <= n; x++) {
+			for (int z = -n; z <= n; z++) {
+				boolean in = x >= -3 && x < 3 && z >= -7 && z < -2;
+				int a = Math.round(255 * Math.max(0, Math.min(1, (n - (float) Math.sqrt(x * x + z * z)) / 5))), y = in ? -2 : 0;
+				if (a > 12) {
+					TexturePack.Tex t = in ? under : top;
+					int k = Math.min(t.w(), t.h());
+					r.quad(cam, new float[] {x, y, z, x + 1, y, z, x + 1, y, z + 1, x, y, z + 1}, new float[] {0, 0, k, 0, k, k, 0, k}, t, in ? 0xFFD8D8D8 : a << 24 | tint, false, 0);
+				}
+			}
+		}
+		int k = Math.min(wall.w(), wall.h());
+		float[] uv = {0, 0, k, 0, k, k, 0, k};
+		for (int y = -1; y >= -2; y--) {
+			for (int x = -3; x < 3; x++) {
+				r.quad(cam, new float[] {x, y + 1, -7, x + 1, y + 1, -7, x + 1, y, -7, x, y, -7}, uv, wall, 0xFFC0C0C0, false, 0);
+			}
+			for (int z = -7; z < -2; z++) {
+				r.quad(cam, new float[] {-3, y + 1, z, -3, y + 1, z + 1, -3, y, z + 1, -3, y, z}, uv, wall, 0xFFA0A0A0, false, 0);
+				r.quad(cam, new float[] {3, y + 1, z, 3, y + 1, z + 1, 3, y, z + 1, 3, y, z}, uv, wall, 0xFFA0A0A0, false, 0);
 			}
 		}
 	}
@@ -446,6 +473,32 @@ final class EyeView {
 					return finish(out, new Raster(pw * 2, ph * 2), radius);
 				};
 				over = () -> inventory(g, x + w / 2, y + h / 2 + 4, Math.min(1, Math.min((w - 16) / 176f, (h - 30) / 92f)), null);
+			}
+			case "clear_water", "clear_lava" -> {
+				boolean lava = m.id.equals("clear_lava"), mod = t % 5 > 2;
+				label = mod ? m.name : "Normal";
+				TexturePack.Tex still = tex(lava ? "block/lava_still" : "block/water_still"), under = tex(lava ? "block/magma" : "block/sand"), wall = tex(lava ? "block/netherrack" : "block/dirt");
+				TexturePack.Tex ore = tex("block/diamond_ore"), gold = tex("block/gold_block"), log = tex("block/oak_log"), logTop = tex("block/oak_log_top");
+				int own = ClearFluids.previewColor(), rgb = lava ? 0xFFFFFF : mod && own >= 0 ? own : 0x3F76E4;
+				int alpha = 255 * (mod ? (lava ? Settings.CL_SURFACE : Settings.CW_SURFACE).get() : 100) / 100;
+				int frames = still == null ? 1 : Math.max(1, still.h() / still.w()), frame = (int) (t * (lava ? 6 : 10)) % frames;
+				p = (pw, ph) -> {
+					Raster r = new Raster(pw * 2, ph * 2).clear(62);
+					Matrix4f cam = camera(12 * (float) Math.sin(t * 0.4), 30, 0, 0, 2.4f, 0.4f);
+					pool(r, cam, ground, tint, under == null ? ground : under, wall == null ? ground : wall);
+					if (ore != null && gold != null && log != null && logTop != null) {
+						cube(r, cam, -2, -2, -5, 1, ore, ore, -1, 0);
+						cube(r, cam, 1, -2, -4, 1, gold, gold, -1, 0);
+						cube(r, cam, 0, -2, -6, 1, logTop, log, -1, 0);
+					}
+					for (int bx = -3; bx < 3 && still != null; bx++) {
+						for (int bz = -7; bz < -2; bz++) {
+							float n = still.w(), v = frame * n;
+							r.quad(cam, new float[] {bx, -0.12f, bz, bx + 1, -0.12f, bz, bx + 1, -0.12f, bz + 1, bx, -0.12f, bz + 1}, new float[] {0, v + 0.01f, n, v + 0.01f, n, v + n - 0.01f, 0, v + n - 0.01f}, still, alpha << 24 | rgb, false, 0);
+						}
+					}
+					return finish(look(pw, ph, scene, bright, 62, 12 * (float) Math.sin(t * 0.4), 30, 0), r, radius);
+				};
 			}
 			default -> {
 				// etwas am Boden: Kamera schaut nach unten

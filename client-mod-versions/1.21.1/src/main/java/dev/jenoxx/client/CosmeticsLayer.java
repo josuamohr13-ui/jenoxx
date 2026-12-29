@@ -10,6 +10,9 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Haengt die JenoXx-Cosmetics an den Spieler-Renderer (die eigentliche Arbeit macht Cosmetics). 1.21/1.21.1: direkt am Entity. */
 public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
 	private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png");
@@ -18,13 +21,20 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 		super(parent);
 	}
 
+	private static RenderType type(ResourceLocation texture, int kind) {
+		ResourceLocation t = texture == null ? WHITE : texture;
+		return kind == Take.GLOW ? RenderType.entityNoOutline(t) : RenderType.entityTranslucent(t);
+	}
+
 	@Override
+	@SuppressWarnings("unchecked")
 	public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer p, float limbSwing,
 					   float limbSwingAmount, float partialTick, float ageInTicks, float yRot, float xRot) {
 		if (p.isInvisible() && CosmeticTiles.of(p.getId()) == null) {
 			return;
 		}
 		PlayerModel<AbstractClientPlayer> m = getParentModel();
+		List<Runnable>[] late = new List[]{null, null};
 		Cosmetics.render(p.getId(), pose, new Cosmetics.Sink() {
 			@Override
 			public void submit(PoseStack ps, Cosmetics.Geometry geo) {
@@ -34,6 +44,26 @@ public final class CosmeticsLayer extends RenderLayer<AbstractClientPlayer, Play
 			@Override
 			public void submit(PoseStack ps, ResourceLocation texture, Cosmetics.Geometry geo) {
 				geo.draw(ps.last(), buffers.getBuffer(RenderType.entityTranslucent(texture)));
+			}
+
+			@Override
+			public void layer(PoseStack ps, ResourceLocation texture, int kind, Cosmetics.Geometry geo) {
+				if (kind == Take.SOLID) {
+					geo.draw(ps.last(), buffers.getBuffer(type(texture, kind)));
+					return;
+				}
+				PoseStack.Pose at = ps.last().copy();
+				List<Runnable> l = late[kind - 1] == null ? late[kind - 1] = new ArrayList<>() : late[kind - 1];
+				l.add(() -> geo.draw(at, buffers.getBuffer(type(texture, kind))));
+			}
+
+			@Override
+			public void end() {
+				for (List<Runnable> l : late) {
+					if (l != null) {
+						l.forEach(Runnable::run);
+					}
+				}
 			}
 		}, null, m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg,
 				ageInTicks, limbSwingAmount, capeMotion(p, partialTick), light);

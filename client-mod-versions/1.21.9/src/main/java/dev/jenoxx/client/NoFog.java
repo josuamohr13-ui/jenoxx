@@ -19,6 +19,12 @@ public final class NoFog {
 
 	public static void apply(Camera camera, Args args) {
 		Hooks.fog = true;
+		int view = ClearFluids.view(camera);
+		if (view >= 0) {
+			args.set(ENV_START, view >= ClearFluids.FREE ? OFF : view * 0.25f);
+			args.set(ENV_END, view >= ClearFluids.FREE ? OFF : (float) view);
+			return;
+		}
 		if (!Settings.NO_FOG.enabled) {
 			return;
 		}

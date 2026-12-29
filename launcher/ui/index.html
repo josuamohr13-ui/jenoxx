@@ -895,6 +895,7 @@ body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,
 .langs .pickt { display: flex; align-items: center; gap: 11px; padding: 10px 13px; }
 .langs .cc { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; background: var(--glass-3); letter-spacing: .02em; }
 .langs .on .cc { background: var(--accent); color: var(--on-accent); }
+.langs .on .cc .ic { color: var(--on-accent); }
 .langs b { display: block; font-weight: 600; font-size: 13.5px; }
 .langs span span { font-size: 11.5px; color: var(--ink-3); }
 /* Schriftauswahl wie in Word: jeder Name in seiner eigenen Schrift */
@@ -1241,8 +1242,10 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
       <div class="setcards">
         <div class="card" data-s="general">
           <h3><span class="ic" data-i="globe"></span>Sprache</h3>
+          <div class="setrow"><div class="st"><b>Launcher</b><span>In dieser Sprache siehst du den Launcher.</span></div></div>
           <div class="langs" id="setLangs"></div>
-          <div class="setrow"><div class="st"><b>Auch in Minecraft</b><span id="setLangTxt">Minecraft startet in derselben Sprache.</span></div><label class="sw"><input type="checkbox" id="setLangGame"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Minecraft</b><span id="setLangTxt">Minecraft kann eine andere Sprache haben als der Launcher.</span></div></div>
+          <div class="langs" id="setGameLangs"></div>
         </div>
         <div class="card" data-s="general">
           <h3><span class="ic" data-i="monitor"></span>Verhalten</h3>
@@ -4475,11 +4478,21 @@ $("setNotify").onchange = () => saveCfg({ notifyGameEnd: $("setNotify").checked 
 $("setPreview").onchange = () => { saveCfg({ hidePreview: !$("setPreview").checked }); hmRefresh(false); };
 /* Sprache, Schrift und Verhalten */
 const LANGS = [["de", "Deutsch", "Deutsch"], ["en", "English", "Englisch"], ["es", "Español", "Spanisch"], ["fr", "Français", "Französisch"], ["pt", "Português", "Portugiesisch"], ["ru", "Русский", "Russisch"], ["tr", "Türkçe", "Türkisch"], ["zh", "简体中文", "Chinesisch"]];
+/* nur fuer Minecraft, der Launcher selbst kann sie nicht */
+const GAME_LANGS = [["it", "Italiano", "Italienisch"], ["nl", "Nederlands", "Niederländisch"], ["pl", "Polski", "Polnisch"], ["uk", "Українська", "Ukrainisch"], ["ja", "日本語", "Japanisch"], ["ko", "한국어", "Koreanisch"]];
+/* "same" = wie der Launcher, "keep" = nicht anfassen, sonst eine eigene Sprache */
+const gameLang = () => CFG.gameLanguage || (CFG.langOnlyHere || !CFG.language ? "keep" : "same");
+function langTile(id, own, de, on, fn) {
+  return h("button", { class: "pickt" + (on ? " on" : ""), type: "button", "aria-pressed": on ? "true" : "false", onclick: fn }, h("span", { class: "cc" }, id.toUpperCase()), h("span", {}, h("b", { "data-notr": "", lang: id }, own), h("span", {}, de)));
+}
 function renderGeneral() {
   const lb = $("setLangs"); lb.textContent = "";
-  for (const [id, own, de] of LANGS) lb.append(h("button", { class: "pickt" + (id === (CFG.language || "de") ? " on" : ""), type: "button", onclick: () => setLanguage(id) }, h("span", { class: "cc" }, id.toUpperCase()), h("span", {}, h("b", { "data-notr": "", lang: id }, own), h("span", {}, de))));
-  $("setLangGame").checked = !CFG.langOnlyHere;
-  $("setLangTxt").textContent = !CFG.language ? "Klick oben auf eine Sprache, dann startet auch Minecraft darin." : CFG.langOnlyHere ? "Minecraft behält seine eigene Sprache." : "Minecraft startet in derselben Sprache.";
+  for (const [id, own, de] of LANGS) lb.append(langTile(id, own, de, id === (CFG.language || "de"), () => setLanguage(id)));
+  const gb = $("setGameLangs"), now = gameLang(); gb.textContent = "";
+  for (const [v, pic, title, text] of [["same", "copy", "Wie im Launcher", "Immer dieselbe Sprache"], ["keep", "cube", "Nicht ändern", "So wie in Minecraft eingestellt"]])
+    gb.append(h("button", { class: "pickt" + (now === v ? " on" : ""), type: "button", "aria-pressed": now === v ? "true" : "false", onclick: () => setGameLanguage(v) }, h("span", { class: "cc" }, icon(pic, 15)), h("span", {}, h("b", {}, title), h("span", {}, text))));
+  for (const [id, own, de] of LANGS.concat(GAME_LANGS)) gb.append(langTile(id, own, de, now === id, () => setGameLanguage(id)));
+  $("setLangTxt").textContent = now === "keep" ? "Minecraft behält seine eigene Sprache." : now === "same" ? "Minecraft startet in derselben Sprache." : "Minecraft startet in seiner eigenen Sprache, der Launcher bleibt, wie er ist.";
   fontBox($("setFont"), CFG.font);
   document.querySelectorAll("#setAfter button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.afterLaunch || "")));
   $("setReopenRow").classList.toggle("hide", CFG.afterLaunch !== "close"); $("setReopen").checked = !!CFG.reopenAfter;
@@ -4487,10 +4500,15 @@ function renderGeneral() {
 $("setFont").onclick = () => fontPick($("setFont"), CFG.font || "", id => document.documentElement.style.setProperty("--font", fontStack(id == null ? CFG.font : id)), async id => { await saveCfg({ font: id }); renderGeneral(); });
 async function setLanguage(id) {
   if (id === CFG.language) return;
-  const was = CFG.language || "de"; await saveCfg({ language: id });
+  // war fuer Minecraft noch nichts gewaehlt, bleibt das Spiel, wie es ist
+  const was = CFG.language || "de"; await saveCfg(gameLang() === "keep" ? { language: id, langOnlyHere: true } : { language: id });
   if (id !== was) { sessionStorage.setItem("after", "settings"); location.reload(); } else renderGeneral();
 }
-$("setLangGame").onchange = async () => { await saveCfg({ langOnlyHere: !$("setLangGame").checked }); renderGeneral(); };
+async function setGameLanguage(v) {
+  if (v === gameLang()) return;
+  await saveCfg(v === "same" ? { gameLanguage: "", langOnlyHere: false, language: CFG.language || "de" } : v === "keep" ? { gameLanguage: "", langOnlyHere: true } : { gameLanguage: v });
+  renderGeneral();
+}
 $("setAfter").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ afterLaunch: b.dataset.v }); renderGeneral(); } };
 $("setReopen").onchange = () => saveCfg({ reopenAfter: $("setReopen").checked });
 /* Minecraft-Fenster: Vollbild oder Fenster mit Seitenverhaeltnis und Groesse */
@@ -4531,7 +4549,7 @@ $("openMcDir").onclick = () => api("openfolder", { which: "minecraft" }).catch((
 $("setReset").onclick = async () => {
   const keep = { selected: CFG.selected, updateUrl: CFG.updateUrl };
   try { CFG = await api("settings/save", Object.assign({ channel: "beta", autoUpdateLauncher: true, autoUpdateMods: true, accent: "#3d8bff", animations: true, defaultRam: 4096,
-    notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, hidePreview: false, language: CFG.language || "",
+    notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, hidePreview: false, language: CFG.language || "", gameLanguage: CFG.gameLanguage || "", langOnlyHere: !!CFG.langOnlyHere,
     bgMode: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgDim: 0, bgBlur: 0, bgNoGlow: false, bgImage: CFG.bgImage || "" }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
   catch (e) { toast(e.message, "err"); }
 };

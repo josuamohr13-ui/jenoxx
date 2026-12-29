@@ -13,6 +13,23 @@ import (
 
 // Was beim Spielstart mit dem Launcher und dem Minecraft-Fenster passiert (Optionen -> Minecraft und Allgemein).
 
+// moreGameLangs: Sprachen, die es nur fuer Minecraft zur Auswahl gibt (der Launcher selbst kann sie nicht).
+var moreGameLangs = map[string]string{"it": "it_it", "nl": "nl_nl", "pl": "pl_pl", "uk": "uk_ua", "ja": "ja_jp", "ko": "ko_kr"}
+
+// gameLang: Sprachcode fuer die options.txt; "" = Minecraft behaelt seine Sprache.
+func gameLang(st launcherSettings) string {
+	if l := gameLangs[st.GameLanguage]; l != "" {
+		return l
+	}
+	if l := moreGameLangs[st.GameLanguage]; l != "" {
+		return l
+	}
+	if st.LangOnlyHere {
+		return ""
+	}
+	return gameLangs[st.Language]
+}
+
 // gameLangs: Sprachen der Oberflaeche -> Sprachcode von Minecraft (options.txt).
 var gameLangs = map[string]string{"de": "de_de", "en": "en_us", "es": "es_es", "fr": "fr_fr", "pt": "pt_br", "ru": "ru_ru", "tr": "tr_tr", "zh": "zh_cn"}
 
@@ -24,6 +41,9 @@ func cleanPlaySettings(b *launcherSettings) {
 	}
 	if _, ok := gameLangs[b.Language]; !ok {
 		b.Language = ""
+	}
+	if gameLangs[b.GameLanguage] == "" && moreGameLangs[b.GameLanguage] == "" {
+		b.GameLanguage = ""
 	}
 	if b.AfterLaunch != "min" && b.AfterLaunch != "close" {
 		b.AfterLaunch = ""
@@ -53,7 +73,7 @@ func windowed(p Profile, st launcherSettings) Profile {
 // gameOptions: was vor dem Start in die options.txt des Profils gehoert.
 func gameOptions(st launcherSettings) map[string]string {
 	vals := map[string]string{}
-	if l := gameLangs[st.Language]; l != "" && !st.LangOnlyHere {
+	if l := gameLang(st); l != "" {
 		vals["lang"] = l
 	}
 	switch st.GameWindow {

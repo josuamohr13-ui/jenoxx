@@ -808,6 +808,27 @@ public final class Settings {
 	public static final Setting NF_SNOW = NO_FOG.toggle("snow", "In powder snow", false);
 	public static final Setting NF_EFFECTS = NO_FOG.toggle("effects", "Blindness / Darkness", false);
 
+	// ===================== Clear Water / Clear Lava =====================
+	private static String fluidView(int v) {
+		return v >= ClearFluids.FREE ? "Everything" : v + " blocks";
+	}
+
+	public static final ClientModule CLEAR_WATER = new ClientModule(
+			"clear_water", "Clear Water", "See through water from above and under water.", false, ClientModule.none())
+			.needsHook(() -> Hooks.fluids, "restart Minecraft");
+	public static final Setting CW_SURFACE = CLEAR_WATER.slider("surface", "Water surface", 5, 100, 5, 35, v -> v >= 100 ? "Normal" : v + "%");
+	public static final Setting CW_VIEW = CLEAR_WATER.slider("view", "View distance", 16, ClearFluids.FREE, 8, ClearFluids.FREE, Settings::fluidView);
+	public static final Setting CW_OVERLAY = CLEAR_WATER.toggle("overlay", "Remove the blue layer under water", true);
+	public static final Setting CW_EYES = CLEAR_WATER.toggle("eyes", "See clearly at once", true);
+	public static final Setting CW_TINT = CLEAR_WATER.toggle("tint", "Own water colour", false);
+	public static final Setting CW_COLOR = CLEAR_WATER.color("color", "Water colour", 0x3FC8E4).visibleIf(() -> CW_TINT.bool());
+	public static final ClientModule CLEAR_LAVA = new ClientModule(
+			"clear_lava", "Clear Lava", "See through lava from above and inside it.", false, ClientModule.none())
+			.needsHook(() -> Hooks.fluids, "restart Minecraft");
+	public static final Setting CL_SURFACE = CLEAR_LAVA.slider("surface", "Lava surface", 5, 100, 5, 45, v -> v >= 100 ? "Normal" : v + "%");
+	public static final Setting CL_VIEW = CLEAR_LAVA.slider("view", "View distance", 8, ClearFluids.FREE, 8, 64, Settings::fluidView);
+	public static final Setting CL_FIRE = CLEAR_LAVA.toggle("fire", "Hide the fire on screen in lava", true);
+
 	// ===================== Crosshair =====================
 	public static final ClientModule CROSSHAIR = new ClientModule(
 			"crosshair", "Crosshair", "Your own crosshair: presets or draw one yourself.", false, ClientModule.none())

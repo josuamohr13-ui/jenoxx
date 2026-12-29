@@ -479,7 +479,7 @@ public class PlusScreen extends Screen {
 		} else {
 			state = "Support JenoXx Client and get the extras below.";
 		}
-		if (Plus.role() != null && Plus.role() != Roles.OWNER) {
+		if (Plus.role() != null && !Plus.owner()) {
 			state = "Your role: " + Plus.role().name() + ". " + state;
 		}
 		frame.title(g, font, "JenoXx+", state, frame.cx, Plus.active() ? Ui.pick(0xFFFFD27A, 0xFF9A6A00) : Ui.DIM);
@@ -645,7 +645,16 @@ public class PlusScreen extends Screen {
 	}
 
 	private int roleListY(int top) {
-		return top + 28 + roleTileH() + 24;
+		return starRowY(top) + 22 + 24;
+	}
+
+	/** Zeile "Your star": der Besitzer sucht sich seinen eigenen Stern aus. */
+	private int starRowY(int top) {
+		return top + 28 + roleTileH() + 8;
+	}
+
+	private int[] starRect(int cx, int top, int i) {
+		return new int[]{cx + 62 + i * 26, starRowY(top), 22, 22};
 	}
 
 	/** Sichtbare Zeilen der Liste (zwei Spieler je Zeile). */
@@ -674,6 +683,14 @@ public class PlusScreen extends Screen {
 			int[] r = roleTile(cx, cw, top, i + 1);
 			if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
 				rolePick = i;
+				MenuFrame.click();
+				return true;
+			}
+		}
+		for (int i = 0; i < Roles.STARS.size(); i++) {
+			int[] r = starRect(cx, top, i);
+			if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+				Plus.admin("ROLE", minecraft.getUser().getName(), Roles.STARS.get(i).id());
 				MenuFrame.click();
 				return true;
 			}
@@ -737,6 +754,24 @@ public class PlusScreen extends Screen {
 				Gfx.pop(g);
 			}
 		}
+		Roles.Role mine = Plus.role() == null ? Roles.OWNER : Plus.role(), over = null;
+		Ui.text(g, font, "Your star", Ui.BOLD, cx, starRowY(top) + 7, Ui.TEXT);
+		for (int i = 0; i < Roles.STARS.size(); i++) {
+			Roles.Role role = Roles.STARS.get(i);
+			int[] r = starRect(cx, top, i);
+			boolean hov = Ui.in(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+			over = hov ? role : over;
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 8, hov ? 1f : 0f, role == mine ? 0.6f : 0f);
+			if (role == mine) {
+				Ui.ring(g, r[0], r[1], r[2], r[3], 8, 0xFF000000 | role.rgb());
+			}
+			if (Ui.light() && role.id().equals("white")) { // weiss auf hellem Glas sieht man sonst nicht
+				Ui.fill(g, r[0] + 2, r[1] + 2, 18, 18, 7, 0xFF3A3F4A);
+			}
+			star(g, role, r[0] + 11, r[1] + 4, 14);
+		}
+		int after = starRect(cx, top, Roles.STARS.size())[0] + 4;
+		Ui.text(g, font, Ui.fit(font, over != null ? over.name() : mine.name() + " - click a star to wear it", cx + cw - after), after, starRowY(top) + 7, Ui.MUTE);
 		List<Roles.Member> all = Roles.members();
 		int rows = roleRows(top), max = Math.max(0, (all.size() + 1) / 2 - rows);
 		roleScroll = Math.max(0, Math.min(max, roleScroll));
