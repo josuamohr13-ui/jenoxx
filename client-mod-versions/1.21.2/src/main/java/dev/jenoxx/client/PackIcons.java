@@ -47,7 +47,7 @@ final class PackIcons {
 	}
 
 	/** Grosse Bilder auf 64 Pixel mitteln (sonst flimmern sie in der kleinen Anzeige). */
-	private static NativeImage small(NativeImage src) {
+	static NativeImage small(NativeImage src) {
 		int w = src.getWidth(), h = src.getHeight(), n = 64;
 		if (w <= n && h <= n) {
 			return src;

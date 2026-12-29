@@ -494,6 +494,9 @@ public final class Settings {
 			false, ClientModule.none())
 			.needsHook(() -> Hooks.sky, "join a world");
 	public static final Setting SKY_SCENE = CUSTOM_SKY.choice("scene", "Sky", 1, SkyScenes.names()).pictures();
+	public static final Setting SKY_EDIT = CUSTOM_SKY.button("Make your own", "Edit this sky", SkyEditorScreen::open);
+	/** Kennung des gewaehlten eigenen Himmels: so findet ihn ein Profil wieder, auch wenn sich die Liste geaendert hat. */
+	public static final Setting SKY_OWN = CUSTOM_SKY.data("own", "");
 	public static final Setting SKY_WHEN = CUSTOM_SKY.choice("when", "Show it", 0, "Day and night", "Only at night")
 			.visibleIf(() -> SKY_SCENE.get() > 0);
 	public static final Setting SKY_PRESET = CUSTOM_SKY.choice("preset", "Colours", 1, CustomSky.NAMES)
@@ -1053,25 +1056,31 @@ public final class Settings {
 
 	// ===================== Shader HUD =====================
 	public static final ClientModule SHADER_HUD = new ClientModule(
-			"shader_hud", "Shader Display", "Shows which shader pack is active right now (Iris / Oculus).",
+			"shader_hud", "Shader Display", "Shows which shader pack is active right now, with its picture (Iris / Oculus).",
 			false, ClientModule.none());
 	public static final Setting SH_LABEL = SHADER_HUD.toggle("label", "Show \"Shader:\" label", true);
+	public static final Setting SH_ICONS = SHADER_HUD.toggle("icons", "Picture in front of the name", true);
+	public static final Setting SH_ICON_SIZE = SHADER_HUD.slider("icon_size", "Picture size", 8, 32, 1, 14, Setting.PX).visibleIf(() -> SH_ICONS.bool());
+	public static final Setting SH_WIDTH = SHADER_HUD.slider("name_width", "Longest name", 40, 300, 10, 200, Setting.PX);
 	public static final Setting SH_HIDE_OFF = SHADER_HUD.toggle("hide_off", "Hide when no shader is on", false);
 	public static final HudSettings SH_HUD = HudSettings.attach(SHADER_HUD, HudSettings.TOP_LEFT, 4, 114, true);
 
 	// ===================== Resource Pack HUD =====================
 	public static final ClientModule PACK_HUD = new ClientModule(
-			"pack_hud", "Resource Packs", "Lists every resource pack you have turned on, the top one first.",
+			"pack_hud", "Resource Pack Display", "Shows which resource pack you are using, with its picture - in one line or as a list of all packs.",
 			false, ClientModule.none());
+	public static final Setting PK_STYLE = PACK_HUD.choice("style", "Look", 0, "One line", "All packs");
+	public static final Setting PK_LABEL = PACK_HUD.toggle("label", "Show \"Resource Pack:\" label", true).visibleIf(() -> PK_STYLE.get() == 0);
+	public static final Setting PK_HIDE_OFF = PACK_HUD.toggle("hide_off", "Hide when no pack is on", false).visibleIf(() -> PK_STYLE.get() == 0);
 	public static final Setting PK_BUILTIN = PACK_HUD.toggle("builtin", "Also show built-in packs", false);
-	public static final Setting PK_TITLE = PACK_HUD.toggle("title", "Show title", true);
-	public static final Setting PK_TITLE_COLOR = PACK_HUD.color("title_color", "Title colour", 0xAAAAAA).visibleIf(() -> PK_TITLE.bool());
-	public static final Setting PK_ICONS = PACK_HUD.toggle("icons", "Picture in front of every pack", true);
+	public static final Setting PK_TITLE = PACK_HUD.toggle("title", "Show title", true).visibleIf(() -> PK_STYLE.get() == 1);
+	public static final Setting PK_TITLE_COLOR = PACK_HUD.color("title_color", "Title colour", 0xAAAAAA).visibleIf(() -> PK_STYLE.get() == 1 && PK_TITLE.bool());
+	public static final Setting PK_ICONS = PACK_HUD.toggle("icons", "Picture in front of the name", true);
 	public static final Setting PK_ICON_SIZE = PACK_HUD.slider("icon_size", "Picture size", 8, 32, 1, 14, Setting.PX).visibleIf(() -> PK_ICONS.bool());
 	public static final Setting PK_WIDTH = PACK_HUD.slider("name_width", "Longest name", 40, 300, 10, 160, Setting.PX);
-	public static final Setting PK_MORE = PACK_HUD.toggle("more", "Show \"+3 more\" when the list is longer", true);
-	public static final Setting PK_MAX = PACK_HUD.slider("max", "Max packs", 1, 20, 1, 8, v -> String.valueOf(v));
-	public static final HudSettings PK_HUD = HudSettings.attach(PACK_HUD, HudSettings.TOP_LEFT, 4, 128, true);
+	public static final Setting PK_MORE = PACK_HUD.toggle("more", "Show how many more packs are on", true);
+	public static final Setting PK_MAX = PACK_HUD.slider("max", "Max packs", 1, 20, 1, 8, v -> String.valueOf(v)).visibleIf(() -> PK_STYLE.get() == 1);
+	public static final HudSettings PK_HUD = HudSettings.attach(PACK_HUD, HudSettings.TOP_LEFT, 4, 138, true);
 
 	// ===================== No Clouds =====================
 	public static final ClientModule NO_CLOUDS = new ClientModule(
@@ -1157,6 +1166,8 @@ public final class Settings {
 	public static final ClientModule CLIENT = new ClientModule(
 			"client", "Settings", "General settings of JenoXx Client.", true, ClientModule.none())
 			.settingsPage();
+	/** Alle selbst gemachten Himmel (gelten fuer jedes Profil), siehe MySkies. */
+	public static final Setting MY_SKIES = CLIENT.data("my_skies", "").maxLength(20000).onText(MySkies::refresh);
 	public static final Setting CL_H_GENERAL = CLIENT.header("General");
 	public static final Setting CL_MENU_KEY = CLIENT.keyBind("menu_key", "Key to open the menu", null)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_RIGHT_SHIFT));
@@ -1721,6 +1732,10 @@ public final class Settings {
 			return;
 		}
 		apply(props, m -> true);
+		// Update: mit Bildern ist die Shader-Anzeige hoeher - die Pack-Anzeige am alten Standardplatz rutscht darunter
+		if (props.getProperty(PACK_HUD.id + "." + PK_STYLE.id) == null && PK_HUD.anchor.get() == HudSettings.TOP_LEFT && PK_HUD.offX.get() == 4 && PK_HUD.offY.get() == 128) {
+			PK_HUD.offY.set(138);
+		}
 		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
 		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
 			HudRenderer.resetPosition(DIR_HUD);
@@ -1729,6 +1744,16 @@ public final class Settings {
 
 	/** Werte aus props uebernehmen (nur Module, fuer die include true ist - z. B. fuer Profile). */
 	public static void apply(Properties props, java.util.function.Predicate<ClientModule> include) {
+		String skies = props.getProperty(CLIENT.id + "." + MY_SKIES.id);
+		if (skies != null && include.test(CLIENT)) {
+			MY_SKIES.setText(skies); // zuerst: die Himmel-Auswahl braucht die Liste
+		}
+		SKY_OWN.setText("");
+		read(props, include);
+		MySkies.restore();
+	}
+
+	private static void read(Properties props, java.util.function.Predicate<ClientModule> include) {
 		for (ClientModule m : ClientModule.ALL) {
 			if (!include.test(m)) {
 				continue;
@@ -1781,6 +1806,7 @@ public final class Settings {
 
 	/** Alle Werte als Properties (nur Module, fuer die include true ist). */
 	public static Properties collect(java.util.function.Predicate<ClientModule> include) {
+		MySkies.remember();
 		Properties props = new Properties();
 		for (ClientModule m : ClientModule.ALL) {
 			if (!include.test(m)) {

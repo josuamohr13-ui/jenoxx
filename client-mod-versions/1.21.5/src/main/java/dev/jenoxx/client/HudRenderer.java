@@ -13,8 +13,12 @@ public final class HudRenderer {
 
 	private HudRenderer() {}
 
-	/** Eine Textzeile; color = -1 nimmt die Textfarbe des Moduls; icon = Bild davor (oder null). */
-	public record Line(String text, int color, net.minecraft.resources.ResourceLocation icon) {
+	/** Eine Textzeile; color = -1 nimmt die Textfarbe des Moduls; icon = Bild davor (oder null); lead = Text noch vor dem Bild. */
+	public record Line(String text, int color, net.minecraft.resources.ResourceLocation icon, String lead) {
+		public Line(String text, int color, net.minecraft.resources.ResourceLocation icon) {
+			this(text, color, icon, "");
+		}
+
 		public Line(String text) {
 			this(text, -1, null);
 		}
@@ -50,14 +54,15 @@ public final class HudRenderer {
 		h.lines = lines.size();
 		if (lines.size() == 1 && !(h.before.getText().isEmpty() && h.after.getText().isEmpty())) {
 			Line l = lines.get(0);
-			lines = List.of(new Line(h.before.getText() + l.text() + h.after.getText(), l.color(), l.icon()));
+			boolean lead = !l.lead().isEmpty();
+			lines = List.of(new Line((lead ? "" : h.before.getText()) + l.text() + h.after.getText(), l.color(), l.icon(), lead ? h.before.getText() + l.lead() : ""));
 		}
 		Font font = mc.font;
 		int pad = h.padding.get(), gap = h.spacing.get();
 		int maxW = 0, hgt = pad * 2 - gap;
 		for (Line l : lines) {
 			boolean pic = icons > 0 && l.icon() != null;
-			maxW = Math.max(maxW, font.width(l.text()) + (pic ? icons + 4 : 0));
+			maxW = Math.max(maxW, font.width(l.lead()) + font.width(l.text()) + (pic ? icons + 4 : 0));
 			hgt += (pic ? Math.max(8, icons) : 8) + gap;
 		}
 		int w = maxW + pad * 2 + 1;
@@ -70,8 +75,12 @@ public final class HudRenderer {
 		int y = pad;
 		for (Line l : lines) {
 			boolean pic = icons > 0 && l.icon() != null;
-			int lh = pic ? Math.max(8, icons) : 8, lw = font.width(l.text()) + (pic ? icons + 4 : 0);
+			int lh = pic ? Math.max(8, icons) : 8, lw = font.width(l.lead()) + font.width(l.text()) + (pic ? icons + 4 : 0);
 			int x = pad + 1 + (h.align.get() == 1 ? (maxW - lw) / 2 : h.align.get() == 2 ? maxW - lw : 0);
+			if (!l.lead().isEmpty()) {
+				g.drawString(font, l.lead(), x, y + (lh - 8) / 2, alpha | (l.color() >= 0 ? l.color() & 0xFFFFFF : base), shadow);
+				x += font.width(l.lead());
+			}
 			if (pic) {
 				Gfx.blit(g, l.icon(), x, y, icons, icons);
 				x += icons + 4;

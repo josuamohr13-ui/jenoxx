@@ -19,7 +19,7 @@ public final class ExtraMods {
 	private ExtraMods() {}
 
 	/** Mods, die im Menue ein "NEW"-Abzeichen bekommen. */
-	public static final Set<String> NEW = Set.of("horse_stats", "live_preview");
+	public static final Set<String> NEW = Set.of("custom_sky", "pack_hud", "horse_stats");
 
 	/** Ohne JenoXx-Launcher gestartet (JenoXx Mod in einem anderen Client, z. B. NoRisk)? */
 	public static boolean standalone() {

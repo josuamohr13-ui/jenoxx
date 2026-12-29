@@ -664,6 +664,20 @@ public class ModSettingsScreen extends Screen {
 		return c < pickCols() && x - c * (b[4] + 6) < b[4] && y - r * (b[5] + 6) < b[5] && i < dropFor.choices.length ? i : -1;
 	}
 
+	/** Stift oben rechts auf einem Himmel-Bild: x, y, Groesse; null = hier nicht bearbeitbar. */
+	private int[] pickPencil(int i) {
+		if (dropFor != Settings.SKY_SCENE || i < 1) {
+			return null;
+		}
+		int[] b = pickBox();
+		return new int[]{b[0] + 8 + i % pickCols() * (b[4] + 6) + b[4] - 22, b[1] + 30 + i / pickCols() * (b[5] + 6) - pickScroll + 6, 16};
+	}
+
+	private boolean overPencil(int i, double mx, double my) {
+		int[] p = pickPencil(i);
+		return p != null && Ui.in(mx, my, p[0] - 2, p[1] - 2, p[2] + 4, p[2] + 4);
+	}
+
 	private void renderPictures(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int[] b = pickBox();
 		pickScroll = pickGlide.step(pickScroll, Math.max(0, b[6] - b[3]));
@@ -686,6 +700,12 @@ public class ModSettingsScreen extends Screen {
 				Ui.fill(g, x, y, b[4], b[5], 12, i == now ? Ui.BLUE : i == hov ? Ui.TILE_HOVER : Ui.TILE);
 				dropFor.set(i);
 				Preview.draw(g, font, module, x + 2, y + 2, b[4] - 4, ph);
+				int[] pen = pickPencil(i);
+				if (pen != null && (i == hov || i == now || MySkies.isOwn(i))) {
+					boolean on = i == hov && overPencil(i, mouseX, mouseY);
+					Ui.fill(g, pen[0], pen[1], pen[2], pen[2], pen[2] / 2, on ? 0xFFFFFFFF : 0x90000000);
+					Ui.icon(g, "pencil", pen[0] + 4, pen[1] + 4, 8, on ? 0xFF101014 : 0xFFFFFFFF);
+				}
 				Ui.center(g, font, Ui.fit(font, dropFor.choices[i], b[4] - 12), x + b[4] / 2, y + ph + 5, i == now ? Ui.ON_ACCENT : i == hov ? Ui.TEXT : Ui.DIM);
 			}
 		} finally {
@@ -749,6 +769,12 @@ public class ModSettingsScreen extends Screen {
 
 	private boolean dropdownClick(double mx, double my) {
 		int i = dropFor.pictures ? pickAt(mx, my) : dropAt(mx, my);
+		if (i >= 0 && dropFor.pictures && overPencil(i, mx, my)) {
+			dropFor = null;
+			clickSound();
+			SkyEditorScreen.open(i);
+			return true;
+		}
 		if (i >= 0) {
 			dropFor.set(i);
 			Settings.save();

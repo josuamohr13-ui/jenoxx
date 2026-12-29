@@ -16,12 +16,12 @@ public final class SkyBox {
 	public static final int FACE = 1280, PAD = 3, CELL = FACE + 2 * PAD, WIDTH = CELL * 3, HEIGHT = CELL * 2;
 
 	private static volatile int[] pixels;
-	/** Welcher Himmel (0 = Nachthimmel, sonst SkyScenes) gerade entsteht, fertig ist und auf der Grafikkarte liegt. */
+	/** Welcher Himmel (0 = Nachthimmel, sonst MySkies.key) gerade entsteht, fertig ist und auf der Grafikkarte liegt. */
 	private static volatile int loading = -1, ready = -1, shown = -1;
 	private static long shownAt;
 
 	private static int wanted() {
-		return CustomSky.scene() == null ? 0 : Settings.SKY_SCENE.get();
+		return CustomSky.scene() == null ? 0 : MySkies.key(Settings.SKY_SCENE.get());
 	}
 
 	/** Liegt der gewaehlte Himmel schon auf der Grafikkarte? */
@@ -51,10 +51,11 @@ public final class SkyBox {
 			return; // erst den laufenden fertig werden lassen
 		}
 		loading = want;
+		MySkies.Sky sky = want == 0 ? null : MySkies.at(Settings.SKY_SCENE.get());
 		Thread t = new Thread(() -> {
 			try {
 				long t0 = System.nanoTime();
-				int[] px = want == 0 ? generate(20260205L) : SkyScenes.generate(want);
+				int[] px = sky == null ? generate(20260205L) : SkyScenes.generate(sky.base(), sky.edit());
 				ready = want;
 				pixels = px;
 				loading = -1;

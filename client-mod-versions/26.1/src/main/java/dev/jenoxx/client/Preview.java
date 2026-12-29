@@ -172,7 +172,7 @@ final class Preview {
 	}
 
 	/** Nur Berge und See, der Himmel dahinter ist schon gemalt. */
-	private static void hills(GuiGraphicsExtractor g, int x, int y, int w, int h, int haze, float light) {
+	static void hills(GuiGraphicsExtractor g, int x, int y, int w, int h, int haze, float light) {
 		PreviewScene.draw(g, x, y, w, h, new PreviewScene.Look(CustomSky.mix(0x0A0F1E, haze, 0.5f), haze, light, false));
 	}
 
@@ -267,12 +267,14 @@ final class Preview {
 	});
 
 	/** Kleines Bild eines Himmels fuer die Auswahl; null = wird noch berechnet. */
-	private static Identifier thumb(int scene) {
+	static Identifier thumb(int index) {
+		MySkies.Sky sky = MySkies.at(index);
+		int scene = MySkies.key(index);
 		Identifier done = THUMBS.get(scene);
 		if (done != null) {
 			return done;
 		}
-		var j = THUMB_JOBS.computeIfAbsent(scene, s -> CompletableFuture.supplyAsync(() -> SkyScenes.preview(s, 128, 72, 0, 1f), ONE));
+		var j = THUMB_JOBS.computeIfAbsent(scene, s -> CompletableFuture.supplyAsync(() -> SkyScenes.preview(sky.base(), sky.edit(), 128, 72, 0, 1f), ONE));
 		if (!j.isDone() || j.isCompletedExceptionally()) {
 			return null;
 		}
@@ -290,10 +292,11 @@ final class Preview {
 
 	/** Bild der Himmel-Welt; wird nebenbei berechnet. false = noch keins da. */
 	private static boolean picture(int scene, int turn, int bright) {
-		String key = scene + "|" + turn + "|" + bright;
+		MySkies.Sky sky = MySkies.at(scene);
+		String key = MySkies.key(scene) + "|" + turn + "|" + bright;
 		if (!key.equals(wanted) && (job == null || job.isDone())) {
 			wanted = key;
-			job = CompletableFuture.supplyAsync(() -> SkyScenes.preview(scene, TW, TH, turn, bright / 100f));
+			job = CompletableFuture.supplyAsync(() -> SkyScenes.preview(sky.base(), sky.edit(), TW, TH, turn, bright / 100f));
 		}
 		if (job != null && job.isDone() && !shown.equals(wanted) && !job.isCompletedExceptionally()) {
 			int[] px = job.join();

@@ -23,6 +23,78 @@ public final class SkyScenes {
 			new Scene("Cotton Clouds", 0x5E9CF2, 0xF7CDE2, 0xFFEAF4, true, 0),
 	};
 
+	/**
+	 * Selbst bearbeiteter Himmel: color/strength = einfaerben, hue = Farben verschieben (Grad), sat/bright/contrast/stars in
+	 * Prozent; top/horizon/cloud = eigene Grundfarben, -1 = passend zum Rest.
+	 */
+	public record Edit(int color, int strength, int hue, int sat, int bright, int contrast, int stars, int top, int horizon, int cloud) {
+		public static final Edit NONE = new Edit(0xFF3B30, 0, 0, 100, 100, 100, 100, -1, -1, -1);
+
+		boolean plain() {
+			return strength == 0 && hue == 0 && sat == 100 && bright == 100 && contrast == 100;
+		}
+	}
+
+	/** Dieser Himmel mit den geaenderten Grundfarben. */
+	static Scene scene(String name, int base, Edit e) {
+		Scene s = ALL[base];
+		return new Scene(name, e.top() >= 0 ? e.top() : tone(s.zenith(), e), e.horizon() >= 0 ? e.horizon() : tone(s.horizon(), e),
+				e.cloud() >= 0 ? e.cloud() : tone(s.cloud(), e), s.day(), s.stars());
+	}
+
+	/** Grundfarbe umfaerben (Helligkeit und Kontrast gelten nur fuer das Leuchten). */
+	private static int tone(int rgb, Edit e) {
+		float[] v = {((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f};
+		new Tone(new Edit(e.color(), e.strength(), e.hue(), e.sat(), 100, 100, 100, -1, -1, -1)).apply(v);
+		return ch(v[0]) << 16 | ch(v[1]) << 8 | ch(v[2]);
+	}
+
+	/** Farb-Rechnung einer Bearbeitung, einmal vorbereitet. */
+	private static final class Tone {
+		private final boolean plain;
+		private final float a, b, c, sat, k, bright, contrast, tr, tg, tb;
+
+		Tone(Edit e) {
+			plain = e.plain();
+			double h = Math.toRadians(e.hue()), cos = Math.cos(h), sin = Math.sin(h) / Math.sqrt(3);
+			a = (float) (cos + (1 - cos) / 3); // Drehung um die Grauachse
+			b = (float) ((1 - cos) / 3 - sin);
+			c = (float) ((1 - cos) / 3 + sin);
+			sat = e.sat() / 100f;
+			k = e.strength() / 100f;
+			bright = e.bright() / 100f;
+			contrast = e.contrast() / 100f;
+			tr = ((e.color() >> 16) & 255) / 255f;
+			tg = ((e.color() >> 8) & 255) / 255f;
+			tb = (e.color() & 255) / 255f;
+		}
+
+		void apply(float[] v) {
+			if (plain) {
+				return;
+			}
+			float r = Math.max(0, a * v[0] + b * v[1] + c * v[2]), g = Math.max(0, c * v[0] + a * v[1] + b * v[2]), l = Math.max(0, b * v[0] + c * v[1] + a * v[2]);
+			float grey = 0.3f * r + 0.59f * g + 0.11f * l;
+			r = Math.max(0, grey + (r - grey) * sat);
+			g = Math.max(0, grey + (g - grey) * sat);
+			l = Math.max(0, grey + (l - grey) * sat);
+			float m = Math.max(r, Math.max(g, l));
+			if (k > 0) {
+				float w = SkyBox.smooth(0.4f, 1f, m) * 0.55f; // helle Stellen gehen ins Weisse, sonst wirkt es flach
+				r += (m * (tr + (1 - tr) * w) - r) * k;
+				g += (m * (tg + (1 - tg) * w) - g) * k;
+				l += (m * (tb + (1 - tb) * w) - l) * k;
+			}
+			float f = bright;
+			if (contrast != 1 && m > 0.0001f) {
+				f *= (float) Math.pow(m, contrast - 1);
+			}
+			v[0] = Math.min(1, r * f);
+			v[1] = Math.min(1, g * f);
+			v[2] = Math.min(1, l * f);
+		}
+	}
+
 	public static String[] names() {
 		String[] n = new String[ALL.length];
 		for (int i = 0; i < n.length; i++) {
@@ -52,7 +124,14 @@ public final class SkyScenes {
 	}
 
 	/** Kleines Bild (ARGB) dieses Himmels, wie man ihn vom Boden aus sieht. turn = gedreht in Grad. */
-	static int[] preview(int scene, int w, int h, int turn, float bright) {
+	static int[] preview(int scene, Edit e, int w, int h, int turn, float bright) {
+		return compose(raw(scene, w, h, turn), e, bright);
+	}
+
+	/** Gemaltes Licht ohne Farben-Bearbeitung: light = {r, g, b, Sterne sichtbar} je Pixel, up = Hoehe ueber dem Horizont. */
+	record Raw(int scene, int w, int h, float[] light, float[] stars, float[] up) {}
+
+	static Raw raw(int scene, int w, int h, int turn) {
 		Painter p = painter(scene);
 		Scene sc = ALL[scene];
 		double yaw = Math.toRadians(turn + 200), cy = Math.cos(yaw), sy = Math.sin(yaw), pitch = Math.toRadians(26), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -68,8 +147,7 @@ public final class SkyScenes {
 				light[k + 2] += s.b();
 			}
 		}
-		int[] out = new int[w * h];
-		int r = Look.r(14) * w / 176;
+		float[] paint = new float[w * h * 4], up = new float[w * h];
 		IntStream.range(0, h).parallel().forEach(j -> {
 			float[] c = new float[4];
 			for (int i = 0; i < w; i++) {
@@ -77,15 +155,36 @@ public final class SkyScenes {
 				float[] d = SkyBox.norm((float) (x * cy - rz * sy), (float) ry, (float) (x * sy + rz * cy));
 				c[0] = c[1] = c[2] = 0;
 				c[3] = 1;
-				float fade = SkyBox.smooth(-0.03f, 0.17f, d[1]);
-				if (fade > 0) {
+				if (d[1] > -0.03f) {
 					p.paint(d, c);
 				}
-				int base = CustomSky.mix(sc.horizon(), sc.zenith(), SkyBox.smooth(0f, 0.7f, d[1])), argb = 0;
+				System.arraycopy(c, 0, paint, (j * w + i) * 4, 4);
+				up[j * w + i] = d[1];
+			}
+		});
+		return new Raw(scene, w, h, paint, light, up);
+	}
+
+	/** Fertiges Bild mit den Farben der Bearbeitung (schnell, fuer die Live-Vorschau). */
+	static int[] compose(Raw raw, Edit e, float bright) {
+		int w = raw.w(), h = raw.h(), r = Look.r(14) * w / 176;
+		Scene sc = scene("", raw.scene(), e);
+		Tone tone = new Tone(e);
+		float more = e.stars() / 100f;
+		int[] out = new int[w * h];
+		IntStream.range(0, h).parallel().forEach(j -> {
+			float[] v = new float[3];
+			for (int i = 0; i < w; i++) {
+				int at = j * w + i;
+				float up = raw.up()[at], fade = SkyBox.smooth(-0.03f, 0.17f, up);
 				for (int q = 0; q < 3; q++) {
-					float l = c[q] + light[(j * w + i) * 3 + q] * c[3];
-					float v = (1 - (float) Math.exp(-Math.max(0, l) * 1.6f)) * fade * bright + ((base >> (16 - 8 * q)) & 255) / 255f;
-					argb = argb << 8 | ch(v);
+					v[q] = 1 - (float) Math.exp(-Math.max(0, raw.light()[at * 4 + q]) * 1.6f);
+				}
+				tone.apply(v);
+				int base = CustomSky.mix(sc.horizon(), sc.zenith(), SkyBox.smooth(0f, 0.7f, up)), argb = 0;
+				for (int q = 0; q < 3; q++) {
+					float star = (float) Math.exp(-raw.stars()[at * 3 + q] * raw.light()[at * 4 + 3] * more * 1.6f);
+					argb = argb << 8 | ch((1 - (1 - v[q]) * star) * fade * bright + ((base >> (16 - 8 * q)) & 255) / 255f);
 				}
 				int ex = Math.max(0, r - Math.min(i, w - 1 - i)), ey = Math.max(0, r - Math.min(j, h - 1 - j));
 				double edge = r + 0.5 - Math.sqrt(ex * ex + ey * ey);
@@ -95,7 +194,9 @@ public final class SkyScenes {
 		return out;
 	}
 
-	static int[] generate(int scene) {
+	static int[] generate(int scene, Edit e) {
+		Tone tone = new Tone(e);
+		float more = e.stars() / 100f;
 		Painter p = painter(scene);
 		int div = scene == 3 || scene == 4 ? 1 : 2; // weiche Himmel in halber Aufloesung, Sterne immer scharf
 		SkyBox.Star[] stars = stars(new Random(99L + scene), ALL[scene].stars());
@@ -140,15 +241,19 @@ public final class SkyScenes {
 						continue;
 					}
 					float gx = i / (float) div;
-					int x0 = (int) gx, a = (y0 * gn + x0) * 4, b = a + 4, c = a + gn * 4, e = c + 4;
+					int x0 = (int) gx, a = (y0 * gn + x0) * 4, b = a + 4, c = a + gn * 4, n = c + 4;
 					float fx = gx - x0, w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy;
-					float mask = grid[a + 3] * w0 + grid[b + 3] * w1 + grid[c + 3] * w2 + grid[e + 3] * w3;
+					float mask = grid[a + 3] * w0 + grid[b + 3] * w1 + grid[c + 3] * w2 + grid[n + 3] * w3;
 					int k = (j * cell + i) * 3;
 					float[] v = new float[3];
 					float max = 0;
 					for (int q = 0; q < 3; q++) {
-						float l = grid[a + q] * w0 + grid[b + q] * w1 + grid[c + q] * w2 + grid[e + q] * w3 + light[k + q] * mask;
-						v[q] = (1 - (float) Math.exp(-Math.max(0, l) * 1.6f)) * fade;
+						float l = grid[a + q] * w0 + grid[b + q] * w1 + grid[c + q] * w2 + grid[n + q] * w3;
+						v[q] = 1 - (float) Math.exp(-Math.max(0, l) * 1.6f);
+					}
+					tone.apply(v);
+					for (int q = 0; q < 3; q++) { // Sterne behalten ihre eigene Farbe
+						v[q] = (1 - (1 - v[q]) * (float) Math.exp(-light[k + q] * mask * more * 1.6f)) * fade;
 						max = Math.max(max, v[q]);
 					}
 					if (max < 0.5f / 255f) {

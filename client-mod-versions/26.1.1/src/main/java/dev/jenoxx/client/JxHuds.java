@@ -233,6 +233,8 @@ public final class JxHuds {
 	// ---------------- Shader ----------------
 
 	private static String shaderName;
+	/** Dateiname des Pakets (fuer das Bild). */
+	private static String shaderFile = "";
 	private static long shaderAt;
 
 	/** Name des aktiven Shaderpakets (Iris-API ueber Reflection), "" = keins, null = kein Iris. */
@@ -256,6 +258,7 @@ public final class JxHuds {
 					name = "On";
 				}
 			}
+			shaderFile = name;
 			shaderName = cleanName(name);
 		} catch (Throwable e) {
 			shaderName = null;
@@ -291,7 +294,13 @@ public final class JxHuds {
 		if (none && HudEditorScreen.active) {
 			text = "Complementary Reimagined";
 		}
-		HudRenderer.drawLines(g, mc, Settings.SH_HUD, List.of(new HudRenderer.Line((Settings.SH_LABEL.bool() ? "Shader: " : "") + text)));
+		var pic = !none ? ShaderIcons.get(shaderFile) : HudEditorScreen.active ? ShaderIcons.drawn(text) : null;
+		HudRenderer.drawLines(g, mc, Settings.SH_HUD, List.of(new HudRenderer.Line(shorten(mc, text, Settings.SH_WIDTH.get()), -1, pic,
+				Settings.SH_LABEL.bool() ? "Shader: " : "")), Settings.SH_ICONS.bool() ? Settings.SH_ICON_SIZE.get() : 0);
+	}
+
+	private static String shorten(Minecraft mc, String s, int max) {
+		return mc.font.width(s) <= max ? s : mc.font.plainSubstrByWidth(s, max - 6).trim() + "...";
 	}
 
 	// ---------------- Ressourcenpakete ----------------
@@ -315,8 +324,14 @@ public final class JxHuds {
 			names.add(cleanName(p.getTitle().getString()));
 			pics.add(PackIcons.get(p));
 		}
+		boolean line = Settings.PK_STYLE.get() == 0;
+		String label = line && Settings.PK_LABEL.bool() ? "Resource Pack: " : "";
+		int size = Settings.PK_ICONS.bool() ? Settings.PK_ICON_SIZE.get() : 0;
 		if (names.isEmpty()) {
 			if (!HudEditorScreen.active) {
+				if (line && !Settings.PK_HIDE_OFF.bool()) {
+					HudRenderer.drawLines(g, mc, Settings.PK_HUD, List.of(new HudRenderer.Line("None", -1, null, label)));
+				}
 				return;
 			}
 			names.add("Faithful 32x");
@@ -324,18 +339,22 @@ public final class JxHuds {
 			pics.add(PackIcons.none());
 			pics.add(PackIcons.none());
 		}
+		if (line) { // wie die Shader-Anzeige: das oberste Paket in einer Zeile
+			String more = names.size() > 1 && Settings.PK_MORE.bool() ? "  +" + (names.size() - 1) : "";
+			HudRenderer.drawLines(g, mc, Settings.PK_HUD, List.of(new HudRenderer.Line(shorten(mc, names.get(0), Settings.PK_WIDTH.get()) + more, -1, pics.get(0), label)), size);
+			return;
+		}
 		if (Settings.PK_TITLE.bool()) {
 			lines.add(new HudRenderer.Line("Resource Packs", Settings.PK_TITLE_COLOR.rgb()));
 		}
 		int max = Settings.PK_MAX.get();
 		for (int i = 0; i < names.size() && i < max; i++) {
-			lines.add(new HudRenderer.Line(mc.font.width(names.get(i)) <= Settings.PK_WIDTH.get() ? names.get(i)
-					: mc.font.plainSubstrByWidth(names.get(i), Settings.PK_WIDTH.get() - 6).trim() + "...", -1, pics.get(i)));
+			lines.add(new HudRenderer.Line(shorten(mc, names.get(i), Settings.PK_WIDTH.get()), -1, pics.get(i)));
 		}
 		if (names.size() > max && Settings.PK_MORE.bool()) {
 			lines.add(new HudRenderer.Line("+" + (names.size() - max) + " more", 0xAAAAAA));
 		}
-		HudRenderer.drawLines(g, mc, Settings.PK_HUD, lines, Settings.PK_ICONS.bool() ? Settings.PK_ICON_SIZE.get() : 0);
+		HudRenderer.drawLines(g, mc, Settings.PK_HUD, lines, size);
 	}
 
 	// ---------------- No Clouds ----------------

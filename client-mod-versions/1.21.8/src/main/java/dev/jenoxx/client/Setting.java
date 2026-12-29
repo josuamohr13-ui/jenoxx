@@ -19,10 +19,10 @@ public final class Setting {
 	public final String label;
 	public final Type type;
 	public final int min;
-	public final int max;
+	public int max;
 	public final int step;
 	public final int def;
-	public final String[] choices;
+	public String[] choices;
 
 	/** Nur fuer KEY: wird ausgefuehrt, wenn die Taste gedrueckt wird. */
 	public Runnable action;
@@ -207,6 +207,24 @@ public final class Setting {
 
 	public void setText(String t) {
 		this.text = t == null ? "" : (t.length() > maxLen ? t.substring(0, maxLen) : t);
+		if (onText != null) {
+			onText.run();
+		}
+	}
+
+	private Runnable onText;
+
+	/** Wird nach jeder Aenderung des Textes ausgefuehrt (auch beim Laden). */
+	public Setting onText(Runnable r) {
+		this.onText = r;
+		return this;
+	}
+
+	/** Moeglichkeiten zur Laufzeit aendern (z. B. eigene Himmel). */
+	public void setChoices(String[] names) {
+		this.choices = names;
+		this.max = names.length - 1;
+		this.value = Math.min(value, max);
 	}
 
 	// ---- KEY ----

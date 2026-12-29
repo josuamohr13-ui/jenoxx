@@ -49,8 +49,7 @@ public final class CustomSky {
 
 	/** Gewaehlte Himmel-Welt oder null (nur Farben). */
 	static SkyScenes.Scene scene() {
-		int i = Settings.SKY_SCENE.get();
-		return i > 0 && i < SkyScenes.ALL.length ? SkyScenes.ALL[i] : null;
+		return MySkies.scene(Settings.SKY_SCENE.get());
 	}
 
 	/** Wie stark die Himmel-Welt gerade zu sehen ist (0..1). */
