@@ -280,7 +280,15 @@ function showAccount() {
   a.prepend(face(document.createElement("canvas")));
   box.textContent = ""; const d = document.createElement("div"), n = (ME.items || []).length, until = ME.plusUntil > Date.now() ? " bis " + new Date(ME.plusUntil).toLocaleDateString("de") : "";
   d.innerHTML = "<b>" + esc(ME.name) + "</b><small>" + (ME.plus ? '<span class="plus">JenoXx+' + until + "</span>" + (ME.discount ? " · " + ME.discount + " % Rabatt" : "") : n === 1 ? "1 gekauftes Teil" : n + " gekaufte Teile") + "</small>";
-  const out = document.createElement("button"); out.className = "btn clear sm"; out.textContent = "Abmelden"; out.onclick = signOut; box.append(face(document.createElement("canvas")), d, out);
+  const out = document.createElement("button"); out.className = "btn clear sm"; out.textContent = "Abmelden"; out.onclick = signOut; box.append(face(document.createElement("canvas")), d);
+  if (ME.discordReady) { const dc = document.createElement("button"); dc.className = "btn clear sm"; dc.textContent = ME.discord ? "Discord: " + ME.discord : "Discord verbinden"; dc.onclick = () => linkDiscord(d, dc); box.append(dc); }
+  box.append(out);
+}
+async function linkDiscord(d, b) { // Code fuer den Befehl /link auf dem Discord
+  let r; b.disabled = true; try { r = await web("discord", {}); } catch (e) { b.disabled = false; b.textContent = "Gerade nicht möglich"; return; }
+  const cmd = "/link " + r.code, sm = d.querySelector("small"), a = document.createElement("a"); a.href = r.invite || "https://discord.com/channels/" + r.guild; a.target = "_blank"; a.rel = "noopener"; a.textContent = "JenoXx-Discord";
+  sm.textContent = ""; sm.append("Schreib auf dem ", a, ": "); const c = document.createElement("b"); c.textContent = cmd; c.style.userSelect = "all"; sm.append(c);
+  b.disabled = false; b.textContent = "Kopieren"; b.onclick = () => navigator.clipboard.writeText(cmd).then(() => { b.textContent = "Kopiert"; });
 }
 async function loadMe() {
   try { ME = await web("me"); } catch (e) { if (e.status === 401) { keep(""); ME = null; } showAccount(); renderList(); return; }

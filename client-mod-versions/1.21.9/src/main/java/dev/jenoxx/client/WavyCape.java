@@ -36,7 +36,7 @@ public final class WavyCape {
 		float strength = Settings.WC_STRENGTH.get() / 100f;
 		// Stoff jetzt berechnen, gezeichnet wird er spaeter vom Collector
 		float[] s = CapeCloth.surface(Motion.of(st.id, light), root, body, root.getChild("right_leg"), root.getChild("left_leg"), 5, gy,
-				strength, Settings.WC_WIND.bool() ? strength : 0.25f * strength, Settings.WC_SPEED.get() / 100f);
+				strength, strength, Settings.WC_SPEED.get() / 100f);
 
 		pose.pushPose();
 		root.translateAndRotate(pose);

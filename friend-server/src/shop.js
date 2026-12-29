@@ -7,6 +7,7 @@
  *   CF_API_KEY                                      -> CurseForge fuer alle Launcher-Nutzer
  * Besitzer (darf JenoXx+ und Cosmetics vergeben): OWNER (Standard JenoXx_).
  */
+import { discordRoute, codePage } from "./discord.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -147,7 +148,7 @@ export function styleUsed(st) {
 function html(title, body, status = 200) {
 	const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><link rel="icon" href="/img/icon.png"><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d12;color:#e8ecf4;font:16px/1.5 system-ui,Segoe UI,sans-serif}
-.c{max-width:440px;padding:32px;border-radius:18px;background:#141821;border:1px solid #ffffff14;text-align:center}img{width:64px;height:64px;border-radius:14px}h1{font-size:22px;margin:16px 0 8px}p{color:#9aa4b6;margin:0}</style></head>
+.c{max-width:440px;padding:32px;border-radius:18px;background:#141821;border:1px solid #ffffff14;text-align:center}img{width:64px;height:64px;border-radius:14px}h1{font-size:22px;margin:16px 0 8px}p{color:#9aa4b6;margin:0}p+p{margin-top:12px}ol{color:#9aa4b6;text-align:left;margin:0;padding-left:20px}li+li{margin-top:8px}b{color:#e8ecf4}a{color:#e8ecf4}code{display:inline-block;padding:10px 16px;border-radius:12px;background:#0b0d12;color:#fff;font:600 20px ui-monospace,Consolas,monospace;user-select:all}.b{display:inline-block;margin:4px;padding:10px 20px;border:0;border-radius:999px;background:#fff;color:#0b0d12;font:600 15px system-ui,Segoe UI,sans-serif;text-decoration:none;cursor:pointer}</style></head>
 <body><div class="c"><img src="/img/icon.png" alt=""><h1>${title}</h1><p>${body}</p></div></body></html>`;
 	return new Response(page, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
@@ -280,31 +281,26 @@ async function webhook(request, env) {
 
 // ---------------------------------------------------------------- Discord
 
-export function discordReady(env) {
+/** Anmeldung direkt bei Discord (ohne Code) - nur wenn der Besitzer auch CLIENT_ID und CLIENT_SECRET gesetzt hat. */
+function oauthReady(env) {
 	return !!(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET);
 }
 
-/** Rolle setzen oder entfernen (Bot muss auf dem Server sein und die Rolle verwalten duerfen). */
-export async function discordRole(env, discordId, on) {
-	if (!env.DISCORD_BOT_TOKEN || !env.DISCORD_GUILD_ID || !env.DISCORD_PLUS_ROLE_ID || !discordId) return false;
-	const r = await fetch(`https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${discordId}/roles/${env.DISCORD_PLUS_ROLE_ID}`, {
-		method: on ? "PUT" : "DELETE",
-		headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "X-Audit-Log-Reason": "JenoXx+" },
-	});
-	return r.ok || r.status === 204;
-}
-
-async function discordLogin(env, url) {
-	if (!discordReady(env)) return html("Discord is not set up yet", "The owner has not connected Discord yet.", 503);
+async function discordLogin(env, url, request) {
+	const de = /^de/i.test(request.headers.get("accept-language") || "");
 	const t = url.searchParams.get("t") || "";
 	const who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(t));
 	if (!who || !who.uid) return html("Link expired", "Click \"Link Discord\" in the game again.", 403);
+	if (!oauthReady(env)) {
+		const c = await hub(env, "/discord/code", { uid: who.uid });
+		return c && c.code ? codePage(html, c, who.name, de) : html("Discord is not set up yet", "The owner has not connected Discord yet.", 503);
+	}
 	const q = new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, response_type: "code", scope: "identify", redirect_uri: url.origin + "/discord/callback", state: t, prompt: "none" });
 	return Response.redirect("https://discord.com/oauth2/authorize?" + q, 302);
 }
 
 async function discordCallback(env, url) {
-	if (!discordReady(env)) return html("Discord is not set up yet", "", 503);
+	if (!oauthReady(env)) return html("Discord is not set up yet", "", 503);
 	const code = url.searchParams.get("code") || "";
 	const t = url.searchParams.get("state") || "";
 	const who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(t));
@@ -423,8 +419,10 @@ export async function shopRoute(request, env, url, path) {
 			? html("Thank you!", "Your purchase is being unlocked - it shows up in the game within a few seconds.")
 			: html("Payment cancelled", "Nothing was charged. You can close this page.");
 	}
-	if (path === "/discord/login") return discordLogin(env, url);
+	if (path === "/discord/login") return discordLogin(env, url, request);
 	if (path === "/discord/callback") return discordCallback(env, url);
+	const bot = await discordRoute(request, env, url, path, html, hub);
+	if (bot) return bot;
 	if (path === "/cf" || path.startsWith("/cf/")) return curseforge(request, env, url);
 	return null;
 }

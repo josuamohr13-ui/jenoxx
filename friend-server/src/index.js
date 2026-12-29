@@ -19,7 +19,8 @@ export { CloudStore } from "./cloud.js";
 import { capesRoute } from "./capes.js";
 export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
-import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, discordRole, discordReady, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
+import { DiscordBot, DISCORD_TABLES } from "./discord.js";
+import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
 import { WEB_TABLES, webHub, webRoute } from "./weblogin.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
@@ -206,7 +207,8 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		` + WEB_TABLES);
+		` + WEB_TABLES + DISCORD_TABLES);
+		this.bot = new DiscordBot(this);
 	}
 
 	// ---------- Hilfen fuer Verbindungen (ueberleben das Ruhen des Objekts ueber die Attachments) ----------
@@ -416,7 +418,10 @@ export class FriendHub {
 		if (url.pathname.startsWith("/web/") && request.method === "POST") {
 			// Anmeldung im Website-Shop (src/weblogin.js)
 			const plusUntil = (uid) => (this.perkRow(uid) || {}).plus_until || 0;
-			return Response.json(webHub(this.sql, url.pathname.slice(5), await request.json(), (uid) => ({ ...this.shopInfo(uid), owner: uid === this.ownerId(), plusUntil: plusUntil(uid) })));
+			const op = url.pathname.slice(5), b = await request.json();
+			const who = webHub(this.sql, op === "discord" ? "me" : op, b, (uid) => ({ ...this.shopInfo(uid), owner: uid === this.ownerId(), plusUntil: plusUntil(uid), discord: (this.perkRow(uid) || {}).discord_name || "", discordReady: this.bot.ready() }));
+			if (op !== "discord") return Response.json(who);
+			return Response.json(who.name && this.bot.ready() ? { ...this.bot.newCode(lc(who.name)), name: who.name } : {});
 		}
 		if (url.pathname === "/tokeninfo") {
 			const t = url.searchParams.get("t") || "";
@@ -429,19 +434,28 @@ export class FriendHub {
 			if (this.one("SELECT 1 AS x FROM payments WHERE ref = ?", b.ref)) return Response.json({ ok: true, dup: true });
 			this.sql.exec("INSERT INTO payments (ref, uid, item, buyer, time) VALUES (?, ?, ?, ?, ?)", b.ref, lc(b.uid), b.item, lc(b.buyer || ""), Date.now());
 			await this.grant(lc(b.uid), b.item);
+			if (plusDays(b.item) && this.bot.ready() && !(this.perkRow(lc(b.uid)) || {}).discord) this.notice(lc(b.uid), "Click \"Link Discord\" on the JenoXx+ page to get your role on our Discord.");
 			if (b.buyer && lc(b.buyer) !== lc(b.uid)) this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
 			this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
 			return Response.json({ ok: true });
 		}
 		if (url.pathname === "/discordlink" && request.method === "POST") {
 			const b = await request.json();
-			const uid = lc(b.uid);
-			this.ensurePerks(uid);
-			this.sql.exec("UPDATE perks SET discord = ?, discord_name = ?, role = 0 WHERE uid = ?", String(b.id), String(b.name || ""), uid);
-			await this.syncRole(uid);
-			this.sendPerks(uid);
-			this.notice(uid, "Discord linked: " + (b.name || b.id));
+			await this.bot.link(lc(b.uid), String(b.id), String(b.name || b.id));
 			return Response.json({ ok: true });
+		}
+		if (url.pathname === "/discord/interactions") return this.bot.interaction(request);
+		if (url.pathname === "/discord/setup" && request.method === "POST") {
+			const b = await request.json();
+			if (Date.now() - (this.lastSetup || 0) < (this.bot.ready() ? 60000 : 5000)) return Response.json(this.bot.info());
+			this.lastSetup = Date.now();
+			const r = await this.bot.setup(b.origin);
+			this.wakeBy(this.bot.next(Date.now()));
+			return Response.json(r);
+		}
+		if (url.pathname === "/discord/code" && request.method === "POST") {
+			const b = await request.json();
+			return Response.json(this.bot.ready() ? this.bot.newCode(lc(b.uid)) : {});
 		}
 		if (url.pathname === "/relaycheck") {
 			const code = url.searchParams.get("code") || "";
@@ -962,7 +976,7 @@ export class FriendHub {
 			discount: this.hasPlus(uid) && uid !== this.ownerId() ? PLUS_DISCOUNT : 0,
 			discord: r.discord_name || (r.discord ? "linked" : ""),
 			shop: !!this.env.STRIPE_SECRET_KEY,
-			discordReady: discordReady(this.env),
+			discordReady: this.bot.ready(),
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 		};
 	}
@@ -991,13 +1005,18 @@ export class FriendHub {
 		this.syncAround(uid);
 	}
 
-	/** Discord-Rolle an JenoXx+ anpassen. */
+	/** Discord-Rolle an JenoXx+ anpassen (src/discord.js). */
 	async syncRole(uid) {
-		const r = this.perkRow(uid);
-		if (!r || !r.discord) return;
-		const want = this.hasPlus(uid) ? 1 : 0;
-		if (want === r.role) return;
-		if (await discordRole(this.env, r.discord, !!want)) this.sql.exec("UPDATE perks SET role = ? WHERE uid = ?", want, uid);
+		const res = await this.bot.sync(uid);
+		if (res === "ok" && this.hasPlus(uid)) this.notice(uid, "You have the JenoXx+ role on Discord now.");
+		if (this.bot.ready()) this.wakeBy(this.bot.next(Date.now()));
+	}
+
+	/** Spaetestens dann wieder aufwachen (alarm). */
+	wakeBy(t) {
+		this.ctx.storage.getAlarm().then((a) => {
+			if (!a || a > t) return this.ctx.storage.setAlarm(t);
+		}).catch(() => {});
 	}
 
 	ensureAlarm() {
@@ -1006,14 +1025,17 @@ export class FriendHub {
 		}).catch(() => {});
 	}
 
-	/** Alle 6 Stunden: abgelaufenes JenoXx+ -> Discord-Rolle entfernen. */
+	/** Regelmaessig: Discord-Rollen an JenoXx+ anpassen (abgelaufen -> weg). Ist der Bot noch nicht fertig, neu versuchen. */
 	async alarm() {
-		const now = Date.now();
-		for (const r of this.all("SELECT uid FROM perks WHERE role = 1 AND plus_until >= 0 AND plus_until < ?", now)) {
-			await this.syncRole(r.uid);
-			this.sendPerks(r.uid);
+		const later = this.env.DISCORD_BOT_TOKEN ? 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
+		await this.ctx.storage.setAlarm(Date.now() + later); // zuerst: so geht es auch nach einem Fehler weiter
+		try {
+			if (this.bot.ready()) await this.bot.sweep();
+			else if (this.env.DISCORD_BOT_TOKEN) await this.bot.setup();
+		} catch (e) {
+			console.log("Discord-Bot: " + e);
 		}
-		this.ctx.storage.setAlarm(now + 6 * 60 * 60 * 1000);
+		if (this.bot.ready()) this.wakeBy(this.bot.next(Date.now()));
 	}
 
 	/** Nur der Besitzer: JenoXx+ / Cosmetics vergeben oder fuer alle freigeben. */

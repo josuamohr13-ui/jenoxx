@@ -38,6 +38,8 @@ final class Motion {
 	double time;
 	/** Fahrtwind: Gegenteil der Bewegung (Pixel je Tick). */
 	float windX, windY, windZ;
+	/** Dasselbe ohne den Wind im Stehen: nur die echte Bewegung (fuer Umhaenge). */
+	private float ownX, ownZ, tOwnX, tOwnZ;
 	/** Drehen des Koerpers und Kopfes (Grad je Tick), Nicken des Kopfes. */
 	float turn, headTurn, headNod;
 	/** Zusaetzlicher Abstand am Ruecken (Brustpanzer). */
@@ -60,7 +62,7 @@ final class Motion {
 		this.entityId = entityId;
 		this.gui = gui;
 		if (gui) {
-			tZ = windZ = 2.2f;
+			tZ = windZ = tOwnZ = ownZ = 2.2f;
 		}
 	}
 
@@ -94,6 +96,8 @@ final class Motion {
 				export.sample(Minecraft.getInstance());
 				export.windX = export.tX;
 				export.windZ = export.tZ;
+				export.ownX = export.tOwnX;
+				export.ownZ = export.tOwnZ;
 				export.springs(0.5f);
 			}
 			return export;
@@ -126,11 +130,13 @@ final class Motion {
 			// Vorschau: leichte Brise, damit man die Physik auch im Menue sieht
 			tZ = 3f + 3.4f * (float) Math.sin(time * 0.10472); // genau eine Runde in 60 Ticks (Schleife im Shop)
 			tX = 2.6f * (float) Math.sin(time * 0.10472 + 1);
+			tOwnX = tX;
+			tOwnZ = tZ;
 			return;
 		}
 		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
 		if (e == null) {
-			tX = tY = tZ = tTurn = tHead = tNod = 0;
+			tX = tY = tZ = tOwnX = tOwnZ = tTurn = tHead = tNod = 0;
 			return;
 		}
 		Entity cam = mc.getCameraEntity();
@@ -152,7 +158,9 @@ final class Motion {
 		tX = (float) -(dx * cos + dz * sin) * 16;
 		tZ = (float) (-dx * sin + dz * cos) * 16;
 		tY = (float) dy * 16;
-		// auch im Stehen weht immer ein Wind: Umhaenge, Schals und Schweife schwingen weit hin und her
+		tOwnX = tX;
+		tOwnZ = tZ;
+		// auch im Stehen weht immer ein Wind: Schals, Baender und Schweife schwingen weit hin und her (Umhaenge nicht)
 		float calm = 1 - Math.min(1, (Math.abs(tX) + Math.abs(tZ)) / 3);
 		tZ += calm * (2.3f + 2.7f * (float) Math.sin(time * 0.115 + entityId));
 		tX += calm * 2.2f * (float) Math.sin(time * 0.083 + entityId * 2);
@@ -179,6 +187,8 @@ final class Motion {
 		windX += (tX - windX) * k;
 		windY += (tY - windY) * k;
 		windZ += (tZ - windZ) * k;
+		ownX += (tOwnX - ownX) * k;
+		ownZ += (tOwnZ - ownZ) * k;
 		turn += (tTurn - turn) * k;
 		headTurn += (tHead - headTurn) * k;
 		headNod += (tNod - headNod) * k;
@@ -255,8 +265,8 @@ final class Motion {
 	}
 
 	/** Fahrtwind in den Achsen eines gedrehten Koerperteils. */
-	Vector3f wind(Quaternionf inverse) {
-		Vector3f w = new Vector3f(windX, windY, windZ);
+	Vector3f wind(Quaternionf inverse, boolean own) {
+		Vector3f w = own ? new Vector3f(ownX, windY, ownZ) : new Vector3f(windX, windY, windZ);
 		float l = w.length();
 		if (l > 7.5f) {
 			w.mul(7.5f / l);

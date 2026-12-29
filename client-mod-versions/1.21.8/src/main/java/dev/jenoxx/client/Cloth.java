@@ -24,11 +24,17 @@ final class Cloth {
 	float windScale = 1;
 	/** Flattern: Staerke und Tempo. */
 	float flutter = 1, flutterSpeed = 1;
+	/** Nur echte Bewegung: haengt im Stehen ruhig, statt im Wind zu wehen (Umhaenge). */
+	boolean calm;
 	float drag = 0.14f;
 	/** Wie stark der Stoff beim Drehen zurueckbleibt (0..1). */
 	float swing = 0.85f;
 	/** Beinwinkel (xRot rechts/links), damit der Umhang beim Laufen auf den Beinen liegt. */
 	float legR, legL;
+
+	/** Ruhige Stoffe: Ticks seit der letzten Bewegung; nach dem Auspendeln bleibt der Stoff ganz stehen. */
+	private static final float SWING_OUT = 30, SETTLE = 20;
+	private float quiet, lastLegR, lastLegL;
 
 	private double last = -1;
 	/** Zuletzt gebaute Flaeche (gilt bis zum naechsten Rechenschritt). */
@@ -88,9 +94,8 @@ final class Cloth {
 			return; // zwischen zwei Rechenschritten: die letzte Form gilt weiter
 		}
 		last = m.time;
-		cached = null;
 		Quaternionf inv = new Quaternionf(q).conjugate();
-		Vector3f w = m.wind(inv);
+		Vector3f w = m.wind(inv, calm);
 		if (dt > 12) {
 			// lange nicht gesehen: in Ruhelage beginnen
 			System.arraycopy(rest, 0, p, 0, p.length);
@@ -102,11 +107,23 @@ final class Cloth {
 			lpX = ox;
 			lpY = oy;
 			lpZ = oz;
+			quiet = 0;
 			dt = 0.5f;
 		}
 		// Koerper hat sich gedreht: der Stoff bleibt durch seine Traegheit zurueck
 		Quaternionf d = new Quaternionf(inv).rotateY(-m.turn * 0.0175f * dt * swing).mul(lastQ);
 		lastQ.set(q);
+		if (calm) {
+			boolean moved = w.lengthSquared() > 0.01f || 1 - Math.abs(d.w) > 1e-6f || Math.abs(m.armor - lastArmor) > 0.02f
+					|| Math.abs(ox - lpX) + Math.abs(oy - lpY) + Math.abs(oz - lpZ) > 0.02f || Math.abs(legR - lastLegR) + Math.abs(legL - lastLegL) > 0.02f;
+			quiet = moved ? 0 : quiet + dt;
+			lastLegR = legR;
+			lastLegL = legL;
+			if (quiet > SWING_OUT + SETTLE) {
+				return; // haengt still
+			}
+		}
+		cached = null;
 		Vector3f t = new Vector3f();
 		for (int i = cols; i < cols * rows; i++) {
 			t.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
@@ -154,6 +171,11 @@ final class Cloth {
 		float ft = time * 0.34f * flutterSpeed * (1 + Math.min(1.3f, speed * 0.16f));
 		float amp = (0.05f + 0.065f * Math.min(5, speed)) * flutter * gravity;
 		float gust = (Cosmetics.noise(time * 0.03f, 3.7f) - 0.45f) * 0.55f * flutter * gravity;
+		if (calm) {
+			float move = Math.min(1, speed / 1.5f);
+			amp *= move;
+			gust *= move;
+		}
 		float damp = (float) Math.exp(-drag * h);
 		System.arraycopy(p, 0, prev, 0, p.length);
 		for (int i = cols; i < n; i++) {
@@ -209,7 +231,9 @@ final class Cloth {
 			}
 			collide(armor);
 		}
+		float free = calm ? 1 - clamp(Math.max(0, quiet - SWING_OUT) / SETTLE, 1) : 1;
 		for (int i = cols * 3; i < n * 3; i++) {
+			p[i] = prev[i] + (p[i] - prev[i]) * free;
 			vel[i] = clamp((p[i] - prev[i]) / h, 12);
 			if (Float.isNaN(p[i])) { // sollte nie passieren - dann neu anfangen statt zu verschwinden
 				System.arraycopy(rest, 0, p, 0, p.length);

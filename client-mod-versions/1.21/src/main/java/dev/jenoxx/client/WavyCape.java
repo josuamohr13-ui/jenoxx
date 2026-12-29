@@ -23,7 +23,7 @@ public final class WavyCape {
 		int gy = Mth.clamp(Settings.WC_PARTS.get(), 4, 16) * 2;
 		float strength = Settings.WC_STRENGTH.get() / 100f;
 		float[] s = CapeCloth.surface(Motion.of(entityId, light), null, model.body, model.rightLeg, model.leftLeg, 5, gy,
-				strength, Settings.WC_WIND.bool() ? strength : 0.25f * strength, Settings.WC_SPEED.get() / 100f);
+				strength, strength, Settings.WC_SPEED.get() / 100f);
 		PoseStack pose = new PoseStack();
 		pose.last().pose().set(base.pose());
 		pose.last().normal().set(base.normal());

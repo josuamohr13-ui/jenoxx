@@ -898,7 +898,7 @@ public final class Settings {
 			.needsHook(() -> Hooks.cape, "look at a player with a cape (F5)");
 	public static final Setting WC_STRENGTH = WAVY_CAPES.slider("strength", "Wave strength", 0, 200, 10, 100, Setting.PCT);
 	public static final Setting WC_SPEED = WAVY_CAPES.slider("speed", "Wave speed", 20, 300, 10, 100, Setting.PCT);
-	public static final Setting WC_WIND = WAVY_CAPES.toggle("wind", "Gentle wind while standing still", true);
+	public static final Setting WC_IDLE = WAVY_CAPES.toggle("idle_wind", "Capes also wave while standing still", false);
 	public static final Setting WC_PARTS = WAVY_CAPES.slider("segments", "Smoothness", 4, 16, 1, 16, v -> v + " parts");
 
 	// ===================== 3D Skin Layers =====================

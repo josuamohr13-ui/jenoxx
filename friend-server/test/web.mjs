@@ -53,6 +53,10 @@ ok("Ticket eingeloest", b.name === name && b.session && b.session !== a.session,
 r = await call("POST", "/web/use", { ticket: t.ticket });
 ok("Ticket gilt nur einmal", r.status === 410, r);
 
+r = await call("POST", "/web/discord", {}, { session: b.session });
+ok("Discord verbinden: Code, oder saubere Meldung ohne Bot", (await call("GET", "/web/me", undefined, { session: b.session })).discordReady ? /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(r.code) : r.status === 503 && r.error, r);
+r = await call("POST", "/web/discord", {});
+ok("Discord verbinden nur angemeldet", r.status === 401, r);
 r = await call("POST", "/web/checkout", { item: "plus_month" }, { session: b.session });
 ok("Bezahlen ohne Stripe meldet sich sauber", r.status === 503 && r.error, r);
 r = await call("POST", "/web/checkout", { item: "plus_month" });

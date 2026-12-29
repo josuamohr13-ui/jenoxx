@@ -12,6 +12,7 @@
  * Danach (Kopfzeile "Authorization: Bearer <session>"):
  *   GET  /web/me                       -> { name, uuid, plus, plusUntil, discount, items, free }
  *   POST /web/checkout {item, for}     -> { url }  (Stripe)
+ *   POST /web/discord                  -> { code, invite, guild }  (Code fuer /link auf dem Discord, siehe discord.js)
  *   POST /web/logout
  *
  * Der Server speichert von Sitzungen nur die Pruefsumme. "key" kennt nur der Browser, "id" steht im Link zum Launcher.
@@ -88,6 +89,10 @@ export async function webRoute(request, env, url, path) {
 	switch (route) {
 		case "GET /web/me":
 			return json(me);
+		case "POST /web/discord": {
+			const r = await hub(env, "discord", { session: await sha(m[1]) });
+			return r.code ? json(r) : json({ error: "Der Discord-Bot ist noch nicht eingerichtet" }, 503);
+		}
 		case "POST /web/logout":
 			await hub(env, "logout", { session: await sha(m[1]) });
 			return json({ ok: true });

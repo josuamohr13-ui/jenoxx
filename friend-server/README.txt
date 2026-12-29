@@ -20,8 +20,11 @@ Funktionieren erst, wenn die Schluessel als Cloudflare-Secrets gesetzt sind
 (niemals in den Code schreiben). Im Ordner friend-server:
   npx wrangler secret put STRIPE_SECRET_KEY        (Stripe: sk_live_...)
   npx wrangler secret put STRIPE_WEBHOOK_SECRET    (Stripe-Webhook auf https://<adresse>/pay/webhook, Ereignis checkout.session.completed)
-  npx wrangler secret put DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET   (Redirect: https://<adresse>/discord/callback)
-  npx wrangler secret put DISCORD_BOT_TOKEN / DISCORD_GUILD_ID / DISCORD_PLUS_ROLE_ID
+  npx wrangler secret put DISCORD_BOT_TOKEN        (Discord-Bot fuer die Rolle JenoXx+, richtet sich selbst ein: https://<adresse>/discord/setup)
+     freiwillig: DISCORD_GUILD_ID, DISCORD_PLUS_ROLE_ID (sonst sucht der Bot sie selbst),
+     DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET (Verbinden ohne Code, Redirect: https://<adresse>/discord/callback)
   npx wrangler secret put CF_API_KEY               (CurseForge fuer alle Launcher-Nutzer)
 Besitzer (darf JXC+ und Cosmetics vergeben): OWNER, Standard JenoXx_.
 Lokaler Test: npx wrangler dev --var ALLOW_OFFLINE:1 --var OWNER:PlusOwner  dann: node test/plus.mjs
+Discord-Bot testen: node test/discord.mjs (startet ein nachgebautes Discord auf Port 8899), der Server braucht dafuer
+  --var DISCORD_API:http://127.0.0.1:8899 --var DISCORD_BOT_TOKEN:test

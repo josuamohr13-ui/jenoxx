@@ -17,6 +17,7 @@ final class CapeCloth {
 		c.windScale = stiff ? 0 : wind;
 		c.flutter = stiff ? 0 : flutter;
 		c.flutterSpeed = speed;
+		c.calm = stiff || !Settings.WC_IDLE.bool();
 		c.legR = rightLeg == null ? 0 : rightLeg.xRot - body.xRot;
 		c.legL = leftLeg == null ? 0 : leftLeg.xRot - body.xRot;
 		Quaternionf q = Motion.rotation(root, body);

@@ -48,6 +48,13 @@ if [ -z "${DRY_RUN:-}" ]; then
     npx --yes wrangler@4 secret bulk "$root/dist/secrets.json"
   fi
   rm -f "$root/dist/secrets.json"
+  # Discord-Bot einrichten (friend-server/src/discord.js); ohne Schluessel passiert nichts
+  for i in 1 2 3; do
+    sleep 6
+    bot=$(curl -s -m 40 "$site/discord/setup?json" || true)
+    case "$bot" in *ready*|*no_token*|*invite*|*bad_token*) break;; esac
+  done
+  echo "Discord-Bot: $bot"
 fi
 
 {
