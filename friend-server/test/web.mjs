@@ -44,6 +44,37 @@ ok("Anmeldung gilt nur einmal", r.status === 410, r);
 r = await call("GET", "/web/me", undefined, { session: a.session });
 ok("Konto lesen", r.name === name && r.uuid === uuid && Array.isArray(r.items) && r.plus === false, r);
 
+// Nur mit dem Namen: Frage im Spiel mit drei Codes
+{
+	const sleep = (ms) => new Promise((f) => setTimeout(f, ms)), pn = "Ask_" + randomBytes(3).toString("hex");
+	const join = () => new Promise((done) => { const got = [], ws = new WebSocket(base.replace(/^http/, "ws") + "/friends"); ws.onopen = () => ws.send("HELLO\t" + pn + "\t\t2"); ws.onmessage = (e) => String(e.data).split("\n").forEach((l) => { const q = l.split("\t"); got.push(q); if (q[0] === "CHALLENGE") ws.send("AUTH_OFFLINE"); if (q[0] === "WELCOME") done({ ws, got, send: (...a) => ws.send(a.join("\t")), last: (k) => got.filter((x) => x[0] === k).pop() }); }); });
+	const s0 = await call("POST", "/web/start", { name: pn }), p = await join(); await sleep(300);
+	let q = p.last("WEBLOGIN");
+	ok("Frage kommt auch, wenn Minecraft erst danach startet", q && q[1] === s0.id && q.length === 5 && q.slice(2).includes(s0.code) && new Set(q.slice(2)).size === 3, q);
+	ok("nichts ueber online verraten", !("online" in s0) && !("sent" in s0), s0);
+	const s1 = await call("POST", "/web/start", { name: pn.toUpperCase() }); await sleep(300); q = p.last("WEBLOGIN");
+	ok("neue Frage ersetzt die alte", q[1] === s1.id && p.last("WEBDONE")[1] === s0.id, q);
+	p.send("WEBOK", s0.id, s0.code); await sleep(200);
+	ok("alte Frage gilt nicht mehr", (await call("POST", "/web/poll", { id: s0.id, key: s0.key })).wait === true);
+	p.send("WEBOK", s1.id, s1.code); await sleep(300);
+	const got = await call("POST", "/web/poll", { id: s1.id, key: s1.key });
+	ok("richtiger Code meldet an", got.name === pn && got.session && p.last("WEBDONE")[1] === s1.id, got);
+	const s2 = await call("POST", "/web/start", { name: pn }); await sleep(300); q = p.last("WEBLOGIN");
+	p.send("WEBOK", s2.id, q.slice(2).find((c) => c !== s2.code)); await sleep(300);
+	ok("falscher Code: Schluss", (await call("POST", "/web/poll", { id: s2.id, key: s2.key })).status === 410);
+	p.send("WEBOK", s2.id, s2.code); await sleep(200);
+	ok("kein zweiter Versuch", (await call("POST", "/web/poll", { id: s2.id, key: s2.key })).status === 410);
+	const s3 = await call("POST", "/web/start", { name: pn }); await sleep(300); p.send("WEBNO", s3.id); await sleep(300);
+	const s4 = await call("POST", "/web/start", { name: pn }); await sleep(300);
+	ok("nach Das bin ich nicht wird nicht mehr gefragt", s4.id && p.last("WEBLOGIN")[1] === s3.id, p.last("WEBLOGIN"));
+	const o = await call("POST", "/web/start", {}); p.send("WEBOK", o.id, o.code); await sleep(200);
+	ok("fremde Anmeldung nicht bestaetigen", (await call("POST", "/web/poll", { id: o.id, key: o.key })).wait === true);
+	let many = 0; for (let i = 0; i < 9; i++) many = (await call("POST", "/web/start", { name: pn })).status;
+	ok("zu viele Versuche werden gebremst", many === 429, many);
+	ok("kein Name", (await call("POST", "/web/start", { name: "a b<" })).status === 400);
+	p.ws.close();
+}
+
 const t = await call("POST", "/web/ticket", {}, L);
 ok("Ticket vom Launcher", /^[a-f0-9]{32}$/.test(t.ticket || ""), t);
 r = await call("GET", "/web/info?id=" + t.ticket);

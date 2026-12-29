@@ -21,7 +21,7 @@ const hub = {
 	all: (q, ...a) => db.prepare(q).all(...a), one: (q, ...a) => db.prepare(q).get(...a),
 	perkRow: (u) => hub.one("SELECT * FROM perks WHERE uid = ?", u), ownerId: () => "owner",
 	hasPlus: (u) => { const r = hub.perkRow(u); return !!r && (r.plus_until === -1 || r.plus_until > now); },
-	sendPerks() {}, notice() {}, wakeBy(t) { hub.wake = Math.min(hub.wake, t); },
+	sendPerks() {}, notice() {}, online: () => false, wakeBy(t) { hub.wake = Math.min(hub.wake, t); },
 };
 const bot = new DiscordBot(hub);
 bot.set("state", "ready"); bot.set("guild", "g"); bot.set("role", "r");

@@ -12,11 +12,14 @@ public final class ArmorContext {
 
 	private static boolean player;
 	private static boolean self;
+	/** Bekommt gerade Schaden, und die Ruestung soll mitleuchten (Hit Colour). */
+	private static boolean hurt;
 
 	private ArmorContext() {}
 
 	public static void beginEntity(HumanoidRenderState state) {
 		alpha = 1f;
+		hurt = Settings.HIT_COLOR.enabled && Settings.HC_ARMOR.bool() && state.hasRedOverlay;
 		player = state instanceof AvatarRenderState;
 		self = false;
 		if (player) {
@@ -25,7 +28,35 @@ public final class ArmorContext {
 		}
 	}
 
+	/** Ruestung mitfaerben? (durchsichtige Ruestung bleibt, wie sie ist) */
+	public static boolean hurt() {
+		return hurt && alpha >= 1f;
+	}
+
+	/** Stelle in der Treffer-Textur: die rote Zeile, solange das Teil mitleuchten soll. */
+	public static int overlay(int overlay) {
+		return hurt() ? net.minecraft.client.renderer.texture.OverlayTexture.pack(0, 3) : overlay;
+	}
+
+	/** Bei fast deckender Farbe wuerden Verzierungen als dunkle Flecken stehen bleiben. */
+	public static boolean showTrim() {
+		return alpha >= 1f && !(hurt && HitColor.wanted() >>> 24 < 90);
+	}
+
+	/** Verzierungen kennen die Treffer-Textur nicht: Farbe direkt hineinmischen. */
+	public static int trim(int color) {
+		if (!hurt()) {
+			return color;
+		}
+		int c = HitColor.wanted(), a = c >>> 24, r = color & 0xFF000000;
+		for (int s = 0; s < 24; s += 8) {
+			r |= (color >>> s & 255) * (255 * a + (c >>> s & 255) * (255 - a)) / 65025 << s;
+		}
+		return r;
+	}
+
 	public static void endEntity() {
+		hurt = false;
 		alpha = 1f;
 		player = false;
 		self = false;

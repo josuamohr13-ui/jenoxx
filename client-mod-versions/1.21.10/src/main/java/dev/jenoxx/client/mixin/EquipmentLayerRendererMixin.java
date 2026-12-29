@@ -25,7 +25,8 @@ public abstract class EquipmentLayerRendererMixin {
 			target = "Lnet/minecraft/client/renderer/RenderType;armorCutoutNoCull(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/RenderType;"),
 			require = 0)
 	private RenderType jenoxx$armorType(ResourceLocation texture) {
-		return ArmorContext.alpha < 1f ? RenderType.armorTranslucent(texture) : RenderType.armorCutoutNoCull(texture);
+		return ArmorContext.alpha < 1f ? RenderType.armorTranslucent(texture)
+				: ArmorContext.hurt() ? RenderType.entityCutoutNoCullZOffset(texture) : RenderType.armorCutoutNoCull(texture);
 	}
 
 	/** Farbe mit Alpha; Glanz und Verzierungen (Trims) sind nicht durchsichtig machbar und entfallen bei Transparenz. */
@@ -42,6 +43,13 @@ public abstract class EquipmentLayerRendererMixin {
 				return;
 			}
 			color = (Math.max(8, (int) (alpha * 255f)) << 24) | (color & 0x00FFFFFF);
+		} else if (sprite != null) { // Verzierung
+			if (!ArmorContext.showTrim()) {
+				return;
+			}
+			color = ArmorContext.trim(color);
+		} else {
+			overlay = ArmorContext.overlay(overlay);
 		}
 		collector.submitModel(model, state, pose, type, light, overlay, color, sprite, outline, crumbling);
 	}

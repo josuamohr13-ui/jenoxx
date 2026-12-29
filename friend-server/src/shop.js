@@ -290,7 +290,7 @@ async function discordLogin(env, url, request) {
 	const de = /^de/i.test(request.headers.get("accept-language") || "");
 	const t = url.searchParams.get("t") || "";
 	const who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(t));
-	if (!who || !who.uid) return html("Link expired", "Click \"Link Discord\" in the game again.", 403);
+	if (!who || !who.uid) return html("Link expired", "Click \"Get Discord role\" in the game again.", 403);
 	if (!oauthReady(env)) {
 		const c = await hub(env, "/discord/code", { uid: who.uid });
 		return c && c.code ? codePage(html, c, who.name, de) : html("Discord is not set up yet", "The owner has not connected Discord yet.", 503);
@@ -304,7 +304,7 @@ async function discordCallback(env, url) {
 	const code = url.searchParams.get("code") || "";
 	const t = url.searchParams.get("state") || "";
 	const who = await hub(env, "/tokeninfo?t=" + encodeURIComponent(t));
-	if (!who || !who.uid || !code) return html("Link expired", "Click \"Link Discord\" in the game again.", 403);
+	if (!who || !who.uid || !code) return html("Link expired", "Click \"Get Discord role\" in the game again.", 403);
 	const tok = await fetch("https://discord.com/api/oauth2/token", {
 		method: "POST",
 		headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -416,7 +416,7 @@ export async function shopRoute(request, env, url, path) {
 	if (path === "/pay/webhook" && request.method === "POST") return webhook(request, env);
 	if (path === "/pay/done") {
 		return url.searchParams.get("ok") === "1"
-			? html("Thank you!", "Your purchase is being unlocked - it shows up in the game within a few seconds.")
+			? html("Thank you!", "Your purchase is being unlocked - it shows up in the game within a few seconds. With JenoXx+ you also get the role on our Discord by itself: just keep Discord open while you play.")
 			: html("Payment cancelled", "Nothing was charged. You can close this page.");
 	}
 	if (path === "/discord/login") return discordLogin(env, url, request);

@@ -18,7 +18,8 @@ import java.util.concurrent.CompletableFuture;
  */
 final class Preview {
 	private static final Set<String> OWN = Set.of("custom_sky", "time_changer", "weather_changer", "crosshair", "hitbox", "block_overlay",
-			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright", "live_preview");
+			"nametags", "tier_tagger", "glint", "low_fire", "low_shield", "wavy_capes", "skin_layers", "hide_armor", "low_health", "no_fog", "no_clouds", "fullbright", "live_preview",
+			"smooth_hotbar", "hit_color");
 	/** HUD, das gerade als Vorschau gezeichnet wird (alle anderen landen ausserhalb des Bildes). */
 	static HudSettings hud;
 	static int bx, by, bw, bh;
@@ -75,6 +76,19 @@ final class Preview {
 		int cx = x + w / 2, cy = y + h / 2;
 		switch (m.id) {
 			case "crosshair" -> CrosshairRenderer.preview(g, cx, cy, small ? 1.6f : 2.2f);
+			case "smooth_hotbar" -> SmoothHotbar.preview(g, cx, cy, w);
+			case "hit_color" -> {
+				var p = Minecraft.getInstance().player;
+				if (p != null) {
+					int hurt = p.hurtTime;
+					p.hurtTime = now % 1500 < 550 ? 10 : 0; // so sieht ein Treffer aus
+					try {
+						figure(g, cx, y + h - 6, Math.round(h * 0.4f), now);
+					} finally {
+						p.hurtTime = hurt;
+					}
+				}
+			}
 			case "nametags" -> {
 				figure(g, cx, y + h - 6, Math.round(h * 0.3f), now);
 				nametag(g, font, cx, y + 16);

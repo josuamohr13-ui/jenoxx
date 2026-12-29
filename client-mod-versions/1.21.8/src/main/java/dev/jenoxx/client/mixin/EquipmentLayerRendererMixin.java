@@ -24,7 +24,8 @@ public abstract class EquipmentLayerRendererMixin {
 			target = "Lnet/minecraft/client/renderer/RenderType;armorCutoutNoCull(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/RenderType;"),
 			require = 0)
 	private RenderType jenoxx$armorType(ResourceLocation texture) {
-		return ArmorContext.alpha < 1f ? RenderType.armorTranslucent(texture) : RenderType.armorCutoutNoCull(texture);
+		return ArmorContext.alpha < 1f ? RenderType.armorTranslucent(texture)
+				: ArmorContext.hurt() ? RenderType.entityCutoutNoCullZOffset(texture) : RenderType.armorCutoutNoCull(texture);
 	}
 
 	@ModifyArg(method = RENDER, at = @At(value = "INVOKE",
@@ -45,13 +46,21 @@ public abstract class EquipmentLayerRendererMixin {
 		return (Math.max(8, (int) (alpha * 255f)) << 24) | (color & 0x00FFFFFF);
 	}
 
+	/** Hit Colour: Die Ruestung leuchtet bei einem Treffer mit. */
+	@ModifyArg(method = RENDER, at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"),
+			index = 3, require = 0)
+	private int jenoxx$armorHurt(int overlay) {
+		return ArmorContext.overlay(overlay);
+	}
+
 	/** Ruestungs-Verzierungen (Trims) sind nicht durchsichtig machbar: bei Transparenz weglassen. */
 	@Redirect(method = RENDER, at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V"),
 			require = 0)
 	private void jenoxx$armorTrim(Model model, PoseStack poseStack, VertexConsumer consumer, int light, int overlay) {
-		if (ArmorContext.alpha >= 1f) {
-			model.renderToBuffer(poseStack, consumer, light, overlay);
+		if (ArmorContext.showTrim()) {
+			model.renderToBuffer(poseStack, consumer, light, overlay, ArmorContext.trim(-1));
 		}
 	}
 }

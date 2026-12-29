@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
  * Minecraft nimmt diese Farbe aus den oberen 8 Zeilen einer 16x16-Textur (OverlayTexture) - die faerben wir um.
  */
 public final class HitColor {
-	/** Minecraft-Standard: Rot mit Deckkraft 0xB2. */
+	/** Minecraft-Standard: Rot. Die Deckkraft sagt, wie viel von der Figur uebrig bleibt (0xB2 = 70 %, also 30 % Rot). */
 	private static final int VANILLA = 0xB2FF0000;
 	private static int applied = VANILLA;
 
@@ -22,7 +22,7 @@ public final class HitColor {
 			return VANILLA;
 		}
 		int rgb = Settings.HC_COLOR.rainbow() ? Draw.rainbowRgb(0.5f) : Settings.HC_COLOR.rgb();
-		int a = Math.round(Settings.HC_STRENGTH.get() * 2.55f);
+		int a = 255 - Math.round(Settings.HC_STRENGTH.get() * 2.55f);
 		return (Math.max(0, Math.min(255, a)) << 24) | (rgb & 0xFFFFFF);
 	}
 

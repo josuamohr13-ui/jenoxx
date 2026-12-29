@@ -985,6 +985,9 @@ body.tiny .nav button { height: 34px; min-height: 0; padding-block: 0; }
 
 .fcnow { display: flex; align-items: center; gap: 12px; margin: 14px 0; } .fcnow b { font-size: 34px; line-height: 1; } .fcnow span { color: var(--dim); }
 .steps { margin: 0; padding-left: 20px; display: grid; gap: 7px; }
+.webpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+.webpick button { height: 64px; border: 0; border-radius: var(--r-md); background: var(--glass-2); color: var(--ink); font-family: inherit; font-size: 22px; font-weight: 700; letter-spacing: .06em; cursor: pointer; }
+.webpick button:hover { background: var(--accent); color: var(--on-accent); }
 .webacc { display: grid; gap: 4px; margin-top: 14px; }
 .webacc .mi { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--ink); cursor: pointer; text-align: left; }
 .webacc .mi:hover { background: var(--glass-2); }
@@ -1409,6 +1412,14 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
   <div class="webacc" id="webAcc"></div>
   <div class="small muted" style="margin-top:12px">Hast du auf der Website nicht auf Anmelden geklickt? Dann brich ab.</div>
   <div class="acts"><button class="btn ghost" data-close>Abbrechen</button><button class="btn primary" id="webOk">Anmelden</button></div>
+</div></div>
+
+<div class="overlay" id="mWebAsk"><div class="modal">
+  <h2><span class="ic" data-i="star" style="width:22px;height:22px"></span>Auf der Website anmelden?</h2>
+  <p>Klick auf den Code, der auf der JenoXx Website steht.</p>
+  <div class="webpick" id="webPick" data-notr></div>
+  <div class="small muted" style="margin-top:12px">Hast du auf der Website nicht auf Anmelden geklickt? Dann war das jemand anderes.</div>
+  <div class="acts"><button class="btn ghost" id="webNo">Das bin ich nicht</button></div>
 </div></div>
 
 <div class="overlay" id="mUpd"><div class="modal">
@@ -2038,6 +2049,14 @@ function webShow() {
   $("webOk").disabled = !A.loggedIn; $("webOk").textContent = A.loggedIn ? "Als " + A.name + " anmelden" : "Anmelden";
   showModal("mWeb");
 }
+/* Auf der Website steht nur der Name: hier den richtigen Code anklicken (Frage vom Freunde-Server) */
+let WEBQ = "";
+function webPick(id, codes) {
+  if (!/^[a-f0-9]{32}$/.test(id || "") || codes.length !== 3) return;
+  WEBQ = id; const d = $("webPick"); d.textContent = ""; const send = (...a) => { WEBQ = ""; hideModal("mWebAsk"); frSend(...a); };
+  for (const c of codes) d.append(h("button", { onclick: () => send("WEBOK", id, c) }, c));
+  $("webNo").onclick = () => send("WEBNO", id); showModal("mWebAsk");
+}
 $("webOk").onclick = async () => {
   const b = $("webOk"); b.disabled = true;
   try { const r = await api("web/approve", { id: WEB.id }); WEB = null; hideModal("mWeb"); toast("Fertig. Du bist auf der Website als " + r.name + " angemeldet.", "ok"); } catch (e) { toast(e.message, "err"); }
@@ -2209,6 +2228,8 @@ async function frConnect() {
         case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); chatSync(); break;
         case "HIST": try { chatHist(JSON.parse(p[1])); } catch (e) {} break;
         case "CHAT": try { chatIn(JSON.parse(p[1])); } catch (e) {} break;
+        case "WEBLOGIN": webPick(p[1], p.slice(2, 5)); break;
+        case "WEBDONE": if (WEBQ === p[1]) { WEBQ = ""; hideModal("mWebAsk"); } break;
         case "NOTICE": toast(frText(b64d(p[1] || ""))); break;
         case "ERROR": { const m = frText(b64d(p[1] || "")); if (FR.status === "on") { toast(m, "err"); chatFail(); } else FR.msg = m; break; }
       }
@@ -2217,7 +2238,9 @@ async function frConnect() {
   ws.onclose = () => { if (FR.ws === ws) { FR.ws = null; clearInterval(FR.ping); if (FR.status !== "error") FR.status = "off"; renderFriendsCount(); frRetry(); } };
 }
 /* Meldungen des Freunde-Servers (englisch) */
-const FR_TEXT = [[/^(\S+) accepted your friend request\.$/, "$1 hat deine Anfrage angenommen."], [/^(\S+) sent you a friend request\.$/, "$1 möchte dein Freund sein."], [/^Friend request sent to (\S+)\.$/, "Anfrage an $1 gesendet."],
+const FR_TEXT = [[/^You are signed in on the JenoXx website now\.$/, "Fertig. Du bist auf der Website angemeldet."], [/^That was the wrong code\. Nobody was signed in\.$/, "Das war der falsche Code. Niemand wurde angemeldet."], [/^Nobody was signed in\.$/, "Niemand wurde angemeldet."], [/^This sign-in is no longer open\.$/, "Diese Anmeldung ist abgelaufen."],
+  [/^You have the JenoXx\+ role on Discord( now)?\.$/, "Du hast jetzt die Rolle JenoXx+ auf Discord."], [/^Keep Discord open: .*$/, "Lass Discord offen: Die Rolle JenoXx+ kommt beim Spielen von selbst."],
+  [/^(\S+) accepted your friend request\.$/, "$1 hat deine Anfrage angenommen."], [/^(\S+) sent you a friend request\.$/, "$1 möchte dein Freund sein."], [/^Friend request sent to (\S+)\.$/, "Anfrage an $1 gesendet."],
   [/^Request already sent\.$/, "Die Anfrage ist schon gesendet."], [/^(\S+) is already your friend\.$/, "$1 ist schon dein Freund."], [/^(\S+) is not using the JenoXx friends system yet\.$/, "$1 nutzt den JenoXx Client noch nicht."],
   [/^(\S+) does not accept friend requests\.$/, "$1 nimmt keine Anfragen an."], [/^(\S+) does not accept messages\.$/, "$1 nimmt keine Nachrichten an."], [/^You cannot add yourself\.$/, "Dich selbst kannst du nicht hinzufügen."],
   [/^(\S+) invited you to the group (.+)\.$/, "$1 hat dich in die Gruppe $2 eingeladen."], [/^(\S+) does not accept group invites\.$/, "$1 nimmt keine Gruppen-Einladungen an."], [/^(\S+) is already in the group\.$/, "$1 ist schon in der Gruppe."], [/^The group is full\.$/, "Die Gruppe ist voll."]];

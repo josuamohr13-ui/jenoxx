@@ -44,11 +44,16 @@ public final class CrosshairRenderer {
 			draw(g);
 			return true;
 		}
-		return path.startsWith("hud/crosshair_attack_indicator") && !Settings.CH_ATTACK.bool();
+		return path.startsWith("hud/crosshair_attack_indicator") && ownAttack();
+	}
+
+	/** Minecrafts eigene Schlag-Anzeige weglassen (ausgeschaltet oder durch unsere ersetzt)? */
+	private static boolean ownAttack() {
+		return !Settings.CH_ATTACK.bool() || Settings.CH_ATTACK_STYLE.get() > 0;
 	}
 
 	public static boolean hideAttackIndicator(ResourceLocation sprite) {
-		return Settings.CROSSHAIR.enabled && !Settings.CH_ATTACK.bool()
+		return Settings.CROSSHAIR.enabled && ownAttack()
 				&& sprite.getPath().startsWith("hud/crosshair_attack_indicator");
 	}
 
@@ -78,17 +83,19 @@ public final class CrosshairRenderer {
 	}
 
 	private static void draw(GuiGraphics g) {
-		draw(g, g.guiWidth() / 2f, g.guiHeight() / 2f, 1f, Settings.CH_INVERT.bool());
+		CrosshairMarks.step(onTarget());
+		draw(g, g.guiWidth() / 2f, g.guiHeight() / 2f, 1f, CrosshairMarks.invert(Settings.CH_INVERT.bool()));
+		CrosshairMarks.draw(g, g.guiWidth() / 2f, g.guiHeight() / 2f, Settings.CH_SCALE.get() / 100f, reach, false);
 	}
 
 	/** Vorschau in den Einstellungen. */
 	static void preview(GuiGraphics g, int x, int y, float zoom) {
 		// Pixel fuer Pixel: so koennen auch mehrere Formen gleichzeitig zu sehen sein
-		boolean target = Preview.picking == Settings.CH_IND_SHAPE;
+		boolean target = CrosshairMarks.ownShape(true);
 		int shape = target ? targetShape(Settings.CH_IND_SHAPE.get()) : shapeOf(Settings.CH_PRESET.get());
 		boolean[][] p = pattern(shape, Settings.CH_SIZE.get(), Settings.CH_GAP.get(), Settings.CH_THICK.get(), dataFor(shape));
 		boolean outline = Settings.CH_OUTLINE.bool() && !vanillaShape(shape);
-		int color = target && Settings.CH_IND_MODE.get() == 2 ? Settings.CH_IND_COLOR.argb() : Settings.CH_COLOR.argb();
+		int color = CrosshairMarks.tint(Settings.CH_COLOR.argb(), true);
 		Gfx.push(g);
 		Gfx.translate(g, x, y);
 		Gfx.scale(g, zoom * Settings.CH_SCALE.get() / 100f);
@@ -101,6 +108,22 @@ public final class CrosshairRenderer {
 			}
 		}
 		Gfx.pop(g);
+		CrosshairMarks.draw(g, x, y, zoom * Settings.CH_SCALE.get() / 100f, reach(p), true);
+	}
+
+	/** So weit reicht das gezeichnete Fadenkreuz von der Mitte aus. */
+	private static float reach;
+
+	private static float reach(boolean[][] p) {
+		int r = 0;
+		for (int x = 0; x < N; x++) {
+			for (int y = 0; y < N; y++) {
+				if (p[x][y]) {
+					r = Math.max(r, Math.max(Math.abs(x - N / 2), Math.abs(y - N / 2)));
+				}
+			}
+		}
+		return r;
 	}
 
 	private static void draw(GuiGraphics g, float x, float y, float zoom, boolean invert) {
@@ -122,11 +145,7 @@ public final class CrosshairRenderer {
 
 	/** Farbe je nach Ziel (Indicator). */
 	private static int targetColor() {
-		int base = Settings.CH_COLOR.argb();
-		if (Settings.CH_IND_MODE.get() != 0 && onTarget()) {
-			return Settings.CH_IND_COLOR.argb();
-		}
-		return base;
+		return CrosshairMarks.tint(Settings.CH_COLOR.argb(), false);
 	}
 
 	/** Kann gerade ein Spieler (oder, falls eingestellt, ein Mob) getroffen werden? */
@@ -135,11 +154,15 @@ public final class CrosshairRenderer {
 			return false;
 		}
 		Minecraft mc = Minecraft.getInstance();
+		if (Settings.CH_IND_READY.bool() && mc.player != null && mc.player.getAttackStrengthScale(0) < 1) {
+			return false;
+		}
 		HitResult hit = mc.hitResult;
 		if (hit instanceof EntityHitResult ehr && hit.getType() == HitResult.Type.ENTITY) {
 			Entity e = ehr.getEntity();
 			boolean target = e instanceof Player p ? !p.isSpectator() && p.isAlive()
-					: Settings.CH_IND_MOBS.bool() && e instanceof LivingEntity le && le.isAlive();
+					: Settings.CH_IND_WHO.get() == 0 && e instanceof LivingEntity le && le.isAlive()
+							&& !(e instanceof net.minecraft.world.entity.decoration.ArmorStand);
 			return target && !e.isInvisible();
 		}
 		return false;
@@ -171,7 +194,7 @@ public final class CrosshairRenderer {
 
 	/** Form, die gerade gezeichnet wird: beim Zielen auf einen Spieler die Zielform (Indicator), sonst die normale. */
 	private static int currentPreset() {
-		if (Settings.CH_IND_MODE.get() != 1 && onTarget()) {
+		if (CrosshairMarks.ownShape(false)) {
 			return TARGET_SHAPES[Math.floorMod(Settings.CH_IND_SHAPE.get(), TARGET_SHAPES.length)];
 		}
 		return shapeOf(Settings.CH_PRESET.get());
@@ -191,6 +214,7 @@ public final class CrosshairRenderer {
 		builtFor = k;
 		boolean[][] p = pattern(preset, Settings.CH_SIZE.get(), Settings.CH_GAP.get(),
 				Settings.CH_THICK.get(), dataFor(preset));
+		reach = reach(p);
 		if (texture == null) {
 			texture = new DynamicTexture("jenoxx_crosshair", N, N, false);
 			Minecraft.getInstance().getTextureManager().register(tex(), texture);

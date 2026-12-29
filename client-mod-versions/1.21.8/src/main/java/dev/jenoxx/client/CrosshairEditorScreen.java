@@ -151,7 +151,7 @@ public class CrosshairEditorScreen extends Screen {
 			for (int x = 0; x < G; x++) {
 				if (cells[y * G + x]) {
 					g.fill(cx - c + x, cy - c + y, cx - c + x + 1, cy - c + y + 1,
-							target && Settings.CH_IND_MODE.get() != 0 ? Settings.CH_IND_COLOR.argb() : Settings.CH_COLOR.argb());
+							target && Settings.CH_IND_TINT.bool() ? Settings.CH_IND_COLOR.argb() : Settings.CH_COLOR.argb());
 				}
 			}
 		}

@@ -3,7 +3,8 @@
  *
  * Er laeuft im Freunde-Server mit (Cloudflare, immer an) und braucht nur einen Schluessel: DISCORD_BOT_TOKEN.
  * Alles andere richtet er selbst ein (setup): Adresse fuer die Befehle, Discord-Server, Rolle, Einladung, /link /jenoxxplus /unlink.
- * Verbinden: im Spiel "Link Discord" (oder im Shop) -> Seite mit Code -> in Discord /link <Code>.
+ * Verbinden geht von selbst: Der Client fragt die Discord-App auf dem PC, wer angemeldet ist, sobald jemand JenoXx+ hat (auto).
+ * Ist dort kein Discord offen: Knopf "Get Discord role" -> Seite mit Code -> in Discord /link <Code>.
  * Freiwillig: DISCORD_GUILD_ID und DISCORD_PLUS_ROLE_ID legen Server und Rolle fest; mit DISCORD_CLIENT_SECRET geht das
  * Verbinden ohne Code (Discord-Anmeldung, siehe shop.js).
  */
@@ -24,7 +25,7 @@ const COMMANDS = [
 	{
 		name: "link", description: "Connect your Minecraft account with JenoXx+",
 		description_localizations: { de: "Verbinde dein Minecraft-Konto mit JenoXx+" },
-		options: [{ type: 3, name: "code", description: "The code from \"Link Discord\" in the JenoXx Client", description_localizations: { de: "Der Code von \"Link Discord\" im JenoXx Client" }, required: true, max_length: 20 }],
+		options: [{ type: 3, name: "code", description: "The code from \"Get Discord role\" in the JenoXx Client", description_localizations: { de: "Der Code von \"Get Discord role\" im JenoXx Client" }, required: true, max_length: 20 }],
 	},
 	{ name: "jenoxxplus", description: "Show your JenoXx+ and refresh your role", description_localizations: { de: "Zeigt dein JenoXx+ und aktualisiert deine Rolle" } },
 	{ name: "unlink", description: "Disconnect your Minecraft account", description_localizations: { de: "Trennt dein Minecraft-Konto" } },
@@ -142,7 +143,7 @@ export class DiscordBot {
 		if (!this.get("invite")) await this.makeInvite(guild);
 		const first = !this.ready();
 		this.state("ready");
-		if (first) for (const w of this.hub.ctx.getWebSockets()) { // Knopf "Link Discord" im Spiel sofort freischalten
+		if (first) for (const w of this.hub.ctx.getWebSockets()) { // Discord-Teil im Spiel sofort freischalten
 			const uid = this.hub.info(w).uid;
 			if (uid) this.hub.sendPerks(uid);
 		}
@@ -221,12 +222,30 @@ export class DiscordBot {
 	/** Verbindung speichern; ein vorher verbundenes Discord-Konto verliert die Rolle. */
 	async link(uid, id, name) {
 		const old = this.hub.ensurePerks(uid);
+		this.set("off:" + uid, "");
 		if (old && old.discord && old.discord !== id) await this.drop(uid);
 		this.sql.exec("UPDATE perks SET discord = ?, discord_name = ?, role = 0 WHERE uid = ?", id, name, uid);
 		const res = await this.sync(uid);
 		this.hub.sendPerks(uid);
-		this.hub.notice(uid, "Discord linked: " + name + (res === "ok" ? ". You have the JenoXx+ role now." : res === "not_member" ? ". Join our Discord server to get the role." : ""));
+		this.hub.notice(uid, "Discord linked: " + name + (res === "ok" ? ". You have the JenoXx+ role now." : res === "not_member" ? ". Join our Discord server, then you get the JenoXx+ role." + this.where() : ""));
 		return res;
+	}
+
+	/** Vom Client erkanntes Discord-Konto. replace = der Spieler hat selbst geklickt. */
+	async auto(uid, id, name, replace) {
+		if (!this.ready() || !this.hub.hasPlus(uid) || !/^\d{15,22}$/.test(id)) return;
+		const r = this.hub.ensurePerks(uid);
+		if (!replace && (r.discord || this.get("off:" + uid))) return;
+		if (r.discord === id) {
+			const res = await this.sync(uid, true);
+			this.hub.notice(uid, res === "not_member" ? "Join our Discord server, then you get the JenoXx+ role." + this.where() : "You have the JenoXx+ role on Discord.");
+			return;
+		}
+		await this.link(uid, id, String(name || "Discord").replace(/[\x00-\x1f]/g, "").slice(0, 40) || "Discord");
+	}
+
+	where() {
+		return this.get("invite") ? " " + this.get("invite") : "";
 	}
 
 	async drop(uid) {
@@ -252,7 +271,7 @@ export class DiscordBot {
 		const rows = this.hub.all("SELECT p.uid, p.role, p.plus_until, COALESCE(c.t, 0) AS t FROM perks p LEFT JOIN dischecks c ON c.uid = p.uid WHERE p.discord IS NOT NULL ORDER BY t");
 		for (const r of rows) {
 			const plus = this.hub.hasPlus(r.uid);
-			const due = plus ? now - r.t > (r.role ? 24 * HOUR : HOUR - 60000) : r.role === 1;
+			const due = plus ? now - r.t > (r.role ? 24 * HOUR : this.hub.online(r.uid) ? 4 * 60 * 1000 : HOUR - 60000) : r.role === 1;
 			if (!due) continue;
 			if (left-- <= 0) {
 				this.hub.wakeBy(now + 2 * 60 * 1000);
@@ -265,6 +284,9 @@ export class DiscordBot {
 
 	/** Wann der naechste Durchlauf faellig ist: stuendlich, oder genau dann, wenn ein JenoXx+ ablaeuft. */
 	next(now) {
+		// jemand mit JenoXx+ ist noch nicht auf dem Discord: oefter nachsehen, solange er spielt
+		const open = this.hub.all("SELECT uid FROM perks WHERE discord IS NOT NULL AND role = 0").some((o) => this.hub.hasPlus(o.uid) && this.hub.online(o.uid));
+		if (open) return now + 5 * 60 * 1000;
 		const r = this.hub.one("SELECT MIN(plus_until) AS t FROM perks WHERE discord IS NOT NULL AND role = 1 AND plus_until > ?", now);
 		return Math.max(now + 60 * 1000, Math.min(now + HOUR, (r && r.t ? r.t : Infinity) + 5000));
 	}
@@ -313,8 +335,8 @@ export class DiscordBot {
 			this.tries.set(id, [...t, now]);
 			const code = String(((i.data.options || [])[0] || {}).value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 			const r = this.hub.one("SELECT uid FROM discodes WHERE code = ? AND created > ?", code, now - CODE_AGE);
-			if (!r) return say("Dieser Code stimmt nicht oder ist abgelaufen. Hol dir im JenoXx Client unter **JenoXx+** mit **Link Discord** einen neuen.",
-				"This code is wrong or expired. Get a new one in the JenoXx Client under **JenoXx+** with **Link Discord**.");
+			if (!r) return say("Dieser Code stimmt nicht oder ist abgelaufen. Hol dir im JenoXx Client unter **JenoXx+** mit **Get Discord role** einen neuen.",
+				"This code is wrong or expired. Get a new one in the JenoXx Client under **JenoXx+** with **Get Discord role**.");
 			this.sql.exec("DELETE FROM discodes WHERE code = ?", code);
 			const res = await quick(this.link(r.uid, id, name));
 			const mc = this.hub.display(r.uid);
@@ -322,11 +344,14 @@ export class DiscordBot {
 				: say("Du hast gerade kein JenoXx+. Sobald du es kaufst, bekommst du die Rolle von selbst.", "You do not have JenoXx+ right now. You get the role by itself as soon as you buy it."));
 		}
 		const mine = this.hub.all("SELECT uid FROM perks WHERE discord = ?", id).map((r) => r.uid);
-		if (!mine.length) return say("Dein Discord ist noch nicht verbunden. Klick im JenoXx Client unter **JenoXx+** auf **Link Discord**.",
-			"Your Discord is not connected yet. Click **Link Discord** in the JenoXx Client under **JenoXx+**.");
+		if (!mine.length) return say("Dein Discord ist noch nicht verbunden. Starte Minecraft mit dem JenoXx Client, während Discord offen ist. Mit JenoXx+ kommt die Rolle dann von selbst.",
+			"Your Discord is not connected yet. Start Minecraft with the JenoXx Client while Discord is open. With JenoXx+ the role then comes by itself.");
 		if (i.data.name === "unlink") {
 			await quick((async () => {
-				for (const uid of mine) await this.drop(uid);
+				for (const uid of mine) {
+					this.set("off:" + uid, "1");
+					await this.drop(uid);
+				}
 			})());
 			return say("Getrennt. Die Rolle ist weg, dein JenoXx+ im Spiel bleibt.", "Disconnected. The role is gone, your JenoXx+ in the game stays.");
 		}

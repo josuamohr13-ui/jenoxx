@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -661,7 +660,7 @@ func (w *ownWindow) created(hr, ctl uintptr) {
 
 func openExternal(u string) {
 	if strings.HasPrefix(u, "https://") {
-		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
+		openLink(u)
 	}
 }
 

@@ -173,6 +173,7 @@ p kbd,li kbd{background:var(--fill-2)}
 .get select{height:56px;border-radius:var(--r-pill);border:0;background:var(--fill);padding:0 20px;font-weight:600;margin-right:8px}.get select option{background:var(--bg)}
 .get small{display:block;margin-top:14px;color:var(--ink-3);font-size:13.5px}
 .warn{margin-top:18px;padding:15px 18px;border-radius:18px;background:var(--fill);font-size:14px;color:var(--ink-2)}.warn b{color:var(--ink)}
+.help summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}.help summary::-webkit-details-marker{display:none}.help summary .i{flex:none;width:18px;height:18px;transition:transform .2s}.help[open] summary .i{transform:rotate(45deg)}.help p{margin:12px 0 0}.help ol{margin:12px 0 0}.help a{color:var(--ink);text-decoration:underline}.help code{display:block;margin:6px 0 10px;overflow-wrap:anywhere;font-size:12.5px;color:var(--ink)}
 .news{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .news .card{padding:24px}.news small{color:var(--ink-3)}.news h3{font-size:19px;margin:7px 0 8px}.news p{color:var(--ink-2);font-size:15px;white-space:pre-line}
 .faq{max-width:860px}.faq details{border-top:1px solid var(--line)}.faq details:last-child{border-bottom:1px solid var(--line)}
@@ -219,6 +220,7 @@ p kbd,li kbd{background:var(--fill-2)}
   <a class="brand" href="#top"><img src="img/icon.png" alt="">JenoXx</a>
   <div class="links"><a href="#neu">Funktionen</a><a href="#look">Cosmetics</a><a href="shop.html">Shop</a><a href="#design">Design</a><a href="#laden">Laden</a><a href="#faq">FAQ</a></div>
   <button class="mode" id="modeBtn" aria-label="Hell oder dunkel"></button>
+  <button class="btn clear" id="acct">Anmelden</button>
   <a class="btn solid dl" href="#laden">Download</a>
 </nav>
 
@@ -358,7 +360,14 @@ p kbd,li kbd{background:var(--fill-2)}
       <p>Empfohlen, mit automatischen Updates, Skins, Umhängen, Clips, Profilen und Mods-Browser.</p>
       <ol><li><b>JenoXxClient.exe</b> laden und öffnen.</li><li>Mit dem Microsoft-Konto anmelden, auf dem Minecraft gekauft ist.</li><li>Auf <b>Spielen</b> drücken.</li></ol>
       <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a><small id="dlInfo">Windows 10 oder 11, 64-Bit</small>
-      <div class="warn"><b>„Der Computer wurde durch Windows geschützt“?</b> So reagiert Windows auf neue Programme. Klick auf <b>Weitere Informationen</b>, dann auf <b>Trotzdem ausführen</b>. Lade JenoXx nur von dieser Seite.</div>
+      <details class="warn help"><summary><b>Windows oder dein Virenscanner blockt die Datei?</b><svg class="i"><use href="#i-plus"/></svg></summary>
+        <p>JenoXx hat keine gekaufte Signatur. Deshalb warnen manche Programme davor, auch wenn nichts gefunden wurde.</p>
+        <ol><li><b>Browser:</b> Bei „wird selten heruntergeladen“ auf die drei Punkte (<b>…</b>) klicken, dann <b>Beibehalten</b>.</li>
+        <li><b>Blaues Fenster „Der Computer wurde durch Windows geschützt“:</b> <b>Weitere Informationen</b>, dann <b>Trotzdem ausführen</b>.</li>
+        <li><b>Virenscanner hat sie gelöscht:</b> Lass ihn eingeschaltet. Prüf mit der Nummer unten, ob deine Datei echt ist, und melde sie dem Hersteller als Fehlalarm, bei Windows Defender <a href="https://www.microsoft.com/wdsi/filesubmission" target="_blank" rel="noopener">direkt bei Microsoft</a>.</li>
+        <li><b>Klappt es nicht:</b> Nimm „Nur die Mod“. Dafür brauchst du keine EXE.</li></ol>
+        <p id="shaBox" hidden>SHA-256 der echten Datei:<code id="sha"></code><button class="btn clear sm" id="shaCopy" type="button">Kopieren</button></p>
+        <p>Lade JenoXx nur von dieser Seite.</p></details>
     </div>
     <div class="card" id="jenoxxmod"><h3>Nur die Mod</h3>
       <p>Für NoRisk, Modrinth, Prism, CurseForge oder den normalen Launcher mit Fabric.</p>
@@ -396,6 +405,7 @@ p kbd,li kbd{background:var(--fill-2)}
 <footer><div class="wrap"><span>© <span id="year">2026</span> JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden. „Minecraft“ ist eine Marke von Mojang AB.</span><span><a href="shop.html">Shop</a> · <a href="#faq">FAQ</a> · <a href="#top">Nach oben</a></span></div></footer>
 
 <script src="viewer.js"></script>
+<script src="login.js"></script>
 <script>
 "use strict";
 {
@@ -606,6 +616,12 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
   for (const ch of ["beta", "stable"]) { try { const r = await fetch(ch + "/update.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) { m = await r.json(); break; } } catch (e) {} }
   if (!m || !m.launcher || !m.launcher.url) return;
   const L = m.launcher;
+  // Pruefsumme der Setup-Datei
+  fetch("setup/setup.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((s) => {
+    if (!s || !/^[0-9a-f]{64}$/.test(s.sha256)) return;
+    $("sha").textContent = s.sha256; $("shaBox").hidden = false;
+    $("shaCopy").onclick = async () => { try { await navigator.clipboard.writeText(s.sha256); $("shaCopy").textContent = "Kopiert"; } catch (e) {} };
+  }).catch(() => {});
   // ueber /dl/ zaehlt der Server den Download und leitet zur Datei weiter
   all("a.dl").forEach((a) => { a.href = "dl/launcher"; a.setAttribute("download", "JenoXxClient.exe"); });
   $("verText").textContent = "Version " + L.version; $("dlInfo").textContent = "Version " + L.version + (L.size ? ", " + mb(L.size) : "") + ", Windows 10 oder 11 (64-Bit)";
@@ -622,6 +638,7 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
   items.slice(0, 3).forEach((n) => { const c = el("div", "card"); c.append(el("small", "", [n.tag, de(n.date)].filter(Boolean).join(" · ")), el("h3", "", n.title || ""), el("p", "", n.text || "")); $("news").append(c); });
   $("updates").hidden = !items.length;
 })();
+JXL.load();
 $("year").textContent = new Date().getFullYear();
 }
 </script>

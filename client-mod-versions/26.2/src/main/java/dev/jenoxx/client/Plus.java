@@ -87,7 +87,9 @@ public final class Plus {
 	private static volatile Set<String> items = Set.of(), free = Set.of();
 	private static volatile Map<String, Integer> prices = Map.of();
 	private static volatile Style style = Style.NONE;
-	private static volatile String discord = "";
+	private static volatile String discord = "", discordApp = "";
+	/** In Discord mit /unlink getrennt: nicht von selbst wieder verbinden. */
+	private static volatile boolean discordOff;
 	private static volatile int maxFriends = 100, maxGroups = 10, discount;
 	private static final Map<String, Extra> EXTRA = new ConcurrentHashMap<>();
 
@@ -131,6 +133,16 @@ public final class Plus {
 
 	public static boolean discordReady() {
 		return discordReady;
+	}
+
+	/** ID der JenoXx-App bei Discord (fuer die Frage an die Discord-App). */
+	static String discordApp() {
+		return discordApp;
+	}
+
+	/** Hat JenoXx+, aber der Server kennt das Discord-Konto noch nicht. */
+	static boolean wantsDiscord() {
+		return plus && discordReady && !discordOff && discord.isEmpty() && !discordApp.isEmpty();
 	}
 
 	public static String discord() {
@@ -238,6 +250,9 @@ public final class Plus {
 			shop = o.has("shop") && o.get("shop").getAsBoolean();
 			discordReady = o.has("discordReady") && o.get("discordReady").getAsBoolean();
 			discord = o.has("discord") ? o.get("discord").getAsString() : "";
+			discordApp = o.has("discordApp") ? o.get("discordApp").getAsString() : "";
+			discordOff = o.has("discordOff") && o.get("discordOff").getAsBoolean();
+			DiscordAccount.reset();
 			if (o.has("prices")) {
 				Map<String, Integer> m = new HashMap<>();
 				for (var e : o.getAsJsonObject("prices").entrySet()) {
@@ -363,8 +378,9 @@ public final class Plus {
 		FriendClient.send("TOKEN", "buy");
 	}
 
+	/** Rolle holen oder das Discord-Konto wechseln: fragt die Discord-App; ist sie nicht offen, geht es im Browser mit einem Code. */
 	public static void linkDiscord() {
-		FriendClient.send("TOKEN", "discord");
+		DiscordAccount.choose(() -> FriendClient.send("TOKEN", "discord"));
 	}
 
 	public static void saveStyle(Style st) {

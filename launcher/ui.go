@@ -912,9 +912,7 @@ func (s *server) openURL(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, errors.New("diese Adresse darf nicht geoeffnet werden"))
 		return
 	}
-	if runtime.GOOS == "windows" {
-		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", u.String()).Start()
-	}
+	openLink(u.String())
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -1182,7 +1180,7 @@ func openAppWindow(u string, width, height int, profileName string, private bool
 			return
 		}
 	}
-	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
+	openLink(u)
 }
 
 // reportFatal schreibt Startfehler in eine Datei (das Programm hat kein Konsolenfenster).

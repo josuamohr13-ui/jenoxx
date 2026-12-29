@@ -6,6 +6,9 @@
  *   GET  /web/info?id=                 -> { code }            der Launcher zeigt denselben Code und fragt nach
  *   POST /web/approve {id}             (Anmeldung wie beim Cloud-Sync, siehe cloud.js)
  *   POST /web/poll {id, key}           -> { wait } oder { session, name }
+ * Weg 1b, nur mit dem Namen (auch am Handy): POST /web/start {name}. Ist der Spieler gerade im Spiel oder im Launcher
+ *   angemeldet, fragt es dort nach und zeigt drei Codes (WEBLOGIN). Erst der richtige meldet die Website an; ein falscher
+ *   beendet die Anfrage. Ob jemand online ist, verraet die Antwort nicht.
  * Weg 2, vom Launcher aus (Knopf "Shop"):
  *   POST /web/ticket                   (Anmeldung wie beim Cloud-Sync) -> { ticket }, einmal und 2 Minuten gueltig
  *   POST /web/use {ticket}             -> { session, name }
@@ -33,7 +36,7 @@ async function sha(s) {
 	return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 /** Kurzer Code zum Vergleichen (ohne leicht verwechselbare Zeichen). */
-function shortCode() {
+export function shortCode() {
 	const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 	return [...crypto.getRandomValues(new Uint8Array(4))].map((b) => abc[b % abc.length]).join("");
 }
@@ -57,8 +60,10 @@ export async function webRoute(request, env, url, path) {
 	switch (route) {
 		case "POST /web/start": {
 			const s = { id: hex(16), key: hex(16), code: shortCode() };
-			const r = await hub(env, "start", { id: s.id, key: await sha(s.key), code: s.code });
-			return r.ok ? json(s) : json({ error: "Gerade melden sich zu viele an. Versuch es gleich nochmal." }, 429);
+			const name = String(body.name || "").trim();
+			if (name && !NAME.test(name)) return json({ error: "Das ist kein Minecraft-Name" }, 400);
+			const r = await hub(env, "start", { id: s.id, key: await sha(s.key), code: s.code, name, ip: request.headers.get("cf-connecting-ip") || "" });
+			return r.ok ? json(s) : json({ error: r.many ? "Zu viele Versuche. Warte ein paar Minuten." : "Gerade melden sich zu viele an. Versuch es gleich nochmal." }, 429);
 		}
 		case "POST /web/approve":
 		case "POST /web/ticket": {
@@ -104,8 +109,72 @@ export async function webRoute(request, env, url, path) {
 	return json({ error: "Nicht gefunden" }, 404);
 }
 
+/** Anmelden nur mit dem Namen: fragt den Spieler im Spiel und im Launcher. Gehoert zum FriendHub. */
+export class WebAsk {
+	constructor(hub) {
+		this.hub = hub;
+		this.tries = new Map(); // "u:<name>" / "i:<ip>" -> Zeiten (nur im Speicher)
+		this.quiet = new Map(); // Name -> bis wann nicht mehr fragen
+	}
+
+	/** Hoechstens n Versuche in ms? Zaehlt diesen mit. */
+	allow(key, n, ms, now) {
+		if (this.tries.size > 5000) this.tries.clear();
+		const t = (this.tries.get(key) || []).filter((x) => now - x < ms);
+		if (t.length >= n) return false;
+		this.tries.set(key, [...t, now]);
+		return true;
+	}
+
+	may(uid, ip, now = Date.now()) {
+		return (!ip || this.allow("i:" + ip, 12, START_AGE, now)) && this.allow("u:" + uid, 8, START_AGE, now);
+	}
+
+	start(id, code, uid, now = Date.now()) {
+		if ((this.quiet.get(uid) || 0) > now) return; // hat eben "Das bin ich nicht" gesagt
+		const sql = this.hub.sql;
+		for (const o of this.hub.all("SELECT id FROM webasks WHERE uid = ?", uid)) this.close(uid, o.id); // immer nur eine Frage
+		const codes = [code];
+		while (codes.length < 3) {
+			const c = shortCode();
+			if (!codes.includes(c)) codes.push(c);
+		}
+		const at = crypto.getRandomValues(new Uint8Array(1))[0] % 3;
+		[codes[0], codes[at]] = [codes[at], codes[0]];
+		sql.exec("INSERT INTO webasks (id, uid, codes, created) VALUES (?, ?, ?, ?)", id, uid, codes.join(","), now);
+		this.show(uid);
+	}
+
+	/** Offene Frage (nochmal) schicken, z. B. wenn der Spieler erst jetzt Minecraft startet. */
+	show(uid, now = Date.now()) {
+		const r = this.hub.one("SELECT id, codes FROM webasks WHERE uid = ? AND created > ?", uid, now - START_AGE);
+		if (r) this.hub.sendUser(uid, "WEBLOGIN", r.id, ...r.codes.split(","));
+	}
+
+	close(uid, id) {
+		this.hub.sql.exec("DELETE FROM webasks WHERE id = ?", id);
+		this.hub.sendUser(uid, "WEBDONE", id);
+	}
+
+	/** Antwort des Spielers. code leer = "Das bin ich nicht". */
+	answer(uid, id, code, now = Date.now()) {
+		const sql = this.hub.sql, r = this.hub.one("SELECT id FROM webasks WHERE id = ? AND uid = ? AND created > ?", id, uid, now - START_AGE);
+		if (!r) return this.hub.notice(uid, "This sign-in is no longer open.");
+		this.close(uid, id);
+		const u = this.hub.user(uid);
+		if (code && u && this.hub.one("SELECT 1 AS x FROM weblogins WHERE id = ? AND code = ? AND name IS NULL", id, code)) {
+			sql.exec("UPDATE weblogins SET name = ?, uuid = ? WHERE id = ?", u.name, u.uuid || "", id);
+			return this.hub.notice(uid, "You are signed in on the JenoXx website now.");
+		}
+		sql.exec("DELETE FROM weblogins WHERE id = ? AND name IS NULL", id);
+		if (!code) this.quiet.set(uid, now + 3600 * 1000);
+		this.hub.notice(uid, code ? "That was the wrong code. Nobody was signed in." : "Nobody was signed in.");
+	}
+}
+
 export const WEB_TABLES = `
 	CREATE TABLE IF NOT EXISTS weblogins (id TEXT PRIMARY KEY, key TEXT NOT NULL, code TEXT NOT NULL, name TEXT, uuid TEXT, created INTEGER NOT NULL);
+	CREATE TABLE IF NOT EXISTS webasks (id TEXT PRIMARY KEY, uid TEXT NOT NULL, codes TEXT NOT NULL, created INTEGER NOT NULL);
 	CREATE TABLE IF NOT EXISTS websessions (id TEXT PRIMARY KEY, name TEXT NOT NULL, uuid TEXT NOT NULL, created INTEGER NOT NULL);
 	CREATE TABLE IF NOT EXISTS webnonces (n TEXT PRIMARY KEY, t INTEGER NOT NULL);
 `;
@@ -114,6 +183,7 @@ export const WEB_TABLES = `
 export function webHub(sql, op, b, shop, now = Date.now()) {
 	const one = (q, ...a) => sql.exec(q, ...a).toArray()[0];
 	sql.exec("DELETE FROM weblogins WHERE created < ?", now - START_AGE);
+	sql.exec("DELETE FROM webasks WHERE created < ?", now - START_AGE);
 	const fresh = () => { // jede Launcher-Anmeldung gilt nur einmal
 		sql.exec("DELETE FROM webnonces WHERE t < ?", now - 2 * START_AGE);
 		if (one("SELECT 1 FROM webnonces WHERE n = ?", b.nonce)) return false;

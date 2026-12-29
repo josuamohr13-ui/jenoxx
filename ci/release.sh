@@ -30,6 +30,7 @@ echo "Launcher: $((size / 1024)) KiB"
 [ "$size" -le $((25 * 1024 * 1024)) ] || { echo "Launcher ist zu gross fuer Cloudflare (hoechstens 25 MiB)"; exit 1; }
 go run ./tools/release publish "$pub" "$site" "$version" "${NOTES:-}" "$root/dist/JenoXxClient.exe" "$root/jars"
 cd "$root"
+bash ci/setup.sh "$site" "$version" "$root/dist/JenoXxClient.exe" "$pub"
 
 # Webseite dazu und alles hochladen
 cp -r website/. "$pub/"
@@ -61,7 +62,7 @@ fi
   echo "## JenoXx $version ist online"
   echo
   echo "- Webseite: $site/"
-  echo "- Download: $site/$channel/JenoXxClient.exe"
+  echo "- Download: $site/setup/JenoXxClient.exe"
   echo "- Was ist neu: ${NOTES:-(keine Notiz)}"
   echo
   echo "Spieler bekommen das Update beim naechsten Start des Launchers."

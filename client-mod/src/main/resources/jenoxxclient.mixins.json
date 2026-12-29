@@ -24,6 +24,7 @@
 		"MainTargetMixin",
 		"HudFrameMixin",
 		"HudPartsMixin",
+		"HotbarMixin",
 		"HudBlendMixin",
 		"AmbientMixin",
 		"BlockEntityCullMixin",

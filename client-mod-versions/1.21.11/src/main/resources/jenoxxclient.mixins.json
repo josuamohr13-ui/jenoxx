@@ -90,6 +90,7 @@
 		"WindowMixin",
 		"WorldProjectionMixin",
 		"ActionBarMixin",
+		"HotbarMixin",
 		"VoiceChatHideMixin"
 	],
 	"injectors": {

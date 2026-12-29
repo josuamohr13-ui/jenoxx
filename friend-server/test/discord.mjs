@@ -5,6 +5,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 const BASE = process.argv[2] || "ws://127.0.0.1:8787", HTTP = BASE.replace("ws", "http");
 let failed = 0;
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) failed++; };
+const b64 = (s) => Buffer.from(s).toString("base64");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Discord ----------
@@ -113,6 +114,26 @@ D.members.carl = [];
 ok(/Du hast die Rolle/.test(await cmd("carl", "jenoxxplus")) && await has("carl"), "danach Mitglied: Rolle da");
 D.down = true; o.send("ADMIN", "PLUS", z.name, "0"); await sleep(400); D.down = false;
 ok(D.members.carl.length === 1 && (await z.perks()).plus === false, "Discord bremst: JenoXx+ im Spiel stimmt trotzdem, Rolle wird nachgeholt");
+// Von selbst ueber die Discord-App: Kauf oder Geschenk -> Client meldet das Konto -> Rolle
+const n = await new P("Neu" + id).open(), idN = "123456789012345678", idM = "223456789012345678"; D.members[idN] = []; D.members[idM] = [];
+n.send("DISCORD", idN, b64("Neuer"), "0"); await sleep(400);
+ok(!(await n.perks()).discord && !D.members[idN].length, "ohne JenoXx+: Discord-Konto wird nicht gespeichert");
+o.send("ADMIN", "PLUS", n.name, "31");
+const pn = await n.wait((p) => p[0] === "PERKS" && JSON.parse(p[1]).plus), jn = pn && JSON.parse(pn[1]);
+ok(jn && jn.discordApp === "bot1" && !jn.discord && !jn.discordOff, "Client erfaehrt vom Geschenk und fragt die Discord-App");
+await sleep(2700); n.send("DISCORD", idN, b64("Neuer"), "0");
+ok(await has(idN) && (await n.perks()).discord === "Neuer", "Rolle ohne Verbinden bekommen");
+await sleep(3000); n.send("DISCORD", idM, b64("Zweites"), "0"); await sleep(400);
+ok(await has(idN) && !D.members[idM].length, "anderes Konto ersetzt es nicht von selbst");
+await sleep(3000); n.send("DISCORD", idM, b64("Zweites"), "1");
+ok(await has(idM) && await has(idN, false), "mit Klick auf den Knopf: Konto gewechselt");
+await cmd(idM, "unlink"); await sleep(3000); n.send("DISCORD", idM, b64("Zweites"), "0"); await sleep(400);
+ok(!D.members[idM].length && (await n.perks()).discordOff, "nach /unlink nicht von selbst wieder verbunden");
+await sleep(3000); n.send("DISCORD", "abc/../x", b64("x"), "1"); await sleep(300);
+ok(!(await n.perks()).discord, "unsinnige ID abgelehnt");
+delete D.members[idN]; await sleep(3000); n.send("DISCORD", idN, b64("Neuer"), "1");
+const nt = await n.wait((p) => p[0] === "NOTICE" && Buffer.from(p[1], "base64").toString().includes("Join our Discord"));
+ok(nt && Buffer.from(nt[1], "base64").toString().includes("https://discord.gg/abc"), "noch nicht auf dem Discord: Hinweis mit Einladung");
 // Shop auf der Website
 const { spawn } = await import("node:child_process");
 const web = await new Promise((r) => { let t = ""; const c = spawn(process.execPath, [new URL("web.mjs", import.meta.url).pathname.replace(/^\/(\w:)/, "$1"), HTTP]); c.stdout.on("data", (d) => t += d); c.on("close", (k) => r({ k, t })); });

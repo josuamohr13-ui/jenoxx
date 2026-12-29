@@ -21,7 +21,7 @@ export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { DiscordBot, DISCORD_TABLES } from "./discord.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
-import { WEB_TABLES, webHub, webRoute } from "./weblogin.js";
+import { WEB_TABLES, WebAsk, webHub, webRoute } from "./weblogin.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -132,6 +132,14 @@ export default {
 
 /** update.json (aus den Webseiten-Dateien) lesen, Download zaehlen, auf die Datei umleiten. */
 async function downloadRoute(env, url, kind, mc) {
+	// Launcher: die Setup-Datei, die ueber viele Updates gleich bleibt (ci/setup.sh)
+	if (kind === "launcher" && env.ASSETS) {
+		const r = await env.ASSETS.fetch(new Request(new URL("/setup/setup.json", url))).catch(() => null);
+		if (r && r.ok) {
+			await countDownload(env, kind);
+			return Response.redirect(new URL("/setup/JenoXxClient.exe", url).href, 302);
+		}
+	}
 	let manifest = null;
 	for (const ch of ["beta", "stable"]) {
 		try {
@@ -147,10 +155,14 @@ async function downloadRoute(env, url, kind, mc) {
 	if (kind === "launcher") target = manifest.launcher && manifest.launcher.url;
 	else if (mc && manifest.mods && manifest.mods[mc]) target = manifest.mods[mc].url;
 	if (!target) return text("Diese Version gibt es nicht", 404);
+	await countDownload(env, kind);
+	return Response.redirect(target, 302);
+}
+
+async function countDownload(env, kind) {
 	try {
 		await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/count?k=" + kind, { method: "POST" });
 	} catch (e) {}
-	return Response.redirect(target, 302);
 }
 
 function text(s, status) {
@@ -209,6 +221,7 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
 		` + WEB_TABLES + DISCORD_TABLES);
 		this.bot = new DiscordBot(this);
+		this.webAsk = new WebAsk(this);
 	}
 
 	// ---------- Hilfen fuer Verbindungen (ueberleben das Ruhen des Objekts ueber die Attachments) ----------
@@ -419,7 +432,9 @@ export class FriendHub {
 			// Anmeldung im Website-Shop (src/weblogin.js)
 			const plusUntil = (uid) => (this.perkRow(uid) || {}).plus_until || 0;
 			const op = url.pathname.slice(5), b = await request.json();
+			if (op === "start" && b.name && !this.webAsk.may(lc(b.name), b.ip)) return Response.json({ many: true });
 			const who = webHub(this.sql, op === "discord" ? "me" : op, b, (uid) => ({ ...this.shopInfo(uid), owner: uid === this.ownerId(), plusUntil: plusUntil(uid), discord: (this.perkRow(uid) || {}).discord_name || "", discordReady: this.bot.ready() }));
+			if (op === "start" && who.ok && b.name) this.webAsk.start(b.id, b.code, lc(b.name));
 			if (op !== "discord") return Response.json(who);
 			return Response.json(who.name && this.bot.ready() ? { ...this.bot.newCode(lc(who.name)), name: who.name } : {});
 		}
@@ -434,7 +449,7 @@ export class FriendHub {
 			if (this.one("SELECT 1 AS x FROM payments WHERE ref = ?", b.ref)) return Response.json({ ok: true, dup: true });
 			this.sql.exec("INSERT INTO payments (ref, uid, item, buyer, time) VALUES (?, ?, ?, ?, ?)", b.ref, lc(b.uid), b.item, lc(b.buyer || ""), Date.now());
 			await this.grant(lc(b.uid), b.item);
-			if (plusDays(b.item) && this.bot.ready() && !(this.perkRow(lc(b.uid)) || {}).discord) this.notice(lc(b.uid), "Click \"Link Discord\" on the JenoXx+ page to get your role on our Discord.");
+			if (plusDays(b.item) && this.bot.ready() && !(this.perkRow(lc(b.uid)) || {}).discord) this.notice(lc(b.uid), "Keep Discord open: you get the JenoXx+ role on our Discord by itself.");
 			if (b.buyer && lc(b.buyer) !== lc(b.uid)) this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
 			this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
 			return Response.json({ ok: true });
@@ -569,6 +584,20 @@ export class FriendHub {
 				return this.friendRequest(ws, me, p[1]);
 			case "PERKS":
 				return this.sendPerks(me);
+			case "WEBOK": // Anmeldung auf der Website: der Spieler hat einen Code angeklickt
+				return this.webAsk.answer(me, String(p[1] || ""), String(p[2] || "-"));
+			case "WEBNO":
+				return this.webAsk.answer(me, String(p[1] || ""), "");
+			case "DISCORD": {
+				// Konto aus der Discord-App auf dem PC des Spielers (nur mit JenoXx+)
+				const now = Date.now();
+				if (now - ((this.discordAsk ||= new Map()).get(me) || 0) < 3000) return;
+				if (this.discordAsk.size > 2000) this.discordAsk.clear();
+				this.discordAsk.set(me, now);
+				await this.bot.auto(me, String(p[1] || ""), unb64(p[2] || ""), p[3] === "1");
+				if (this.bot.ready()) this.wakeBy(this.bot.next(now));
+				return;
+			}
 			case "TOKEN": {
 				// einmaliger Link fuer Kauf / Discord (30 Minuten gueltig), purpose = buy | discord
 				const t = randomHex(16);
@@ -856,7 +885,9 @@ export class FriendHub {
 		this.send(ws, "WELCOME", b64(name));
 		this.sync(uid);
 		this.sendPerks(uid);
+		this.webAsk.show(uid);
 		this.ensureAlarm();
+		if (this.bot.ready() && (this.perkRow(uid) || {}).discord) this.wakeBy(this.bot.next(Date.now()));
 		if (!wasOnline) this.syncAround(uid);
 	}
 
@@ -977,6 +1008,8 @@ export class FriendHub {
 			discord: r.discord_name || (r.discord ? "linked" : ""),
 			shop: !!this.env.STRIPE_SECRET_KEY,
 			discordReady: this.bot.ready(),
+			discordApp: this.bot.get("app"),
+			discordOff: !!this.bot.get("off:" + uid),
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 		};
 	}

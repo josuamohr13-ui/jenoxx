@@ -175,8 +175,8 @@ public class PlusScreen extends Screen {
 		});
 		addRenderableWidget(gift);
 		GlassButton dc = new GlassButton(cx + cw - 130, by + 38, 130, 20,
-				Plus.discord().isEmpty() ? "Link Discord" : "Discord: " + Plus.discord(), 0, b -> Plus.linkDiscord());
-		dc.active = Plus.discordReady() && FriendClient.connected();
+				!Plus.discord().isEmpty() ? "Discord: " + Plus.discord() : "Get Discord role", 0, b -> Plus.linkDiscord());
+		dc.active = Plus.active() && Plus.discordReady() && FriendClient.connected();
 		addRenderableWidget(dc);
 	}
 

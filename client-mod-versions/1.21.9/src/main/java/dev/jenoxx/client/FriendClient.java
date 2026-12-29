@@ -771,6 +771,8 @@ public final class FriendClient {
 				}
 			}
 			case "NOTICE" -> notify(Component.literal(unb64(p[1])), true);
+			case "WEBLOGIN" -> mc.execute(() -> WebLogin.onAsk(p));
+			case "WEBDONE" -> mc.execute(() -> WebLogin.onDone(p.length > 1 ? p[1] : ""));
 			case "RELAYCODE" -> HostWorld.onRelayCode(p[1]);
 			case "ERROR" -> {
 				String msg = unb64(p[1]);

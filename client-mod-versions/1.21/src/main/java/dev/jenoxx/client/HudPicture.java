@@ -63,7 +63,7 @@ public final class HudPicture {
 		if (moving || p.swinging || mc.options.keyAttack.isDown() || mc.options.keyUse.isDown() || mc.options.keyJump.isDown() || mc.options.keyShift.isDown()) {
 			busyAt = now;
 		}
-		int r = moving ? moveRate : now - busyAt < 700_000_000L ? busyRate : idleRate;
+		int r = SmoothHotbar.moving() ? 165 : moving ? moveRate : now - busyAt < 700_000_000L ? busyRate : idleRate;
 		return now - paintedAt >= 1_000_000_000L / r;
 	}
 

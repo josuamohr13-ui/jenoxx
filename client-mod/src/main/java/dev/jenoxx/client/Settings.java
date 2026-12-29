@@ -827,23 +827,30 @@ public final class Settings {
 	public static final Setting CH_INVERT = CROSSHAIR.toggle("invert", "Invert colours (like vanilla)", false);
 	public static final Setting CH_SCALE = CROSSHAIR.slider("scale", "Scale", 50, 300, 10, 100, Setting.PCT);
 	public static final Setting CH_H_IND = CROSSHAIR.header("Indicator");
-	public static final Setting CH_IND = CROSSHAIR.toggle("indicator", "Indicator when a player can be hit", true);
-	public static final Setting CH_IND_MODE = CROSSHAIR.choice("indicator_mode", "Indicator shows", 0,
-			"New shape", "New colour", "Shape + colour").visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_IND = CROSSHAIR.toggle("indicator", "Show when I can hit someone", true);
+	public static final Setting CH_IND_STYLE = CROSSHAIR.choice("indicator_style", "Look", 0,
+			"Corners", "Ring", "Hit marks", "Arrows", "Only colour", "Own shape").pictures().visibleIf(() -> CH_IND.bool());
 	public static final Setting CH_IND_SHAPE = CROSSHAIR.choice("indicator_shape", "Target shape", 0,
 			"X", "Corners", "Circle", "Circle + dot", "Square", "Cross + dot", "Vanilla + corners", "Custom (drawn)").pictures()
-			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
+			.visibleIf(() -> CH_IND.bool() && CH_IND_STYLE.get() == CrosshairMarks.SHAPE);
 	public static final Setting CH_IND_EDIT = CROSSHAIR.button("Custom target shape", "Draw...", CrosshairEditorScreen::openIndicator)
-			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 1);
+			.visibleIf(() -> CH_IND.bool() && CH_IND_STYLE.get() == CrosshairMarks.SHAPE);
 	public static final Setting CH_IND_COLOR = CROSSHAIR.color("indicator_colour", "Indicator colour", 0xFF4040)
-			.visibleIf(() -> CH_IND.bool() && CH_IND_MODE.get() != 0);
-	public static final Setting CH_IND_MOBS = CROSSHAIR.toggle("indicator_mobs", "Also for mobs", false)
 			.visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_IND_TINT = CROSSHAIR.toggle("indicator_tint", "Crosshair changes its colour too", true)
+			.visibleIf(() -> CH_IND.bool() && CH_IND_STYLE.get() != CrosshairMarks.COLOUR);
+	public static final Setting CH_IND_WHO = CROSSHAIR.choice("indicator_who", "Show for", 0, "Players and mobs", "Only players")
+			.visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_IND_READY = CROSSHAIR.toggle("indicator_ready", "Only when my hit is fully charged", false)
+			.visibleIf(() -> CH_IND.bool());
+	public static final Setting CH_H_ATTACK = CROSSHAIR.header("Attack cooldown");
+	public static final Setting CH_ATTACK = CROSSHAIR.toggle("attack_indicator", "Show how charged my next hit is", true);
+	public static final Setting CH_ATTACK_STYLE = CROSSHAIR.choice("attack_style", "Look", 0, "Minecraft", "Bar", "Ring").pictures()
+			.visibleIf(() -> CH_ATTACK.bool());
+	public static final Setting CH_ATTACK_SIZE = CROSSHAIR.slider("attack_size", "Size", 25, 200, 5, 100, Setting.PCT)
+			.visibleIf(() -> CH_ATTACK.bool());
 	public static final Setting CH_H_MORE = CROSSHAIR.header("More");
 	public static final Setting CH_THIRD = CROSSHAIR.toggle("third_person", "Show in third person", false);
-	public static final Setting CH_ATTACK = CROSSHAIR.toggle("attack_indicator", "Keep the attack cooldown indicator", true);
-	public static final Setting CH_ATTACK_SIZE = CROSSHAIR.slider("attack_size", "Attack indicator size", 25, 200, 5, 100, Setting.PCT)
-			.visibleIf(() -> CH_ATTACK.bool());
 	public static final Setting CH_DATA = CROSSHAIR.data("pattern", "");
 	public static final Setting CH_IND_DATA = CROSSHAIR.data("indicator_pattern", "");
 
@@ -1259,6 +1266,8 @@ public final class Settings {
 	public static final Setting FR_TIME = CLIENT.slider("popup_time", "Pop-ups stay for", 2, 15, 1, 5, v -> v + " s").visibleIf(() -> FR_ON.bool() && FR_TOASTS.bool());
 	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
 	public static final Setting PLUS_OPEN = CLIENT.button("JenoXx+ menu", "Open", () -> PlusScreen.open(null));
+	public static final Setting WEB_LOGIN = CLIENT.toggle("web_login", "Ask me here when someone signs in as me on the website", true);
+	public static final Setting PLUS_DISCORD = CLIENT.toggle("plus_discord", "Get the JenoXx+ role on Discord by itself (uses your open Discord app)", true);
 	public static final Setting PLUS_MUSIC = CLIENT.toggle("plus_music", "Others see what I am listening to (JenoXx+)", false);
 	public static final Setting PLUS_MUSIC_COVER = CLIENT.toggle("plus_music_cover", "Album cover on music signs", true);
 	public static final Setting PLUS_MUSIC_OTHERS = CLIENT.toggle("plus_music_others", "Show the music signs of other players", true);
@@ -1351,7 +1360,15 @@ public final class Settings {
 	public static final ClientModule HIT_COLOR = new ClientModule(
 			"hit_color", "Hit Colour", "Colour players and mobs flash in when they take damage.", false, ClientModule.none());
 	public static final Setting HC_COLOR = HIT_COLOR.color("color", "Colour", 0xFF0000);
-	public static final Setting HC_STRENGTH = HIT_COLOR.slider("strength", "Strength", 10, 100, 5, 70, Setting.PCT);
+	public static final Setting HC_STRENGTH = HIT_COLOR.slider("strength", "Strength", 10, 100, 5, 50, Setting.PCT);
+	public static final Setting HC_ARMOR = HIT_COLOR.toggle("armor", "Colour the armor too", true);
+
+	// ===================== Smooth Hotbar =====================
+	public static final ClientModule SMOOTH_HOTBAR = new ClientModule(
+			"smooth_hotbar", "Smooth Hotbar", "The frame in your hotbar glides to the next slot instead of jumping.", false, ClientModule.none());
+	public static final Setting SMH_MOTION = SMOOTH_HOTBAR.choice("motion", "Movement", 0, "Smooth", "Bouncy");
+	public static final Setting SMH_SPEED = SMOOTH_HOTBAR.slider("speed", "Speed", 30, 250, 10, 100, Setting.PCT);
+	public static final Setting SMH_WRAP = SMOOTH_HOTBAR.toggle("wrap", "From slot 9 to 1 around the edge", true);
 
 	// ===================== Armor HUD =====================
 	public static final ClientModule ARMOR_HUD = new ClientModule(
@@ -1744,6 +1761,14 @@ public final class Settings {
 		// Update: mit Bildern ist die Shader-Anzeige hoeher - die Pack-Anzeige am alten Standardplatz rutscht darunter
 		if (props.getProperty(PACK_HUD.id + "." + PK_STYLE.id) == null && PK_HUD.anchor.get() == HudSettings.TOP_LEFT && PK_HUD.offX.get() == 4 && PK_HUD.offY.get() == 128) {
 			PK_HUD.offY.set(138);
+		}
+		// Update: neue Zeichen fuer "kann treffen" - wer sich selbst etwas eingestellt hatte, behaelt es
+		if (props.getProperty(CROSSHAIR.id + "." + CH_IND_STYLE.id) == null) {
+			if ("1".equals(props.getProperty(CROSSHAIR.id + ".indicator_mode"))) {
+				CH_IND_STYLE.set(CrosshairMarks.COLOUR);
+			} else if (CH_IND_SHAPE.get() != 0) {
+				CH_IND_STYLE.set(CrosshairMarks.SHAPE);
+			}
 		}
 		// Update: Direction ist jetzt ein Kompass oben in der Mitte - alte Position (Text oben links) nicht uebernehmen
 		if (props.getProperty(DIRECTION.id + "." + DIR_STYLE.id) == null) {
