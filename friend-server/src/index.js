@@ -525,6 +525,7 @@ export class FriendHub {
 		this.nearby().delete(ws);
 		if (this._lastPing) this._lastPing.delete(ws);
 		this.desk.flush(ws, true);
+		this.desk.leave(ws);
 		const info = this.info(ws);
 		this.setInfo(ws, { ...info, authed: false });
 		if (info.authed && !this.online(info.uid)) {
@@ -957,6 +958,7 @@ export class FriendHub {
 		}
 		const wasOnline = this.online(uid);
 		this.setInfo(ws, { authed: true, uid, name, where: "", host: "", mode: 0 });
+		this.desk.enter(ws);
 		this.send(ws, "WELCOME", b64(name));
 		this.sync(uid);
 		this.sendPerks(uid);

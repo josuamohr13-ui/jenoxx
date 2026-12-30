@@ -15,7 +15,7 @@ async function login(name) {
 }
 const api = async (s, op, b = {}) => { const r = await fetch(http + "/dev/api/" + op, { method: "POST", headers: s ? { authorization: "Bearer " + s } : {}, body: JSON.stringify(b) }); return { status: r.status, ...(await r.json()) }; };
 
-const A = await join("Dev_a" + tag), B = await join("Dev_b" + tag), O = await join("PlusOwner"), C = await join("Dev_c" + tag, false);
+const t0 = Date.now(), A = await join("Dev_a" + tag), B = await join("Dev_b" + tag), O = await join("PlusOwner"), C = await join("Dev_c" + tag, false);
 const so = await login("PlusOwner"), sa = await login(A.name);
 ok((await api("", "me")).status === 401, "ohne Anmeldung kein Zugang");
 ok((await api(sa, "me")).status === 403 && (await api(sa, "players")).status === 403, "normaler Spieler hat keinen Zugang");
@@ -67,6 +67,12 @@ A.send("BUG", "report", b64(JSON.stringify({ t: "Die Karte ist weg", v: "x", mc:
 	ok(l.log && r.reports.length === 1 && r.reports[0].log && r.reports[0].n === A.name, "Bericht mit Log", r.reports); ok((await api(sa, "buglog", { rid })).data === pack, "Log kommt ganz an, Fremde haengen nichts an"); A.send("BUG", "error", b64(JSON.stringify({ t: crash.replace("Waypoints.render", "Lyrics.render"), v: "x", mc: "y", r: rid }))); await sleep(150); ok((await api(sa, "bug", { sig: l.sig })).count === 1, "derselbe Bericht zaehlt nur einmal"); ok((await api(sa, "buglog", { rid: "0" })).status === 404, "ohne Log"); }
 // Spielzeit
 B.ws.close(); await sleep(400); r = await api(so, "player", { name: B.name }); ok(r.secs >= 2 && r.starts === 1 && r.on === 0 && r.days[29].h >= 0 && Array.isArray(r.pay) && r.bugs.length === 1, "Spielzeit gezaehlt", r);
+ok(r.total >= r.secs && r.total <= (Date.now() - t0) / 1000 + 2, "Gesamtzeit mindestens so lang wie die Spielzeit", [r.total, r.secs]);
+{ const p = () => api(so, "player", { name: C.name }), a = await p(); ok(a.total >= 2 && a.secs === 0, "nur Launcher zaehlt zur Gesamtzeit", a);
+	const c2 = await join(C.name), t = Date.now(), b = (await p()).total; await sleep(3000); C.ws.close(); await sleep(1500); c2.ws.close(); await sleep(400);
+	const e2 = await p(), d = e2.total - b, real = (Date.now() - t) / 1000; ok(d >= 3 && d <= real + 1.5 && e2.on === 0 && e2.secs >= 3, "Launcher und Spiel gleichzeitig zaehlen einmal", [d, real, e2.secs]);
+	await sleep(1500); ok((await p()).total === e2.total, "offline laeuft nichts weiter"); r = await api(so, "players", { q: C.name.toLowerCase(), sort: "total" }); ok(r.list[0].total === e2.total, "Liste zeigt die Gesamtzeit", r.list[0]);
+	ok((await api(so, "overview")).total >= 0, "Uebersicht mit Gesamtzeit"); }
 ok((await api(so, "player", { name: "gibtsnicht" })).status === 404, "unbekannter Spieler");
 await api(so, "teamset", { name: A.name, level: 0 }); ok((await api(sa, "me")).status === 403, "Zugang wieder weg");
 console.log(failed ? failed + " Fehler" : "Alles gut"); process.exit(failed ? 1 : 0);
