@@ -380,8 +380,8 @@ p kbd,li kbd{background:var(--fill-2)}
         <li><b>Blaues Fenster „Der Computer wurde durch Windows geschützt“:</b> <b>Weitere Informationen</b>, dann <b>Trotzdem ausführen</b>.</li>
         <li><b>Virenscanner hat sie gelöscht:</b> Lass ihn eingeschaltet. Prüf mit der Nummer unten, ob deine Datei echt ist, und melde sie dem Hersteller als Fehlalarm, bei Windows Defender <a href="https://www.microsoft.com/wdsi/filesubmission" target="_blank" rel="noopener">direkt bei Microsoft</a>.</li>
         <li><b>Klappt es nicht:</b> Nimm „Nur die Mod“. Dafür brauchst du keine EXE.</li></ol>
-        <p id="shaBox" hidden>SHA-256 der echten Datei:<code id="sha"></code><button class="btn clear sm" id="shaCopy" type="button">Kopieren</button></p>
-        <p>Lade JenoXx nur von dieser Seite.</p></details>
+        <p id="shaBox" hidden>SHA-256 der echten Datei:<code id="sha"></code><button class="btn clear sm" id="shaCopy" type="button">Kopieren</button> <a class="btn clear sm" id="vt" style="text-decoration:none" target="_blank" rel="noopener">Prüfbericht ansehen</a></p>
+        <p>Der Prüfbericht zeigt, was rund 70 Virenscanner zu genau dieser Datei sagen. Lade JenoXx nur von dieser Seite.</p></details>
     </div>
     <div class="card" id="jenoxxmod"><h3>Nur die Mod</h3>
       <p>Für NoRisk, Modrinth, Prism, CurseForge oder den normalen Launcher mit Fabric.</p>
@@ -635,7 +635,7 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
   // Pruefsumme der Setup-Datei
   fetch("setup/setup.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((s) => {
     if (!s || !/^[0-9a-f]{64}$/.test(s.sha256)) return;
-    $("sha").textContent = s.sha256; $("shaBox").hidden = false;
+    $("sha").textContent = s.sha256; $("vt").href = "https://www.virustotal.com/gui/file/" + s.sha256; $("shaBox").hidden = false;
     $("shaCopy").onclick = async () => { try { await navigator.clipboard.writeText(s.sha256); $("shaCopy").textContent = "Kopiert"; } catch (e) {} };
   }).catch(() => {});
   // ueber /dl/ zaehlt der Server den Download und leitet zur Datei weiter
