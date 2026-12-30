@@ -4,14 +4,18 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Einen Fehler melden, oder die Frage nach einem Absturz: darf der Bericht an das JenoXx-Team? */
+/** Einen Fehler mit Log und Mods melden, die Frage nach einem Absturz und einmal beim Start die Frage, ob das von selbst gehen darf. */
 public class BugScreen extends PanelScreen {
+	private static final int WRITE = 0, CRASH = 1, ASK = 2;
+	private final int mode;
 	private final Path crash;
 	private FlatEditBox text;
 	private String typed = "";
-	private boolean always, sent;
+	private boolean log = true, mods = true, sent;
 
 	/** crash = null: selbst etwas schreiben. */
 	static void open() {
@@ -19,9 +23,23 @@ public class BugScreen extends PanelScreen {
 		mc.gui.setScreen(new BugScreen(mc.gui.screen(), null));
 	}
 
+	static BugScreen ask(Screen parent) {
+		return new BugScreen(parent, null, ASK);
+	}
+
 	public BugScreen(Screen parent, Path crash) {
-		super(parent, crash == null ? "Report a bug" : "Minecraft crashed last time", 340, crash == null ? 150 : 176);
+		this(parent, crash, crash == null ? WRITE : CRASH);
+	}
+
+	private BugScreen(Screen parent, Path crash, int mode) {
+		super(parent, mode == WRITE ? "Report a bug" : mode == CRASH ? "Minecraft crashed last time" : "Help us fix bugs", 370, mode == WRITE ? 214 : 188);
 		this.crash = crash;
+		this.mode = mode;
+	}
+
+	private void done() {
+		sent = true;
+		rebuild();
 	}
 
 	@Override
@@ -32,52 +50,110 @@ public class BugScreen extends PanelScreen {
 			button(right - 80, by, 80, "Done", 1, this::onClose);
 			return;
 		}
-		if (crash == null) {
-			text = new FlatEditBox(font, px + 16, py + 66, pw - 32, 20, Component.literal("What is broken?"));
-			text.setMaxLength(400);
-			text.setHint(Component.literal("e.g. The mini player is black after a restart"));
-			text.setValue(typed);
-			text.setResponder(s -> typed = s);
-			addRenderableWidget(text);
-			setInitialFocus(text);
+		if (mode == ASK) {
+			button(right - 150, by, 150, "Send automatically", 1, () -> {
+				BugReport.answer(true);
+				onClose();
+			});
+			button(right - 250, by, 94, "Ask me first", 0, () -> {
+				BugReport.answer(false);
+				onClose();
+			});
+			return;
 		}
-		button(right - 100, by, 100, "Send", 1, () -> {
-			if (crash != null) {
-				if (always) {
-					Settings.CL_CRASH.set(1);
-					Settings.save();
-				}
+		if (mode == CRASH) {
+			button(right - 116, by, 116, "Always send", 1, () -> {
+				BugReport.answer(true);
 				BugReport.send(crash);
-			} else if (typed.trim().length() >= 5) {
-				BugReport.post("report", BugReport.clean(typed.trim()));
-			} else {
-				return;
+				done();
+			});
+			button(right - 214, by, 92, "Only this one", 0, () -> {
+				BugReport.answer(false);
+				BugReport.send(crash);
+				done();
+			});
+			button(right - 294, by, 74, "Don't send", 0, () -> {
+				BugReport.answer(false);
+				onClose();
+			});
+			return;
+		}
+		text = new FlatEditBox(font, px + 16, py + 56, pw - 32, 20, Component.literal("What is broken?"));
+		text.setMaxLength(400);
+		text.setHint(Component.literal("e.g. The mini player is black after a restart"));
+		text.setValue(typed);
+		text.setResponder(s -> typed = s);
+		addRenderableWidget(text);
+		setInitialFocus(text);
+		button(right - 100, by, 100, "Send", 1, () -> {
+			if (typed.trim().length() >= 5) {
+				BugReport.post("report", BugReport.clean(typed), log, mods, null);
+				done();
 			}
-			sent = true;
-			rebuild();
 		});
-		button(right - 186, by, 80, crash == null ? "Cancel" : "No thanks", 0, this::onClose);
+		button(right - 176, by, 70, "Cancel", 0, this::onClose);
 	}
 
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int mx, int my) {
 		int w = pw - 36;
 		if (sent) {
-			Ui.icon(g, "check", px + pw / 2 - 10, py + 48, 20, OK);
-			Ui.center(g, font, FriendClient.connected() ? "Thank you! We take a look at it." : "Thank you! It is sent when you are connected.", px + pw / 2, py + 78, Ui.TEXT);
+			Ui.icon(g, "check", px + pw / 2 - 10, py + ph / 2 - 38, 20, OK);
+			Ui.center(g, font, FriendClient.connected() ? "Thank you! We take a look at it." : "Thank you! It is sent when you are connected.", px + pw / 2, py + ph / 2 - 6, Ui.TEXT);
 			return;
 		}
-		if (crash == null) {
-			para(g, "Tell the JenoXx team what is broken. Your Minecraft version and the list of your mods are sent along.", px + 18, py + 38, w, Ui.DIM);
-			small(g, typed.length() > 0 && typed.trim().length() < 5 ? "Write a little more." : "", px + 18, py + 92, Ui.MUTE, w);
+		if (mode == ASK) {
+			int y = para(g, "When something in the JenoXx Client breaks, it can tell the JenoXx team by itself. Then we can fix it faster.", px + 18, py + 38, w, Ui.TEXT);
+			y = para(g, "We get the error, the game log, the list of your mods and which system you use, together with your player name.", px + 18, y + 6, w, Ui.DIM);
+			para(g, "Chat, servers, folder names and passwords are taken out first. You can change this any time in the settings.", px + 18, y + 6, w, Ui.DIM);
+			look(g, px + 18, py + ph - 52, mx, my);
 			return;
 		}
-		int y = para(g, "Do you want to send the crash report to the JenoXx team, so we can fix it?", px + 18, py + 38, w, Ui.TEXT);
-		para(g, "It has the error, your versions and the list of your mods, together with your player name. Folder names are removed, and no chats or passwords are in it.", px + 18, y + 5, w, Ui.DIM);
-		int cy = py + ph - 56;
-		boolean hov = Ui.in(mx, my, px + 14, cy - 3, 180, 17);
-		check(g, px + 18, cy, always ? 1 : 0, hov);
-		small(g, "Always send crash reports", px + 35, cy + 2, Ui.TEXT, w);
-		hit(px + 14, cy - 3, 180, 17, () -> always = !always);
+		if (mode == CRASH) {
+			int y = para(g, "Do you want to send the crash to the JenoXx team, so we can fix it?", px + 18, py + 38, w, Ui.TEXT);
+			para(g, "We get the crash report, the game log, the list of your mods and which system you use, together with your player name. Chat, servers, folder names and passwords are taken out first.", px + 18, y + 6, w, Ui.DIM);
+			look(g, px + 18, py + ph - 52, mx, my);
+			return;
+		}
+		para(g, "Tell the JenoXx team what is broken.", px + 18, py + 38, w, Ui.DIM);
+		row(g, py + 86, "Game log", "What the game wrote since the start", log, mx, my, () -> log = !log);
+		row(g, py + 110, "Mod list", LogBundle.mods().size() + " mods with their versions", mods, mx, my, () -> mods = !mods);
+		small(g, "Chat, servers, folder names and passwords are taken out first.", px + 18, py + 139, Ui.MUTE, w);
+		look(g, px + 18, py + 153, mx, my);
+		int n = ErrorWatch.count();
+		if (n > 0) {
+			small(g, n == 1 ? "1 error since the start" : n + " errors since the start", px + 18, py + ph - 23, RED, pw - 210);
+		} else if (!typed.isEmpty() && typed.trim().length() < 5) {
+			small(g, "Write a little more.", px + 18, py + ph - 23, Ui.MUTE, pw - 210);
+		}
+	}
+
+	private void row(GuiGraphicsExtractor g, int y, String name, String what, boolean on, int mx, int my, Runnable r) {
+		boolean hov = Ui.in(mx, my, px + 16, y, pw - 32, 21);
+		Ui.box(g, px + 16, y, pw - 32, 21, 8, hov ? Ui.TILE_HOVER : Ui.TILE, Ui.LINE);
+		check(g, px + 22, y + 5, on ? 1 : 0, hov);
+		Ui.text(g, font, name, Ui.BOLD, px + 40, y + 7, Ui.TEXT);
+		int nx = px + 48 + Ui.width(font, name, Ui.BOLD);
+		small(g, what, nx, y + 7, Ui.DIM, px + pw - 24 - nx);
+		hit(px + 16, y, pw - 32, 21, r);
+	}
+
+	/** Zeigt den ganzen Bericht als Textdatei, bevor er weggeht. */
+	private void look(GuiGraphicsExtractor g, int x, int y, int mx, int my) {
+		String s = "See what is sent";
+		int w = Math.round(Ui.width(font, s) * 0.85f);
+		boolean hov = Ui.in(mx, my, x - 2, y - 3, w + 4, 14);
+		small(g, s, x, y, hov ? Ui.TEXT : Ui.BLUE_TEXT, 300);
+		g.fill(x, y + 9, x + w, y + 10, Look.alpha(hov ? Ui.TEXT : Ui.BLUE_TEXT, 0x70));
+		hit(x - 2, y - 3, w + 4, 14, () -> {
+			boolean all = mode != WRITE;
+			try {
+				Path p = minecraft.gameDirectory.toPath().resolve("jenoxx-report.txt");
+				Files.writeString(p, LogBundle.readable(LogBundle.collect(all || log, all || mods, crash)));
+				net.minecraft.util.Util.getPlatform().openFile(p.toFile());
+			} catch (IOException e) {
+				JenoXxClient.LOGGER.warn("Could not write the preview", e);
+			}
+		});
 	}
 }

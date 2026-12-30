@@ -973,6 +973,16 @@ public final class Emotes {
 	/** Laufendes Emote eines Spielers fuer die Effekte. */
 	record View(String id, float ticks, float weight) {}
 
+	/** Wie view, aber nur solange das Emote noch nicht beendet ist (fuer den Ton). */
+	static View sounding(int entityId) {
+		Active a = activeFor(entityId);
+		return a == null || a.end() >= 0 || a.done() ? null : new View(a.emote().id(), a.ticks(), 1);
+	}
+
+	static boolean anyone() {
+		return local != null || !REMOTE.isEmpty();
+	}
+
 	static View view(int entityId) {
 		Active a = activeFor(entityId);
 		if (a == null) {
@@ -1071,35 +1081,7 @@ public final class Emotes {
 		REMOTE.values().removeIf(a -> a.ticks() > 6000 || a.done());
 		DuoEmotes.tick(mc);
 		Bench.tick(mc);
-		sounds(mc);
-	}
-
-	private static final Map<Integer, Float> HEARD = new ConcurrentHashMap<>();
-
-	/** Amboss: Aufschlag und Wegspringen kann man hoeren (in der Naehe). */
-	private static void sounds(Minecraft mc) {
-		if (mc.level == null || !Settings.CO_EMOTE_FX.bool()) {
-			HEARD.clear();
-			return;
-		}
-		for (Player p : mc.level.players()) {
-			float t = ticksOf(p.getId(), "anvil");
-			Float before = HEARD.get(p.getId());
-			if (t < 0) {
-				if (before != null) {
-					HEARD.remove(p.getId());
-				}
-				continue;
-			}
-			float b = before == null ? 0 : before;
-			if (b < EmotesNew.ANVIL_HIT && t >= EmotesNew.ANVIL_HIT) {
-				mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(), net.minecraft.sounds.SoundEvents.ANVIL_LAND, net.minecraft.sounds.SoundSource.PLAYERS, 0.35f, 0.9f, false);
-			}
-			if (b < EmotesNew.ANVIL_POP && t >= EmotesNew.ANVIL_POP) {
-				mc.level.playLocalSound(p.getX(), p.getY(), p.getZ(), net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 0.7f, false);
-			}
-			HEARD.put(p.getId(), t);
-		}
+		EmoteSound.frame();
 	}
 
 	/** Freunde-Server: ein anderer Spieler hat ein Emote gestartet ("" = beendet). */

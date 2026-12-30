@@ -69,8 +69,8 @@ func TestRulesAndArgs(t *testing.T) {
 	if !strings.Contains(joined, "-Djava.library.path=/n") || !strings.Contains(joined, "-cp CP") {
 		t.Errorf("jvm args: %v", jvm)
 	}
-	if strings.Contains(joined, "XstartOnFirstThread") {
-		t.Error("osx-Argument darf unter " + currentOS() + " nicht erscheinen")
+	if strings.Contains(joined, "XstartOnFirstThread") != (currentOS() == "osx") {
+		t.Error("osx-Argument gehoert nur auf den Mac, hier: " + currentOS())
 	}
 }
 
@@ -118,7 +118,7 @@ func TestMergeAndClasspath(t *testing.T) {
 	if !has("fabric-loader/0.16.10/fabric-loader-0.16.10.jar") || !has("logging-1.3.0.jar") || !has("versions/1.21.4/1.21.4.jar") {
 		t.Errorf("classpath: %v", parts)
 	}
-	if has("arm64") || has("macos") {
+	if has("arm64") || has("natives-macos") != (currentOS() == "osx") {
 		t.Errorf("fremde Natives im Classpath: %v", parts)
 	}
 	if currentOS() == "windows" && !has("natives-windows.jar") {

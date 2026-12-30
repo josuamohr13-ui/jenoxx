@@ -32,8 +32,21 @@ func (s *server) fontsList(w http.ResponseWriter, r *http.Request) {
 }
 
 func fontDirs() []string {
-	if runtime.GOOS != "windows" {
-		return nil
+	home, _ := os.UserHomeDir()
+	switch runtime.GOOS {
+	case "darwin":
+		return []string{"/System/Library/Fonts", "/System/Library/Fonts/Supplemental", "/Library/Fonts", filepath.Join(home, "Library", "Fonts")}
+	case "linux":
+		var out []string
+		for _, root := range []string{"/usr/share/fonts", "/usr/local/share/fonts", filepath.Join(home, ".local", "share", "fonts"), filepath.Join(home, ".fonts")} {
+			_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+				if err == nil && d.IsDir() && len(out) < 400 {
+					out = append(out, p)
+				}
+				return nil
+			})
+		}
+		return out
 	}
 	win := os.Getenv("WINDIR")
 	if win == "" {

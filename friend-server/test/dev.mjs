@@ -53,13 +53,18 @@ ok(id && /^[a-f0-9]{24}$/.test(id[3]) && pk[4] === id[3], "Pack: beide haben den
 	data.send(new Uint8Array(200000)); got.send("ok"); await sleep(250); ok(got.q[0].byteLength === 200000 && data.q[0] === "ok", "Pack: Daten gehen durch den Tunnel"); for (const w of [data, got, host]) w.close(); }
 // Fehler
 const crash = "Rendering screen\n\njava.lang.NullPointerException: Cannot invoke x\n\tat knot//dev.jenoxx.client.Waypoints.renderWorld(Waypoints.java:12)\n\tat knot//net.minecraft.class_757.method_1(class_757.java:5)";
-B.clear(); B.send("BUG", "crash", b64(JSON.stringify({ t: crash, v: "1.0.0-beta.114", mc: "1.21.11", mods: "sodium 0.6" }))); await sleep(150); ok(/reached/.test(un(B.last("NOTICE")[1])), "Bericht angekommen");
+B.clear(); B.send("BUG", "crash", b64(JSON.stringify({ t: crash, v: "1.0.0-beta.114", mc: "1.21.11", mods: "sodium 0.6" }))); await sleep(400); ok(/reached/.test(un(B.last("NOTICE")[1])), "Bericht angekommen");
 A.send("BUG", "crash", b64(JSON.stringify({ t: crash.replace(":12)", ":99)"), v: "1.0.0-beta.113", mc: "1.21.4" }))); await sleep(150);
 r = await api(sa, "bugs", { status: "open" }); const g = r.list.find((x) => /Waypoints/.test(x.title)); ok(g && g.count === 2 && g.users === 2, "gleiche Fehler zusammengefasst", r);
 r = await api(sa, "bug", { sig: g.sig }); ok(r.ours && r.dev && r.player && Object.keys(r.versions).length === 2 && r.spot === "dev.jenoxx.client.Waypoints.renderWorld", "Fehler mit Loesung", r);
 await api(sa, "bugset", { sig: g.sig, status: "fixed", note: "erledigt" }); ok(!(await api(sa, "bugs", { status: "open" })).list.some((x) => x.sig === g.sig), "als behoben markiert");
 A.send("BUG", "crash", b64(JSON.stringify({ t: crash, v: "x", mc: "y" }))); await sleep(150); r = await api(sa, "bug", { sig: g.sig }); ok(r.status === "back" || r.count === 3, "taucht er wieder auf, steht er wieder da", r);
 A.send("BUG", "report", b64(JSON.stringify({ t: "Die Karte ist weg", v: "x", mc: "y" }))); await sleep(150); ok((await api(sa, "bugs", { status: "open" })).list.some((x) => x.title === "Die Karte ist weg"), "Meldung von Hand");
+// Log und Mods zum Bericht
+{ const { gzipSync } = await import("node:zlib"), rid = randomBytes(8).toString("hex"), pack = gzipSync(JSON.stringify({ log: "a\nb", mods: [["sodium", "Sodium", "0.8", "s.jar"]] })).toString("base64url");
+	A.clear(); A.send("BUG", "error", b64(JSON.stringify({ t: crash.replace("Waypoints.render", "Lyrics.render"), v: "x", mc: "y", r: rid }))); A.send("BUGLOG", rid, "0", pack.slice(0, 40)); A.send("BUGLOG", rid, "1", pack.slice(40)); B.send("BUGLOG", rid, "2", "xxxx"); await sleep(250);
+	ok(!A.last("NOTICE"), "automatischer Fehler: keine Meldung im Spiel"); const l = (await api(sa, "bugs", { status: "open" })).list.find((x) => x.kind === "error"); r = await api(sa, "bug", { sig: l.sig });
+	ok(l.log && r.reports.length === 1 && r.reports[0].log && r.reports[0].n === A.name, "Bericht mit Log", r.reports); ok((await api(sa, "buglog", { rid })).data === pack, "Log kommt ganz an, Fremde haengen nichts an"); A.send("BUG", "error", b64(JSON.stringify({ t: crash.replace("Waypoints.render", "Lyrics.render"), v: "x", mc: "y", r: rid }))); await sleep(150); ok((await api(sa, "bug", { sig: l.sig })).count === 1, "derselbe Bericht zaehlt nur einmal"); ok((await api(sa, "buglog", { rid: "0" })).status === 404, "ohne Log"); }
 // Spielzeit
 B.ws.close(); await sleep(400); r = await api(so, "player", { name: B.name }); ok(r.secs >= 2 && r.starts === 1 && r.on === 0 && r.days[29].h >= 0 && Array.isArray(r.pay) && r.bugs.length === 1, "Spielzeit gezaehlt", r);
 ok((await api(so, "player", { name: "gibtsnicht" })).status === 404, "unbekannter Spieler");

@@ -63,6 +63,13 @@ type modRelease struct {
 	Size    int64  `json:"size,omitempty"`
 }
 
+// systemFile: Launcher fuer Linux oder Mac ("linux-amd64", "darwin-arm64", "darwin-amd64").
+type systemFile struct {
+	URL    string `json:"url"`
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size,omitempty"`
+}
+
 type manifest struct {
 	Format   int    `json:"format"`
 	Channel  string `json:"channel"`
@@ -73,6 +80,7 @@ type manifest struct {
 		SHA256  string `json:"sha256"`
 		Size    int64  `json:"size,omitempty"`
 		Notes   string `json:"notes,omitempty"`
+		Systems map[string]systemFile `json:"systems,omitempty"`
 	} `json:"launcher"`
 	Mods    map[string]modRelease `json:"mods"`
 	News    []newsItem            `json:"news"`
@@ -170,6 +178,8 @@ func prepare(site string) error {
 	return os.WriteFile(filepath.Join(launcherDir, "update_url.txt"), []byte(base+"{channel}/update.json\n"), 0o644)
 }
 
+var reSystem = regexp.MustCompile(`^(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip)$`)
+
 var reJar = regexp.MustCompile(`^jenoxx-client-(\d+\.\d+(?:\.\d+)?)\.jar$`)
 
 func publish(outDir, site, version, notes, exe, jarDir string) error {
@@ -212,6 +222,33 @@ func publish(outDir, site, version, notes, exe, jarDir string) error {
 		notes = c.LauncherNotes
 	}
 	m.Launcher.Version, m.Launcher.URL, m.Launcher.SHA256, m.Launcher.Size, m.Launcher.Notes = version, chBase+exeName, sum, size, notes
+
+	// Linux und Mac liegen neben der EXE in systems/
+	systems, _ := os.ReadDir(filepath.Join(filepath.Dir(exe), "systems"))
+	for _, e := range systems {
+		g := reSystem.FindStringSubmatch(e.Name())
+		if g == nil {
+			continue
+		}
+		path := filepath.Join(filepath.Dir(exe), "systems", e.Name())
+		s, sz, err := fileInfo(path)
+		if err != nil {
+			return err
+		}
+		if sz > 25<<20 {
+			return fmt.Errorf("%s ist zu gross fuer Cloudflare (hoechstens 25 MiB)", e.Name())
+		}
+		name := "JenoXxClient-" + version + "-" + e.Name()
+		for _, n := range []string{name, "JenoXxClient-" + e.Name()} {
+			if err := copyFile(path, filepath.Join(out, n)); err != nil {
+				return err
+			}
+		}
+		if m.Launcher.Systems == nil {
+			m.Launcher.Systems = map[string]systemFile{}
+		}
+		m.Launcher.Systems[g[1]] = systemFile{URL: chBase + name, SHA256: s, Size: sz}
+	}
 
 	entries, err := os.ReadDir(jarDir)
 	if err != nil {

@@ -23,18 +23,10 @@ import java.util.List;
  */
 public final class ServerButton {
 	private static final int SMALL = 20;
-	/** Die weisse Liste aus dem Mod-Menu-Symbol: links Kaestchen, rechts Balken (12x11 Pixel). */
-	private static final int[][] LIST = {{0, 0, 3, 3}, {5, 0, 7, 3}, {0, 4, 3, 3}, {5, 4, 7, 3}, {0, 8, 3, 3}, {5, 8, 7, 3}};
-
-	private static Screen screen;
-	private static AbstractWidget mods;
-
 	private ServerButton() {}
 
 	/** Nach allen anderen Mods (eigene, spaete Phase): dann stehen deren Knoepfe schon fest. */
 	public static void onInit(Minecraft mc, Screen s) {
-		screen = null;
-		mods = null;
 		if (!Settings.CL_SERVERS.bool() || !(s instanceof PauseScreen p) || !p.showsPauseMenu()) {
 			return;
 		}
@@ -68,10 +60,7 @@ public final class ServerButton {
 			for (int turn = 0; turn < 3 && taken(all, x, y); turn++) {
 				x += SMALL + 4;
 			}
-			mods = Button.builder(Component.empty(), b -> JenoMenus.press(old)).bounds(x, y, SMALL, SMALL)
-					.tooltip(Tooltip.create(Component.literal("Mods"))).build();
-			all.add(mods);
-			screen = s;
+			all.add(new ModsButton(x, y, b -> JenoMenus.press(old)));
 		} else if (options != null && back != null) {
 			int y = options.getY();
 			for (AbstractWidget w : all) {
@@ -92,16 +81,23 @@ public final class ServerButton {
 		return false;
 	}
 
-	/** Das Symbol auf dem kleinen Mods-Knopf (nach dem Bildschirm gezeichnet). */
-	public static void render(Screen s, GuiGraphicsExtractor g) {
-		if (s != screen || mods == null || !mods.visible) {
-			return;
+	/** Der kleine Mods-Knopf: blaues Feld mit der weissen Liste (16x16 Pixel). Zeichnet sich selbst, damit das Symbol immer da ist. */
+	private static final class ModsButton extends Button {
+		private static final int[][] LIST = {{2, 2, 10, 1}, {13, 2, 1, 1}, {2, 4, 2, 2}, {5, 4, 9, 2}, {2, 7, 2, 2}, {5, 7, 9, 2}, {2, 10, 2, 2}, {5, 10, 9, 2}, {2, 13, 5, 1}, {9, 13, 5, 1}};
+
+		ModsButton(int x, int y, OnPress press) {
+			super(x, y, SMALL, SMALL, Component.literal("Mods"), press, DEFAULT_NARRATION);
+			setTooltip(Tooltip.create(Component.literal("Mods")));
 		}
-		int x = mods.getX() + 4, y = mods.getY() + 4;
-		for (int pass = 0; pass < 2; pass++) {
-			int o = 1 - pass, col = pass == 0 ? 0xFF3F3F3F : 0xFFFFFFFF;
+
+		@Override
+		protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+			boolean hov = isHoveredOrFocused();
+			int x = getX(), y = getY();
+			Ui.fill(g, x, y, SMALL, SMALL, 5, hov ? 0xFFFFFFFF : 0xFF0B2FA8);
+			Ui.fill(g, x + 1, y + 1, SMALL - 2, SMALL - 2, 4, hov ? 0xFF3C69FF : 0xFF134BFF);
 			for (int[] r : LIST) {
-				g.fill(x + r[0] + o, y + r[1] + o, x + r[0] + r[2] + o, y + r[1] + r[3] + o, col);
+				g.fill(x + 2 + r[0], y + 2 + r[1], x + 2 + r[0] + r[2], y + 2 + r[1] + r[3], 0xFFFFFFFF);
 			}
 		}
 	}

@@ -69,9 +69,37 @@ jobs:
           path: out/jenoxx-client-${{ matrix.mc }}.jar
           retention-days: 1
 
+  mac:
+    name: Launcher fuer Mac
+    needs: [setup, mods]
+    runs-on: macos-latest
+    timeout-minutes: 12
+    continue-on-error: true # ohne Mac-Datei erscheint der Rest trotzdem
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mod-${{ needs.setup.outputs.main_mc }}
+          path: jars
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24" # aeltere lassen LC_UUID weg, das verlangt das neueste macOS
+      - run: |
+          bash ci/launcher-src.sh "${{ needs.setup.outputs.version }}" "${{ needs.setup.outputs.site }}"
+          bash ci/unix-launcher.sh mac
+        env:
+          MAIN_MC: ${{ needs.setup.outputs.main_mc }}
+          JENOXX_UPDATE_KEY: ${{ secrets.JENOXX_UPDATE_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: systems-mac
+          path: systems
+          retention-days: 1
+
   release:
     name: Launcher bauen und veroeffentlichen
-    needs: [setup, mods]
+    needs: [setup, mods, mac]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.mods.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -81,6 +109,11 @@ jobs:
           pattern: mod-*
           path: jars
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: systems-mac
+          path: systems
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -598,7 +598,7 @@ public final class CosmeticsScreen extends Screen {
 			Emotes.Emote e = hoverEmote != null ? hoverEmote : Emotes.current() != null ? Emotes.current() : lastEmote;
 			if (e != null) {
 				title = e.name();
-				sub = Emotes.describe(e);
+				sub = Emotes.describe(e) + (EmoteSound.has(e.id()) ? " With sound." : "");
 				price = !Plus.ownsEmote(e.id()) ? Plus.euro(Plus.myPrice("emote:" + e.id())) + " - click to buy"
 						: Emotes.playing(e) ? "Playing - move to stop" : "Click to play";
 			} else {
@@ -884,6 +884,9 @@ public final class CosmeticsScreen extends Screen {
 			boolean own = Plus.ownsEmote(e.id());
 			Ui.textScaled(g, f, !own ? Plus.euro(Plus.myPrice("emote:" + e.id())) : playing ? "Playing" : Emotes.kind(e), Ui.REG,
 					r[0] + 9, cy + r[3] - 13, !own ? GOLD() : playing ? Ui.TEXT : Ui.MUTE, 0.78f);
+			if (EmoteSound.has(e.id()) && Settings.CO_EMOTE_SOUND.get() < 3) {
+				note(g, r[0] + r[2] - 15, cy + r[3] - 15, hov ? Ui.TEXT : Ui.MUTE);
+			}
 			boolean star = Emotes.onWheel(e);
 			boolean starHov = hov && Ui.in(mx, my, r[0] + r[2] - 20, cy + 2, 18, 18);
 			if (star || hov) {
@@ -898,6 +901,15 @@ public final class CosmeticsScreen extends Screen {
 			Ui.center(g, f, emoteCat == 1 ? "No favourites yet - click the star on an emote." : "Nothing found.", contentX() + contentW() / 2, listY() + 30, Ui.MUTE);
 		}
 		foot(g, foot + "  -  star = favourite (" + Emotes.wheel().size() + "/8 on the wheel)", cur != null ? Ui.TEXT : Ui.MUTE);
+	}
+
+	/** Kleine Musiknote: dieses Emote hat Ton. */
+	private static void note(GuiGraphicsExtractor g, int x, int y, int color) {
+		g.fill(x + 2, y, x + 7, y + 1, color);
+		g.fill(x + 2, y + 1, x + 3, y + 6, color);
+		g.fill(x + 6, y + 1, x + 7, y + 5, color);
+		g.fill(x, y + 5, x + 2, y + 7, color);
+		g.fill(x + 4, y + 4, x + 6, y + 6, color);
 	}
 
 	private void renderSkins(GuiGraphicsExtractor g, int mx, int my) {

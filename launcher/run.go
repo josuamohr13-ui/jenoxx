@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -172,6 +173,11 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	if wd, err := workDir(); err == nil {
 		args = append(args, "-Djenoxx.home="+wd) // Launcher-Ordner fuer den Mod (Cloud-Sync-Schalter im Spiel)
 	}
+	if runtime.GOOS != "windows" { // dort heisst das Programm anders: fuer den Konto-Wechsel im Spiel
+		if exe, err := os.Executable(); err == nil {
+			args = append(args, "-Djenoxx.exe="+exe)
+		}
+	}
 	if c := driverFpsCap(); c > 0 {
 		args = append(args, fmt.Sprintf("-Djenoxx.fpscap=%d", c)) // FPS Boost zeigt im Spiel, dass der Treiber bremst
 	}
@@ -186,6 +192,10 @@ func launchGame(p Profile, account string) error {
 	if err != nil {
 		return err
 	}
+	return startGame(p, s)
+}
+
+func startGame(p Profile, s session) error {
 	mcDir, err := minecraftDir()
 	if err != nil {
 		return err

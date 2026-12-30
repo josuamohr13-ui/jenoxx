@@ -70,7 +70,7 @@ func indexFor(lang string) []byte {
 	js := "<script>window.L10N=[\"" + lang + "\"," + string(own) + "," + string(en) + "]</script>\n</head>"
 
 	out := bytes.Replace(indexHTML, []byte("</head>"), []byte(js), 1)
-	return bytes.Replace(out, []byte("<html lang=\"de\">"), []byte("<html lang=\""+lang+"\">"), 1)
+	return bytes.Replace(out, []byte("<html lang=\"de\""), []byte("<html lang=\""+lang+"\""), 1)
 }
 
 // ---------- Ereignis-Hub (Log/Schritte/Fortschritt -> Browserfenster) ----------
@@ -244,6 +244,7 @@ func (s *server) handler() http.Handler {
 		"api/account":           s.accountState,
 		"api/health":            s.healthHandler,
 		"api/diagnose":          s.diagnoseHandler,
+		"api/bug":               s.bugHandler,
 		"api/mods/hashes":       s.modsHashes,
 		"api/cf/status":         s.cfStatus,
 		"api/avatar":            s.avatar,
@@ -536,6 +537,7 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 		"busy":     s.isBusy(),
 		"busyID":   s.busyProfile(),
 		"windows":  runtime.GOOS == "windows",
+		"os":       runtime.GOOS,
 		"sysRamMB": totalRAMMB(),
 		"profiles": views,
 		"selected": settings.get().Selected,
@@ -1029,9 +1031,9 @@ func (s *server) openFolder(w http.ResponseWriter, r *http.Request) {
 		if b.Which == "minecraft" {
 			dir, err = minecraftDir()
 		}
-		if err == nil && runtime.GOOS == "windows" {
+		if err == nil {
 			_ = os.MkdirAll(dir, 0o755)
-			_ = exec.Command("explorer.exe", dir).Start()
+			openFolder(dir)
 		}
 		writeJSON(w, 200, map[string]bool{"ok": true})
 		return
@@ -1055,9 +1057,7 @@ func (s *server) openFolder(w http.ResponseWriter, r *http.Request) {
 		dir = filepath.Join(profileGameDir(mcDir, p), b.Which)
 	}
 	_ = os.MkdirAll(dir, 0o755)
-	if runtime.GOOS == "windows" {
-		_ = exec.Command("explorer.exe", dir).Start()
-	}
+	openFolder(dir)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -1140,10 +1140,6 @@ func openWindow(u string) {
 // private = InPrivate/Inkognito: Edge meldet sonst automatisch das Windows-Microsoft-Konto an
 // (auch in einem leeren Profil) - dann koennte man bei der Anmeldung kein anderes Konto waehlen.
 func openAppWindow(u string, width, height int, profileName string, private bool) {
-	if runtime.GOOS != "windows" {
-		fmt.Println("Oeffne im Browser:", u)
-		return
-	}
 	var edge, chrome []string
 	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles"} {
 		if b := os.Getenv(env); b != "" {
@@ -1155,7 +1151,7 @@ func openAppWindow(u string, width, height int, profileName string, private bool
 			chrome = append(chrome, filepath.Join(b, "Google", "Chrome", "Application", "chrome.exe"))
 		}
 	}
-	cands := append(edge, chrome...)
+	cands := append(append(edge, chrome...), browserPaths()...)
 	if private {
 		// Anmeldung lieber in Chrome: Edge meldet ein neues Profil still mit dem Windows-Microsoft-Konto an
 		// (auch mit --inprivate), dann waehlt login.live.com immer dieses Konto. Chrome tut das nicht.
@@ -1169,8 +1165,8 @@ func openAppWindow(u string, width, height int, profileName string, private bool
 		if !exists(c) {
 			continue
 		}
-		args := []string{"--app=" + u, fmt.Sprintf("--window-size=%d,%d", width, height), "--no-first-run", "--no-default-browser-check"}
-		if profile != "" {
+		args := []string{"--app=" + u, fmt.Sprintf("--window-size=%d,%d", width, height), "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"}
+		if profile != "" && !strings.HasPrefix(c, "/snap/") { // Snap-Browser duerfen nicht in versteckte Ordner schreiben
 			args = append(args, "--user-data-dir="+profile)
 		}
 		if private {
@@ -1338,6 +1334,6 @@ func openBrowser(u string) {
 	if runtime.GOOS == "windows" {
 		openAppWindow(u, 520, 760, freshLoginProfile(), true)
 	} else {
-		fmt.Println("Anmeldung:", u)
+		openLink(u) // im normalen Browser, dort ist man meistens schon angemeldet
 	}
 }

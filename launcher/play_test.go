@@ -44,7 +44,7 @@ func TestLanguages(t *testing.T) {
 			}
 		}
 		p := string(indexFor(l))
-		if !strings.Contains(p, `window.L10N=["`+l+`"`) || !strings.Contains(p, `<html lang="`+l+`">`) {
+		if !strings.Contains(p, `window.L10N=["`+l+`"`) || !strings.Contains(p, `<html lang="`+l+`" `) {
 			t.Errorf("%s: Woerterbuch nicht auf der Seite", l)
 		}
 	}

@@ -8,10 +8,8 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 )
@@ -214,8 +212,6 @@ func (s *server) profileExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logln(fmt.Sprintf("Modpack exportiert: %s (%d Dateien)", path, n))
-	if runtime.GOOS == "windows" {
-		_ = exec.Command("explorer.exe", "/select,", path).Start()
-	}
+	showFile(path)
 	writeJSON(w, 200, map[string]any{"path": path, "files": n})
 }

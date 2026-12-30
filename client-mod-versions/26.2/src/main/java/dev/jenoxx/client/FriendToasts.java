@@ -69,6 +69,9 @@ public final class FriendToasts {
 	}
 
 	public static void render(GuiGraphicsExtractor g) {
+		if (Minecraft.getInstance().gui.screen() == null || Minecraft.getInstance().level == null) {
+			SharePopup.render(g);
+		}
 		List<Toast> list;
 		long now = System.currentTimeMillis();
 		long normal = show();

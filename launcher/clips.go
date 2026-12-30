@@ -6,9 +6,7 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -398,17 +396,13 @@ func (s *server) clipShow(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err)
 		return
 	}
-	if runtime.GOOS != "windows" {
-		writeJSON(w, 200, map[string]bool{"ok": true})
-		return
-	}
 	if b.File != "" {
 		path, err := clipPath(b.ID, b.File)
 		if err != nil {
 			fail(w, 400, err)
 			return
 		}
-		_ = exec.Command("explorer.exe", "/select,", path).Start()
+		showFile(path)
 	} else {
 		_, dir, err := clipsDir(b.ID)
 		if err != nil {
@@ -416,7 +410,7 @@ func (s *server) clipShow(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = os.MkdirAll(dir, 0o755)
-		_ = exec.Command("explorer.exe", dir).Start()
+		openFolder(dir)
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

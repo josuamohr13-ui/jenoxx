@@ -26,6 +26,12 @@ public final class CloudSync {
 
 	private CloudSync() {}
 
+	/** Programm des Launchers (unter Linux und auf dem Mac sagt er es dem Spiel beim Start). */
+	static Path launcher() {
+		String exe = System.getProperty("jenoxx.exe", "");
+		return exe.isEmpty() ? home().resolve("JenoXxClient.exe") : Paths.get(exe);
+	}
+
 	static Path home() {
 		if (!checked) {
 			checked = true;

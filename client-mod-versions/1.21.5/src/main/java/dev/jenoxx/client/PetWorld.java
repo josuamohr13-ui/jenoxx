@@ -402,6 +402,7 @@ public final class PetWorld {
 	// ---------- Zeichnen ----------
 
 	public static void render(WorldRenderContext ctx) {
+		EmoteSound.frame();
 		Minecraft mc = Minecraft.getInstance();
 		PoseStack pose = ctx.matrixStack();
 		MultiBufferSource src = ctx.consumers();

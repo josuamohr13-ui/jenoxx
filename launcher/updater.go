@@ -76,6 +76,12 @@ type updateManifest struct {
 		SHA256  string `json:"sha256"`
 		Size    int64  `json:"size,omitempty"`
 		Notes   string `json:"notes,omitempty"`
+		// Linux und Mac: "linux-amd64", "darwin-arm64" ... -> gepackter Launcher
+		Systems map[string]struct {
+			URL    string `json:"url"`
+			SHA256 string `json:"sha256"`
+			Size   int64  `json:"size,omitempty"`
+		} `json:"systems,omitempty"`
 	} `json:"launcher"`
 	Mods    map[string]modRelease `json:"mods"`
 	News    []newsItem            `json:"news"`
@@ -192,6 +198,10 @@ func verifyManifest(raw, sig []byte, pub ed25519.PublicKey) (*updateManifest, er
 	var m updateManifest
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, fmt.Errorf("update.json nicht lesbar: %w", err)
+	}
+	if runtime.GOOS != "windows" { // fehlt das System, gibt es kein Launcher-Update (URL leer)
+		f := m.Launcher.Systems[runtime.GOOS+"-"+runtime.GOARCH]
+		m.Launcher.URL, m.Launcher.SHA256, m.Launcher.Size = f.URL, f.SHA256, f.Size
 	}
 	return &m, nil
 }
@@ -484,9 +494,6 @@ func launcherUpdateAvailable(m *updateManifest) bool {
 
 // applyLauncherUpdate laedt die neue .exe, tauscht sie gegen die laufende und startet neu.
 func applyLauncherUpdate(m *updateManifest) error {
-	if runtime.GOOS != "windows" {
-		return errors.New("Selbst-Update gibt es nur unter Windows")
-	}
 	if !launcherUpdateAvailable(m) {
 		return errors.New("kein neueres Update vorhanden")
 	}
@@ -509,8 +516,21 @@ func applyLauncherUpdate(m *updateManifest) error {
 	if r, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = r
 	}
-	newPath, oldPath := exe+".new", exe+".old"
 	logln("Lade JenoXx Launcher " + m.Launcher.Version + "...")
+	if runtime.GOOS != "windows" {
+		restart, err := replaceUnix(exe, m.Launcher.URL, m.Launcher.SHA256)
+		if err != nil {
+			return err
+		}
+		logln("Update installiert - Launcher startet neu...")
+		if err := restart(); err != nil {
+			return fmt.Errorf("Neustart fehlgeschlagen - bitte den Launcher neu oeffnen: %w", err)
+		}
+		ui.emit(event{Type: "restart", Text: m.Launcher.Version})
+		go func() { time.Sleep(1500 * time.Millisecond); os.Exit(0) }()
+		return nil
+	}
+	newPath, oldPath := exe+".new", exe+".old"
 	if err := downloadChecked(m.Launcher.URL, newPath, m.Launcher.SHA256, 300<<20); err != nil {
 		return err
 	}
@@ -653,7 +673,7 @@ func autoUpdateOnStart() {
 	}
 	if launcherUpdateAvailable(m) {
 		ui.emit(event{Type: "update", OK: true, State: "available", Text: m.Launcher.Version})
-		if settings.get().AutoUpdateLauncher && runtime.GOOS == "windows" {
+		if settings.get().AutoUpdateLauncher {
 			if err := applyLauncherUpdate(m); err != nil {
 				logln("Auto-Update: " + err.Error())
 			}

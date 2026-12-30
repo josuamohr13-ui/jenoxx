@@ -113,18 +113,21 @@ public class JenoXxClient implements ClientModInitializer {
 						helper.register(new CosmeticsLayer(pr));
 					}
 				});
+		ErrorWatch.start();
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ConfirmDisconnect.onScreen(screen));
 		// Freunde-Meldungen auch in Menues ausserhalb einer Welt (in der Welt zeichnet sie das HUD)
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenEvents.afterRender(screen).register((s, g, mx, my, delta) -> {
 			Brand.render(s, g);
-			ServerButton.render(s, g);
 			if (ServerPreview.wants(s)) {
 				ServerPreview.render(s, g);
 			}
 			if (client.level == null) {
 				FriendToasts.render(g);
+			} else {
+				SharePopup.render(g);
 			}
 		}));
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenMouseEvents.allowMouseClick(screen).register((s, ev) -> !SharePopup.click(ev.x(), ev.y(), ev.button())));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
@@ -198,15 +201,6 @@ public class JenoXxClient implements ClientModInitializer {
 									return 1;
 								}))));
 
-		// Antwort auf geteilte Hotkeys und Packs, falls der Link nicht direkt abgefangen wurde
-		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-				dispatcher.register(ClientCommandManager.literal("jxshare")
-						.then(ClientCommandManager.argument("what", StringArgumentType.greedyString())
-								.executes(ctx -> {
-									Share.handleCommand("jxshare " + StringArgumentType.getString(ctx, "what"));
-									return 1;
-								}))));
-
 		// /jxmsg <Name> <Text>: Nachricht ueber den JenoXx-Freunde-Server (Chat-Menue "JenoXx message")
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
 				dispatcher.register(ClientCommandManager.literal("jxmsg")
@@ -252,7 +246,7 @@ public class JenoXxClient implements ClientModInitializer {
 		boolean free = mc.screen == null && mc.player != null;
 		boolean dirty = false;
 		for (ClientModule m : ClientModule.ALL) {
-			boolean down = free && m.isKeyDown(window) && (m.wasDown || !Bench.wants(m));
+			boolean down = free && m.isKeyDown(window) && (m.wasDown || !Bench.wants(m) && !SharePopup.wants(m));
 			m.held = down;
 			boolean rising = down && !m.wasDown;
 			if (m.keyMode != null) {

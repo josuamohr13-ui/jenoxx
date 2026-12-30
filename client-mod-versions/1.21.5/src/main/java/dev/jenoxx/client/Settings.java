@@ -1129,7 +1129,9 @@ public final class Settings {
 			false, ClientModule.none())
 			.withStatus(LyricsHud::status);
 	public static final Setting LY_PLACE = LYRICS.choice("place", "Where", 0, "On the screen (HUD)", "In the air", "Both");
-	public static final Setting LY_AIR_MOVE = LYRICS.choice("air_follow", "In the air: movement", 0, "Floats along with me", "Stays where it is").visibleIf(() -> LY_PLACE.get() > 0);
+	public static final Setting LY_AIR_MOVE = LYRICS.choice("air_follow", "In the air: movement", 0, "New lines appear where I am", "Stays where it is", "Floats along with me").visibleIf(() -> LY_PLACE.get() > 0);
+	public static final Setting LY_AIR_LINES = LYRICS.slider("air_lines", "In the air: lines at once", 1, 4, 1, 2, v -> v == 1 ? "1 line" : v + " lines").visibleIf(() -> LY_PLACE.get() > 0 && LY_AIR_MOVE.get() == 0);
+	public static final Setting LY_AIR_OLD = LYRICS.slider("air_old", "In the air: old lines stay behind", 0, 15, 1, 4, v -> v == 0 ? "No" : v + " s").visibleIf(() -> LY_PLACE.get() > 0 && LY_AIR_MOVE.get() == 0);
 	public static final Setting LY_AIR_DIST = LYRICS.slider("air_distance", "In the air: distance", 2, 12, 1, 5, v -> v + " blocks").visibleIf(() -> LY_PLACE.get() > 0);
 	public static final Setting LY_AIR_HEIGHT = LYRICS.slider("air_height", "In the air: height", -10, 40, 5, 10, v -> v == 0 ? "Eye level" : (v > 0 ? "+" : "") + v / 10f + " blocks").visibleIf(() -> LY_PLACE.get() > 0);
 	public static final Setting LY_AIR_SIZE = LYRICS.slider("air_size", "In the air: size", 50, 250, 10, 100, Setting.PCT).visibleIf(() -> LY_PLACE.get() > 0);
@@ -1224,7 +1226,7 @@ public final class Settings {
 	public static final Setting CL_SERVER_PREVIEW = CLIENT.toggle("server_preview", "Show which server it is when adding one", true);
 	public static final Setting CL_SERVERS = CLIENT.toggle("server_button", "Multiplayer button in the pause menu (switch servers right from the game)", true);
 	public static final Setting CL_BUG = CLIENT.button("Something is broken?", "Report a bug", BugScreen::open);
-	public static final Setting CL_CRASH = CLIENT.choice("crash_reports", "Send crash reports to the JenoXx team", 0, "Ask me", "Always", "Never");
+	public static final Setting CL_CRASH = CLIENT.choice("crash_reports", "Send errors with log and mod list to the JenoXx team", 0, "Ask me", "Always", "Never");
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
 	public static final Setting CL_PROFILE = CLIENT.data("profile", "Default");
@@ -1265,6 +1267,8 @@ public final class Settings {
 	public static final Setting CO_ELYTRA = CLIENT.toggle("hide_with_elytra", "Hide wings and cape while wearing an Elytra", true);
 	public static final Setting CO_EMOTES_OTHERS = CLIENT.toggle("emotes_others", "Show emotes of other players", true);
 	public static final Setting CO_EMOTE_FX = CLIENT.toggle("emote_fx", "Emote effects (hearts, confetti, props)", true);
+	public static final Setting CO_EMOTE_SOUND = CLIENT.choice("emote_sound", "Sound of emotes (players near you hear yours too)", 0, "Mine and others", "Only mine", "Only others", "Off");
+	public static final Setting CO_EMOTE_VOLUME = CLIENT.slider("emote_volume", "Volume of the emotes", 10, 100, 10, 70, Setting.PCT).visibleIf(() -> CO_EMOTE_SOUND.get() < 3);
 	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
@@ -1290,6 +1294,10 @@ public final class Settings {
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_SHARE = CLIENT.choice("share_who", "Who can share hotkeys and packs with me", 0, "Everyone", "Friends", "Nobody")
 			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_SHARE_YES = CLIENT.keyBind("share_yes_key", "Someone shares something: take a look", SharePopup::yes)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_Y)).visibleIf(() -> FR_ON.bool() && FR_SHARE.get() < 2);
+	public static final Setting FR_SHARE_NO = CLIENT.keyBind("share_no_key", "Someone shares something: no thanks", SharePopup::no)
+			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_N)).visibleIf(() -> FR_ON.bool() && FR_SHARE.get() < 2);
 	public static final Setting FR_GROUPS = CLIENT.toggle("allow_groups", "Friends can invite me to groups", true)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_INVISIBLE = CLIENT.toggle("appear_offline", "Appear offline", false)

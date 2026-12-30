@@ -61,6 +61,9 @@ public final class PreviewExport {
 		lastCode = code;
 		lastUuid = uuid;
 		String base = System.getenv("LOCALAPPDATA");
+		if ((base == null || base.isEmpty()) && CloudSync.home() != null) {
+			base = String.valueOf(CloudSync.home().getParent()); // Linux und Mac
+		}
 		if (base == null || base.isEmpty()) {
 			return;
 		}

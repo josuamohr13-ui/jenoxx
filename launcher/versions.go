@@ -34,14 +34,17 @@ func currentOS() string {
 	return "linux"
 }
 
-// matches: Regeln mit "arch" (x86/arm64) treffen auf 64-Bit-Intel/AMD nicht zu;
+// ruleArch: Namen aus den Versionsdateien -> Go.
+var ruleArch = map[string]string{"x86": "386", "arm64": "arm64", "aarch64": "arm64", "x86_64": "amd64", "amd64": "amd64", "x64": "amd64"}
+
+// matches: Regeln mit "arch" gelten nur fuer genau diesen Prozessor (x86 = nur 32 Bit);
 // Feature-Regeln (Demo, eigene Aufloesung, QuickPlay) sind bei uns immer aus.
 func (r rule) matches() bool {
 	if r.OS != nil {
 		if r.OS.Name != "" && r.OS.Name != currentOS() {
 			return false
 		}
-		if r.OS.Arch != "" {
+		if r.OS.Arch != "" && ruleArch[r.OS.Arch] != runtime.GOARCH {
 			return false
 		}
 	}

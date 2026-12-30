@@ -54,7 +54,7 @@ func workDir() (string, error) {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
 		var err error
-		if base, err = os.UserCacheDir(); err != nil {
+		if base, err = os.UserConfigDir(); err != nil {
 			return "", err
 		}
 	}

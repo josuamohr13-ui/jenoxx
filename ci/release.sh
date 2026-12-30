@@ -10,19 +10,11 @@ pub="$root/friend-server/public"
 rm -rf "$pub" dist; mkdir -p "$pub" dist
 
 # Launcher: eingebaute Mod + Quellcode + Version
+bash ci/launcher-src.sh "$version" "$site"
+bash ci/unix-launcher.sh linux
+# Mac: kommt fertig aus dem Mac-Job (systems/); fehlt sie, gibt es dieses Mal nur Windows und Linux
+mkdir -p dist/systems; cp systems/* dist/systems/
 cd launcher
-rm -f payload/*.jar
-cp "$root/jars/jenoxx-client-$main_mc.jar" "payload/jenoxx-client-$version.jar"
-printf '# Adresse des JenoXx Friend Servers (wird beim Veroeffentlichen gesetzt)\n%s\n' "$site" \
-  > "$root/client-mod/src/main/resources/assets/jenoxxclient/friend_server.txt"
-rm -rf modsrc && mkdir modsrc && touch modsrc/.keep
-cp "$root"/client-mod/{build.gradle,gradle.properties,settings.gradle} modsrc/
-cp -r "$root/client-mod/src" modsrc/src
-# Vorschaubilder stecken schon in der eingebauten Jar (launcher/build.go holt sie von dort)
-rm -rf modsrc/src/main/resources/assets/jenoxxclient/textures/cosmetic_thumbs
-sed -i "s/^mod_version=.*/mod_version=$version/" modsrc/gradle.properties
-echo "$version" > version.txt
-go run ./tools/release prepare "$site"
 go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o "$root/dist/JenoXxClient.exe" .
 size=$(stat -c %s "$root/dist/JenoXxClient.exe")

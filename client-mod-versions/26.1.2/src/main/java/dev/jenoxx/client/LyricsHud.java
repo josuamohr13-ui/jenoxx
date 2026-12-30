@@ -270,10 +270,12 @@ public final class LyricsHud {
 		}
 		if (airDemo) {
 			preview();
+			nowPos = System.currentTimeMillis() % 9000 + 1200;
 		} else {
 			update();
 		}
 		if (now.isEmpty()) {
+			SPOTS.clear();
 			airLevel = null; // naechstes Lied: wieder vor dem Spieler
 			return;
 		}
@@ -283,6 +285,11 @@ public final class LyricsHud {
 		long time = System.currentTimeMillis();
 		float dt = Math.min(0.1f, (time - airAt) / 1000f);
 		airAt = time;
+		if (Settings.LY_AIR_MOVE.get() == 0) {
+			trail(g, mc, cam, eye.x, eye.y + high, eye.z, yaw, dist, time);
+			return;
+		}
+		SPOTS.clear();
 		boolean stay = Settings.LY_AIR_MOVE.get() == 1;
 		double far = Math.sqrt((ax - eye.x) * (ax - eye.x) + (ay - eye.y - high) * (ay - eye.y - high) + (az - eye.z) * (az - eye.z));
 		if (airLevel != mc.level || far > dist + (stay ? 14 : 10)) {
@@ -303,6 +310,109 @@ public final class LyricsHud {
 			az += (eye.z + Math.cos(Math.toRadians(ayaw)) * dist - az) * k;
 		}
 		paintAir(g, mc, cam, time);
+	}
+
+	/** Ein paar Zeilen an ihrem eigenen Platz in der Welt (from bis to, ohne to). died = seit wann sie verschwinden, 0 = noch da. */
+	private static final class Spot {
+		double x, y, z;
+		float size = 1;
+		int from, to;
+		long born, died, stay;
+	}
+
+	private static final List<Spot> SPOTS = new ArrayList<>();
+
+	/**
+	 * Die Zeilen kommen mit: immer ein paar (normal 2) stehen in der Welt vor dem Spieler. Laeuft er weiter, erscheinen die
+	 * naechsten dort, wo er dann ist; die alten bleiben zurueck und verblassen.
+	 */
+	private static void trail(GuiGraphicsExtractor g, Minecraft mc, net.minecraft.client.Camera cam, double ex, double ey, double ez, float yaw, double dist, long time) {
+		int idx = indexAt(now, nowPos), n = Settings.LY_SHOW.get() == 2 ? 1 : Settings.LY_AIR_LINES.get(), group = Math.max(0, idx) / n;
+		if (airLevel != mc.level) {
+			airLevel = mc.level;
+			SPOTS.clear();
+		}
+		Spot cur = SPOTS.isEmpty() ? null : SPOTS.get(SPOTS.size() - 1);
+		double fx = -Math.sin(Math.toRadians(yaw)), fz = Math.cos(Math.toRadians(yaw));
+		boolean lost = false;
+		if (cur != null) { // vorbeigelaufen oder weggedreht: dieselben Zeilen kommen nach
+			double dx = cur.x - ex, dz = cur.z - ez, far = Math.sqrt(dx * dx + dz * dz), ahead = dx * fx + dz * fz;
+			lost = time - cur.born > 1400 && (far > dist + 9 || Math.abs(cur.y - ey) > 7 || ahead < 1.6);
+		}
+		if (cur == null || cur.from != group * n || lost) {
+			if (cur != null) {
+				cur.died = time;
+			}
+			// wer rennt, bekommt sie etwas weiter vorn, sonst ist er gleich daran vorbei
+			var v = mc.player.getVehicle() != null ? mc.player.getVehicle().getDeltaMovement() : mc.player.getDeltaMovement();
+			double lead = Math.min(14, Math.max(0, (v.x * fx + v.z * fz) * 20 * 1.1));
+			cur = new Spot();
+			cur.size = (float) Math.min(2.4, (dist + lead) / dist); // weiter vorn = groesser, damit man es genauso gut lesen kann
+			cur.x = ex + fx * (dist + lead);
+			cur.y = ey;
+			cur.z = ez + fz * (dist + lead);
+			cur.from = group * n;
+			cur.to = cur.from + n;
+			cur.born = time;
+			// alte Zeilen, die vor den neuen haengen, gehen schnell weg; die an der Seite bleiben noch da
+			for (Spot s : SPOTS) {
+				double ox = s.x - ex, oz = s.z - ez, far = Math.sqrt(ox * ox + oz * oz);
+				boolean before = far < 0.5 || (ox * fx + oz * fz) / far > 0.75;
+				s.stay = before ? Math.min(time - s.died + 260, s.stay > 0 ? s.stay : 260) : s.stay > 0 ? s.stay : Settings.LY_AIR_OLD.get() * 1000L + 500;
+			}
+			SPOTS.add(cur);
+		}
+		SPOTS.removeIf(s -> s.died > 0 && time - s.died > s.stay);
+		while (SPOTS.size() > 6) {
+			SPOTS.remove(0);
+		}
+		for (Spot s : SPOTS) {
+			float in = Math.min(1, (time - s.born) / 420f), out = s.died == 0 ? 0 : Math.min(1, (time - s.died) / (float) s.stay);
+			in = 1 - (1 - in) * (1 - in) * (1 - in);
+			paintSpot(g, mc, cam, s, idx, in, out, time);
+		}
+	}
+
+	private static void paintSpot(GuiGraphicsExtractor g, Minecraft mc, net.minecraft.client.Camera cam, Spot s, int idx, float in, float out, long time) {
+		Font font = mc.font;
+		int mode = Settings.LY_SHOW.get();
+		List<Row> rows = layout(font, now, idx, nowPos, s.from, s.to);
+		float unit = 0.04f * s.size * Settings.LY_AIR_SIZE.get() / 100f, all = 0;
+		for (Row r : rows) {
+			all += rowH(r);
+		}
+		boolean wave = Settings.LY_AIR_WAVE.bool();
+		int base = 0xFF000000 | Settings.LY_HUD.color.rgb(), sung = 0xFF000000 | Settings.LY_SUNG.rgb();
+		double gx = s.x - mc.player.getX(), gz = s.z - mc.player.getZ();
+		float near = net.minecraft.util.Mth.clamp((float) (Math.sqrt(gx * gx + gz * gz) - 0.8) / 1.0f, 0, 1); // wer hindurchlaeuft, hat sie nicht gross im Gesicht
+		float y = -all / 2;
+		int i = 0;
+		for (Row r : rows) {
+			float rh = rowH(r), mid = y + rh / 2, sway = wave ? (float) Math.sin(time / 900.0 + i * 0.9 + s.from) : 0;
+			y += rh;
+			i++;
+			// steigt beim Erscheinen leicht auf und schwebt am Ende davon
+			float[] p = WorldLabels.project(mc, cam, s.x, s.y - mid * unit + sway * 0.03 - (1 - in) * 0.35 + out * 0.7, s.z, g.guiWidth(), g.guiHeight(), 700);
+			if (p == null) {
+				continue;
+			}
+			float a = (r.dist == 0 ? 1f : r.dist < 0 ? 0.7f : 0.5f) * in * (1 - out) * near;
+			if (a < 0.03f) {
+				continue;
+			}
+			int w = Math.max(8, (int) Math.ceil(rowWidth(font, r) * r.scale) + 8);
+			Gfx.push(g);
+			Gfx.translate(g, p[0], p[1]);
+			Gfx.scale(g, Math.min(40, p[3] * unit) * (0.86f + 0.14f * in));
+			if (wave) {
+				Gfx.rotate(g, 1.2f * (float) Math.sin(time / 1100.0 + i));
+			}
+			Gfx.translate(g, -w / 2f, -rh / 2f);
+			int gw = w / 2 + 12;
+			Ui.sprite(g, "glow", w / 2 - gw, Math.round(rh / 2) - 13, gw * 2, 24, 128, Draw.withAlpha(0xFF000000, 0.34f * a)); // lesbar auch vor hellem Himmel
+			drawRow(g, font, r, 1, w, base, sung, a, true, mode, time);
+			Gfx.pop(g);
+		}
 	}
 
 	private static void paintAir(GuiGraphicsExtractor g, Minecraft mc, net.minecraft.client.Camera cam, long time) {
@@ -363,6 +473,11 @@ public final class LyricsHud {
 
 	/** Welche Reihen zu sehen sind (Zeilen davor und danach, umgebrochen, Karaoke-Stand). */
 	private static List<Row> layout(Font font, List<Lyric> list, int idx, long pos) {
+		return layout(font, list, idx, pos, idx - Settings.LY_BEFORE.get(), idx + Settings.LY_AFTER.get() + 1);
+	}
+
+	/** Die Zeilen from bis to (ohne to). */
+	private static List<Row> layout(Font font, List<Lyric> list, int idx, long pos, int from, int to) {
 		int mode = Settings.LY_SHOW.get();
 		int maxW = Settings.LY_WIDTH.get();
 		boolean wrap = Settings.LY_WRAP.bool();
@@ -384,9 +499,7 @@ public final class LyricsHud {
 			}
 			rows.add(new Row(new String[]{word}, 0, 1, 0, 1, big * 1.6f)); // einzelnes Wort gross
 		} else {
-			int before = Settings.LY_BEFORE.get();
-			int after = Settings.LY_AFTER.get();
-			for (int i = idx - before; i <= idx + after; i++) {
+			for (int i = from; i < to; i++) {
 				int d = i - idx;
 				String[] ws;
 				int sung = Integer.MAX_VALUE;
@@ -414,16 +527,16 @@ public final class LyricsHud {
 					continue;
 				}
 				// Zeile umbrechen: Woerter auf mehrere Reihen verteilen
-				int from = 0;
-				while (from < ws.length) {
-					int to = from + 1;
-					int w = font.width(ws[from]);
-					while (to < ws.length && w + font.width(" " + ws[to]) <= avail) {
-						w += font.width(" " + ws[to]);
-						to++;
+				int a = 0;
+				while (a < ws.length) {
+					int b = a + 1;
+					int w = font.width(ws[a]);
+					while (b < ws.length && w + font.width(" " + ws[b]) <= avail) {
+						w += font.width(" " + ws[b]);
+						b++;
 					}
-					rows.add(new Row(ws, from, to, d, sung, sc));
-					from = to;
+					rows.add(new Row(ws, a, b, d, sung, sc));
+					a = b;
 				}
 			}
 		}

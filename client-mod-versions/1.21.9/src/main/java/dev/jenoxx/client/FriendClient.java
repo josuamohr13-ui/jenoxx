@@ -185,7 +185,7 @@ public final class FriendClient {
 			for (int v : UNREAD.values()) {
 				n += v;
 			}
-			return n + state.requests.size() + state.groupInvites.size();
+			return n + state.requests.size() + state.groupInvites.size() + Share.offers().size();
 		}
 	}
 
@@ -409,6 +409,11 @@ public final class FriendClient {
 		lastWho = now;
 		lastWhoNames = joined;
 		send("WHO", joined);
+	}
+
+	/** Spieler in der Naehe, die gerade JenoXx nutzen. */
+	static List<String> near() {
+		return new ArrayList<>(JX_USERS);
 	}
 
 	/** Steht im Text (Namensschild) der Name eines Spielers, der gerade JenoXx nutzt? */

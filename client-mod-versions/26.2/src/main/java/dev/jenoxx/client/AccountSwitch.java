@@ -91,7 +91,7 @@ public final class AccountSwitch {
 				// alte Datei, der Launcher ist zu
 			}
 		}
-		Path exe = CloudSync.home().resolve("JenoXxClient.exe");
+		Path exe = CloudSync.launcher();
 		if (!Files.exists(exe)) {
 			throw new IllegalStateException("Open the JenoXx Client launcher, then try again.");
 		}
@@ -124,7 +124,7 @@ public final class AccountSwitch {
 	/** Launcher-Fenster oeffnen (z. B. um ein Konto hinzuzufuegen). */
 	public static void openLauncher() {
 		try {
-			Path exe = CloudSync.home().resolve("JenoXxClient.exe");
+			Path exe = CloudSync.launcher();
 			new ProcessBuilder(exe.toString()).directory(CloudSync.home().toFile())
 					.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 		} catch (Exception e) {

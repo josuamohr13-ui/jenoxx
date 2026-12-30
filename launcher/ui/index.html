@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <title>JenoXx Client</title>
 <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
 <link rel="icon" type="image/png" href="icon.png" sizes="256x256">
@@ -1254,6 +1255,11 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
           <div class="setrow"><div class="st"><b>Startseite</b><span>Diese Seite ist nach dem Öffnen zu sehen.</span></div><select class="field" id="setStart" style="width:auto;min-width:150px"><option value="">Start</option><option value="profiles">Profile</option><option value="mods">Mods</option><option value="skins">Skins</option><option value="capes">Umhänge</option><option value="clips">Clips</option><option value="friends">Freunde</option><option value="stats">Stats</option></select></div>
           <div class="setrow"><div class="st"><b>Hinweis bei Spielende</b><span>Meldung, wenn Minecraft beendet wurde.</span></div><label class="sw"><input type="checkbox" id="setNotify"><span></span></label></div>
         </div>
+        <div class="card" data-s="general">
+          <h3><span class="ic" data-i="warn"></span>Fehler</h3>
+          <div class="setrow"><div class="st"><b>Fehler melden</b><span>Geht etwas nicht? Schick es mit Log und Mods an das JenoXx-Team.</span></div><button class="btn sm" id="setBug">Fehler melden</button></div>
+          <div class="setrow"><div class="st"><b>Nach einem Absturz</b><span>Bericht, Log und Mod-Liste an das JenoXx-Team senden.</span></div><div class="seg" id="setBugAuto"><button data-v="">Fragen</button><button data-v="always">Immer</button><button data-v="never">Nie</button></div></div>
+        </div>
         <div class="card" data-s="updates">
           <h3><span class="ic" data-i="download"></span>Updates</h3>
           <div id="updCard"></div>
@@ -1263,7 +1269,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
         </div>
         <div class="card" data-s="look">
           <h3><span class="ic" data-i="palette"></span>Design</h3>
-          <div class="setrow"><div class="st"><b>Darstellung</b><span>Hell, dunkel oder wie Windows.</span></div><div class="seg" id="thMode"><button data-v="light"><span class="ic" data-i="sun"></span>Hell</button><button data-v="dark"><span class="ic" data-i="moon"></span>Dunkel</button><button data-v="system"><span class="ic" data-i="monitor"></span>System</button></div></div>
+          <div class="setrow"><div class="st"><b>Darstellung</b><span>Hell, dunkel oder wie dein System.</span></div><div class="seg" id="thMode"><button data-v="light"><span class="ic" data-i="sun"></span>Hell</button><button data-v="dark"><span class="ic" data-i="moon"></span>Dunkel</button><button data-v="system"><span class="ic" data-i="monitor"></span>System</button></div></div>
           <div class="setrow" style="display:block"><div class="st"><b>Farbe</b><span>Zehn Designs vom Client.</span></div><div class="presets" id="thPresets" style="margin-top:12px"></div></div>
           <div class="setrow"><div class="st"><b>Eigene Farben</b><span>Hintergrund und Knöpfe selbst wählen.</span></div><div class="pickc"><label><input type="color" id="thBg">Hintergrund</label><label><input type="color" id="thAc">Knöpfe</label></div></div>
           <div class="setrow"><div class="st"><b>Ecken</b><span>Für Launcher und Menüs im Spiel.</span></div><div class="seg" id="thCorners"><button data-v="round"><span class="ic" data-i="squircle"></span>Abgerundet</button><button data-v="square"><span class="ic" data-i="square"></span>Eckig</button></div></div>
@@ -1327,7 +1333,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
         <div class="card" data-s="game">
           <h3><span class="ic" data-i="play"></span>Spielstart</h3>
           <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
-          <div class="setrow"><div class="st"><b>Minecraft bevorzugen</b><span>Windows gibt dem Spiel zuerst Rechenzeit. Gut, wenn nebenbei Discord oder der Browser läuft.</span></div><label class="sw"><input type="checkbox" id="setPrio"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Minecraft bevorzugen</b><span>Dein PC gibt dem Spiel zuerst Rechenzeit. Gut, wenn nebenbei Discord oder der Browser läuft.</span></div><label class="sw"><input type="checkbox" id="setPrio"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Nachfragen, wenn das Profil schon läuft</b><span>Verhindert, dass Minecraft aus Versehen doppelt startet.</span></div><label class="sw"><input type="checkbox" id="setRunWarn"><span></span></label></div>
         </div>
         <div class="card" data-s="files">
@@ -1423,6 +1429,19 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
   <div class="webpick" id="webPick" data-notr></div>
   <div class="small muted" style="margin-top:12px">Hast du auf der Website nicht auf Anmelden geklickt? Dann war das jemand anderes.</div>
   <div class="acts"><button class="btn ghost" id="webNo">Das bin ich nicht</button></div>
+</div></div>
+
+<div class="overlay" id="mBug"><div class="modal">
+  <h2><span class="ic" data-i="warn" style="width:22px;height:22px"></span><span id="bugTitle">Fehler melden</span></h2>
+  <p id="bugText">Was geht nicht? Dein Bericht kommt direkt beim JenoXx-Team an.</p>
+  <textarea class="field" id="bugMsg" maxlength="1500" style="font:inherit;width:100%;margin-bottom:12px" placeholder="z. B. Der Launcher zeigt meine Mods nicht an"></textarea>
+  <div id="bugWhat"><label class="lbl">PROFIL</label><select class="field" id="bugProfile" data-notr style="width:100%;margin-bottom:6px"></select></div>
+  <div class="setrow"><div class="st"><b>Log mitschicken</b><span>Was das Spiel zuletzt geschrieben hat.</span></div><label class="sw"><input type="checkbox" id="bugLog" checked><span></span></label></div>
+  <div class="setrow"><div class="st"><b>Mod-Liste mitschicken</b><span>Welche Mods in welcher Version an sind.</span></div><label class="sw"><input type="checkbox" id="bugMods" checked><span></span></label></div>
+  <div class="setrow" id="bugAlwaysRow"><div class="st"><b>Abstürze ab jetzt automatisch senden</b><span>Das kannst du in den Einstellungen wieder ändern.</span></div><label class="sw"><input type="checkbox" id="bugAlways"><span></span></label></div>
+  <div class="small muted" style="margin-top:10px">Das Team sieht auch deinen Spielernamen. Chat, Server, Ordnernamen und Passwörter werden vorher entfernt.</div>
+  <pre id="bugView" class="hide" data-notr style="max-height:220px;overflow:auto;margin:12px 0 0;padding:12px;border-radius:14px;background:var(--fill,rgba(127,127,127,.12));font:11px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text"></pre>
+  <div class="acts"><button class="btn ghost" id="bugSee">Ansehen</button><span class="sp" style="flex:1"></span><button class="btn ghost" onclick="hideModal('mBug')">Abbrechen</button><button class="btn primary" id="bugSend">Senden</button></div>
 </div></div>
 
 <div class="overlay" id="mUpd"><div class="modal">
@@ -2244,6 +2263,7 @@ async function frConnect() {
 const FR_TEXT = [[/^You are signed in on the JenoXx website now\.$/, "Fertig. Du bist auf der Website angemeldet."], [/^That was the wrong code\. Nobody was signed in\.$/, "Das war der falsche Code. Niemand wurde angemeldet."], [/^Nobody was signed in\.$/, "Niemand wurde angemeldet."], [/^This sign-in is no longer open\.$/, "Diese Anmeldung ist abgelaufen."],
   [/^You have the JenoXx\+ role on Discord( now)?\.$/, "Du hast jetzt die Rolle JenoXx+ auf Discord."], [/^Keep Discord open: .*$/, "Lass Discord offen: Die Rolle JenoXx+ kommt beim Spielen von selbst."],
   [/^(\S+) accepted your friend request\.$/, "$1 hat deine Anfrage angenommen."], [/^(\S+) sent you a friend request\.$/, "$1 möchte dein Freund sein."], [/^Friend request sent to (\S+)\.$/, "Anfrage an $1 gesendet."],
+  [/^Thank you! Your report reached the JenoXx team\.$/, "Danke! Dein Bericht ist beim JenoXx-Team angekommen."], [/^This report could not be sent\. Try again later\.$/, "Der Bericht ging nicht raus. Versuch es später nochmal."],
   [/^Request already sent\.$/, "Die Anfrage ist schon gesendet."], [/^(\S+) is already your friend\.$/, "$1 ist schon dein Freund."], [/^(\S+) is not using the JenoXx friends system yet\.$/, "$1 nutzt den JenoXx Client noch nicht."],
   [/^(\S+) does not accept friend requests\.$/, "$1 nimmt keine Anfragen an."], [/^(\S+) does not accept messages\.$/, "$1 nimmt keine Nachrichten an."], [/^You cannot add yourself\.$/, "Dich selbst kannst du nicht hinzufügen."],
   [/^(\S+) invited you to the group (.+)\.$/, "$1 hat dich in die Gruppe $2 eingeladen."], [/^(\S+) does not accept group invites\.$/, "$1 nimmt keine Gruppen-Einladungen an."], [/^(\S+) is already in the group\.$/, "$1 ist schon in der Gruppe."], [/^The group is full\.$/, "Die Gruppe ist voll."]];
@@ -2703,12 +2723,42 @@ function crashCard(p) {
   const acts = h("div", { class: "row wrap", style: "margin-top:12px" });
   const map = { repair: ["Reparieren", () => startInstall(p.id, true)], settings: ["Einstellungen öffnen", () => { go("profile"); setPTab("psettings"); }], mods: ["Mods ansehen", () => { go("profile"); setPTab("mods"); }], login: ["Neu anmelden", async () => { await logout(); startLogin({ id: p.id }); }] };
   if (map[c.action]) acts.append(h("button", { class: "btn sm primary", onclick: map[c.action][1] }, map[c.action][0]));
+  if (CFG && CFG.bugAuto !== "never") acts.append(BUGSENT.has(p.id + (c.at || "")) ? h("span", { class: "chip green" }, "An JenoXx gesendet") : h("button", { class: "btn sm", onclick: () => bugOpen(p) }, icon("send", 13), "An JenoXx senden"));
   acts.append(h("button", { class: "btn sm", onclick: () => copyDiag(p) }, icon("copy", 13), "Diagnose kopieren"),
     h("button", { class: "btn sm", onclick: () => api("openfolder", { id: p.id, which: "crash" }).catch(() => {}) }, icon("folder", 13), "Absturzberichte"),
     h("button", { class: "btn sm ghost", onclick: async () => { await api("crash/clear", { id: p.id }).catch(() => {}); refresh(); } }, "Ausblenden"));
   return h("div", { class: "card crash" }, h("h3", {}, icon("warn"), "Absturz: " + c.title), h("div", { class: "dim" }, c.hint),
     c.detail ? h("div", { class: "small muted", style: "margin-top:6px;font-family:Consolas,monospace;user-select:text" }, c.detail) : null,
     (c.suspects || []).length ? h("div", { class: "row wrap", style: "margin-top:8px" }, h("span", { class: "small muted" }, "Verdächtige Mods:"), ...c.suspects.map(x => h("span", { class: "chip red" }, x))) : null, acts);
+}
+/* ---------- Fehler an das JenoXx-Team ---------- */
+const BUGSENT = new Set(); let BUGP = null; // BUGP: Profil mit Absturz, sonst eigene Meldung
+function bugOpen(p) {
+  BUGP = p || null; const sel = $("bugProfile"), all = S.profiles || [];
+  $("bugTitle").textContent = tr(p ? "Absturz an JenoXx senden" : "Fehler melden");
+  $("bugText").textContent = tr(p ? "Damit können wir den Fehler finden und beheben." : "Was geht nicht? Dein Bericht kommt direkt beim JenoXx-Team an.");
+  $("bugMsg").classList.toggle("hide", !!p); $("bugWhat").classList.toggle("hide", !!p); $("bugAlwaysRow").classList.toggle("hide", !p || CFG.bugAuto === "always");
+  sel.replaceChildren(...all.map(x => h("option", { value: x.id }, x.name + " (" + x.mc + ")"))); const cur = CFG.selected; if (all.some(x => x.id === cur)) sel.value = cur;
+  $("bugMsg").value = ""; $("bugLog").checked = $("bugMods").checked = true; $("bugAlways").checked = false; $("bugView").classList.add("hide"); $("bugSend").disabled = false; showModal("mBug");
+}
+const bugBody = o => ({ id: BUGP ? BUGP.id : $("bugProfile").value, crash: !!BUGP, text: $("bugMsg").value.trim(), log: $("bugLog").checked, mods: $("bugMods").checked, ...o });
+async function bugSend(body) {
+  if (FR.status !== "on") throw new Error(tr(A.loggedIn ? "Keine Verbindung zum JenoXx-Server. Versuch es gleich nochmal." : "Melde dich zuerst mit deinem Minecraft-Konto an."));
+  const { lines } = await api("bug", body); for (const l of lines) FR.ws.send(l);
+}
+$("bugSee").onclick = async () => { try { const { text } = await api("bug", bugBody({ view: true })); $("bugView").textContent = text; $("bugView").classList.remove("hide"); } catch (e) { toast(e.message, "err"); } };
+$("bugSend").onclick = async () => {
+  if (!BUGP && $("bugMsg").value.trim().length < 5) return toast("Schreib kurz, was nicht geht.", "err");
+  $("bugSend").disabled = true;
+  try { await bugSend(bugBody()); if (BUGP) { BUGSENT.add(BUGP.id + (BUGP.crash.at || "")); if ($("bugAlways").checked) await saveCfg({ bugAuto: "always" }); } hideModal("mBug"); refresh(); } catch (e) { toast(e.message, "err"); }
+  $("bugSend").disabled = false;
+};
+/* Nach einem Absturz von selbst, wenn das so eingestellt ist (der Launcher hat eventuell noch keine Verbindung) */
+async function bugAuto(id, tries = 0) {
+  const p = (S.profiles || []).find(x => x.id === id), key = p && p.crash && id + (p.crash.at || "");
+  if (!key || CFG.bugAuto !== "always" || BUGSENT.has(key)) return;
+  if (FR.status !== "on") { if (tries < 12) setTimeout(() => bugAuto(id, tries + 1), 5000); return; }
+  BUGSENT.add(key); try { await bugSend({ id, crash: true, log: true, mods: true, auto: true }); refresh(); } catch (e) { BUGSENT.delete(key); }
 }
 async function copyDiag(p) { try { const { text } = await api("diagnose?id=" + enc(p.id)); toast((await copyText(text)) ? "Diagnose kopiert" : "Kopieren nicht möglich", "ok"); } catch (e) { toast(e.message, "err"); } }
 function renderSubOverview(p, box) {
@@ -4508,6 +4558,7 @@ function renderGeneral() {
   $("setLangTxt").textContent = now === "keep" ? "Minecraft behält seine eigene Sprache." : now === "same" ? "Minecraft startet in derselben Sprache." : "Minecraft startet in seiner eigenen Sprache, der Launcher bleibt, wie er ist.";
   fontBox($("setFont"), CFG.font);
   document.querySelectorAll("#setAfter button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.afterLaunch || "")));
+  document.querySelectorAll("#setBugAuto button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.bugAuto || "")));
   $("setReopenRow").classList.toggle("hide", CFG.afterLaunch !== "close"); $("setReopen").checked = !!CFG.reopenAfter;
 }
 $("setFont").onclick = () => fontPick($("setFont"), CFG.font || "", id => document.documentElement.style.setProperty("--font", fontStack(id == null ? CFG.font : id)), async id => { await saveCfg({ font: id }); renderGeneral(); });
@@ -4522,6 +4573,7 @@ async function setGameLanguage(v) {
   await saveCfg(v === "same" ? { gameLanguage: "", langOnlyHere: false, language: CFG.language || "de" } : v === "keep" ? { gameLanguage: "", langOnlyHere: true } : { gameLanguage: v });
   renderGeneral();
 }
+$("setBug").onclick = () => bugOpen(); $("setBugAuto").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ bugAuto: b.dataset.v }); renderGeneral(); } };
 $("setAfter").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ afterLaunch: b.dataset.v }); renderGeneral(); } };
 $("setReopen").onchange = () => saveCfg({ reopenAfter: $("setReopen").checked });
 /* Minecraft-Fenster: Vollbild oder Fenster mit Seitenverhaeltnis und Groesse */
@@ -4882,7 +4934,7 @@ function connect() {
         if (e.state === "started" && CFG && CFG.consoleOnLaunch) go("console");
         if (e.state === "ready" && CFG && CFG.afterLaunch) leaveForGame();
         if (e.state === "stopped") hmRefresh(true); // Cosmetics koennen sich im Spiel geaendert haben
-        if (e.state === "stopped") { if (!e.ok) toast("Minecraft ist abgestürzt - Hilfe findest du im Profil.", "err"); else if (!CFG || CFG.notifyGameEnd !== false) toast("Minecraft wurde beendet."); }
+        if (e.state === "stopped") { if (!e.ok) setTimeout(() => refresh().then(() => bugAuto(e.text)), 1500); if (!e.ok) toast("Minecraft ist abgestürzt - Hilfe findest du im Profil.", "err"); else if (!CFG || CFG.notifyGameEnd !== false) toast("Minecraft wurde beendet."); }
         break;
       case "done": {
         if (!ready) break;

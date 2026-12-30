@@ -112,7 +112,7 @@ export default {
 			return env.RELAY.get(env.RELAY.idFromName(code)).fetch(request);
 		}
 		// Downloads von der Webseite: zaehlen, dann zur Datei weiterleiten (Launcher oder JenoXx Mod fuer eine Version)
-		const dl = path.match(/^\/dl\/(launcher|mod)(?:\/([0-9][0-9.]{0,15}))?$/);
+		const dl = path.match(/^\/dl\/(launcher|mod)(?:\/([0-9][0-9.]{0,15}|linux-amd64|darwin-arm64|darwin-amd64))?$/);
 		if (dl) return downloadRoute(env, url, dl[1], dl[2]);
 		// Google Search Console: Nachweis, dass die Seite uns gehoert. Als Datei in website/ wuerde Cloudflare auf die Adresse ohne .html umleiten.
 		if (path === "/" + GOOGLE_FILE) return new Response("google-site-verification: " + GOOGLE_FILE, { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -141,7 +141,7 @@ export default {
 /** update.json (aus den Webseiten-Dateien) lesen, Download zaehlen, auf die Datei umleiten. */
 async function downloadRoute(env, url, kind, mc) {
 	// Launcher: die Setup-Datei, die ueber viele Updates gleich bleibt (ci/setup.sh)
-	if (kind === "launcher" && env.ASSETS) {
+	if (kind === "launcher" && !mc && env.ASSETS) {
 		const r = await env.ASSETS.fetch(new Request(new URL("/setup/setup.json", url))).catch(() => null);
 		if (r && r.ok) {
 			await countDownload(env, kind);
@@ -160,7 +160,10 @@ async function downloadRoute(env, url, kind, mc) {
 	}
 	if (!manifest) return text("Download gerade nicht verfuegbar", 503);
 	let target = null;
-	if (kind === "launcher") target = manifest.launcher && manifest.launcher.url;
+	if (kind === "launcher") {
+		const l = manifest.launcher || {}, s = mc && l.systems && l.systems[mc]; // Linux und Mac
+		target = mc ? s && s.url : l.url;
+	}
 	else if (mc && manifest.mods && manifest.mods[mc]) target = manifest.mods[mc].url;
 	if (!target) return text("Diese Version gibt es nicht", 404);
 	await countDownload(env, kind);
@@ -588,7 +591,12 @@ export class FriendHub {
 			case "GAME": // nur das Spiel, nicht der Launcher: Version und Beginn der Spielzeit
 				return this.desk.game(ws, me, p[1], p[2]);
 			case "BUG":
-				return this.notice(me, this.desk.bug(me, p[1], unb64(p[2] || "")) ? "Thank you! Your report reached the JenoXx team." : "This report could not be sent. Try again later.");
+				{
+					const r = this.desk.bug(me, p[1], unb64(p[2] || ""));
+					return r.quiet ? undefined : this.notice(me, r.ok ? "Thank you! Your report reached the JenoXx team." : "This report could not be sent. Try again later.");
+				}
+			case "BUGLOG": // Log und Mods zu einem Bericht, in Stuecken
+				return this.desk.bugLog(me, p);
 			case "STAR": {
 				// welchen eigenen Stern alle sehen: auto, role, plus oder white
 				const pick = ["role", "plus", "white"].includes(p[1]) ? p[1] : "";

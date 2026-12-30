@@ -20,7 +20,13 @@ import java.util.Locale;
  */
 public class FriendsScreen extends Screen {
 	private static final int ROW_H = 30;
-	private static final String[] MODES = {"Friends", "Groups"};
+	private static String[] modes() {
+		int n = Share.offers().size();
+		return new String[] {"Friends", "Groups", n > 0 ? "Share  " + n : "Share"};
+	}
+
+	/** Dieser Spieler steht beim Teilen ganz oben. */
+	private static String shareWith = "";
 	private static final String[] FILTERS = {"All", "On", "Off"};
 
 	/** Breite des einzelnen Filter-Knopfs (breit genug fuer jedes Label, damit er nicht springt). */
@@ -38,6 +44,10 @@ public class FriendsScreen extends Screen {
 	}
 
 	private static int mode = 0;
+
+	boolean sharing() {
+		return mode == 2;
+	}
 	private static int sub = 0;
 	private static int filter = 0;
 
@@ -66,6 +76,14 @@ public class FriendsScreen extends Screen {
 	private String flash = "";
 	private long flashUntil;
 
+	/** Gleich beim Teilen oeffnen; who (oder null) steht oben. */
+	public static FriendsScreen share(Screen parent, String who) {
+		mode = 2;
+		sub = 0;
+		shareWith = who == null ? "" : who;
+		return new FriendsScreen(parent);
+	}
+
 	public FriendsScreen(Screen parent) {
 		super(Component.literal("Friends"));
 		this.parent = parent;
@@ -81,12 +99,15 @@ public class FriendsScreen extends Screen {
 
 	// ---------------- Layout ----------------
 
-	private int listTop() { return f.cy + 88; }
+	private int listTop() { return f.cy + (mode == 2 ? 50 : 88); }
 	private int listBottom() { return f.py + f.ph - 12; }
 	private int x() { return f.cx; }
 	private int w() { return f.cw - 8; }
 
 	private String[] subs() {
+		if (mode == 2) {
+			return new String[0];
+		}
 		FriendClient.State s = FriendClient.state();
 		int inv;
 		synchronized (FriendClient.INVITES) {
@@ -100,7 +121,7 @@ public class FriendsScreen extends Screen {
 		return new String[]{"Groups", gi > 0 ? "Invites  " + gi : "Invites"};
 	}
 
-	private int modeW() { return Ui.segmentedWidth(font, MODES) + 10; }
+	private int modeW() { return Ui.segmentedWidth(font, modes()) + 10; }
 	private int modeX() { return x() + w() - modeW(); }
 
 	// ---------------- Zeichnen ----------------
@@ -152,10 +173,10 @@ public class FriendsScreen extends Screen {
 		}
 		String subtitle = System.currentTimeMillis() < flashUntil ? flash
 				: !FriendClient.connected() ? FriendClient.status()
-				: mode == 0 ? online + " of " + s.friends.size() + " online" : s.groups.size() + " groups";
-		f.title(g, font, mode == 0 ? "Friends" : "Groups", subtitle, x(),
+				: mode == 0 ? online + " of " + s.friends.size() + " online" : mode == 2 ? "Hotkeys and packs" : s.groups.size() + " groups";
+		f.title(g, font, mode == 0 ? "Friends" : mode == 2 ? "Share" : "Groups", subtitle, x(),
 				System.currentTimeMillis() < flashUntil ? Ui.BLUE_TEXT : (FriendClient.connected() ? Ui.MUTE : 0xFFFF9F0A));
-		Ui.segmented(g, font, modeX(), f.cy + 3, modeW(), 18, MODES, mode, mx, my);
+		Ui.segmented(g, font, modeX(), f.cy + 3, modeW(), 18, modes(), mode, mx, my);
 
 		if (!FriendClient.connected()) {
 			int cy = (listTop() + listBottom()) / 2 - 30;
@@ -170,30 +191,34 @@ public class FriendsScreen extends Screen {
 			return;
 		}
 
-		String[] subs = subs();
-		int sw = Ui.segmentedWidth(font, subs) + 8;
-		Ui.segmented(g, font, x(), f.cy + 32, sw, 18, subs, Math.min(sub, subs.length - 1), mx, my);
-		if (mode == 0 && sub == 0 && filterFits(sw)) {
-			int fw = Ui.segmentedWidth(font, FILTERS) + 6;
-			Ui.segmented(g, font, x() + w() - fw, f.cy + 32, fw, 18, FILTERS, filter, mx, my);
-		} else if (mode == 0 && sub == 0) {
-			// Zu wenig Platz neben den Reitern: ein einzelner Knopf, der All -> On -> Off durchschaltet.
-			int fw = compactFilterWidth();
-			Ui.segmented(g, font, x() + w() - fw, f.cy + 32, fw, 18, new String[] {FILTERS[filter]}, 0, mx, my);
-		}
+		if (mode == 2) {
+			Ui.textScaled(g, font, Ui.fit(font, "Choose who gets something. They see what is in it and take only what they want.", (int) (w() / 0.85f)), Ui.REG, x(), f.cy + 34, Ui.DIM, 0.85f);
+		} else {
+			String[] subs = subs();
+			int sw = Ui.segmentedWidth(font, subs) + 8;
+			Ui.segmented(g, font, x(), f.cy + 32, sw, 18, subs, Math.min(sub, subs.length - 1), mx, my);
+			if (mode == 0 && sub == 0 && filterFits(sw)) {
+				int fw = Ui.segmentedWidth(font, FILTERS) + 6;
+				Ui.segmented(g, font, x() + w() - fw, f.cy + 32, fw, 18, FILTERS, filter, mx, my);
+			} else if (mode == 0 && sub == 0) {
+				// Zu wenig Platz neben den Reitern: ein einzelner Knopf, der All -> On -> Off durchschaltet.
+				int fw = compactFilterWidth();
+				Ui.segmented(g, font, x() + w() - fw, f.cy + 32, fw, 18, new String[] {FILTERS[filter]}, 0, mx, my);
+			}
 
-		// Hinzufuegen / Gruppe erstellen
-		int fy = f.cy + 58;
-		int bw = Ui.width(font, mode == 0 ? "Add" : "Create") + 24;
-		int fw = w() - bw - 6;
-		Ui.box(g, x(), fy, fw, 20, 10, Ui.FIELD, addFocus ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
-		Ui.icon(g, mode == 0 ? "plus" : "friends", x() + 8, fy + 5, 10, Ui.MUTE);
-		String hint = mode == 0 ? "Add a friend by Minecraft name" : "Name of a new group";
-		String shown = addText.isEmpty() && !addFocus ? hint : addText + (addFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
-		Ui.text(g, font, Ui.fit(font, shown, fw - 32), x() + 24, fy + 6, addText.isEmpty() ? Ui.MUTE : Ui.TEXT);
-		boolean bh = Ui.in(mx, my, x() + fw + 6, fy, bw, 20);
-		Ui.fill(g, x() + fw + 6, fy, bw, 20, 10, bh ? Ui.BLUE_HI : Ui.BLUE);
-		Ui.center(g, font, mode == 0 ? "Add" : "Create", x() + fw + 6 + bw / 2, fy + 6, Ui.ON_ACCENT);
+			// Hinzufuegen / Gruppe erstellen
+			int fy = f.cy + 58;
+			int bw = Ui.width(font, mode == 0 ? "Add" : "Create") + 24;
+			int fw = w() - bw - 6;
+			Ui.box(g, x(), fy, fw, 20, 10, Ui.FIELD, addFocus ? Look.alpha(Ui.BLUE, 0xB0) : Ui.LINE);
+			Ui.icon(g, mode == 0 ? "plus" : "friends", x() + 8, fy + 5, 10, Ui.MUTE);
+			String hint = mode == 0 ? "Add a friend by Minecraft name" : "Name of a new group";
+			String shown = addText.isEmpty() && !addFocus ? hint : addText + (addFocus && (System.currentTimeMillis() / 450) % 2 == 0 ? "|" : "");
+			Ui.text(g, font, Ui.fit(font, shown, fw - 32), x() + 24, fy + 6, addText.isEmpty() ? Ui.MUTE : Ui.TEXT);
+			boolean bh = Ui.in(mx, my, x() + fw + 6, fy, bw, 20);
+			Ui.fill(g, x() + fw + 6, fy, bw, 20, 10, bh ? Ui.BLUE_HI : Ui.BLUE);
+			Ui.center(g, font, mode == 0 ? "Add" : "Create", x() + fw + 6 + bw / 2, fy + 6, Ui.ON_ACCENT);
+		}
 
 		List<Row> rows = rows();
 		int contentH = rows.size() * (ROW_H + 4);
@@ -214,6 +239,7 @@ public class FriendsScreen extends Screen {
 				case 0 -> s.friends.isEmpty() ? "No friends yet - add one above." : "Nobody here right now.";
 				case 1 -> "You have no open friend requests.";
 				case 2 -> "No requests or world invites.";
+				case 20 -> "Nobody here right now. Friends who play and JenoXx players near you show up here.";
 				case 10 -> "No groups yet - create one above.";
 				default -> "No group invites.";
 			};
@@ -303,6 +329,8 @@ public class FriendsScreen extends Screen {
 				r.actions.add(() -> FriendClient.deny(n));
 				out.add(r);
 			}
+		} else if (mode == 2) {
+			shareRows(out);
 		} else if (sub == 0) {
 			for (FriendClient.Group gr : s.groups) {
 				Row r = new Row();
@@ -335,6 +363,43 @@ public class FriendsScreen extends Screen {
 		return out;
 	}
 
+	/** Was mir jemand schicken will, darunter alle, denen ich etwas schicken kann. */
+	private void shareRows(List<Row> out) {
+		for (Share.Offer o : Share.offers()) {
+			Row r = new Row();
+			r.title = o.from();
+			r.subtitle = "Wants to share: " + Share.what(o);
+			r.buttons.add("Take a look");
+			r.actions.add(() -> Share.open(o, this));
+			r.blueButton = 0;
+			r.buttons.add("No thanks");
+			r.actions.add(() -> Share.decline(o));
+			out.add(r);
+		}
+		java.util.Map<String, String> who = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+		for (String n : FriendClient.near()) {
+			who.put(n, "Near you");
+		}
+		for (FriendClient.Friend fr : FriendClient.state().friends) {
+			if (fr.online) {
+				who.put(fr.name, who.containsKey(fr.name) ? "Friend, near you" : fr.where.isEmpty() ? "Friend, online" : "Friend, " + fr.where);
+			}
+		}
+		List<String> names = new ArrayList<>(who.keySet());
+		names.sort((a, b) -> Boolean.compare(b.equalsIgnoreCase(shareWith), a.equalsIgnoreCase(shareWith)));
+		for (String n : names) {
+			Row r = new Row();
+			r.title = n;
+			r.subtitle = who.get(n);
+			r.dot = 1;
+			r.buttons.add("Hotkeys");
+			r.actions.add(() -> minecraft.setScreen(new ShareKeysScreen(this, n, null)));
+			r.buttons.add("My pack");
+			r.actions.add(() -> minecraft.setScreen(new SharePackScreen(this, n, null)));
+			out.add(r);
+		}
+	}
+
 	private int buttonW(String label) {
 		return Ui.width(font, label) + 18;
 	}
@@ -361,6 +426,10 @@ public class FriendsScreen extends Screen {
 		Ui.fill(g, x() + 6, y + 5, 20, 20, 10, col);
 		String initial = r.title.isEmpty() ? "?" : r.title.substring(0, 1).toUpperCase(Locale.ROOT);
 		Ui.center(g, font, initial, x() + 16, y + 11, 0xFFFFFFFF);
+		var head = r.unreadConv != null && r.unreadConv.startsWith("g:") ? null : Heads.get(r.title);
+		if (head != null) {
+			Gfx.blit(g, head, x() + 6, y + 5, 20, 20);
+		}
 		if (r.dot != 0) {
 			Ui.fill(g, x() + 19, y + 18, 8, 8, 4, Look.dark() ? 0xFF0E0E10 : 0xFFF2F2F4);
 			Ui.fill(g, x() + 20, y + 19, 6, 6, 3, r.dot == 1 ? Ui.GREEN : Ui.MUTE);
@@ -421,6 +490,10 @@ public class FriendsScreen extends Screen {
 					flash("Group invite sent.");
 				}, false));
 			}
+		}
+		if (fr.online) {
+			a.add(new Action("Share hotkeys", () -> minecraft.setScreen(new ShareKeysScreen(this, fr.name, null)), false));
+			a.add(new Action("Share my pack", () -> minecraft.setScreen(new SharePackScreen(this, fr.name, null)), false));
 		}
 		a.add(new Action("Friend settings", () -> minecraft.setScreen(new ModSettingsScreen(new ModMenuScreen(null), Settings.CLIENT)), false));
 		a.add(new Action("Remove friend", () -> FriendClient.remove(fr.name), true));
@@ -725,7 +798,7 @@ public class FriendsScreen extends Screen {
 			return true;
 		}
 		if (button == 0) {
-			int m = Ui.segmentAt(font, modeX(), f.cy + 3, modeW(), 18, MODES, mx, my);
+			int m = Ui.segmentAt(font, modeX(), f.cy + 3, modeW(), 18, modes(), mx, my);
 			if (m >= 0) {
 				if (m != mode) {
 					mode = m;
@@ -736,6 +809,8 @@ public class FriendsScreen extends Screen {
 				}
 				return true;
 			}
+		}
+		if (button == 0 && mode != 2) {
 			String[] subs = subs();
 			int sw = Ui.segmentedWidth(font, subs) + 8;
 			int si = Ui.segmentAt(font, x(), f.cy + 32, sw, 18, subs, mx, my);

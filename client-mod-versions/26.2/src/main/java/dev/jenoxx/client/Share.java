@@ -5,13 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +21,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Tasten und Packs mit einem anderen JenoXx-Spieler teilen. Der andere bekommt eine Nachricht mit [Open] und entscheidet
+ * Tasten und Packs mit einem anderen JenoXx-Spieler teilen. Beim anderen erscheint oben ein Fenster (SharePopup), er entscheidet
  * selbst, was er uebernimmt. Tasten stehen gleich in der Nachricht, ein Pack geht danach direkt zu ihm (SharePack).
  */
 public final class Share {
@@ -243,24 +239,38 @@ public final class Share {
 			}
 			OFFERS.put(o.id(), o);
 		}
-		boolean pack = o.kind().equals("pack");
-		String what = pack ? "the pack \"" + clean(SharePack.str(o.data(), "n"), 40) + "\"" : keys(o).size() + " hotkeys";
-		Component text = Component.literal(o.from() + " wants to share " + what + " with you.").withStyle(ChatFormatting.WHITE)
-				.append(link(" [Open]", ChatFormatting.GREEN, "/jxshare open " + o.id())).append(link(" [No thanks]", ChatFormatting.GRAY, "/jxshare no " + o.id()));
-		chat(text);
-		FriendToasts.show(o.from() + " shares " + (pack ? "a pack" : "hotkeys"), "Open the chat and click [Open]", o.from(), FriendToasts.GOLD);
+		SharePopup.show(o);
 	}
 
-	private static Component link(String label, ChatFormatting color, String cmd) {
-		return Component.literal(label).withStyle(Style.EMPTY.withColor(color).withBold(true).withClickEvent(new ClickEvent.RunCommand(cmd)));
-	}
-
-	static void chat(Component text) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) {
-			mc.player.sendSystemMessage(Component.literal("[JenoXx] ").withStyle(ChatFormatting.BLUE).append(text));
-			mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F, 0.6F));
+	/** Was in einem Angebot steckt, in einem Satz. */
+	static String what(Offer o) {
+		if (o.kind().equals("pack")) {
+			String n = clean(SharePack.str(o.data(), "n"), 40);
+			return n.isEmpty() ? "A whole pack" : "The pack \"" + n + "\"";
 		}
+		int n = keys(o).size();
+		return n == 1 ? "1 hotkey" : n + " hotkeys";
+	}
+
+	/** Alles, was noch offen ist (neueste zuerst). */
+	static List<Offer> offers() {
+		synchronized (OFFERS) {
+			OFFERS.values().removeIf(x -> System.currentTimeMillis() - x.time() > OPEN);
+			List<Offer> l = new ArrayList<>(OFFERS.values());
+			java.util.Collections.reverse(l);
+			return l;
+		}
+	}
+
+	/** Ansehen, was darin ist; uebernommen wird erst dort. */
+	static void open(Offer o, net.minecraft.client.gui.screens.Screen back) {
+		answer(o, "yes");
+		Minecraft mc = Minecraft.getInstance();
+		mc.execute(() -> mc.gui.setScreen(o.kind().equals("pack") ? new SharePackScreen(back, null, o) : new ShareKeysScreen(back, null, o)));
+	}
+
+	static void decline(Offer o) {
+		answer(o, "no");
 	}
 
 	/** SHAREANS id antwort name */
@@ -294,26 +304,5 @@ public final class Share {
 				OFFERS.remove(o.id());
 			}
 		}
-	}
-
-	/** Klick auf [Open] / [No thanks] im Chat (auch als Befehl). true = gehoert uns. */
-	public static boolean handleCommand(String cmd) {
-		String c = cmd.startsWith("/") ? cmd.substring(1) : cmd;
-		if (!c.startsWith("jxshare ")) {
-			return false;
-		}
-		String[] a = c.split(" ");
-		Offer o = a.length == 3 ? offer(a[2]) : null;
-		if (o == null) {
-			FriendToasts.show("Sharing", "This is no longer open.", "!", FriendToasts.GREY);
-		} else if (a[1].equals("no")) {
-			answer(o, "no");
-			FriendToasts.show("Sharing", "You said no thanks.", o.from(), FriendToasts.GREY);
-		} else {
-			answer(o, "yes");
-			Minecraft mc = Minecraft.getInstance();
-			mc.execute(() -> mc.gui.setScreen(o.kind().equals("pack") ? new SharePackScreen(null, null, o) : new ShareKeysScreen(null, null, o)));
-		}
-		return true;
 	}
 }

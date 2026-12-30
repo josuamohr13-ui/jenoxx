@@ -45,6 +45,9 @@ func cleanPlaySettings(b *launcherSettings) {
 	if gameLangs[b.GameLanguage] == "" && moreGameLangs[b.GameLanguage] == "" {
 		b.GameLanguage = ""
 	}
+	if b.BugAuto != "always" && b.BugAuto != "never" {
+		b.BugAuto = ""
+	}
 	if b.AfterLaunch != "min" && b.AfterLaunch != "close" {
 		b.AfterLaunch = ""
 	}

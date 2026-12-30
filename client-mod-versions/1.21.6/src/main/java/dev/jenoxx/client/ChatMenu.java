@@ -149,10 +149,9 @@ public final class ChatMenu {
 		return true;
 	}
 
-	/** Hotkeys oder das ganze Pack an diesen Spieler schicken. */
+	/** Hotkeys oder das ganze Pack an diesen Spieler schicken: eigene Seite bei den Freunden. */
 	private static void share(Minecraft mc, String to) {
-		entries.add(new Entry("Share hotkeys", () -> mc.setScreen(new ShareKeysScreen(null, to, null))));
-		entries.add(new Entry("Share pack", () -> mc.setScreen(new SharePackScreen(null, to, null))));
+		entries.add(new Entry("Share ...", () -> mc.setScreen(FriendsScreen.share(null, to))));
 	}
 
 	private static String shorten(String s) {

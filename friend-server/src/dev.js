@@ -8,7 +8,8 @@
  *   POST /dev/api/<op>   (Authorization: Bearer <session>), op siehe DevDesk.run
  *
  * Spielzeit zaehlt der Server selbst, solange das Spiel verbunden ist (ab dem Zeitpunkt, an dem es diese Datei gibt).
- * Fehlerberichte kommen vom Spiel, nur wenn der Spieler zustimmt; Pfade und Namen aus dem Pfad sind dort schon entfernt.
+ * Fehlerberichte kommen vom Spiel oder Launcher, nur wenn der Spieler zustimmt. Dazu gehoeren Log und Mod-Liste (gepackt);
+ * Chat, Server, Ordner und Namen sind dort schon entfernt. Je Fehler bleiben die letzten 6 Berichte, hoechstens 30 Tage.
  */
 import { CATALOG } from "./shop.js";
 
@@ -17,6 +18,9 @@ export const DEV_TABLES = `
 	CREATE TABLE IF NOT EXISTS playdays (day TEXT NOT NULL, uid TEXT NOT NULL, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, uid));
 	CREATE TABLE IF NOT EXISTS bugs (sig TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, first INTEGER, last INTEGER, status TEXT NOT NULL DEFAULT 'open', note TEXT NOT NULL DEFAULT '', sample TEXT NOT NULL, versions TEXT NOT NULL DEFAULT '{}');
 	CREATE TABLE IF NOT EXISTS bugusers (sig TEXT NOT NULL, uid TEXT NOT NULL, time INTEGER, PRIMARY KEY (sig, uid));
+	CREATE TABLE IF NOT EXISTS bugreports (rid TEXT PRIMARY KEY, sig TEXT NOT NULL, uid TEXT NOT NULL, time INTEGER NOT NULL, kind TEXT NOT NULL, v TEXT, mc TEXT, text TEXT NOT NULL);
+	CREATE INDEX IF NOT EXISTS bugreports_sig ON bugreports (sig, time);
+	CREATE TABLE IF NOT EXISTS buglogs (rid TEXT NOT NULL, i INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (rid, i));
 	CREATE TABLE IF NOT EXISTS team (uid TEXT PRIMARY KEY, name TEXT NOT NULL, level INTEGER NOT NULL, since INTEGER);
 `;
 
@@ -143,17 +147,19 @@ export class DevDesk {
 
 	bug(uid, kind, raw) {
 		const now = Date.now(), t = (this.sent.get(uid) || []).filter((x) => now - x < 3600 * 1000);
-		if (t.length >= 6 || !["crash", "report"].includes(kind)) return false;
+		if (t.length >= 10 || !["crash", "report", "error"].includes(kind)) return { ok: false, quiet: kind === "error" };
 		if (this.sent.size > 2000) this.sent.clear();
 		this.sent.set(uid, [...t, now]);
 		let b;
 		try {
 			b = JSON.parse(raw);
 		} catch (e) {
-			return false;
+			return { ok: false };
 		}
+		if (!b || typeof b !== "object") return { ok: false };
+		if (this.hub.one("SELECT 1 AS x FROM bugreports WHERE rid = ?", String(b.r || ""))) return { ok: true, quiet: true }; // schon vom Launcher gemeldet
 		const text = String(b.t || "").replace(/[\u0000-\u0008\u000b-\u001f]/g, "").slice(0, 6000);
-		if (text.trim().length < 5) return false;
+		if (text.trim().length < 5) return { ok: false };
 		const d = diagnose(kind, text), sig = hash(d.key), version = String(b.v || "?").slice(0, 32) + " / " + String(b.mc || "?").slice(0, 12);
 		const sample = JSON.stringify({ t: text, v: b.v || "", mc: b.mc || "", mods: String(b.mods || "").slice(0, 1500), n: this.hub.display(uid) });
 		const old = this.hub.one("SELECT versions, status FROM bugs WHERE sig = ?", sig);
@@ -166,7 +172,20 @@ export class DevDesk {
 			this.hub.sql.exec("INSERT INTO bugs (sig, kind, title, count, first, last, sample, versions) VALUES (?, ?, ?, 1, ?, ?, ?, ?)", sig, kind, d.title, now, now, sample, JSON.stringify(v));
 		}
 		this.hub.sql.exec("INSERT OR REPLACE INTO bugusers (sig, uid, time) VALUES (?, ?, ?)", sig, uid, now);
-		return true;
+		if (/^[a-f0-9]{16}$/.test(b.r || "")) {
+			this.hub.sql.exec("INSERT INTO bugreports (rid, sig, uid, time, kind, v, mc, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", b.r, sig, uid, now, kind, String(b.v || "").slice(0, 32), String(b.mc || "").slice(0, 12), text);
+			this.hub.sql.exec("DELETE FROM bugreports WHERE time < ? OR (sig = ? AND rid NOT IN (SELECT rid FROM bugreports WHERE sig = ? ORDER BY time DESC LIMIT 6)) OR rid IN (SELECT rid FROM bugreports ORDER BY time DESC LIMIT -1 OFFSET 600)", now - 30 * DAY, sig, sig);
+			this.hub.sql.exec("DELETE FROM buglogs WHERE rid NOT IN (SELECT rid FROM bugreports)");
+		}
+		return { ok: true, quiet: kind === "error" || b.q === 1 };
+	}
+
+	/** BUGLOG id nummer daten: nur zum eigenen, gerade erst geschickten Bericht. */
+	bugLog(uid, p) {
+		const i = Number(p[2]);
+		if (!/^[a-f0-9]{16}$/.test(p[1] || "") || !Number.isInteger(i) || i < 0 || i > 11 || !/^[A-Za-z0-9_-]{1,7600}$/.test(p[3] || "")) return;
+		if (!this.hub.one("SELECT 1 AS x FROM bugreports WHERE rid = ? AND uid = ? AND time > ?", p[1], uid, Date.now() - 600000)) return;
+		this.hub.sql.exec("INSERT OR IGNORE INTO buglogs (rid, i, data) VALUES (?, ?, ?)", p[1], i, p[3]);
 	}
 
 	// ---------- Seite ----------
@@ -189,6 +208,10 @@ export class DevDesk {
 			case "player": return this.player(String(b.name || ""), level);
 			case "bugs": return [{ list: this.bugList(String(b.status || "open")) }, 200];
 			case "bug": return this.bugOne(String(b.sig || ""));
+			case "buglog": {
+				const parts = this.hub.all("SELECT data FROM buglogs WHERE rid = ? ORDER BY i", String(b.rid || ""));
+				return parts.length ? [{ data: parts.map((x) => x.data).join("") }, 200] : [{ error: "Zu diesem Bericht gibt es kein Log" }, 404];
+			}
 			case "bugset": return this.bugSet(String(b.sig || ""), String(b.status || ""), b.note);
 		}
 		if (level < 3) return [{ error: "Das darf nur der Besitzer" }, 403];
@@ -294,7 +317,7 @@ export class DevDesk {
 
 	bugList(status) {
 		const where = status === "all" ? "" : status === "open" ? "WHERE b.status IN ('open', 'back')" : "WHERE b.status = 'fixed'";
-		return this.hub.all("SELECT b.sig, b.kind, b.title, b.count, b.first, b.last, b.status, (SELECT COUNT(*) FROM bugusers x WHERE x.sig = b.sig) AS users FROM bugs b " + where + " ORDER BY b.last DESC LIMIT 200");
+		return this.hub.all("SELECT b.sig, b.kind, b.title, b.count, b.first, b.last, b.status, (SELECT COUNT(*) FROM bugusers x WHERE x.sig = b.sig) AS users, EXISTS (SELECT 1 FROM bugreports r JOIN buglogs l ON l.rid = r.rid WHERE r.sig = b.sig) AS log FROM bugs b " + where + " ORDER BY b.last DESC LIMIT 200");
 	}
 
 	bugOne(sig) {
@@ -302,6 +325,7 @@ export class DevDesk {
 		if (!r) return [{ error: "Nicht gefunden" }, 404];
 		const s = JSON.parse(r.sample), { key, ...d } = diagnose(r.kind, s.t);
 		return [{ sig, kind: r.kind, count: r.count, first: r.first, last: r.last, status: r.status, note: r.note, sample: s, versions: JSON.parse(r.versions), ...d, title: r.title,
+			reports: this.hub.all("SELECT r.rid, r.uid, r.time, r.v, r.mc, r.text, EXISTS (SELECT 1 FROM buglogs l WHERE l.rid = r.rid) AS log FROM bugreports r WHERE r.sig = ? ORDER BY r.time DESC", sig).map((x) => ({ rid: x.rid, n: this.hub.display(x.uid), time: x.time, v: x.v, mc: x.mc, t: x.text, log: !!x.log })),
 			users: this.hub.all("SELECT uid, time FROM bugusers WHERE sig = ? ORDER BY time DESC LIMIT 12", sig).map((x) => ({ n: this.hub.display(x.uid), time: x.time })) }, 200];
 	}
 

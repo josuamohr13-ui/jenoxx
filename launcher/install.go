@@ -308,15 +308,25 @@ func installAssets(mcDir string, v *version) error {
 // ---------- Java-Laufzeit (von Mojang) ----------
 
 func runtimePlatform() (string, error) {
-	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
+	switch runtime.GOOS + "/" + runtime.GOARCH {
+	case "windows/amd64":
 		return "windows-x64", nil
+	case "linux/amd64":
+		return "linux", nil
+	case "darwin/amd64":
+		return "mac-os", nil
+	case "darwin/arm64":
+		return "mac-os-arm64", nil
 	}
-	return "", errors.New("automatischer Java-Download nur fuer Windows x64 - bitte Java-Pfad in den Einstellungen angeben")
+	return "", errors.New("fuer dieses System gibt es kein Java von Mojang - bitte Java-Pfad in den Einstellungen angeben")
 }
 
 func javaExeIn(dir string) string {
 	if runtime.GOOS == "windows" {
 		return filepath.Join(dir, "bin", "java.exe")
+	}
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(dir, "jre.bundle", "Contents", "Home", "bin", "java")
 	}
 	return filepath.Join(dir, "bin", "java")
 }
@@ -343,12 +353,17 @@ func ensureRuntime(mcDir, component string) (string, error) {
 		return "", fmt.Errorf("Java-Liste nicht abrufbar: %w", err)
 	}
 	entries := all[plat][component]
+	if len(entries) == 0 && plat == "mac-os-arm64" { // sehr altes Java gibt es nur fuer Intel (laeuft ueber Rosetta)
+		entries = all["mac-os"][component]
+	}
 	if len(entries) == 0 {
 		return "", errors.New("Mojang bietet keine Java-Laufzeit \"" + component + "\" an")
 	}
 	var man struct {
 		Files map[string]struct {
-			Type      string `json:"type"`
+			Type       string `json:"type"`
+			Target     string `json:"target"`     // bei link
+			Executable bool   `json:"executable"` // ausserhalb von Windows wichtig
 			Downloads struct {
 				Raw struct {
 					URL  string `json:"url"`
@@ -363,6 +378,8 @@ func ensureRuntime(mcDir, component string) (string, error) {
 	}
 	root := filepath.Clean(dir) + string(os.PathSeparator)
 	var tasks []task
+	var programs []string
+	links := map[string]string{}
 	for p, f := range man.Files {
 		dest := filepath.Join(dir, filepath.FromSlash(p))
 		if !strings.HasPrefix(dest, root) {
@@ -375,14 +392,36 @@ func ensureRuntime(mcDir, component string) (string, error) {
 			}
 		case "file":
 			tasks = append(tasks, task{f.Downloads.Raw.URL, dest, f.Downloads.Raw.SHA1, f.Downloads.Raw.Size})
+			if f.Executable {
+				programs = append(programs, dest)
+			}
+		case "link":
+			if to := filepath.Join(filepath.Dir(dest), filepath.FromSlash(f.Target)); filepath.IsAbs(f.Target) || !strings.HasPrefix(to, root) {
+				return "", errors.New("unsicherer Pfad in der Java-Liste")
+			}
+			links[dest] = f.Target
 		}
 	}
 	logln(fmt.Sprintf("Lade Java-Laufzeit %s (%d Dateien)...", component, len(tasks)))
 	if err := fetchAll(tasks, settings.get().workers(false), "Java"); err != nil {
 		return "", err
 	}
+	if runtime.GOOS != "windows" {
+		for dest, to := range links {
+			_ = os.MkdirAll(filepath.Dir(dest), 0o755)
+			_ = os.Remove(dest)
+			if err := os.Symlink(to, dest); err != nil {
+				return "", err
+			}
+		}
+		for _, f := range programs {
+			if err := os.Chmod(f, 0o755); err != nil {
+				return "", err
+			}
+		}
+	}
 	if !exists(javaExeIn(dir)) {
-		return "", errors.New("Java wurde geladen, aber java.exe fehlt")
+		return "", errors.New("Java wurde geladen, aber das Programm java fehlt")
 	}
 	return javaExeIn(dir), nil
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JenoXx Client – kostenloser Minecraft-Client für Java 1.21 bis 26.2</title>
-<meta name="description" content="JenoXx Client für Minecraft Java: __MOD_COUNT__ Mods, Cosmetics und Emotes, mehr FPS, Freunde und Welt-Hosting ohne Port-Freigabe. Kostenlos für Windows laden.">
+<meta name="description" content="JenoXx Client für Minecraft Java: __MOD_COUNT__ Mods, Cosmetics und Emotes, mehr FPS, Freunde und Welt-Hosting ohne Port-Freigabe. Kostenlos für Windows, Linux und Mac.">
 <link rel="canonical" href="https://client.jenoxx-client.workers.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JenoXx Client">
@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="JenoXx Client für Minecraft">
-<meta property="og:description" content="Der Client so schön, wie ein Stern am Himmel. __MOD_COUNT__ Mods, Cosmetics und Emotes mit Physik, Freunde und Welt-Hosting. Kostenlos für Windows.">
+<meta property="og:description" content="Der Client so schön, wie ein Stern am Himmel. __MOD_COUNT__ Mods, Cosmetics und Emotes mit Physik, Freunde und Welt-Hosting. Kostenlos für Windows, Linux und Mac.">
 <meta name="theme-color" content="#060607">
 <link rel="icon" href="img/icon.png">
 <link rel="preload" href="fonts/montserrat_700.ttf" as="font" type="font/ttf" crossorigin>
@@ -152,7 +152,7 @@ p kbd,li kbd{background:var(--fill-2)}
 .petshow{position:relative;height:190px;margin-top:auto}.petshow img{position:absolute;width:130px;left:50%;bottom:0;transform:translateX(-50%);transition:.6s cubic-bezier(.3,1.3,.5,1)}
 .petshow.fly img{bottom:52px;animation:bob 2.6s ease-in-out infinite}.petshow.sit img{bottom:30px;left:64%;width:92px}
 @keyframes bob{50%{translate:0 -12px}}
-.tile .seg{align-self:flex-start}
+.tile .seg{align-self:flex-start}#osSeg{margin:14px 0 16px;max-width:100%}@media(max-width:520px){#osSeg{display:flex}#osSeg[hidden]{display:none}#osSeg button{flex:1 1 auto;padding-left:6px;padding-right:6px;font-size:13px;white-space:nowrap}}
 .tile.photo .seg{background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);margin-top:16px}.tile.photo .seg button{color:#fff}.tile.photo .seg .on{background:#fff;color:#0b0b0c}
 .tile.photo img.b{opacity:0;transition:opacity .35s,transform .9s cubic-bezier(.2,.8,.2,1)}.tile.photo.alt img.b{opacity:1}
 .cw{border-radius:18px;overflow:hidden;background:rgba(10,12,18,.72);color:#fff;font-size:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
@@ -243,10 +243,10 @@ p kbd,li kbd{background:var(--fill-2)}
         <h1>Der Client so schön, wie ein Stern am Himmel.</h1>
         <p class="lead">JenoXx Client ist ein kostenloser Minecraft-Client mit __MOD_COUNT__ Mods, Flügeln, die richtig schwingen, und Platz für deine Freunde. Er hält sich selbst aktuell.</p>
         <div class="cta">
-          <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a>
+          <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg><span>Für Windows laden</span></a>
           <a class="btn clear big" href="shop.html">Cosmetics ansehen</a>
         </div>
-        <p class="meta"><span id="verText">Windows 10 und 11</span> · Minecraft <span id="mcRange">1.21 – 26.2</span></p>
+        <p class="meta"><span id="verText">Windows, Linux und Mac</span> · Minecraft <span id="mcRange">1.21 – 26.2</span></p>
       </div>
       <div class="fig"><canvas id="heroCv" role="img" aria-label="Spieler mit bewegten Cosmetics, zum Drehen ziehen"></canvas><div class="seg" id="heroSeg"></div></div>
     </div>
@@ -370,9 +370,11 @@ p kbd,li kbd{background:var(--fill-2)}
   <div class="get">
     <div class="card"><h3>JenoXx Launcher</h3>
       <p>Empfohlen, mit automatischen Updates, Skins, Umhängen, Clips, Profilen und Mods-Browser.</p>
-      <ol><li><b>JenoXxClient.exe</b> laden und öffnen.</li><li>Mit dem Microsoft-Konto anmelden, auf dem Minecraft gekauft ist.</li><li>Auf <b>Spielen</b> drücken.</li></ol>
-      <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a><small id="dlInfo">Windows 10 oder 11, 64-Bit</small>
-      <details class="warn help"><summary><b>Windows oder dein Virenscanner blockt die Datei?</b><svg class="i"><use href="#i-plus"/></svg></summary>
+      <div class="seg" id="osSeg" hidden></div>
+      <ol><li id="osStep"><b>JenoXxClient.exe</b> laden und öffnen.</li><li>Mit dem Microsoft-Konto anmelden, auf dem Minecraft gekauft ist.</li><li>Auf <b>Spielen</b> drücken.</li></ol>
+      <a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg><span>Für Windows laden</span></a><small id="dlInfo">Windows 10 oder 11, 64-Bit</small>
+      <div class="warn" id="osHelp" hidden></div>
+      <details class="warn help" id="winHelp"><summary><b>Windows oder dein Virenscanner blockt die Datei?</b><svg class="i"><use href="#i-plus"/></svg></summary>
         <p>JenoXx hat keine gekaufte Signatur. Deshalb warnen manche Programme davor, auch wenn nichts gefunden wurde.</p>
         <ol><li><b>Browser:</b> Bei „wird selten heruntergeladen“ auf die drei Punkte (<b>…</b>) klicken, dann <b>Beibehalten</b>.</li>
         <li><b>Blaues Fenster „Der Computer wurde durch Windows geschützt“:</b> <b>Weitere Informationen</b>, dann <b>Trotzdem ausführen</b>.</li>
@@ -395,8 +397,9 @@ p kbd,li kbd{background:var(--fill-2)}
 <section id="faq" class="wrap">
   <div class="sh"><h2>Fragen und Antworten</h2></div>
   <div class="faq">
-    <details><summary>Was ist der JenoXx Client?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ein Client für Minecraft: Java Edition auf Windows. Er bringt __MOD_COUNT__ Mods, Cosmetics, Emotes und eine Freundesliste mit und läuft mit Minecraft 1.21 bis 26.2. Du kannst den Launcher laden oder nur die Mod für Fabric.</p></details>
+    <details><summary>Was ist der JenoXx Client?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ein Client für Minecraft: Java Edition auf Windows, Linux und Mac. Er bringt __MOD_COUNT__ Mods, Cosmetics, Emotes und eine Freundesliste mit und läuft mit Minecraft 1.21 bis 26.2. Du kannst den Launcher laden oder nur die Mod für Fabric.</p></details>
     <details><summary>Ist JenoXx kostenlos?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Du brauchst nur ein gekauftes Minecraft: Java Edition.</p></details>
+    <details><summary>Geht JenoXx auf Linux, Mac, iPhone oder iPad?<svg class="i"><use href="#i-plus"/></svg></summary><p>Auf Linux und Mac ja, dafür gibt es eigene Downloads. Auf iPhone und iPad nicht: Dort läuft nur die Bedrock Edition, und JenoXx ist für die Java Edition. Musik-Overlay, Clips mit Ton und ein paar andere Extras gibt es nur unter Windows.</p></details>
     <details><summary>Wie öffne ich das Mod-Menü?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Spiel die <kbd>Rechte Shift-Taste</kbd> drücken. Dort findest du alle Mods, Cosmetics, Emotes, Freunde, Waypoints, das Design, JenoXx+ und den HUD-Editor.</p></details>
     <details><summary>Wie stelle ich Farbe, Hell/Dunkel und Ecken ein?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Launcher unter <b>Optionen</b>, im Spiel im Mod-Menü unter <b>Design</b>. Zehn fertige Farben, eigene Farben für Hintergrund und Knöpfe und abgerundete oder eckige Ecken.</p></details>
     <details><summary>Die Cosmetics sehen mir zu echt aus. Kann ich das ändern?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Im Mod-Menü unter <b>Cosmetics</b> schaltest du jedes Teil zwischen <b>Real</b> und <b>Minecraft</b> um, oder alle auf einmal.</p></details>
@@ -412,7 +415,7 @@ p kbd,li kbd{background:var(--fill-2)}
   </div>
 </section>
 
-<div class="final wrap"><img src="img/logo.png" alt=""><h2>Bereit?</h2><div class="cta"><a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg>Für Windows laden</a></div></div>
+<div class="final wrap"><img src="img/logo.png" alt=""><h2>Bereit?</h2><div class="cta"><a class="btn solid big dl" href="#laden"><svg class="i"><use href="#i-download"/></svg><span>Für Windows laden</span></a></div></div>
 </main>
 
 <footer><div class="wrap"><span>© <span id="year">2026</span> JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden. „Minecraft“ ist eine Marke von Mojang AB.</span><span><a href="shop.html">Shop</a> · <a href="#faq">FAQ</a> · <a href="https://github.com/josuamohr13-ui/jenoxx">GitHub</a> · <a href="#top">Nach oben</a></span></div></footer>
@@ -636,8 +639,25 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
     $("shaCopy").onclick = async () => { try { await navigator.clipboard.writeText(s.sha256); $("shaCopy").textContent = "Kopiert"; } catch (e) {} };
   }).catch(() => {});
   // ueber /dl/ zaehlt der Server den Download und leitet zur Datei weiter
-  all("a.dl").forEach((a) => { a.href = "dl/launcher"; a.setAttribute("download", "JenoXxClient.exe"); });
-  $("verText").textContent = "Version " + L.version; $("dlInfo").textContent = "Version " + L.version + (L.size ? ", " + mb(L.size) : "") + ", Windows 10 oder 11 (64-Bit)";
+  const S = L.systems || {}, ua = navigator.userAgent, OS = [
+    ["Windows", "", L, "JenoXxClient.exe", "Windows 10 oder 11 (64-Bit)", "<b>JenoXxClient.exe</b> laden und öffnen."],
+    ["Linux", "linux-amd64", 0, "JenoXxClient-linux-amd64.tar.gz", "Linux, 64-Bit (Intel oder AMD)", "Die Datei laden, entpacken und <b>JenoXxClient</b> starten.",
+      "<b>So startest du ihn im Terminal:</b><br><code>tar xzf JenoXxClient-linux-amd64.tar.gz && ./JenoXxClient</code><br>Danach steht JenoXx Client im Startmenü. Am schönsten sieht er mit Chrome, Chromium, Edge oder Brave aus."],
+    ["Mac", "darwin-arm64", 0, "JenoXxClient-darwin-arm64.zip", "Mac mit Apple-Chip (M1 und neuer), ab macOS 11", "Die Datei laden, entpacken und <b>JenoXx Client</b> in den Ordner <b>Programme</b> ziehen."],
+    ["Mac (Intel)", "darwin-amd64", 0, "JenoXxClient-darwin-amd64.zip", "Mac mit Intel-Prozessor, ab macOS 11", "Die Datei laden, entpacken und <b>JenoXx Client</b> in den Ordner <b>Programme</b> ziehen."],
+  ].map((o) => (o[2] = o[2] || S[o[1]], o)).filter((o) => o[2]);
+  const macHelp = "<b>macOS blockt den ersten Start?</b> JenoXx hat keine gekaufte Signatur von Apple. Öffne die App einmal, dann <b>Systemeinstellungen → Datenschutz & Sicherheit</b> und klick unten auf <b>Dennoch öffnen</b>. Das ist nur beim ersten Mal nötig.";
+  const useOS = (o) => {
+    all("a.dl").forEach((a) => { a.href = "dl/launcher" + (o[1] && "/" + o[1]); a.setAttribute("download", o[3]); const s = a.querySelector("span"); if (s) s.textContent = "Für " + o[0].split(" ")[0] + " laden"; });
+    all("#osSeg button").forEach((b) => b.classList.toggle("on", b.textContent === o[0]));
+    $("dlInfo").textContent = "Version " + L.version + (o[2].size ? ", " + mb(o[2].size) : "") + ", " + o[4];
+    $("osStep").innerHTML = o[5]; $("winHelp").hidden = !!o[1]; $("osHelp").hidden = !o[1]; $("osHelp").innerHTML = o[6] || macHelp;
+  };
+  $("osSeg").hidden = OS.length < 2;
+  OS.forEach((o) => { const b = el("button", "", o[0]); b.type = "button"; b.onclick = () => useOS(o); $("osSeg").append(b); });
+  const mine = /iPhone|iPad|Android/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux|X11/.test(ua) ? "Linux" : "Windows";
+  useOS(OS.find((o) => o[0] === mine) || OS[0]);
+  $("verText").textContent = "Version " + L.version;
   const vers = Object.keys(m.mods || {}).sort((a, b) => vkey(a) < vkey(b) ? -1 : 1);
   if (vers.length) {
     $("mcRange").textContent = vers.length > 1 ? vers[0] + " – " + vers[vers.length - 1] : vers[0];

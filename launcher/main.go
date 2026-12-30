@@ -50,6 +50,9 @@ func main() {
 		}
 		return
 	}
+	if *webLink == "" && flag.NArg() > 0 { // Linux uebergibt den Link ohne Schalter
+		*webLink = flag.Arg(0)
+	}
 	if a := parseWebLink(*webLink); a != nil {
 		if handWebAsk(a) {
 			return
@@ -61,6 +64,7 @@ func main() {
 	}
 	// Feste Kopie + Verknuepfung im Startmenue (im Hintergrund, ohne Neustart)
 	go selfInstall()
+	go installUnix()
 	go cleanupOldExe()
 	if err := startGUI(*noOpen); err != nil {
 		reportFatal(err)
@@ -210,6 +214,9 @@ func minecraftDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
+	}
+	if runtime.GOOS == "darwin" {
+		return filepath.Join(home, "Library", "Application Support", "minecraft"), nil
 	}
 	return filepath.Join(home, ".minecraft"), nil
 }

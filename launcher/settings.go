@@ -32,6 +32,7 @@ type launcherSettings struct {
 	ShowSnapshots      bool   `json:"showSnapshots"`
 	// Spielstart und neue Profile
 	ConsoleOnLaunch   bool   `json:"consoleOnLaunch"`   // beim Spielstart zur Konsole wechseln
+	BugAuto           string `json:"bugAuto"`           // Abstuerze an das JenoXx-Team: "" = fragen, always, never
 	NotifyGameEnd     bool   `json:"notifyGameEnd"`     // Hinweis, wenn Minecraft beendet wurde
 	DefaultJVMArgs    string `json:"defaultJvmArgs"`    // JVM-Argumente fuer neue Profile
 	DefaultFullscreen bool   `json:"defaultFullscreen"` // neue Profile im Vollbild
