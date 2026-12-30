@@ -181,9 +181,17 @@ func prepare(site string) error {
 	return os.WriteFile(filepath.Join(launcherDir, "update_url.txt"), []byte(base+"{channel}/update.json\n"), 0o644)
 }
 
-var reSystem = regexp.MustCompile(`^(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip)$`)
+var reSystem = regexp.MustCompile(`^(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip|AppImage|dmg)$`)
 
-var reOlder = regexp.MustCompile(`^JenoXxClient-(.+)-(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip)$`)
+// systemKey: AppImage und DMG sind zum Herunterladen, tar.gz und zip nimmt auch das Selbst-Update.
+func systemKey(system, ext string) string {
+	if ext == "AppImage" || ext == "dmg" {
+		return system + "-" + strings.ToLower(ext)
+	}
+	return system
+}
+
+var reOlder = regexp.MustCompile(`^JenoXxClient-(.+)-(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip|AppImage|dmg)$`)
 
 var reJar = regexp.MustCompile(`^jenoxx-client-(\d+\.\d+(?:\.\d+)?)\.jar$`)
 
@@ -252,12 +260,12 @@ func publish(outDir, site, version, notes, exe, jarDir string) error {
 		if m.Launcher.Systems == nil {
 			m.Launcher.Systems = map[string]systemFile{}
 		}
-		m.Launcher.Systems[g[1]] = systemFile{URL: chBase + name, SHA256: s, Size: sz}
+		m.Launcher.Systems[systemKey(g[1], g[2])] = systemFile{URL: chBase + name, SHA256: s, Size: sz}
 	}
 	older, _ := os.ReadDir(filepath.Join(filepath.Dir(exe), "older"))
 	for _, e := range older {
 		g := reOlder.FindStringSubmatch(e.Name())
-		if g == nil || m.Launcher.Systems[g[2]].URL != "" {
+		if g == nil || m.Launcher.Systems[systemKey(g[2], g[3])].URL != "" {
 			continue
 		}
 		path := filepath.Join(filepath.Dir(exe), "older", e.Name())
@@ -271,7 +279,7 @@ func publish(outDir, site, version, notes, exe, jarDir string) error {
 		if m.Launcher.Older == nil {
 			m.Launcher.Older = map[string]systemFile{}
 		}
-		m.Launcher.Older[g[2]] = systemFile{URL: chBase + e.Name(), SHA256: s, Size: sz, Version: g[1]}
+		m.Launcher.Older[systemKey(g[2], g[3])] = systemFile{URL: chBase + e.Name(), SHA256: s, Size: sz, Version: g[1]}
 	}
 
 	entries, err := os.ReadDir(jarDir)

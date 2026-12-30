@@ -112,7 +112,7 @@ export default {
 			return env.RELAY.get(env.RELAY.idFromName(code)).fetch(request);
 		}
 		// Downloads von der Webseite: zaehlen, dann zur Datei weiterleiten (Launcher oder JenoXx Mod fuer eine Version)
-		const dl = path.match(/^\/dl\/(launcher|mod)(?:\/([0-9][0-9.]{0,15}|linux-amd64|darwin-arm64|darwin-amd64))?$/);
+		const dl = path.match(/^\/dl\/(launcher|mod)(?:\/([0-9][0-9.]{0,15}|linux-amd64(?:-targz)?|darwin-arm64|darwin-amd64))?$/);
 		if (dl) return downloadRoute(env, url, dl[1], dl[2]);
 		// Google Search Console: Nachweis, dass die Seite uns gehoert. Als Datei in website/ wuerde Cloudflare auf die Adresse ohne .html umleiten.
 		if (path === "/" + GOOGLE_FILE) return new Response("google-site-verification: " + GOOGLE_FILE, { headers: { "content-type": "text/html; charset=utf-8" } });
@@ -161,7 +161,8 @@ async function downloadRoute(env, url, kind, mc) {
 	if (!manifest) return text("Download gerade nicht verfuegbar", 503);
 	let target = null;
 	if (kind === "launcher") {
-		const l = manifest.launcher || {}, s = mc && ((l.systems || {})[mc] || (l.older || {})[mc]); // Linux und Mac
+		// Linux und Mac: am liebsten AppImage oder DMG, "-targz" ist ausdruecklich das Archiv
+		const l = manifest.launcher || {}, all = { ...l.older, ...l.systems }, s = mc && (all[mc + "-appimage"] || all[mc + "-dmg"] || all[mc.replace("-targz", "")]);
 		target = mc ? s && s.url : l.url;
 	}
 	else if (mc && manifest.mods && manifest.mods[mc]) target = manifest.mods[mc].url;

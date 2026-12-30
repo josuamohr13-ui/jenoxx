@@ -16,7 +16,7 @@ import java.util.Locale;
 /**
  * Liest, was gerade auf dem PC abgespielt wird (Spotify, YouTube im Browser, Amazon Music, Apple Music ...)
  * ueber die Windows-Mediensteuerung und kann Play/Pause, Weiter und Zurueck senden.
- * Dafuer laeuft im Hintergrund ein kleines PowerShell-Skript (nur Windows).
+ * Dafuer laeuft im Hintergrund ein kleines PowerShell-Skript. Linux und Mac: siehe MediaUnix.
  */
 public final class MediaBridge {
 	/** Aktueller Stand des Players. */
@@ -39,7 +39,31 @@ public final class MediaBridge {
 	private MediaBridge() {}
 
 	public static boolean supported() {
-		return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+		return WINDOWS || MediaUnix.LINUX || MediaUnix.MAC;
+	}
+
+	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+	private static volatile Thread unix; // fragt auf Linux und Mac ab
+
+	private static void unixLoop() {
+		Path dir = FabricLoader.getInstance().getConfigDir().resolve("jenoxx-media");
+		while (unix == Thread.currentThread()) {
+			try {
+				if (wanted()) {
+					MediaUnix.Now n = MediaUnix.poll(Settings.musicKeywords(), dir);
+					Info i = n == null ? null : new Info(n.status(), n.posMs(), n.durMs(), n.title(), n.artist(), n.app(), n.cover(), System.currentTimeMillis());
+					if (unix == Thread.currentThread()) {
+						latest = i;
+						error = MediaUnix.problem;
+					}
+				}
+				Thread.sleep(MediaUnix.MAC ? 1500 : 1000);
+			} catch (InterruptedException e) {
+				return;
+			} catch (RuntimeException e) { // unerwartete Antwort eines Players
+				latest = null;
+			}
+		}
 	}
 
 	public static Info latest() {
@@ -71,10 +95,19 @@ public final class MediaBridge {
 
 	public static void ensureRunning() {
 		if (!supported()) {
-			error = "Music overlay needs Windows";
+			error = "Music overlay does not work on this system";
 			return;
 		}
 		synchronized (LOCK) {
+			if (!WINDOWS) {
+				if (unix == null || !unix.isAlive()) {
+					Thread t = new Thread(MediaBridge::unixLoop, "JenoXx-Media");
+					t.setDaemon(true);
+					unix = t;
+					t.start();
+				}
+				return;
+			}
 			if (process != null && process.isAlive()) {
 				return;
 			}
@@ -164,6 +197,12 @@ public final class MediaBridge {
 	/** Schickt einen Befehl: "toggle", "next", "prev" oder "poll". */
 	public static void send(String cmd) {
 		wantedUntil = System.currentTimeMillis() + 3000;
+		if (!WINDOWS && supported()) {
+			Thread t = new Thread(() -> MediaUnix.command(cmd, Settings.musicKeywords()), "JenoXx-Media-Command");
+			t.setDaemon(true);
+			t.start();
+			return;
+		}
 		write(cmd);
 	}
 
@@ -184,6 +223,7 @@ public final class MediaBridge {
 
 	public static void shutdown() {
 		synchronized (LOCK) {
+			unix = null;
 			if (process != null) {
 				process.destroy();
 				process = null;

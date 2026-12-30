@@ -5,11 +5,15 @@ package main
 import (
 	"archive/tar"
 	"compress/gzip"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestUntarProgram(t *testing.T) {
@@ -32,6 +36,49 @@ func TestUntarProgram(t *testing.T) {
 	}
 	if out, err := exec.Command(exe).Output(); err != nil || string(out) != "neu\n" {
 		t.Fatalf("%q %v", out, err)
+	}
+}
+
+// TestAppImageUpdate: ein laufendes AppImage ersetzt sich selbst und fragt nach der AppImage-Datei.
+func TestAppImageUpdate(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("nur Linux")
+	}
+	exe, _ := os.Executable()
+	img, ran := filepath.Join(t.TempDir(), "JenoXx.AppImage"), filepath.Join(t.TempDir(), "lief")
+	_ = os.WriteFile(img, []byte("alt"), 0o755)
+	if appImage() != "" {
+		t.Fatal("ohne AppImage")
+	}
+	t.Setenv("APPDIR", filepath.Dir(exe))
+	t.Setenv("APPIMAGE", img)
+	if appImage() != img {
+		t.Fatal(appImage())
+	}
+	neu := []byte("#!/bin/sh\necho \"$1\" > '" + ran + "'\n")
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(neu) }))
+	defer srv.Close()
+	old := bigClient
+	bigClient = srv.Client()
+	defer func() { bigClient = old }()
+	if _, err := replaceUnix(exe, srv.URL, strings.Repeat("0", 64)); err == nil {
+		t.Fatal("falsche Pruefsumme angenommen")
+	}
+	if b, _ := os.ReadFile(img); string(b) != "alt" {
+		t.Fatal("Datei trotz Fehler ersetzt")
+	}
+	restart, err := replaceUnix(exe, srv.URL, sha256Hex(neu))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := restart(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 50 && !exists(ran); i++ {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if b, _ := os.ReadFile(ran); strings.TrimSpace(string(b)) != "-updated" {
+		t.Fatalf("Neustart: %q", b)
 	}
 }
 

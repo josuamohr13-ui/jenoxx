@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -52,12 +53,36 @@ var (
 
 // ---------- Suche ----------
 
-func scanLocalInstances() []localInst {
-	home, _ := os.UserHomeDir()
-	appData := os.Getenv("APPDATA")
-	if appData == "" {
-		appData = filepath.Join(home, ".config")
+// appDataDirs: Ordner, in denen andere Launcher ihre Daten ablegen.
+func appDataDirs() []string {
+	if d := os.Getenv("APPDATA"); d != "" {
+		return []string{d}
 	}
+	home, _ := os.UserHomeDir()
+	if runtime.GOOS == "darwin" {
+		return []string{filepath.Join(home, "Library", "Application Support")}
+	}
+	out := []string{filepath.Join(home, ".local", "share"), filepath.Join(home, ".config")}
+	flat, _ := filepath.Glob(filepath.Join(home, ".var", "app", "*", "data")) // Flatpak
+	return append(out, flat...)
+}
+
+func scanLocalInstances() []localInst {
+	var out []localInst
+	seen := map[string]bool{}
+	for _, d := range appDataDirs() {
+		for _, in := range scanInstancesIn(d) {
+			if !seen[in.dir] {
+				seen[in.dir] = true
+				out = append(out, in)
+			}
+		}
+	}
+	return out
+}
+
+func scanInstancesIn(appData string) []localInst {
+	home, _ := os.UserHomeDir()
 	mcDir, _ := minecraftDir()
 	var out []localInst
 	add := func(in localInst) {

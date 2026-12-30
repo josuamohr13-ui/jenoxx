@@ -399,7 +399,7 @@ p kbd,li kbd{background:var(--fill-2)}
   <div class="faq">
     <details><summary>Was ist der JenoXx Client?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ein Client für Minecraft: Java Edition auf Windows, Linux und Mac. Er bringt __MOD_COUNT__ Mods, Cosmetics, Emotes und eine Freundesliste mit und läuft mit Minecraft 1.21 bis 26.2. Du kannst den Launcher laden oder nur die Mod für Fabric.</p></details>
     <details><summary>Ist JenoXx kostenlos?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Du brauchst nur ein gekauftes Minecraft: Java Edition.</p></details>
-    <details><summary>Geht JenoXx auf Linux, Mac, iPhone oder iPad?<svg class="i"><use href="#i-plus"/></svg></summary><p>Auf Linux und Mac ja, dafür gibt es eigene Downloads. Auf iPhone und iPad nicht: Dort läuft nur die Bedrock Edition, und JenoXx ist für die Java Edition. Musik-Overlay, Clips mit Ton und ein paar andere Extras gibt es nur unter Windows.</p></details>
+    <details><summary>Geht JenoXx auf Linux, Mac, iPhone oder iPad?<svg class="i"><use href="#i-plus"/></svg></summary><p>Auf Linux und Mac ja, als AppImage und als DMG, mit eigenem Fenster, Musik-Overlay und Clips mit Ton. Auf dem Mac zeigt das Musik-Overlay Spotify und Apple Music, andere Player gibt Apple nicht frei. Auf iPhone und iPad geht JenoXx nicht: Dort läuft nur die Bedrock Edition, und JenoXx ist für die Java Edition.</p></details>
     <details><summary>Wie öffne ich das Mod-Menü?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Spiel die <kbd>Rechte Shift-Taste</kbd> drücken. Dort findest du alle Mods, Cosmetics, Emotes, Freunde, Waypoints, das Design, JenoXx+ und den HUD-Editor.</p></details>
     <details><summary>Wie stelle ich Farbe, Hell/Dunkel und Ecken ein?<svg class="i"><use href="#i-plus"/></svg></summary><p>Im Launcher unter <b>Optionen</b>, im Spiel im Mod-Menü unter <b>Design</b>. Zehn fertige Farben, eigene Farben für Hintergrund und Knöpfe und abgerundete oder eckige Ecken.</p></details>
     <details><summary>Die Cosmetics sehen mir zu echt aus. Kann ich das ändern?<svg class="i"><use href="#i-plus"/></svg></summary><p>Ja. Im Mod-Menü unter <b>Cosmetics</b> schaltest du jedes Teil zwischen <b>Real</b> und <b>Minecraft</b> um, oder alle auf einmal.</p></details>
@@ -641,11 +641,11 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
   // ueber /dl/ zaehlt der Server den Download und leitet zur Datei weiter
   const S = { ...L.older, ...L.systems }, ua = navigator.userAgent, OS = [
     ["Windows", "", L, "JenoXxClient.exe", "Windows 10 oder 11 (64-Bit)", "<b>JenoXxClient.exe</b> laden und öffnen."],
-    ["Linux", "linux-amd64", 0, "JenoXxClient-linux-amd64.tar.gz", "Linux, 64-Bit (Intel oder AMD)", "Die Datei laden, entpacken und <b>JenoXxClient</b> starten.",
-      "<b>So startest du ihn im Terminal:</b><br><code>tar xzf JenoXxClient-linux-amd64.tar.gz && ./JenoXxClient</code><br>Danach steht JenoXx Client im Startmenü. Am schönsten sieht er mit Chrome, Chromium, Edge oder Brave aus."],
-    ["Mac", "darwin-arm64", 0, "JenoXxClient-darwin-arm64.zip", "Mac mit Apple-Chip (M1 und neuer), ab macOS 11", "Die Datei laden, entpacken und <b>JenoXx Client</b> in den Ordner <b>Programme</b> ziehen."],
-    ["Mac (Intel)", "darwin-amd64", 0, "JenoXxClient-darwin-amd64.zip", "Mac mit Intel-Prozessor, ab macOS 11", "Die Datei laden, entpacken und <b>JenoXx Client</b> in den Ordner <b>Programme</b> ziehen."],
-  ].map((o) => (o[2] = o[2] || S[o[1]], o)).filter((o) => o[2]);
+    ["Linux", "linux-amd64", 0, "JenoXxClient-linux-amd64.AppImage", "AppImage für 64-Bit-Linux", "Rechtsklick auf die Datei → <b>Eigenschaften</b> → <b>Ausführen erlauben</b>, dann doppelklicken.",
+      "<b>Lieber im Terminal?</b><br><code>chmod +x JenoXxClient-linux-amd64.AppImage && ./JenoXxClient-linux-amd64.AppImage</code><br>Danach steht JenoXx Client auch im Startmenü. Startet das AppImage bei dir nicht, nimm das <a href=\"dl/launcher/linux-amd64-targz\">Archiv (tar.gz)</a>."],
+    ["Mac", "darwin-arm64", 0, "JenoXxClient-darwin-arm64.dmg", "Mac mit Apple-Chip (M1 und neuer), ab macOS 11", "Die Datei öffnen und <b>JenoXx Client</b> in den Ordner <b>Programme</b> ziehen."],
+    ["Mac (Intel)", "darwin-amd64", 0, "JenoXxClient-darwin-amd64.dmg", "Mac mit Intel-Prozessor, ab macOS 11", "Die Datei öffnen und <b>JenoXx Client</b> in den Ordner <b>Programme</b> ziehen."],
+  ].map((o) => (o[2] = o[2] || S[o[1] + "-appimage"] || S[o[1] + "-dmg"] || S[o[1]], o)).filter((o) => o[2]);
   const macHelp = "<b>macOS blockt den ersten Start?</b> JenoXx hat keine gekaufte Signatur von Apple. Öffne die App einmal, dann <b>Systemeinstellungen → Datenschutz & Sicherheit</b> und klick unten auf <b>Dennoch öffnen</b>. Das ist nur beim ersten Mal nötig.";
   const useOS = (o) => {
     all("a.dl").forEach((a) => { a.href = "dl/launcher" + (o[1] && "/" + o[1]); a.setAttribute("download", o[3]); const s = a.querySelector("span"); if (s) s.textContent = "Für " + o[0].split(" ")[0] + " laden"; });
@@ -657,6 +657,8 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
   OS.forEach((o) => { const b = el("button", "", o[0]); b.type = "button"; b.onclick = () => useOS(o); $("osSeg").append(b); });
   const mine = /iPhone|iPad|Android/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac" : /Linux|X11/.test(ua) ? "Linux" : "Windows";
   useOS(OS.find((o) => o[0] === mine) || OS[0]);
+  // Ob Apple-Chip oder Intel, verraten nur manche Browser
+  if (mine === "Mac" && navigator.userAgentData) navigator.userAgentData.getHighEntropyValues(["architecture"]).then((h) => { const o = OS.find((x) => x[1] === "darwin-amd64"); if (h.architecture === "x86" && o) useOS(o); }).catch(() => {});
   $("verText").textContent = "Version " + L.version;
   const vers = Object.keys(m.mods || {}).sort((a, b) => vkey(a) < vkey(b) ? -1 : 1);
   if (vers.length) {

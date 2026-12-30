@@ -2,7 +2,7 @@
 
 package main
 
-// Selbst-Update unter Linux (tar.gz mit dem Programm) und auf dem Mac (zip mit der App).
+// Selbst-Update unter Linux (AppImage oder tar.gz mit dem Programm) und auf dem Mac (zip mit der App).
 
 import (
 	"archive/tar"
@@ -19,6 +19,17 @@ import (
 
 // replaceUnix laedt das Paket, ersetzt den Launcher und liefert, wie er neu startet.
 func replaceUnix(exe, url, sha string) (func() error, error) {
+	if img := appImage(); img != "" {
+		tmp := img + ".new"
+		defer os.Remove(tmp)
+		if err := downloadChecked(url, tmp, sha, 300<<20); err != nil {
+			return nil, fmt.Errorf("AppImage kann nicht ersetzt werden (liegt es in einem geschuetzten Ordner?): %w", err)
+		}
+		if err := os.Chmod(tmp, 0o755); err != nil {
+			return nil, err
+		}
+		return func() error { return start(img, "-updated") }, os.Rename(tmp, img)
+	}
 	wd, err := workDir()
 	if err != nil {
 		return nil, err

@@ -207,8 +207,7 @@ public final class McStory {
 	/** @return null = ok, sonst Fehlertext. */
 	static String copyImage(Path png) {
 		if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) {
-			Minecraft.getInstance().execute(() -> Minecraft.getInstance().keyboardHandler.setClipboard(png.toAbsolutePath().toString()));
-			return "Copying pictures works on Windows - the file path was copied instead.";
+			return MediaUnix.copyImage(png); // Linux und Mac
 		}
 		try {
 			BufferedImage img = javax.imageio.ImageIO.read(png.toFile());

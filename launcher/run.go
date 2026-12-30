@@ -175,7 +175,7 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	}
 	if runtime.GOOS != "windows" { // dort heisst das Programm anders: fuer den Konto-Wechsel im Spiel
 		if exe, err := os.Executable(); err == nil {
-			args = append(args, "-Djenoxx.exe="+exe)
+			args = append(args, "-Djenoxx.exe="+lastingExe(exe))
 		}
 	}
 	if c := driverFpsCap(); c > 0 {

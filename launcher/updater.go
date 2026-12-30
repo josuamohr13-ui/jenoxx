@@ -200,10 +200,24 @@ func verifyManifest(raw, sig []byte, pub ed25519.PublicKey) (*updateManifest, er
 		return nil, fmt.Errorf("update.json nicht lesbar: %w", err)
 	}
 	if runtime.GOOS != "windows" { // fehlt das System, gibt es kein Launcher-Update (URL leer)
-		f := m.Launcher.Systems[runtime.GOOS+"-"+runtime.GOARCH]
+		key := runtime.GOOS + "-" + runtime.GOARCH
+		if appImage() != "" {
+			key += "-appimage"
+		}
+		f := m.Launcher.Systems[key]
 		m.Launcher.URL, m.Launcher.SHA256, m.Launcher.Size = f.URL, f.SHA256, f.Size
 	}
 	return &m, nil
+}
+
+// appImage: die Datei, wenn der Launcher als AppImage laeuft (Linux), sonst leer.
+func appImage() string {
+	f, dir := os.Getenv("APPIMAGE"), os.Getenv("APPDIR")
+	exe, err := os.Executable()
+	if runtime.GOOS != "linux" || err != nil || f == "" || dir == "" || !strings.HasPrefix(exe, strings.TrimSuffix(dir, "/")+"/") || !exists(f) {
+		return ""
+	}
+	return f
 }
 
 func manifestCachePath() string {

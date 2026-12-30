@@ -737,7 +737,7 @@ public final class MusicHud {
 	/** Statuszeile fuer die Einstellungen des Musik-Moduls. */
 	public static String statusLine() {
 		if (!MediaBridge.supported()) {
-			return "Music overlay needs Windows";
+			return "Music overlay does not work on this system";
 		}
 		String err = MediaBridge.error();
 		if (!err.isEmpty()) {

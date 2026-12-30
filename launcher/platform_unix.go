@@ -2,8 +2,8 @@
 
 package main
 
-// Linux und macOS: Browser, Ordner, Arbeitsspeicher, Menue-Eintrag. Ein eigenes Fenster gibt es hier nicht: Die Oberflaeche
-// laeuft als App-Fenster in Chrome, Edge, Brave oder Chromium, sonst im normalen Browser.
+// Linux und macOS: Browser, Ordner, Arbeitsspeicher, Menue-Eintrag. Das eigene Fenster steht in window_linux.go und
+// window_darwin.go. Geht es nicht, laeuft die Oberflaeche in Chrome, Edge, Brave oder Chromium, sonst im normalen Browser.
 
 import (
 	"errors"
@@ -69,15 +69,13 @@ func browserPaths() []string {
 	return out
 }
 
-func openOwnWindow(string, int, int) bool { return false }
-func registerLinks(string)                {}
-func allowForeground()                    {}
-func frontWindow()                        {}
-func driverFpsCap() int                   { return 0 }
-func amdSoftware() string                 { return "" }
-func hideWindow(*exec.Cmd)                {}
-func gamePriority(*exec.Cmd)              {}
-func refreshShellIcons([]string)          {}
+func registerLinks(string)       {}
+func allowForeground()           {}
+func driverFpsCap() int          { return 0 }
+func amdSoftware() string        { return "" }
+func hideWindow(*exec.Cmd)       {}
+func gamePriority(*exec.Cmd)     {}
+func refreshShellIcons([]string) {}
 
 func createShortcut(lnkPath, target, workDir, iconPath, description string) error {
 	return errors.New("Verknuepfungen gibt es nur unter Windows")
@@ -106,6 +104,17 @@ func totalRAMMB() int {
 	return 0
 }
 
+// lastingExe: Programm fuer den Konto-Wechsel im Spiel. Aus einem AppImage heraus ist das die feste Kopie, denn der eigene
+// Pfad verschwindet, sobald der Launcher zu ist.
+func lastingExe(exe string) string {
+	if appImage() != "" {
+		if wd, err := workDir(); err == nil && exists(filepath.Join(wd, "JenoXxClient")) {
+			return filepath.Join(wd, "JenoXxClient")
+		}
+	}
+	return exe
+}
+
 // installUnix (Linux): feste Kopie in den Launcher-Daten und ein Eintrag im Startmenue, auch fuer jenoxx://-Links der Website.
 // Auf dem Mac liegt das Programm als App dort, wo der Benutzer sie hinzieht.
 func installUnix() {
@@ -124,11 +133,19 @@ func installUnix() {
 		return
 	}
 	target := filepath.Join(wd, "JenoXxClient")
-	if exe != target && !sameFile(exe, target) {
+	// Eine aeltere Datei (z. B. ein altes AppImage in Downloads) darf die inzwischen aktualisierte Kopie nicht ersetzen
+	mark := filepath.Join(wd, "installed-version")
+	b, _ := os.ReadFile(mark)
+	have := strings.TrimSpace(string(b))
+	if exe != target && (!exists(target) || have == "" || compareVersions(launcherVersion(), have) > 0) {
 		if err := copyExe(exe, target); err != nil {
 			logln("Launcher konnte nicht installiert werden: " + err.Error())
 			return
 		}
+		have = ""
+	}
+	if exe == target || have == "" {
+		_ = os.WriteFile(mark, []byte(launcherVersion()+"\n"), 0o644)
 	}
 	_ = os.Chmod(target, 0o755)
 	icon := filepath.Join(wd, "icon.png")
@@ -143,7 +160,7 @@ func installUnix() {
 	}
 	dir := filepath.Join(data, "applications")
 	entry := "[Desktop Entry]\nType=Application\nName=" + appName + "\nComment=Minecraft Launcher\nExec=\"" + target + "\" %u\nIcon=" + icon +
-		"\nTerminal=false\nCategories=Game;\nMimeType=x-scheme-handler/jenoxx;\n"
+		"\nTerminal=false\nStartupWMClass=jenoxx-client\nCategories=Game;\nMimeType=x-scheme-handler/jenoxx;\n"
 	file := filepath.Join(dir, "jenoxx-client.desktop")
 	if old, _ := os.ReadFile(file); string(old) == entry {
 		return
