@@ -14,7 +14,7 @@
  *   POST /web/use {ticket}             -> { session, name }
  * Danach (Kopfzeile "Authorization: Bearer <session>"):
  *   GET  /web/me                       -> { name, uuid, plus, plusUntil, discount, items, free }
- *   POST /web/checkout {item, for}     -> { url }  (Stripe)
+ *   POST /web/checkout {item, for}     -> { url }  (PayPal oder Stripe)
  *   POST /web/discord                  -> { code, invite, guild }  (Code fuer /link auf dem Discord, siehe discord.js)
  *   POST /web/logout
  *

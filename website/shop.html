@@ -135,7 +135,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   </div>
 </main>
 
-<footer><div class="pays wrap" data-pays></div><div class="wrap"><span>© JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden.</span><span>Bezahlung sicher über Stripe · <a href="./">Startseite</a></span></div></footer>
+<footer><div class="pays wrap" data-pays></div><div class="wrap"><span>© JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden.</span><span><span id="payBy"></span><a href="./">Startseite</a></span></div></footer>
 
 <dialog id="buy"><div class="box">
   <div id="bPic"></div>
@@ -272,10 +272,12 @@ $("nameForm").onsubmit = (e) => { e.preventDefault(); loadName(); };
 
 /* ---------- Kaufen ---------- */
 let buyKey = "";
-/* Nur zeigen, was im Stripe-Konto wirklich an ist */
+/* Nur zeigen, womit man wirklich bezahlen kann */
+const payBy = () => SHOP.pay && SHOP.pay.provider === "paypal" ? "PayPal" : "Stripe";
 const PAYS = { paypal: ["PayPal"], card: ["Visa", "Mastercard"], google_pay: ["Google Pay"], apple_pay: ["Apple Pay"], klarna: ["Klarna"], link: ["Link"] };
 function showPays() {
   const on = SHOP.shop ? Object.keys(PAYS).filter((k) => SHOP.pay ? SHOP.pay[k] === "on" : k === "card").flatMap((k) => PAYS[k]) : [];
+  $("payBy").textContent = SHOP.shop ? "Bezahlung sicher über " + payBy() + " · " : "";
   document.querySelectorAll("[data-pays]").forEach((b) => b.replaceChildren(...on.map((n) => Object.assign(document.createElement("span"), { textContent: n }))));
 }
 function openBuy(key, has) {
@@ -288,7 +290,7 @@ function openBuy(key, has) {
   $("bForm").hidden = $("bGo").hidden = !!has; $("bCancel").textContent = has ? "Schließen" : "Abbrechen";
   $("bWho").hidden = !!JXL.ses;
   $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = ""; $("bPrice").innerHTML = priceHtml(key);
-  $("bNote").textContent = SHOP.shop ? "Du bezahlst sicher über Stripe. " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") : "Der Shop wird gerade eingerichtet. Bald geht es los.";
+  $("bNote").textContent = SHOP.shop ? "Du bezahlst sicher über " + payBy() + ". " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") + " Unter 18? Frag vorher deine Eltern." : "Der Shop wird gerade eingerichtet. Bald geht es los.";
   $("bGo").disabled = !SHOP.shop; showPays();
   $("buy").showModal();
 }

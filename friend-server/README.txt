@@ -18,6 +18,8 @@ JXC+, Shop, Discord und CurseForge
 ----------------------------------
 Funktionieren erst, wenn die Schluessel als Cloudflare-Secrets gesetzt sind
 (niemals in den Code schreiben). Im Ordner friend-server:
+  npx wrangler secret put PAYPAL_CLIENT_ID         (PayPal: Apps & Credentials, Live)
+  npx wrangler secret put PAYPAL_SECRET            (hat Vorrang vor Stripe; die Meldungen richtet der Server selbst ein)
   npx wrangler secret put STRIPE_SECRET_KEY        (Stripe: sk_live_...)
   npx wrangler secret put STRIPE_WEBHOOK_SECRET    (Stripe-Webhook auf https://<adresse>/pay/webhook, Ereignis checkout.session.completed)
   npx wrangler secret put DISCORD_BOT_TOKEN        (Discord-Bot fuer die Rolle JenoXx+, richtet sich selbst ein: https://<adresse>/discord/setup)

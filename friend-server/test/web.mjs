@@ -89,7 +89,7 @@ ok("Discord verbinden: Code, oder saubere Meldung ohne Bot", (await call("GET", 
 r = await call("POST", "/web/discord", {});
 ok("Discord verbinden nur angemeldet", r.status === 401, r);
 r = await call("POST", "/web/checkout", { item: "plus_month" }, { session: b.session });
-ok("Bezahlen ohne Stripe meldet sich sauber", r.status === 503 && r.error, r);
+ok("Bezahlen ohne Anbieter meldet sich sauber", r.status === 503 && r.error, r);
 r = await call("POST", "/web/checkout", { item: "plus_month" });
 ok("Bezahlen nur angemeldet", r.status === 401, r);
 r = await call("POST", "/web/logout", {}, { session: b.session });

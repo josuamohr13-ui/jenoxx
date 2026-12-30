@@ -35,7 +35,7 @@ sed -i "s/__DATE__/$(date -u +%F)/g" "$pub/sitemap.xml"
 cd friend-server
 if [ -n "${DRY_RUN:-}" ]; then npx --yes wrangler@4 deploy --dry-run --outdir "$root/dist/worker"; else npx --yes wrangler@4 deploy; fi
 
-# Schluessel fuer Shop (Stripe), Discord und CurseForge aus den GitHub-Secrets an den Worker geben.
+# Schluessel fuer Shop (PayPal, Stripe), Discord und CurseForge aus den GitHub-Secrets an den Worker geben.
 # Nur gesetzte Werte; sie landen nie im Code, in der EXE oder im Log.
 if [ -z "${DRY_RUN:-}" ]; then
   node "$root/ci/secrets.js" "$root/dist/secrets.json"

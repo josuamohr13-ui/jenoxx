@@ -1,13 +1,15 @@
 /*
- * JenoXx+ und kostenpflichtige Cosmetics: Preise, Stripe-Bezahlung, Discord-Verknuepfung, CurseForge-Proxy.
+ * JenoXx+ und kostenpflichtige Cosmetics: Preise, Bezahlung (PayPal, sonst Stripe), Discord-Verknuepfung, CurseForge-Proxy.
  *
  * Alles ist erst aktiv, wenn die Schluessel als Cloudflare-Secrets gesetzt sind (nie im Code oder in der EXE):
- *   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET        -> Bezahlen (Geld geht auf das Stripe-Konto des Besitzers)
+ *   PAYPAL_CLIENT_ID, PAYPAL_SECRET                 -> Bezahlen mit PayPal (paypal.js); hat Vorrang vor Stripe
+ *   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET        -> Bezahlen mit Stripe, wenn PayPal nicht gesetzt ist
  *   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, DISCORD_GUILD_ID, DISCORD_PLUS_ROLE_ID
  *   CF_API_KEY                                      -> CurseForge fuer alle Launcher-Nutzer
  * Besitzer (darf JenoXx+ und Cosmetics vergeben): OWNER (Standard JenoXx_).
  */
 import { discordRoute, codePage } from "./discord.js";
+import { createOrder, finishOrder, paypalHook, paypalSet, paypalState } from "./paypal.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -200,10 +202,20 @@ async function stripe(env, path, form) {
 
 let payCache = { at: 0, v: null };
 
-/** Welche Bezahlarten im Stripe-Konto an sind: { card: "on" | "off" | "wait", paypal: ... } oder null. Einschalten kann sie nur der Besitzer bei Stripe. */
-export async function payMethods(env) {
-	if (!env.STRIPE_SECRET_KEY) return null;
-	if (Date.now() - payCache.at < 5 * 60 * 1000) return payCache.v;
+/** Kann man im Shop bezahlen? */
+export const payReady = (env) => paypalSet(env) || !!env.STRIPE_SECRET_KEY;
+
+/** Kleinster Preis, den es fuer etwas gibt (mit JenoXx+ Rabatt); 0 = gibt es nicht. */
+const minPrice = (item) => (Object.hasOwn(CATALOG, item) ? priceFor(item, true) : 0);
+
+/** Welche Bezahlarten an sind: { card: "on" | "off" | "wait", paypal: ... } oder null. Einschalten kann sie nur der Besitzer bei Stripe. */
+export async function payMethods(env, site) {
+	if (!payReady(env)) return null;
+	if (Date.now() - payCache.at < 5 * 60 * 1000 && (payCache.site || !site || !paypalSet(env))) return payCache.v;
+	if (paypalSet(env)) {
+		payCache = { at: Date.now(), site, v: await paypalState(env, site || "") }; // ohne site werden keine Meldungen eingerichtet
+		return payCache.v;
+	}
 	let v = null;
 	try {
 		const get = async (path) => {
@@ -263,13 +275,13 @@ export async function verifyStripe(secret, header, body, now = Date.now()) {
 }
 
 function payError(e) {
-	console.error("Stripe: " + e.message);
+	console.error("Bezahlen: " + e.message);
 	return { title: "Payment is not available right now", text: "The shop could not start the payment. Nothing was charged. Please try again later.", status: 502 };
 }
 
 async function checkout(request, env, url) {
 	const done = (r) => (r.url ? Response.redirect(r.url, 303) : html(r.title, r.text, r.status));
-	if (!env.STRIPE_SECRET_KEY) return done(NOT_READY);
+	if (!payReady(env)) return done(NOT_READY);
 	const token = url.searchParams.get("t") || "";
 	const item = url.searchParams.get("item") || "";
 	let forName = (url.searchParams.get("for") || "").trim();
@@ -290,14 +302,21 @@ async function checkout(request, env, url) {
 
 const NOT_READY = { title: "Payments are not set up yet", text: "The owner has not connected the payment provider yet. Please try again later.", status: 503 };
 
-/** Bezahlung bei Stripe anlegen. who = Kaeufer { uid, plus }, forName = Geschenk ("" = fuer sich). -> { url } oder { title, text, status } */
+/** Bezahlung anlegen. who = Kaeufer { uid, plus }, forName = Geschenk ("" = fuer sich). -> { url } oder { title, text, status } */
 export async function startCheckout(env, site, item, who, forName) {
-	if (!env.STRIPE_SECRET_KEY) return NOT_READY;
+	if (!payReady(env)) return NOT_READY;
 	const c = Object.hasOwn(CATALOG, item) ? CATALOG[item] : null;
 	if (!c) return { title: "Unknown item", text: "This item does not exist.", status: 400 };
 	if (forName && !/^[A-Za-z0-9_]{1,16}$/.test(forName)) return { title: "Invalid name", text: "That is not a valid Minecraft name.", status: 400 };
 	const target = forName ? forName.toLowerCase() : who.uid;
 	const price = priceFor(item, !!who.plus);
+	if (paypalSet(env)) {
+		try {
+			return { url: await createOrder(env, site, { item, name: c.name + (forName && target !== who.uid ? " - gift for " + forName : ""), price, uid: target, buyer: who.uid }) };
+		} catch (e) {
+			return payError(e);
+		}
+	}
 	const form = {
 		mode: "payment",
 		"line_items[0][quantity]": "1",
@@ -324,6 +343,22 @@ export async function startCheckout(env, site, item, who, forName) {
 		}
 	}
 	return { url: session.url };
+}
+
+/** Zurueck von PayPal: abbuchen und freischalten. */
+async function paypalReturn(env, url) {
+	if (!paypalSet(env)) return html(NOT_READY.title, NOT_READY.text, 503);
+	let r;
+	try {
+		r = await finishOrder(env, url.searchParams.get("token") || "", minPrice, hub);
+	} catch (e) {
+		console.error("PayPal: " + e.message);
+		return html("Almost done", "We could not confirm the payment yet. Please reload this page in a moment. You are never charged twice.", 502);
+	}
+	if (r === "paid") return Response.redirect(url.origin + "/pay/done?ok=1", 303);
+	if (r === "pending") return html("Payment is being checked", "PayPal is still checking your payment. Your purchase is unlocked by itself as soon as PayPal is done.");
+	if (r === "declined") return html("Payment declined", "PayPal could not charge this payment method. Nothing was unlocked. Go back to the shop and try another one.", 402);
+	return html("Payment not finished", "The payment was not confirmed at PayPal, so nothing was charged. You can start again in the shop.", 400);
 }
 
 async function webhook(request, env) {
@@ -456,10 +491,11 @@ export async function playerSkin(name) {
 export async function shopRoute(request, env, url, path) {
 	if (path === "/pay/checkout") return checkout(request, env, url);
 	if (path === "/shop/catalog") {
+		const pay = await payMethods(env, url.origin);
 		return Response.json({
 			discount: PLUS_DISCOUNT,
-			shop: !!env.STRIPE_SECRET_KEY,
-			pay: await payMethods(env),
+			shop: payReady(env) && !(pay && ["key", "setup", "due", "review", "blocked"].includes(pay.account)), // sonst "wird gerade eingerichtet"
+			pay,
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 			names: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.name])),
 			sets: Object.fromEntries(Object.entries(CATALOG).filter(([k, v]) => v.items).map(([k, v]) => [k, v.items])),
@@ -478,6 +514,8 @@ export async function shopRoute(request, env, url, path) {
 		return Response.json(info || { plus: false, items: [], free: [] });
 	}
 	if (path === "/pay/webhook" && request.method === "POST") return webhook(request, env);
+	if (path === "/pay/paypal") return paypalReturn(env, url);
+	if (path === "/pay/paypal/hook" && request.method === "POST") return paypalSet(env) ? paypalHook(request, env, minPrice, hub) : new Response("not configured", { status: 503 });
 	if (path === "/pay/done") {
 		return url.searchParams.get("ok") === "1"
 			? html("Thank you!", "Your purchase is being unlocked - it shows up in the game within a few seconds. With JenoXx+ you also get the role on our Discord by itself: just keep Discord open while you play.")

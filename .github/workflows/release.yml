@@ -146,6 +146,9 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ needs.setup.outputs.account }}
           JENOXX_UPDATE_KEY: ${{ secrets.JENOXX_UPDATE_KEY }}
           # Shop, Discord und CurseForge: gehen als Cloudflare-Secrets an den Server (nur wenn gesetzt)
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_SECRET: ${{ secrets.PAYPAL_SECRET }}
+          PAYPAL_ENV: ${{ secrets.PAYPAL_ENV }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}

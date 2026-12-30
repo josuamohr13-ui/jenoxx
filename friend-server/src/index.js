@@ -20,7 +20,7 @@ import { capesRoute } from "./capes.js";
 export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { DiscordBot, DISCORD_TABLES } from "./discord.js";
-import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
+import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT, payReady } from "./shop.js";
 import { WEB_TABLES, WebAsk, sha, webHub, webRoute } from "./weblogin.js";
 import { DEV_TABLES, DevDesk, devRoute } from "./dev.js";
 
@@ -470,6 +470,10 @@ export class FriendHub {
 				this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
 				this.addGift(lc(b.uid), b.item, (CATALOG[b.item] || {}).name || b.item, this.display(lc(b.buyer)));
 			} else this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
+			return Response.json({ ok: true });
+		}
+		if (url.pathname === "/refund" && request.method === "POST") {
+			await this.refund((await request.json()).ref);
 			return Response.json({ ok: true });
 		}
 		if (url.pathname === "/discordlink" && request.method === "POST") {
@@ -1124,7 +1128,7 @@ export class FriendHub {
 			maxGroups: this.maxGroups(uid),
 			discount: this.hasPlus(uid) && uid !== this.ownerId() ? PLUS_DISCOUNT : 0,
 			discord: r.discord_name || (r.discord ? "linked" : ""),
-			shop: !!this.env.STRIPE_SECRET_KEY,
+			shop: payReady(this.env),
 			discordReady: this.bot.ready(),
 			discordApp: this.bot.get("app"),
 			discordOff: !!this.bot.get("off:" + uid),
@@ -1154,6 +1158,21 @@ export class FriendHub {
 		await this.syncRole(uid);
 		this.sendPerks(uid);
 		this.syncAround(uid);
+	}
+
+	/** Geld zurueck: Gekauftes wieder wegnehmen, ausser ein anderer Kauf enthaelt es auch. Der Eintrag bleibt mit 0 Euro stehen. */
+	async refund(ref) {
+		const p = this.one("SELECT uid, item, cents FROM payments WHERE ref = ?", String(ref));
+		if (!p || p.cents === 0) return;
+		this.sql.exec("UPDATE payments SET cents = 0 WHERE ref = ?", ref);
+		const r = this.ensurePerks(p.uid), d = plusDays(p.item);
+		if (d && r.plus_until > 0) this.sql.exec("UPDATE perks SET plus_until = ? WHERE uid = ?", Math.max(0, r.plus_until - d * DAY), p.uid);
+		const keep = new Set(this.all("SELECT item FROM payments WHERE uid = ? AND (cents IS NULL OR cents > 0)", p.uid).flatMap((x) => itemsOf(x.item)));
+		const gone = new Set(itemsOf(p.item).filter((i) => !keep.has(i)));
+		if (gone.size) this.sql.exec("UPDATE perks SET items = ? WHERE uid = ?", [...this.ownedItems(p.uid)].filter((i) => !gone.has(i)).join(","), p.uid);
+		await this.syncRole(p.uid);
+		this.sendPerks(p.uid);
+		this.syncAround(p.uid);
 	}
 
 	/** Discord-Rolle an JenoXx+ anpassen (src/discord.js). */
