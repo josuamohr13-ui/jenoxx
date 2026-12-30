@@ -14,8 +14,8 @@ public final class NoFog {
 	public static FogParameters apply(Camera camera, FogRenderer.FogMode mode, FogParameters p) {
 		Hooks.fog = true;
 		int view = p == null ? -1 : ClearFluids.view(camera);
-		if (view >= 0) {
-			return view >= ClearFluids.FREE ? FogParameters.NO_FOG : new FogParameters(view * 0.25f, view, p.shape(), p.red(), p.green(), p.blue(), p.alpha());
+		if (view >= 0 && view < ClearFluids.FREE) {
+			return mode == FogRenderer.FogMode.FOG_SKY ? p : new FogParameters(view * 0.25f, view, p.shape(), p.red(), p.green(), p.blue(), p.alpha());
 		}
 		if (!Settings.NO_FOG.enabled || p == null || p == FogParameters.NO_FOG) {
 			return p;

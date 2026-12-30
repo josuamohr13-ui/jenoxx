@@ -10,18 +10,37 @@ import java.util.function.IntConsumer;
 
 /** Ein Chat-Fenster einrichten: Filter der Tabs (Stift) und Aussehen des Fensters (Zahnrad). */
 public class ChatWindowScreen extends Screen {
-	static final int FILTERS = 0, WINDOW = 1;
-	private static final String[] PAGES = {"Filters", "Window"};
-	private static final String[] KINDS = {"Contains", "From player", "Hide"};
-	private static final String[] KIND_TYPES = {ChatFilter.TEXT, ChatFilter.PLAYER, ChatFilter.NOT};
-	private static final String[] KIND_HINTS = {"e.g. tpa, trade", "e.g. Paluten", "e.g. vote, shop"};
+	static final int FILTERS = 0, OWN = 1, WINDOW = 2;
+	private static final String[] PAGES = {"Filters", "Own filters", "Window"};
+	private static final String[] KINDS = {"Contains", "Word", "Starts with", "From player", "Pattern"};
+	private static final String[] KIND_TYPES = {ChatFilter.TEXT, ChatFilter.WORD, ChatFilter.STARTS, ChatFilter.PLAYER, ChatFilter.REGEX};
+	private static final String[] KIND_HINTS = {"e.g. tpa, trade", "e.g. gg, hello", "e.g. [Shop], Clan", "e.g. Paluten, Steve", "e.g. \\d+ coins"};
+	private static final String[] KIND_HELP = {"The message has this text anywhere. Several texts: separate them with a comma.",
+			"Only the whole word: \"gg\" does not match \"egg\". Several words: use a comma.",
+			"The message begins with this text. Several beginnings: use a comma.",
+			"Messages written by this player. Several players: use a comma.",
+			"For experts: a regular expression."};
+	private static final String[] SHOW_HIDE = {"Show", "Hide"};
+	/** Fertige Tabs: Name und Filter. */
+	private static final String[][] QUICK = {{"Clean chat", "all", "!ads", "!joins", "!deaths", "!advancements"}, {"Friends", "friends", "private"},
+			{"Important", "mention", "private", "tpa"}, {"Trading", "trade", "money", "!ads"}};
+	/** Beispiele fuer die Vorschau, solange noch kaum etwas geschrieben wurde. */
+	private static final String[] EXAMPLES = {"Steve: hey, anyone here?", "Alex joined the game", "[Shop] Vote now and get 3 crate keys!", "Notch wants to teleport to you. /tpaccept",
+			"From Alex: are you coming?", "[Clan] Steve: base raid at 8", "Alex: selling 64 diamonds for 500$", "Steve was slain by Zombie", "You received 250 coins"};
 
 	private final Screen parent;
 	private final ChatWindows.Win win;
 	private int page;
-	private int kind;
+	private int kind, mode;
 	private int px, py, pw, ph;
+	/** Breite der linken Spalte (rechts daneben die Vorschau, wenn genug Platz ist). */
+	private int lw;
+	private boolean preview;
+	private int previewScroll;
 	private FlatEditBox name, value;
+	/** Angeklickte Nachricht der Vorschau: kleines Menue daneben. */
+	private ChatWindows.Msg picked;
+	private int pickX, pickY;
 
 	/** Anklickbare Flaeche; wird bei jedem Zeichnen neu gesammelt. */
 	private record Hit(int x, int y, int w, int h, Runnable action, IntConsumer slide) {}
@@ -46,43 +65,58 @@ public class ChatWindowScreen extends Screen {
 
 	@Override
 	protected void init() {
-		pw = Math.min(width - 16, 372);
-		ph = Math.min(height - 12, 246);
+		pw = Math.min(width - 16, 484);
+		ph = Math.min(height - 12, 264);
 		px = (width - pw) / 2;
 		py = (height - ph) / 2;
+		preview = pw >= 430 && page != WINDOW;
+		lw = preview ? pw - 32 - 172 : pw - 32;
 		name = value = null;
+		picked = null;
 		if (page == FILTERS) {
 			ChatWindows.Tab t = win.tab();
-			name = new FlatEditBox(font, px + 66, py + 62, pw - 82, 18, Component.literal("Name of this tab"));
+			name = new FlatEditBox(font, px + 66, py + 57, lw - 50, 17, Component.literal("Name of this tab"));
 			name.setMaxLength(24);
 			name.setValue(t.name);
 			name.setResponder(s -> win.tab().name = s.isBlank() ? "Tab" : s.trim());
 			addRenderableWidget(name);
-			int x = px + 16 + Ui.segmentedWidth(font, KINDS) + 6;
-			value = new FlatEditBox(font, x, py + 130, px + pw - 16 - 42 - x, 18, Component.literal(KINDS[kind]));
-			value.setMaxLength(100);
+		} else if (page == OWN) {
+			int x = px + 16 + Ui.segmentedWidth(font, SHOW_HIDE) + 6;
+			value = new FlatEditBox(font, x, py + 92, px + 16 + lw - 42 - x, 18, Component.literal(KINDS[kind]));
+			value.setMaxLength(120);
 			value.setHint(Component.literal(KIND_HINTS[kind]));
 			addRenderableWidget(value);
-			addRenderableWidget(new GlassButton(px + pw - 16 - 38, py + 130, 38, 18, "Add", 1, b -> add()));
+			addRenderableWidget(new GlassButton(px + 16 + lw - 38, py + 92, 38, 18, "Add", 1, b -> add()));
 		}
 		addRenderableWidget(new GlassButton(px + pw - 16 - 70, py + ph - 27, 70, 18, "Done", 1, b -> onClose()));
 	}
 
 	private void add() {
 		String v = value.getValue().trim();
-		if (!v.isEmpty()) {
-			ChatWindows.Tab t = win.tab();
-			t.filters.removeIf(f -> f.type.equals(KIND_TYPES[kind]) && f.value.equalsIgnoreCase(v));
-			t.filters.add(new ChatFilter(KIND_TYPES[kind], v));
-			if (t.name.equals("New tab")) { // Name gleich mit vorschlagen
-				rename(v);
-			}
+		if (!v.isEmpty() && !(kind == 4 && ChatFilter.compile(v) == null)) {
+			put(new ChatFilter(KIND_TYPES[kind], v, mode == 1));
 			value.setValue("");
 		}
 	}
 
+	/** Filter in den Tab legen; ein neuer Tab bekommt gleich einen passenden Namen. */
+	private void put(ChatFilter f) {
+		ChatWindows.Tab t = win.tab();
+		if (f.hide && t.filters.isEmpty()) {
+			t.add(new ChatFilter("all", "", false)); // alles ausser diesem
+		}
+		t.add(f);
+		if (t.name.equals("New tab") && !f.hide) {
+			rename(f.preset() ? f.label() : f.value);
+		}
+		ChatWindows.refill(t);
+	}
+
 	private void rename(String s) {
-		name.setValue(s.length() > 24 ? s.substring(0, 24) : s);
+		win.tab().name = s.length() > 24 ? s.substring(0, 24) : s;
+		if (name != null) {
+			name.setValue(win.tab().name);
+		}
 	}
 
 	private void selectTab(int i) {
@@ -124,10 +158,18 @@ public class ChatWindowScreen extends Screen {
 				rebuild();
 			});
 		}
+		if (page == WINDOW) {
+			window(g, mx, my);
+			return;
+		}
+		tabs(g, mx, my);
 		if (page == FILTERS) {
 			filters(g, mx, my);
 		} else {
-			window(g, mx, my);
+			own(g, mx, my);
+		}
+		if (preview) {
+			preview(g, mx, my);
 		}
 	}
 
@@ -154,9 +196,8 @@ public class ChatWindowScreen extends Screen {
 		Ui.textScaled(g, font, s, Ui.BOLD, px + 18, y, Ui.DIM, 0.85f);
 	}
 
-	private void filters(GuiGraphics g, int mx, int my) {
-		// Tabs
-		int x = px + 16, y = py + 38;
+	private void tabs(GuiGraphics g, int mx, int my) {
+		int x = px + 16, y = py + 37;
 		for (int i = 0; i < win.tabs.size(); i++) {
 			int n = i;
 			x += chip(g, x, y, Ui.fit(font, win.tabs.get(i).name, 60), null, i == win.active, mx, my, () -> selectTab(n)) + 4;
@@ -166,47 +207,119 @@ public class ChatWindowScreen extends Screen {
 				ChatWindows.Tab t = new ChatWindows.Tab();
 				t.name = "New tab";
 				win.tabs.add(t);
+				page = FILTERS;
 				selectTab(win.tabs.size() - 1);
 			});
 		}
-		ChatWindows.Tab t = win.tab();
-		label(g, "Tab name", py + 68);
+	}
 
-		// Vorlagen
-		label(g, "Show in this tab", py + 86);
-		x = px + 16;
-		y = py + 96;
+	private static final int RED = 0xFFFF6B63;
+
+	/** Vorlage: ein Klick = zeigen, noch einer = ausblenden, noch einer = aus. */
+	private int preset(GuiGraphics g, int x, int y, String title, int state, int mx, int my, Runnable r) {
+		int w = Math.round(Ui.width(font, title) * 0.85f) + 14 + (state > 0 ? 10 : 0);
+		boolean h = Ui.in(mx, my, x, y, w, 15);
+		Ui.box(g, x, y, w, 15, 7, state == 1 ? Ui.BLUE : state == 2 ? 0x38FF5C54 : h ? Ui.TILE_HOVER : Ui.TILE, state == 1 ? Ui.BLUE : state == 2 ? RED : Ui.LINE);
+		int c = state == 1 ? Ui.ON_ACCENT : state == 2 || h ? Ui.TEXT : Ui.DIM;
+		if (state > 0) {
+			Ui.icon(g, state == 1 ? "check" : "eye_off", x + 6, y + 4, 7, state == 2 ? RED : c);
+		}
+		Ui.textScaled(g, font, title, Ui.REG, x + (state > 0 ? 17 : 7), y + 4.2f, c, 0.85f);
+		hit(x, y, w, 15, r);
+		return w;
+	}
+
+	private void filters(GuiGraphics g, int mx, int my) {
+		ChatWindows.Tab t = win.tab();
+		label(g, "Tab name", py + 62);
+		int right = px + 16 + lw, x = px + 16, y = py + 91;
+		label(g, "Click once: show    twice: hide    again: off", py + 80);
 		for (int i = 0; i < ChatFilter.PRESETS.length; i++) {
 			String id = ChatFilter.PRESETS[i], title = ChatFilter.PRESET_NAMES[i];
-			int w = Math.round(Ui.width(font, title) * 0.85f) + 14;
-			if (x + w > px + pw - 14) {
+			int state = t.state(id), w = Math.round(Ui.width(font, title) * 0.85f) + 14 + (state > 0 ? 10 : 0);
+			if (x + w > right) {
 				x = px + 16;
 				y += 17;
 			}
-			x += chip(g, x, y, title, null, t.has(id), mx, my, () -> {
-				if (!t.filters.removeIf(f -> f.type.equals(id))) {
-					t.filters.add(new ChatFilter(id, ""));
-					if (t.name.equals("New tab")) {
-						rename(title);
-					}
+			x += preset(g, x, y, title, state, mx, my, () -> {
+				t.cycle(id);
+				if (t.name.equals("New tab") && t.state(id) == 1) {
+					rename(title);
 				}
+				ChatWindows.refill(t);
 			}) + 4;
 		}
+		y += 20;
+		if (t.filters.isEmpty() && y + 15 < py + ph - 75) { // neuer Tab: fertige Mischungen
+			int qw = Math.round(Ui.width(font, "Or take:") * 0.85f);
+			Ui.textScaled(g, font, "Or take:", Ui.REG, px + 18, y + 4.2f, Ui.DIM, 0.85f);
+			x = px + 24 + qw;
+			for (String[] q : QUICK) {
+				if (x + Math.round(Ui.width(font, q[0]) * 0.85f) + 23 > right) {
+					break;
+				}
+				x += chip(g, x, y, q[0], "plus", false, mx, my, () -> {
+					for (int i = 1; i < q.length; i++) {
+						t.add(ChatFilter.read(q[i]));
+					}
+					rename(q[0]);
+					ChatWindows.refill(t);
+				}) + 4;
+			}
+		}
+		int tw = (lw - 6) / 2, ty = py + ph - 72;
+		toggle(g, px + 16, ty, tw, "Not in the normal chat", t.hide, mx, my, () -> t.hide = !t.hide);
+		toggle(g, px + 22 + tw, ty, tw, "Notice at the top", t.popup, mx, my, () -> t.popup = !t.popup);
+		boolean h = Ui.in(mx, my, px + 16, ty + 22, tw, 20);
+		Ui.box(g, px + 16, ty + 22, tw, 20, 8, h ? Ui.TILE_HOVER : Ui.TILE, Ui.LINE);
+		Ui.textScaled(g, font, "Sound", Ui.REG, px + 24, ty + 28.6f, Ui.TEXT, 0.85f);
+		String s = ChatWindows.SOUNDS[t.sound];
+		Ui.textScaled(g, font, s, Ui.BOLD, px + 16 + tw - 10 - Ui.width(font, s, Ui.BOLD) * 0.85f, ty + 28.6f, t.sound > 0 ? Ui.TEXT : Ui.MUTE, 0.85f);
+		hit(px + 16, ty + 22, tw, 20, () -> {
+			t.sound = (t.sound + 1) % ChatWindows.SOUNDS.length;
+			ChatWindows.play(t.sound);
+		});
+		if (win.tabs.size() > 1) {
+			chip(g, px + 16, py + ph - 24, "Delete tab", "trash", false, mx, my, () -> {
+				win.tabs.remove(win.active);
+				selectTab(Math.max(0, win.active - 1));
+			});
+		}
+	}
 
-		// eigene Filter
-		int sw = Ui.segmentedWidth(font, KINDS);
-		Ui.segmented(g, font, px + 16, py + 130, sw, 18, KINDS, kind, mx, my);
-		int[] e = Ui.segmentEdges(font, px + 16, sw, KINDS);
+	/** Eigene Filter: Art waehlen, zeigen oder ausblenden, Text eintippen. */
+	private void own(GuiGraphics g, int mx, int my) {
+		ChatWindows.Tab t = win.tab();
+		label(g, "Messages where the text...", py + 59);
+		Ui.segmented(g, font, px + 16, py + 69, lw, 18, KINDS, kind, mx, my);
+		int[] e = Ui.segmentEdges(font, px + 16, lw, KINDS);
 		for (int i = 0; i < KINDS.length; i++) {
 			int n = i;
-			hit(e[i], py + 130, e[i + 1] - e[i], 18, () -> {
+			hit(e[i], py + 69, e[i + 1] - e[i], 18, () -> {
 				kind = n;
 				value.setHint(Component.literal(KIND_HINTS[n]));
 				setFocused(value);
 			});
 		}
-		x = px + 16;
-		y = py + 153;
+		int sw = Ui.segmentedWidth(font, SHOW_HIDE);
+		Ui.segmented(g, font, px + 16, py + 92, sw, 18, SHOW_HIDE, mode, mx, my);
+		int[] m = Ui.segmentEdges(font, px + 16, sw, SHOW_HIDE);
+		for (int i = 0; i < 2; i++) {
+			int n = i;
+			hit(m[i], py + 92, m[i + 1] - m[i], 18, () -> mode = n);
+		}
+		boolean wrong = kind == 4 && !value.getValue().isBlank() && ChatFilter.compile(value.getValue().trim()) == null;
+		int hy = py + 115;
+		for (var line : font.split(Ui.c(wrong ? "This pattern has a mistake in it." : KIND_HELP[kind], Ui.REG), (int) (lw / 0.78f))) {
+			Gfx.push(g);
+			Gfx.translate(g, px + 18, hy);
+			Gfx.scale(g, 0.78f);
+			g.drawString(font, line, 0, 0, wrong ? RED : Ui.MUTE, false);
+			Gfx.pop(g);
+			hy += 9;
+		}
+		label(g, "Own filters of this tab", py + 138);
+		int x = px + 16, y = py + 148;
 		boolean any = false;
 		for (ChatFilter f : List.copyOf(t.filters)) {
 			if (f.preset()) {
@@ -214,29 +327,109 @@ public class ChatWindowScreen extends Screen {
 			}
 			any = true;
 			String s = Ui.fit(font, f.label(), 150);
-			int w = Math.round(Ui.width(font, s) * 0.85f) + 23;
-			if (x + w > px + pw - 14) {
+			int w = Math.round(Ui.width(font, s) * 0.85f) + 24;
+			if (x + w + 16 > px + 16 + lw) {
 				x = px + 16;
 				y += 17;
 			}
-			if (y > py + 172) {
+			if (y > py + ph - 44) {
 				break;
 			}
-			x += chip(g, x, y, s, "close", false, mx, my, () -> t.filters.remove(f)) + 4;
-		}
-		if (!any) {
-			Ui.textScaled(g, font, "Several words: separate them with a comma", Ui.REG, px + 18, py + 157, Ui.MUTE, 0.8f);
-		}
-
-		// Schalter
-		toggle(g, px + 16, py + ph - 52, (pw - 38) / 2, "Hide from the normal chat", t.hide, mx, my, () -> t.hide = !t.hide);
-		toggle(g, px + 16 + (pw - 38) / 2 + 6, py + ph - 52, (pw - 38) / 2, "Sound on new messages", t.sound, mx, my, () -> t.sound = !t.sound);
-		if (win.tabs.size() > 1) {
-			chip(g, px + 16, py + ph - 25, "Delete tab", "trash", false, mx, my, () -> {
-				win.tabs.remove(win.active);
-				selectTab(Math.max(0, win.active - 1));
+			int cw = preset(g, x, y, s, f.hide ? 2 : 1, mx, my, () -> {
+				f.hide = !f.hide;
+				ChatWindows.refill(t);
 			});
+			x += cw + 1;
+			x += chip(g, x, y, "", "close", false, mx, my, () -> {
+				t.filters.remove(f);
+				ChatWindows.refill(t);
+			}) + 5;
 		}
+		Ui.textScaled(g, font, any ? "Click a filter to switch between show and hide." : preview ? "None yet. Tip: click a message on the right." : "None yet.", Ui.REG, px + 18,
+				any ? py + ph - 21 : py + 152, Ui.MUTE, 0.78f);
+	}
+
+	private List<ChatWindows.Msg> samples() {
+		List<ChatWindows.Msg> out = new ArrayList<>(ChatWindows.RECENT.subList(0, Math.min(80, ChatWindows.RECENT.size())));
+		if (out.size() < 6) {
+			for (String s : EXAMPLES) {
+				out.add(new ChatWindows.Msg(Component.literal(s), s, 0));
+			}
+		}
+		return out;
+	}
+
+	/** Rechts: die letzten Nachrichten. Hell = steht in diesem Tab. Ein Klick macht daraus einen Filter. */
+	private void preview(GuiGraphics g, int mx, int my) {
+		ChatWindows.Tab t = win.tab();
+		int x = px + 16 + lw + 10, y = py + 57, w = px + pw - 16 - x, h = ph - 57 - 34;
+		Ui.box(g, x, y, w, h, 10, Ui.pick(0x50000000, 0x60FFFFFF), Ui.LINE);
+		Ui.textScaled(g, font, "Preview - click a message", Ui.BOLD, x + 8, y + 7, Ui.DIM, 0.8f);
+		List<ChatWindows.Msg> list = samples();
+		int rows = (h - 24) / 11;
+		previewScroll = Math.max(0, Math.min(previewScroll, list.size() - rows));
+		int ry = y + 18;
+		for (int i = previewScroll; i < Math.min(list.size(), previewScroll + rows); i++) {
+			ChatWindows.Msg m = list.get(i);
+			boolean on = t.wants(m.original, m.plain), hov = picked == null && Ui.in(mx, my, x + 3, ry, w - 6, 11);
+			if (hov || picked == m) {
+				Ui.fill(g, x + 3, ry, w - 6, 11, 5, Ui.TILE_HOVER);
+			}
+			Ui.fill(g, x + 7, ry + 4, 4, 4, 2, on ? 0xFF34C759 : Look.alpha(Ui.TEXT, 0x28));
+			Ui.textScaled(g, font, Ui.fit(font, m.plain.replace('\n', ' '), (int) ((w - 24) / 0.75f)), Ui.REG, x + 15, ry + 2.8f, on ? Ui.TEXT : Look.alpha(Ui.TEXT, 0x60), 0.75f);
+			int py2 = ry;
+			hit(x + 3, ry, w - 6, 11, () -> {
+				picked = m;
+				pickX = x + 8;
+				pickY = py2 + 12;
+			});
+			ry += 11;
+		}
+		if (picked != null) {
+			menu(g, mx, my, x, w);
+		}
+	}
+
+	private void menu(GuiGraphics g, int mx, int my, int x, int w) {
+		String text = picked.plain, sender = ChatFeatures.senderOf(text);
+		List<ChatFilter> opts = new ArrayList<>();
+		if (sender != null) {
+			opts.add(new ChatFilter(ChatFilter.PLAYER, Nick.realName(sender), false));
+			opts.add(new ChatFilter(ChatFilter.PLAYER, Nick.realName(sender), true));
+		} else {
+			opts.add(ChatFilter.similar(text, false));
+			opts.add(ChatFilter.similar(text, true));
+		}
+		for (String p : ChatFilter.PRESETS) { // dazu die Vorlage, die am besten passt
+			ChatFilter f = new ChatFilter(p, "", false);
+			if (!List.of("all", "players", "server").contains(p) && opts.size() < 4 && f.test(picked.original, text)) {
+				opts.add(f);
+				opts.add(new ChatFilter(p, "", true));
+			}
+		}
+		int h = opts.size() * 15 + 6, y = Math.min(pickY, py + ph - 8 - h);
+		List<Hit> top = new ArrayList<>();
+		Gfx.push(g);
+		Gfx.raise(g);
+		Ui.popup(g, pickX, y, w - 14, h, 9);
+		for (int i = 0; i < opts.size(); i++) {
+			ChatFilter f = opts.get(i);
+			int oy = y + 3 + i * 15;
+			boolean hov = Ui.in(mx, my, pickX + 3, oy, w - 20, 15);
+			if (hov) {
+				Ui.fill(g, pickX + 3, oy, w - 20, 15, 6, Ui.BLUE);
+			}
+			Ui.icon(g, f.hide ? "eye_off" : "eye", pickX + 8, oy + 4, 7, hov ? Ui.ON_ACCENT : f.hide ? RED : Ui.TEXT);
+			String s = (f.hide ? "Hide: " : "Show: ") + f.label();
+			Ui.textScaled(g, font, Ui.fit(font, s, (int) ((w - 42) / 0.8f)), Ui.REG, pickX + 19, oy + 4.4f, hov ? Ui.ON_ACCENT : Ui.TEXT, 0.8f);
+			top.add(new Hit(pickX + 3, oy, w - 20, 15, () -> {
+				put(f);
+				picked = null;
+			}, null));
+		}
+		Gfx.pop(g);
+		top.add(new Hit(0, 0, width, height, () -> picked = null, null)); // daneben: Menue zu
+		hits.addAll(0, top);
 	}
 
 	private void window(GuiGraphics g, int mx, int my) {
@@ -285,6 +478,13 @@ public class ChatWindowScreen extends Screen {
 	}
 
 	// ---------- Maus ----------
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+		previewScroll = Math.max(0, previewScroll - (int) Math.signum(dy) * 3);
+		picked = null;
+		return true;
+	}
 
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {

@@ -99,6 +99,14 @@ export const CATALOG = {
 	"emote:basketball": { name: "Basketball (Emote)", price: 299 },
 	"emote:tornado": { name: "Tornado (Emote)", price: 299 },
 	"emote:throne": { name: "Throne (Emote)", price: 299 },
+	"emote:six_seven": { name: "6 7 (Emote)", price: 299 },
+	"emote:ufo": { name: "UFO (Emote)", price: 299 },
+	"emote:power_up": { name: "Power Up (Emote)", price: 299 },
+	"emote:hoverboard": { name: "Hoverboard (Emote)", price: 299 },
+	"emote:piano": { name: "Grand Piano (Emote)", price: 299 },
+	"emote:balloon_ride": { name: "Balloon Ride (Emote)", price: 299 },
+	"emote:trophy": { name: "Champion (Emote)", price: 299 },
+	"emote:painter": { name: "Painter (Emote)", price: 299 },
 	// Sets: normal 4,50 EUR, besondere 9,50 EUR
 	"set:angel": { name: "Angel Set", price: 950, items: ["seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb"] },
 	"set:dark_angel": { name: "Dark Angel Set", price: 950, items: ["fallen_wings", "fallen_cape", "broken_halo", "fallen_boots", "ash_fall", "night_raven"] },
@@ -287,7 +295,7 @@ async function webhook(request, env) {
 	if (ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded") {
 		const s = ev.data.object;
 		if (s.payment_status === "paid" && s.metadata && CATALOG[s.metadata.item]) {
-			await hub(env, "/grant", { uid: s.metadata.uid, item: s.metadata.item, ref: "stripe:" + s.id, buyer: s.metadata.buyer || "" });
+			await hub(env, "/grant", { uid: s.metadata.uid, item: s.metadata.item, ref: "stripe:" + s.id, buyer: s.metadata.buyer || "", cents: Number.isInteger(s.amount_total) ? s.amount_total : null });
 		}
 	}
 	return new Response("ok");

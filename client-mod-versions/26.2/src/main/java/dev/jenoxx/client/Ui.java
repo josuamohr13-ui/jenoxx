@@ -290,6 +290,11 @@ public final class Ui {
 		g.blit(RenderPipelines.GUI_TEXTURED, tex(name), x, y, 0f, 0f, size, size, 128, 128, 128, 128, tint);
 	}
 
+	/** Ganzes Bild aus dem ui-Ordner (px x px), beliebig gestreckt und eingefaerbt. */
+	public static void sprite(GuiGraphicsExtractor g, String name, int x, int y, int w, int h, int px, int tint) {
+		g.blit(RenderPipelines.GUI_TEXTURED, tex(name), x, y, 0f, 0f, w, h, px, px, px, px, tint);
+	}
+
 	/** Farbquadrat (bei Rainbow zweifarbig animiert). */
 	public static void swatch(GuiGraphicsExtractor g, int x, int y, int w, int h, Setting color) {
 		fill(g, x, y, w, h, 4, LINE | 0xFF000000 & 0x60FFFFFF);

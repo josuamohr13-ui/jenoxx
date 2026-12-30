@@ -438,6 +438,9 @@ public final class Waypoints {
 
 	// ================= Anzeige in der Welt =================
 
+	/** Ein Wegpunkt auf dem Bildschirm: p = {x, y, Entfernung, Pixel pro Block}. */
+	private record Spot(Waypoint w, float[] p) {}
+
 	public static void renderWorld(GuiGraphics g, Minecraft mc, Camera cam) {
 		if (!Settings.WAYPOINTS.enabled || mc.player == null || !cam.isInitialized()) {
 			return;
@@ -445,101 +448,192 @@ public final class Waypoints {
 		ensureLoaded();
 		int dim = currentDim(mc);
 		double max = Settings.WP_MAX_DIST.get();
-		int gw = g.guiWidth();
-		int gh = g.guiHeight();
+		int gw = g.guiWidth(), gh = g.guiHeight();
+		List<Spot> spots = new ArrayList<>();
 		for (Waypoint w : LIST) {
 			if (w.dim != dim || !w.visible) {
 				continue;
 			}
-			float[] p = WorldLabels.project(mc, cam, w.x + 0.5, w.y + 1.5, w.z + 0.5, gw, gh);
-			if (p == null) {
-				continue;
+			// grosser Rand: der Lichtstrahl ist auch zu sehen, wenn der Punkt selbst unter dem Bild liegt
+			float[] p = WorldLabels.project(mc, cam, w.x + 0.5, w.y + 1.5, w.z + 0.5, gw, gh, 4000);
+			if (p != null && (max <= 0 || p[2] <= max)) {
+				spots.add(new Spot(w, p));
 			}
-			if (max > 0 && p[2] > max) {
-				continue;
+		}
+		spots.sort((a, b) -> Float.compare(b.p[2], a.p[2])); // nahe zuletzt, also vorn
+		if (Settings.WP_BEAM.bool()) {
+			for (Spot s : spots) {
+				beam(g, mc, cam, s.w, s.p, gw, gh);
 			}
-			drawLabel(g, mc, w, p[0], p[1], p[2]);
+		}
+		spots.removeIf(s -> s.p[0] < -60 || s.p[0] > gw + 60 || s.p[1] < -60 || s.p[1] > gh + 60);
+		// Schilder, die hinter einem naeheren laegen, nicht zeigen: sonst liest man keins von beiden
+		List<float[]> used = new ArrayList<>();
+		boolean[] text = new boolean[spots.size()];
+		for (int i = spots.size() - 1; i >= 0; i--) {
+			Spot s = spots.get(i);
+			float k = size(s.p[2]), half = labelWidth(mc.font, s.w, s.p[2], looking(g, s.p)) * k / 2, x = s.p[0], y = s.p[1] + 5 * k;
+			float[] r = {x - half, y, x + half, y + 13 * k};
+			text[i] = used.stream().noneMatch(o -> r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
+			if (text[i]) {
+				used.add(r);
+			}
+		}
+		for (int i = 0; i < spots.size(); i++) {
+			Spot s = spots.get(i);
+			drawLabel(g, mc, s.w, s.p[0], s.p[1], s.p[2], looking(g, s.p), text[i]);
 		}
 	}
+
+	/** Groesse des Zeichens je nach Entfernung. */
+	private static float size(double dist) {
+		float s = Settings.WP_SCALE.get() / 100f;
+		if (Settings.WP_SHRINK.bool()) {
+			// nah: volle Groesse, 100 m: ~70 %, 1000 m und weiter: ~45 %
+			s *= (float) Math.max(0.45, Math.min(1.0, 1.0 - Math.log10(Math.max(dist, 10.0) / 10.0) * 0.28));
+		}
+		return s;
+	}
+
+	private static boolean looking(GuiGraphics g, float[] p) {
+		return Math.hypot(p[0] - g.guiWidth() / 2f, p[1] - g.guiHeight() / 2f) < 34;
+	}
+
+	private static String title(Waypoint w, boolean looking) {
+		return Settings.WP_NAME.get() == 0 || Settings.WP_NAME.get() == 1 && looking ? w.name : "";
+	}
+
+	private static String info(Waypoint w, double dist) {
+		String info = Settings.WP_DISTANCE.bool() ? distanceText(dist) : "";
+		return Settings.WP_COORDS.bool() ? info + (info.isEmpty() ? "" : "  ") + w.x + " " + w.y + " " + w.z : info;
+	}
+
+	private static float labelWidth(Font font, Waypoint w, double dist, boolean looking) {
+		return Ui.width(font, title(w, looking), Ui.BOLD) * 0.8f + Ui.width(font, info(w, dist)) * 0.7f + 25;
+	}
+
+	/** Lichtstrahl vom Boden in den Himmel, unten mit einem Lichtkreis. */
+	private static void beam(GuiGraphics g, Minecraft mc, Camera cam, Waypoint w, float[] p, int gw, int gh) {
+		float[] a = WorldLabels.project(mc, cam, w.x + 0.5, w.y, w.z + 0.5, gw, gh, 8000), b = null;
+		for (double h = 160; h >= 2 && b == null; h /= 2) { // so weit nach oben, wie es noch vor der Kamera liegt
+			b = WorldLabels.project(mc, cam, w.x + 0.5, w.y + h, w.z + 0.5, gw, gh, 40000);
+		}
+		if (a == null || b == null) {
+			return;
+		}
+		float dx = b[0] - a[0], dy = b[1] - a[1], len = (float) Math.sqrt(dx * dx + dy * dy);
+		if (len < 4) {
+			return;
+		}
+		int rgb = COLORS[w.color];
+		float near = (float) Math.min(1, Math.max(0, (p[2] - 1.5) / 4)); // steht man drin, blendet er aus
+		float wide = Math.max(7, Math.min(70, a[3] * 1.5f)), pulse = Settings.WP_MOVE.bool() ? 0.86f + 0.14f * (float) Math.sin(System.currentTimeMillis() / 420.0 + w.x) : 1;
+		len = Math.min(len, gh * 1.6f);
+		if (a[3] > 5) { // Lichtkreis am Boden, von oben rund, von der Seite flach
+			int rw = Math.round(Math.min(160, a[3] * 1.5f)), rh = Math.max(2, Math.round(rw * Math.abs(cam.getLookVector().y)));
+			Ui.sprite(g, "glow", Math.round(a[0]) - rw, Math.round(a[1]) - rh, rw * 2, rh * 2, 128, Draw.withAlpha(0xFF000000 | rgb, 0.55f * near * pulse));
+		}
+		Gfx.push(g);
+		Gfx.translate(g, a[0], a[1]);
+		Gfx.rotate(g, (float) Math.toDegrees(Math.atan2(dx, -dy)));
+		int l = Math.round(len), bw = Math.round(wide);
+		Ui.sprite(g, "wp_beam", -bw, -l, bw * 2, l, 72, Draw.withAlpha(0xFF000000 | rgb, 0.62f * near * pulse));
+		int core = Math.max(2, Math.round(bw * 0.3f));
+		Ui.sprite(g, "wp_beam", -core, -l, core * 2, l, 72, Draw.withAlpha(0xFFFFFFFF, 0.6f * near * pulse));
+		Gfx.pop(g);
+	}
+
+	/** Zeichen in der Farbe des Wegpunkts: faerbbares Bild und darueber der weisse Glanz. */
+	private static void marker(GuiGraphics g, String pic, String shine, float y, int size, int rgb, float alpha) {
+		Gfx.push(g);
+		Gfx.translate(g, -size / 2f, y);
+		Ui.sprite(g, pic, 0, 0, size, size, 72, Draw.withAlpha(0xFF000000 | rgb, alpha));
+		Ui.sprite(g, shine, 0, 0, size, size, 72, Draw.withAlpha(0xFFFFFFFF, 0.9f * alpha));
+		Gfx.pop(g);
+	}
+
 
 	private static String distanceText(double d) {
 		return d >= 1000 ? String.format(Locale.ROOT, "%.1fkm", d / 1000.0) : (int) d + "m";
 	}
 
-	private static void drawLabel(GuiGraphics g, Minecraft mc, Waypoint w, float sx, float sy, double dist) {
+	private static void drawLabel(GuiGraphics g, Minecraft mc, Waypoint w, float sx, float sy, double dist, boolean looking, boolean text) {
 		Font font = mc.font;
-		float s = Settings.WP_SCALE.get() / 100f;
-		if (Settings.WP_SHRINK.bool()) {
-			// nah: volle Groesse, 100 m: ~70 %, 1000 m und weiter: ~45 %
-			double f = 1.0 - Math.log10(Math.max(dist, 10.0) / 10.0) * 0.28;
-			s *= (float) Math.max(0.45, Math.min(1.0, f));
-		}
+		float s = size(dist);
+		float dx = sx - g.guiWidth() / 2f, dy = sy - g.guiHeight() / 2f, off = (float) Math.sqrt(dx * dx + dy * dy);
 		float alpha = 1f;
-		if (Settings.WP_FADE.bool()) {
-			float dx = sx - g.guiWidth() / 2f;
-			float dy = sy - g.guiHeight() / 2f;
-			float d = (float) Math.sqrt(dx * dx + dy * dy);
-			if (d < 40f) {
-				alpha = 0.35f + 0.65f * (d / 40f);
-			}
+		if (Settings.WP_FADE.bool() && off < 26 && dist < 24) { // nur nah dran im Weg
+			alpha = 0.45f + 0.55f * (off / 26f);
 		}
-		int rgb = COLORS[w.color];
-		String info = "";
-		if (Settings.WP_DISTANCE.bool()) {
-			info = distanceText(dist);
-		}
-		if (Settings.WP_COORDS.bool()) {
-			info += (info.isEmpty() ? "" : "  ") + w.x + " " + w.y + " " + w.z;
-		}
-		int style = Settings.WP_STYLE.get();
-		if (style >= 1) {
-			info = w.name + (info.isEmpty() ? "" : "  \u00b7  " + info);
-		}
-		boolean bg = Settings.WP_BG.bool();
+		int rgb = COLORS[w.color], style = Settings.WP_STYLE.get();
+		boolean move = Settings.WP_MOVE.bool();
+		long now = System.currentTimeMillis();
+		float bob = move ? 1.6f * (float) Math.sin(now / 480.0 + w.x * 0.7 + w.z) : 0;
 
-		var pose = g.pose();
-		pose.pushPose();
-		pose.translate(sx, sy, 0);
-		pose.scale(s, s, 1f);
-
-		int markerBottom;
-		if (style <= 1) {
-			// Kuerzel als kleine Pille in der Waypoint-Farbe
-			String abbr = abbrOf(w);
-			float ts = 0.85f;
-			int tw = (int) Math.ceil(Ui.width(font, abbr, Ui.BOLD) * ts);
-			int bw = Math.max(13, tw + 9);
-			int bh = 12;
-			Ui.fillRaw(g, -bw / 2 - 1, -bh / 2 - 1, bw + 2, bh + 2, (bh + 2) / 2, Draw.withAlpha(0xFF000000, 0.35f * alpha));
-			Ui.fillRaw(g, -bw / 2, -bh / 2, bw, bh, bh / 2, Draw.withAlpha(0xFF000000 | rgb, alpha));
-			int lum = ((rgb >> 16) & 255) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114;
-			int textColor = lum > 150_000 ? 0xFF0E141E : 0xFFFFFFFF;
-			Ui.textScaled(g, font, abbr, Ui.BOLD, -tw / 2f, -3.6f, Draw.withAlpha(textColor, alpha), ts);
-			markerBottom = bh / 2 + 3;
-		} else {
-			// kleine Raute
-			int c = Draw.withAlpha(0xFF000000 | rgb, alpha);
-			int e = Draw.withAlpha(0xFF000000, 0.5f * alpha);
-			for (int r = -4; r <= 4; r++) {
-				int half = 4 - Math.abs(r);
-				g.fill(-half - 1, r, half + 2, r + 1, e);
+		Gfx.push(g);
+		Gfx.translate(g, sx, sy);
+		Gfx.scale(g, s);
+		float below = 5;
+		if (Settings.WP_MARKER.bool()) {
+			switch (style) {
+				case 0 -> {
+					int f = move ? (int) (now / 70 + (w.x & 15)) & 15 : 3;
+					Ui.glow(g, 0, Math.round(-13 + bob), 20, Draw.withAlpha(0xFF000000 | rgb, 0.4f * alpha));
+					marker(g, "wp_gem_" + f, "wp_gem_hi_" + f, -28 + bob, 30, rgb, alpha);
+				}
+				case 1 -> {
+					Ui.glow(g, 0, 2, 9, Draw.withAlpha(0xFF000000, 0.5f * alpha));
+					marker(g, "wp_pin", "wp_pin_hi", -25 + 0.8f * bob, 27, rgb, alpha);
+					String abbr = abbrOf(w);
+					float ts = Math.min(0.85f, 12f / Math.max(1, Ui.width(font, abbr, Ui.BOLD)));
+					Ui.textScaled(g, font, abbr, Ui.BOLD, -Ui.width(font, abbr, Ui.BOLD) * ts / 2f, -14.5f - 4 * ts + 0.8f * bob, Draw.withAlpha(onColor(rgb), alpha), ts);
+				}
+				case 2 -> {
+					Ui.glow(g, 0, -10, 15, Draw.withAlpha(0xFF000000 | rgb, 0.35f * alpha));
+					for (int i = 0; i < 2; i++) { // zwei Pfeile laufen nach unten
+						float f = move ? (float) ((now / 1100.0 + i * 0.5) % 1) : 0.35f + i * 0.4f;
+						marker(g, "wp_arrow", "wp_arrow_hi", -30 + 16 * f, 20, rgb, alpha * (float) Math.sin(Math.PI * Math.min(1, 0.12 + f * 0.86)));
+					}
+				}
+				case 3 -> {
+					// Kuerzel als kleine Pille in der Waypoint-Farbe
+					String abbr = abbrOf(w);
+					float ts = 0.85f;
+					int tw = (int) Math.ceil(Ui.width(font, abbr, Ui.BOLD) * ts), bw = Math.max(14, tw + 9);
+					Ui.fillRaw(g, -bw / 2 - 1, -10, bw + 2, 14, 7, Draw.withAlpha(0xFF000000, 0.35f * alpha));
+					Ui.fillRaw(g, -bw / 2, -9, bw, 12, 6, Draw.withAlpha(0xFF000000 | rgb, alpha));
+					Ui.textScaled(g, font, abbr, Ui.BOLD, -tw / 2f, -6.6f, Draw.withAlpha(onColor(rgb), alpha), ts);
+					below = 6;
+				}
+				default -> {
+					marker(g, "wp_gem_3", "wp_gem_hi_3", -8, 12, rgb, alpha);
+				}
 			}
-			for (int r = -3; r <= 3; r++) {
-				int half = 3 - Math.abs(r);
-				g.fill(-half, r, half + 1, r + 1, c);
-			}
-			markerBottom = 7;
 		}
 
-		if (!info.isEmpty()) {
-			float ts = 0.75f;
-			int tw = (int) Math.ceil(Ui.width(font, info) * ts);
-			int ih = 10;
-			if (bg) {
-				Ui.fillRaw(g, -tw / 2 - 4, markerBottom, tw + 8, ih, ih / 2, Draw.withAlpha(0xFF000000, 0.45f * alpha));
+		String title = title(w, looking), info = info(w, dist);
+		if (text && !(title.isEmpty() && info.isEmpty())) {
+			float ts = 0.8f, is = 0.7f;
+			float nw = Ui.width(font, title, Ui.BOLD) * ts, iw = Ui.width(font, info) * is, gap = title.isEmpty() || info.isEmpty() ? 0 : 5;
+			int tw = (int) Math.ceil(nw + gap + iw), x = -tw / 2, y = Math.round(below);
+			if (Settings.WP_BG.bool()) { // dunkles Glas mit Lichtkante und Farbpunkt
+				Ui.fillRaw(g, x - 12, y - 1, tw + 20, 14, 7, Draw.withAlpha(0xFFFFFFFF, 0.2f * alpha));
+				Ui.fillRaw(g, x - 11, y, tw + 18, 12, 6, Draw.withAlpha(0xFF0D0F14, 0.72f * alpha));
+				Ui.fillRaw(g, x - 7, y + 4, 4, 4, 2, Draw.withAlpha(0xFF000000 | rgb, alpha));
 			}
-			Ui.textScaled(g, font, info, Ui.REG, -tw / 2f, markerBottom + 2.2f, Draw.withAlpha(0xFFF2F5FA, alpha), ts);
+			if (!title.isEmpty()) {
+				Ui.textScaled(g, font, title, Ui.BOLD, x, y + 2.7f, Draw.withAlpha(0xFFFFFFFF, alpha), ts);
+			}
+			if (!info.isEmpty()) {
+				Ui.textScaled(g, font, info, Ui.REG, x + nw + gap, y + 3.2f, Draw.withAlpha(0xFFC4CBD8, alpha), is);
+			}
 		}
-		pose.popPose();
+		Gfx.pop(g);
 	}
+
+	/** Lesbare Schrift auf dieser Farbe. */
+	private static int onColor(int rgb) {
+		return ((rgb >> 16) & 255) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114 > 150_000 ? 0xFF0E141E : 0xFFFFFFFF;
+	}
+
 }

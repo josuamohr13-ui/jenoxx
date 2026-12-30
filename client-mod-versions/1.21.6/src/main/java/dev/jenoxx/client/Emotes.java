@@ -853,7 +853,8 @@ public final class Emotes {
 	public static final List<Emote> ALL = withDuo();
 
 	private static List<Emote> withDuo() {
-		List<Emote> out = new ArrayList<>(EmotesNew.LIST);
+		List<Emote> out = new ArrayList<>(EmotesMore.LIST);
+		out.addAll(EmotesNew.LIST);
 		out.addAll(SOLO);
 		for (int i = 0; i < DuoEmotes.KINDS.length; i++) {
 			out.add(new Emote("duo_" + DuoEmotes.KINDS[i], DuoEmotes.NAMES[i] + " (2P)", 1, (p, t) -> { }));
@@ -864,10 +865,10 @@ public final class Emotes {
 	/** Kategorien der Emote-Seite; ab 2 stehen die Emotes jeder Kategorie in KINDS. */
 	static final String[] CATEGORIES = {"All", "Favourites", "Dance", "Action", "Gestures", "Chill", "Together", "Premium"};
 	private static final Set<String> DANCE = Set.of("floss", "dance", "disco", "headbang", "robot", "swim", "chicken", "routine", "twist", "spin", "bounce",
-			"l_dance", "hype", "groove", "shuffle", "moonwalk", "windmill", "pirouette", "air_guitar", "drums", "conductor", "guitar_solo", "dj", "worm");
+			"l_dance", "hype", "groove", "shuffle", "moonwalk", "windmill", "pirouette", "air_guitar", "drums", "conductor", "guitar_solo", "dj", "worm", "six_seven", "piano");
 	private static final Set<String> ACTION = Set.of("jacks", "karate", "boxing", "kick", "backflip", "frontflip", "cartwheel", "handstand", "pushups",
-			"superhero", "dodge", "jump_rope", "rocket", "zombie", "flex", "anvil", "juggle", "basketball", "light_blade", "magic", "tornado");
-	private static final Set<String> CHILL = Set.of("sit", "chill", "sleepy", "yawn", "meditate", "stretch", "bench", "campfire", "throne", "fishing", "crossed", "book");
+			"superhero", "dodge", "jump_rope", "rocket", "zombie", "flex", "anvil", "juggle", "basketball", "light_blade", "magic", "tornado", "ufo", "power_up", "hoverboard", "trophy");
+	private static final Set<String> CHILL = Set.of("sit", "chill", "sleepy", "yawn", "meditate", "stretch", "bench", "campfire", "throne", "fishing", "crossed", "book", "balloon_ride", "painter");
 
 	static String kind(Emote e) {
 		return e.id().startsWith("duo_") || e.id().equals("bench") ? "Together" : DANCE.contains(e.id()) ? "Dance" : ACTION.contains(e.id()) ? "Action"
@@ -889,6 +890,10 @@ public final class Emotes {
 
 	/** Ein Satz zum Emote (unter der Vorschau). */
 	static String describe(Emote e) {
+		String more = EmotesMore.describe(e.id());
+		if (more != null) {
+			return more;
+		}
 		return switch (e.id()) {
 			case "bench" -> "A park bench for up to 5 JenoXx players. Others press " + Settings.CO_BENCH_KEY.display() + " to sit down.";
 			case "anvil" -> "An anvil drops on your head and squashes you flat.";

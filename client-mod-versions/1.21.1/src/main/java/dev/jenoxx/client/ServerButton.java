@@ -23,19 +23,8 @@ import java.util.List;
  */
 public final class ServerButton {
 	private static final int SMALL = 20;
-	/** Puzzleteil, 11x11 Pixel. */
-	private static final String[] PUZZLE = {
-			"...##......",
-			"..####.....",
-			"..####.....",
-			"########...",
-			"########...",
-			"#########..",
-			"###########",
-			"###########",
-			"#########..",
-			"########...",
-			"########..."};
+	/** Die weisse Liste aus dem Mod-Menu-Symbol: links Kaestchen, rechts Balken (12x11 Pixel). */
+	private static final int[][] LIST = {{0, 0, 3, 3}, {5, 0, 7, 3}, {0, 4, 3, 3}, {5, 4, 7, 3}, {0, 8, 3, 3}, {5, 8, 7, 3}};
 
 	private static Screen screen;
 	private static AbstractWidget mods;
@@ -103,17 +92,16 @@ public final class ServerButton {
 		return false;
 	}
 
-	/** Das Puzzleteil auf dem kleinen Mods-Knopf (nach dem Bildschirm gezeichnet). */
+	/** Das Symbol auf dem kleinen Mods-Knopf (nach dem Bildschirm gezeichnet). */
 	public static void render(Screen s, GuiGraphics g) {
 		if (s != screen || mods == null || !mods.visible) {
 			return;
 		}
-		int x = mods.getX() + 5, y = mods.getY() + 4;
+		int x = mods.getX() + 4, y = mods.getY() + 4;
 		for (int pass = 0; pass < 2; pass++) {
 			int o = 1 - pass, col = pass == 0 ? 0xFF3F3F3F : 0xFFFFFFFF;
-			for (int r = 0; r < PUZZLE.length; r++) {
-				int a = PUZZLE[r].indexOf('#'), b = PUZZLE[r].lastIndexOf('#') + 1;
-				g.fill(x + a + o, y + r + o, x + b + o, y + r + 1 + o, col);
+			for (int[] r : LIST) {
+				g.fill(x + r[0] + o, y + r[1] + o, x + r[0] + r[2] + o, y + r[1] + r[3] + o, col);
 			}
 		}
 	}

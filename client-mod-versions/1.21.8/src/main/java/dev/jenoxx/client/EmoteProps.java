@@ -41,6 +41,9 @@ final class EmoteProps {
 			Bench.draw(pose, sink, t, w, light, EmotePreview.isPreview(entityId));
 			return true;
 		}
+		if (EmotesMore.draw(entityId, id, t, w, pose, sink, rightArm, leftArm, light)) {
+			return true;
+		}
 		switch (id) {
 			case "anvil" -> anvil(pose, sink, t, w, light);
 			case "campfire" -> campfire(pose, sink, rightArm, t, w, light, EmotePreview.isPreview(entityId));

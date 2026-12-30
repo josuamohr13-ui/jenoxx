@@ -41,7 +41,26 @@ public final class ClearFluids {
 	private static volatile boolean lavaLayer;
 	private static int tint = -1;
 
+	/** Gerade fragen wir selbst: die echte Antwort geben. */
+	private static boolean asking;
+
 	private ClearFluids() {}
+
+	/** Worin die Kamera wirklich steckt. Minecraft selbst bekommt in klaren Fluessigkeiten die Antwort "in der Luft". */
+	static FogType in(Camera camera) {
+		asking = true;
+		try {
+			return camera.getFluidInCamera();
+		} finally {
+			asking = false;
+		}
+	}
+
+	/** CameraMixin: so tun, als waere die Kamera in der Luft? Dann stimmen auch Himmel, Nebelfarbe und Shader. */
+	public static boolean hides(FogType type) {
+		return !asking && (type == FogType.WATER && Settings.CLEAR_WATER.enabled && Settings.CW_INSIDE.bool()
+				|| type == FogType.LAVA && Settings.CLEAR_LAVA.enabled && Settings.CL_INSIDE.bool());
+	}
 
 	private static int wanted(boolean lava, FogType in) {
 		boolean inside = in == (lava ? FogType.LAVA : FogType.WATER);
@@ -110,7 +129,7 @@ public final class ClearFluids {
 		if (p != null && (p.hasEffect(MobEffects.BLINDNESS) || p.hasEffect(MobEffects.DARKNESS))) {
 			return -1;
 		}
-		FogType type = camera.getFluidInCamera();
+		FogType type = in(camera);
 		return type == FogType.WATER && Settings.CLEAR_WATER.enabled && Settings.CW_INSIDE.bool() ? Settings.CW_VIEW.get() : type == FogType.LAVA && Settings.CLEAR_LAVA.enabled && Settings.CL_INSIDE.bool() ? Settings.CL_VIEW.get() : -1;
 	}
 
@@ -135,7 +154,7 @@ public final class ClearFluids {
 		if (mc.level == null || mc.getOverlay() != null || LOADED.isEmpty()) {
 			return;
 		}
-		FogType in = mc.gameRenderer.getMainCamera().getFluidInCamera();
+		FogType in = in(mc.gameRenderer.getMainCamera());
 		LOADED.forEach((path, f) -> {
 			int pct = wanted(path.startsWith("block/lava"), in);
 			if (pct != f.now) {

@@ -129,6 +129,8 @@ public class JenoXxClient implements ClientModInitializer {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
 			WebLogin.onScreen(client, screen);
+			BugReport.look();
+			BugReport.onScreen(client, screen);
 			JenoMenus.onInit(client, screen);
 		});
 
@@ -193,6 +195,15 @@ public class JenoXxClient implements ClientModInitializer {
 						.then(ClientCommands.argument("code", StringArgumentType.greedyString())
 								.executes(ctx -> {
 									Waypoints.handleCommand("jxwadd " + StringArgumentType.getString(ctx, "code"));
+									return 1;
+								}))));
+
+		// Antwort auf geteilte Hotkeys und Packs, falls der Link nicht direkt abgefangen wurde
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+				dispatcher.register(ClientCommands.literal("jxshare")
+						.then(ClientCommands.argument("what", StringArgumentType.greedyString())
+								.executes(ctx -> {
+									Share.handleCommand("jxshare " + StringArgumentType.getString(ctx, "what"));
 									return 1;
 								}))));
 

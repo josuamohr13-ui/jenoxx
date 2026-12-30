@@ -29,10 +29,15 @@ public final class EmotePreview {
 
 	/** Pausenlaenge zwischen zwei Durchlaeufen (Ticks). */
 	static final int GAP = 12;
-	private static final java.util.Set<String> LOW = java.util.Set.of("bench", "throne", "campfire", "fishing", "anvil", "tornado");
+	private static final java.util.Set<String> LOW = java.util.Set.of("bench", "throne", "campfire", "fishing", "anvil", "tornado", "ufo", "piano", "balloon_ride", "power_up", "trophy", "painter");
 
 	/** Emotes, die hoch hinausgehen: kleiner, damit oben nichts abgeschnitten wird. */
-	private static final Map<String, Float> SMALLER = Map.of("tornado", 0.72f, "throne", 0.86f, "campfire", 0.92f, "rocket", 0.8f);
+	private static final Map<String, Float> SMALLER = Map.of("tornado", 0.72f, "throne", 0.86f, "campfire", 0.92f, "rocket", 0.8f,
+			"ufo", 0.5f, "balloon_ride", 0.58f, "trophy", 0.78f, "power_up", 0.74f, "piano", 0.76f, "painter", 0.82f);
+
+	/** Ausschnitt verschieben: wie weit nach links (Anteil der Breite) und nach unten (Bloecke), damit die Requisite ganz drauf ist. */
+	private static final Map<String, float[]> MOVE = Map.of("ufo", new float[]{0, 1.75f}, "balloon_ride", new float[]{0, 1.5f},
+			"piano", new float[]{0.2f, 0.2f}, "painter", new float[]{0.12f, 0.1f}, "trophy", new float[]{0, 0.35f});
 
 	private static RemotePlayer dummy(int slot) {
 		Minecraft mc = Minecraft.getInstance();
@@ -82,16 +87,18 @@ public final class EmotePreview {
 		p.yo = p.getY();
 		p.zo = p.getZ();
 		int cx = (x1 + x2) / 2;
-		int lookX = cx + Math.round(turn * 60);
+		float[] move = MOVE.getOrDefault(shown.id(), new float[]{0, 0.0625f});
+		int left = Math.round(move[0] * (x2 - x1));
+		int lookX = cx - left + Math.round(turn * 60);
 		int lookY = (y1 + y2) / 2 - (y2 - y1) / 5;
 		if (LOW.contains(shown.id())) {
 			lookY = (y1 + y2) / 2 + 34; // von schraeg oben, sonst verdeckt die Requisite die Figur
 		}
 		int ly = lookY;
 		// tief liegende Emotes (Sitzen, Liegen) etwas hoeher ins Bild
-		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") || shown.id().equals("campfire") ? -0.3f : 0.0625f;
+		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") || shown.id().equals("campfire") ? -0.3f : move[1];
 		int size = Math.round(scale * SMALLER.getOrDefault(shown.id(), 1f));
-		Gfx.lift(g, size, () -> InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, size, y, lookX, ly, p));
+		Gfx.lift(g, size, () -> InventoryScreen.extractEntityInInventoryFollowsMouse(g, x1 - 2 * left, y1, x2, y2, size, y, lookX, ly, p));
 		return true;
 	}
 

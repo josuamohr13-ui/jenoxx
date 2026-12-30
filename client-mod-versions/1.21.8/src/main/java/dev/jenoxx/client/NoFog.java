@@ -1,10 +1,10 @@
 package dev.jenoxx.client;
 
 import net.minecraft.client.Camera;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 /**
  * No Fog: Nebel entfernen oder abschwaechen (Land, Himmel, Wasser, Lava, Pulverschnee, Blindheit).
@@ -12,17 +12,17 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
  * dazu getrennte Werte fuer Himmel und Wolken.
  */
 public final class NoFog {
-	private static final int ENV_START = 3, ENV_END = 4, RD_START = 5, RD_END = 6, SKY_END = 7;
 	private static final float OFF = Float.MAX_VALUE;
 
 	private NoFog() {}
 
-	public static void apply(Camera camera, Args args) {
+	/** Aendert die Nebel-Daten selbst, damit auch Sodium (das sie sich dort abholt) die neuen Werte bekommt. */
+	public static void apply(Camera camera, FogData fog) {
 		Hooks.fog = true;
 		int view = ClearFluids.view(camera);
-		if (view >= 0) {
-			args.set(ENV_START, view >= ClearFluids.FREE ? OFF : view * 0.25f);
-			args.set(ENV_END, view >= ClearFluids.FREE ? OFF : (float) view);
+		if (view >= 0 && view < ClearFluids.FREE) {
+			fog.environmentalStart = view * 0.25f;
+			fog.environmentalEnd = view;
 			return;
 		}
 		if (!Settings.NO_FOG.enabled) {
@@ -32,7 +32,7 @@ public final class NoFog {
 				&& (le.hasEffect(MobEffects.BLINDNESS) || le.hasEffect(MobEffects.DARKNESS));
 		if (effect) {
 			if (Settings.NF_EFFECTS.bool()) {
-				off(args);
+				off(fog);
 			}
 			return;
 		}
@@ -41,33 +41,27 @@ public final class NoFog {
 			boolean on = type == FogType.LAVA ? Settings.NF_LAVA.bool()
 					: type == FogType.WATER ? Settings.NF_WATER.bool() : Settings.NF_SNOW.bool();
 			if (on) {
-				off(args);
+				off(fog);
 			}
 			return;
 		}
 		if (Settings.NF_SKY.bool()) {
-			args.set(SKY_END, OFF);
+			fog.skyEnd = OFF;
 		}
 		int amount = Settings.NF_AMOUNT.get();
 		if (amount <= 0) {
-			off(args);
+			off(fog);
 		} else if (amount < 100) {
 			float a = amount / 100f;
-			scale(args, ENV_START, ENV_END, a);
-			scale(args, RD_START, RD_END, a);
+			fog.environmentalStart = fog.environmentalEnd - (fog.environmentalEnd - fog.environmentalStart) * a;
+			fog.renderDistanceStart = fog.renderDistanceEnd - (fog.renderDistanceEnd - fog.renderDistanceStart) * a;
 		}
 	}
 
-	private static void scale(Args args, int startIdx, int endIdx, float a) {
-		float start = args.get(startIdx);
-		float end = args.get(endIdx);
-		args.set(startIdx, end - (end - start) * a);
-	}
-
-	private static void off(Args args) {
-		args.set(ENV_START, OFF);
-		args.set(ENV_END, OFF);
-		args.set(RD_START, OFF);
-		args.set(RD_END, OFF);
+	private static void off(FogData fog) {
+		fog.environmentalStart = OFF;
+		fog.environmentalEnd = OFF;
+		fog.renderDistanceStart = OFF;
+		fog.renderDistanceEnd = OFF;
 	}
 }

@@ -34,11 +34,13 @@ public final class NameIcon {
 		if (who != null) {
 			styled = NameStyle.applyTo(name, who, st);
 		}
-		if (!Settings.NAMETAGS.enabled || Settings.NAME_ICON.get() == 0 || !Settings.CL_SHOW_ICON.bool()) {
+		// Der Stern gehoert zu JenoXx, nicht zur Mod "Nametags": die kann ihn nur ausblenden, wenn sie an ist
+		int icons = Settings.NAMETAGS.enabled ? Settings.NAME_ICON.get() : 2;
+		if (icons == 0 || !Settings.CL_SHOW_ICON.bool()) {
 			return styled;
 		}
 		boolean show = who != null && who.equals(me);
-		if (!show && Settings.NAME_ICON.get() == 2) {
+		if (!show && icons == 2) {
 			show = Settings.CL_NAME_ICON.bool() && FriendClient.jenoxxUserIn(text); // nur Spieler, die gerade JenoXx nutzen (laut Freunde-Server)
 		}
 		if (!show) {

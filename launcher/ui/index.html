@@ -1873,9 +1873,9 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") { document.querySelectorAll(".overlay.show").forEach(o => o.classList.remove("show")); closeMenu(); $("lightbox").classList.remove("show"); }
   if ($("lightbox").classList.contains("show")) { if (e.key === "ArrowLeft") lbStep(-1); if (e.key === "ArrowRight") lbStep(1); }
 });
-function confirmBox(title, text, okLabel, extra) {
+function confirmBox(title, text, okLabel, extra, good) {
   return new Promise(res => {
-    $("cTitle").textContent = title; $("cText").textContent = text; $("cOk").textContent = okLabel || "Löschen";
+    $("cTitle").textContent = title; $("cText").textContent = text; $("cOk").textContent = okLabel || "Löschen"; $("cOk").classList.toggle("danger", !good); $("cOk").classList.toggle("primary", !!good);
     const ex = $("cExtra"); ex.textContent = ""; if (extra) ex.append(extra);
     $("cOk").onclick = () => { hideModal("mConfirm"); res(true); };
     $("mConfirm").querySelector("[data-close]").onclick = () => { hideModal("mConfirm"); res(false); };
@@ -3179,6 +3179,19 @@ addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); dragN = 0; $("drop").classList.remove("show"); const fs = [...(e.dataTransfer.files || [])]; if (fs.length) uploadFiles(fs, page === "profile" ? ptab : ""); });
 
 /* ---------- Modpacks ---------- */
+/* Packs, die ein Freund im Spiel geteilt hat: fragen, ob daraus ein Profil werden soll */
+const sharedSeen = new Set(); let sharedOpen = false;
+async function sharedAsk() {
+  if (sharedOpen || document.querySelector(".overlay.show")) return; sharedOpen = true;
+  try {
+    const p = ((await api("shared/list")).packs || []).find(x => !sharedSeen.has(x.file)); if (!p) return; sharedSeen.add(p.file);
+    const del = h("button", { class: "btn ghost sm", onclick: () => { hideModal("mConfirm"); api("shared/remove", { file: p.file }).then(() => toast("Pack gelöscht", "ok")).catch(e => toast(e.message, "err")); } }, "Pack löschen");
+    if (await confirmBox("Geteiltes Pack anlegen?", "„" + p.name + "“ · Minecraft " + p.mc + " · " + p.mods + " Mods · " + fmtSize(p.size), "Als Profil anlegen", h("div", { class: "row" }, del), true)) {
+      const prof = await api("shared/import", { file: p.file }); toast("Modpack importiert: " + prof.name, "ok"); afterImport(prof);
+    }
+  } catch (e) { toast(e.message, "err"); } finally { sharedOpen = false; }
+}
+addEventListener("focus", () => setTimeout(sharedAsk, 400));
 function afterImport(prof) { hideModal("mPack"); sel = prof.id; refresh().then(() => { go("profile", { tab: "overview" }); startInstall(prof.id, false); }); }
 async function searchPacks() {
   const q = $("packQ").value.trim(), box = $("packRes"), info = $("packInfo"); box.textContent = ""; info.textContent = "Suche...";
@@ -4908,7 +4921,7 @@ function leaveForGame() {
   const savedMode = CFG.themeResolved;
   applyLook();
   if (CFG.themeMode === "system" && CFG.themeResolved !== savedMode) saveCfg({});
-  await refresh(); refreshAccount().then(webAsk); loadUpdate(false);
+  await refresh(); refreshAccount().then(webAsk).then(() => setTimeout(sharedAsk, 1200)); loadUpdate(false);
   const after = sessionStorage.getItem("after"); sessionStorage.removeItem("after"); if (after === "settings") setSec = "general";
   go(after || (CFG && CFG.startPage) || "home"); connect();
   setInterval(() => { if (S.profiles.some(p => p.running)) refresh(); }, 15000);

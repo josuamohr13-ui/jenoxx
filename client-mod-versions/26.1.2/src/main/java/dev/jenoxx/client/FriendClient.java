@@ -775,6 +775,9 @@ public final class FriendClient {
 			case "NOTICE" -> notify(Component.literal(unb64(p[1])), true);
 			case "WEBLOGIN" -> mc.execute(() -> WebLogin.onAsk(p));
 			case "WEBDONE" -> mc.execute(() -> WebLogin.onDone(p.length > 1 ? p[1] : ""));
+			case "SHARED" -> mc.execute(() -> Share.onShared(p));
+			case "SHAREID" -> mc.execute(() -> SharePack.onId(p));
+			case "SHAREANS" -> mc.execute(() -> Share.onAnswer(p));
 			case "RELAYCODE" -> HostWorld.onRelayCode(p[1]);
 			case "ERROR" -> {
 				String msg = unb64(p[1]);
@@ -785,6 +788,7 @@ public final class FriendClient {
 					}
 					lastError = msg;
 				}
+				SharePack.onError(msg);
 				notify("JenoXx Friends", msg, "!", FriendToasts.RED, Component.literal(msg).withStyle(ChatFormatting.RED), false);
 			}
 			default -> {

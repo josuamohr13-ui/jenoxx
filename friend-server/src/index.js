@@ -21,7 +21,8 @@ export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { DiscordBot, DISCORD_TABLES } from "./discord.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT } from "./shop.js";
-import { WEB_TABLES, WebAsk, webHub, webRoute } from "./weblogin.js";
+import { WEB_TABLES, WebAsk, sha, webHub, webRoute } from "./weblogin.js";
+import { DEV_TABLES, DevDesk, devRoute } from "./dev.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -129,6 +130,8 @@ export default {
 		if (capes) return capes;
 		const web = await webRoute(request, env, url, path);
 		if (web) return web;
+		const dev = await devRoute(request, env, url, path, sha);
+		if (dev) return dev;
 		const shop = await shopRoute(request, env, url, path);
 		if (shop) return shop;
 		return text("Nicht gefunden", 404);
@@ -222,10 +225,13 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS perks (uid TEXT PRIMARY KEY, plus_until INTEGER NOT NULL DEFAULT 0, items TEXT NOT NULL DEFAULT '', discord TEXT, discord_name TEXT, role INTEGER NOT NULL DEFAULT 0, style TEXT);
 			CREATE TABLE IF NOT EXISTS gifts (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, item TEXT NOT NULL, text TEXT NOT NULL, src TEXT NOT NULL, time INTEGER);
 			CREATE TABLE IF NOT EXISTS roles (uid TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, since INTEGER);
+			CREATE TABLE IF NOT EXISTS stars (uid TEXT PRIMARY KEY, pick TEXT NOT NULL);
+			CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, kind TEXT NOT NULL, time INTEGER NOT NULL);
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		` + WEB_TABLES + DISCORD_TABLES);
+		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES);
+		this.desk = new DevDesk(this);
 		this.bot = new DiscordBot(this);
 		this.webAsk = new WebAsk(this);
 	}
@@ -453,7 +459,7 @@ export class FriendHub {
 		if (url.pathname === "/grant" && request.method === "POST") {
 			const b = await request.json();
 			if (this.one("SELECT 1 AS x FROM payments WHERE ref = ?", b.ref)) return Response.json({ ok: true, dup: true });
-			this.sql.exec("INSERT INTO payments (ref, uid, item, buyer, time) VALUES (?, ?, ?, ?, ?)", b.ref, lc(b.uid), b.item, lc(b.buyer || ""), Date.now());
+			this.sql.exec("INSERT INTO payments (ref, uid, item, buyer, time, cents) VALUES (?, ?, ?, ?, ?, ?)", b.ref, lc(b.uid), b.item, lc(b.buyer || ""), Date.now(), b.cents ?? null);
 			await this.grant(lc(b.uid), b.item);
 			if (plusDays(b.item) && this.bot.ready() && !(this.perkRow(lc(b.uid)) || {}).discord) this.notice(lc(b.uid), "Keep Discord open: you get the JenoXx+ role on our Discord by itself.");
 			if (b.buyer && lc(b.buyer) !== lc(b.uid)) {
@@ -466,6 +472,11 @@ export class FriendHub {
 			const b = await request.json();
 			await this.bot.link(lc(b.uid), String(b.id), String(b.name || b.id));
 			return Response.json({ ok: true });
+		}
+		if (url.pathname === "/devdesk" && request.method === "POST") {
+			const b = await request.json();
+			const [res, status] = await this.desk.run(b.session, b.op, b.body || {});
+			return Response.json(res, { status });
 		}
 		if (url.pathname === "/discord/interactions") return this.bot.interaction(request);
 		if (url.pathname === "/discord/setup" && request.method === "POST") {
@@ -510,6 +521,7 @@ export class FriendHub {
 	async webSocketClose(ws) {
 		this.nearby().delete(ws);
 		if (this._lastPing) this._lastPing.delete(ws);
+		this.desk.flush(ws, true);
 		const info = this.info(ws);
 		this.setInfo(ws, { ...info, authed: false });
 		if (info.authed && !this.online(info.uid)) {
@@ -571,7 +583,27 @@ export class FriendHub {
 		const me = info.uid;
 		switch (cmd) {
 			case "PING":
+				this.desk.ping(ws);
 				return this.send(ws, "PONG");
+			case "GAME": // nur das Spiel, nicht der Launcher: Version und Beginn der Spielzeit
+				return this.desk.game(ws, me, p[1], p[2]);
+			case "BUG":
+				return this.notice(me, this.desk.bug(me, p[1], unb64(p[2] || "")) ? "Thank you! Your report reached the JenoXx team." : "This report could not be sent. Try again later.");
+			case "STAR": {
+				// welchen eigenen Stern alle sehen: auto, role, plus oder white
+				const pick = ["role", "plus", "white"].includes(p[1]) ? p[1] : "";
+				if (pick) this.sql.exec("INSERT INTO stars (uid, pick) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET pick = excluded.pick", me, pick);
+				else this.sql.exec("DELETE FROM stars WHERE uid = ?", me);
+				return this.sendPerks(me);
+			}
+			case "SHARE":
+				return this.share(ws, me, p);
+			case "SHAREANS": {
+				const s = this.one("SELECT * FROM shares WHERE id = ? AND dst = ?", p[1] || "", me);
+				if (!s || !["yes", "no", "off", "done"].includes(p[2])) return;
+				if (p[2] !== "yes") this.sql.exec("DELETE FROM shares WHERE id = ?", s.id);
+				return this.sendUser(s.src, "SHAREANS", s.id, p[2], this.display(me));
+			}
 			case "PRIVACY": {
 				const bits = (p[1] || "").replace(/[^01]/g, "");
 				if (bits.length !== 6 && bits.length !== 7) return; // 7. Stelle (Nachrichten von allen) ab Mod-Version beta.18
@@ -794,7 +826,7 @@ export class FriendHub {
 					const uid = lc(n);
 					const pres = this.presence(uid);
 					const e = {};
-					const role = this.roleOf(uid);
+					const role = this.starOf(uid);
 					if (role) e.r = role;
 					if (this.hasPlus(uid)) {
 						e.p = 1;
@@ -874,6 +906,28 @@ export class FriendHub {
 			default:
 				return;
 		}
+	}
+
+	/** Tasten oder ein Pack mit einem Spieler teilen. Tasten stehen gleich in der Nachricht, ein Pack geht danach direkt durch einen Relay-Tunnel. */
+	share(ws, me, p) {
+		const other = lc(p[1]), kind = p[2], data = p[3] || "", now = Date.now();
+		if (!NAME_RE.test(p[1] || "") || other === me || !["keys", "pack"].includes(kind) || !/^[A-Za-z0-9_-]{4,7000}$/.test(data)) return;
+		const last = ((this._shared ||= new Map()).get(me) || []).filter((t) => now - t < 600000);
+		if (last.length >= 12 || now - (last[last.length - 1] || 0) < 2000) return this.error(ws, "You are sharing too fast. Wait a moment.");
+		const to = this.sockets(other), name = this.user(other) ? this.display(other) : p[1];
+		if (!to.length) return this.error(ws, name + " is not playing with JenoXx Client right now.");
+		const games = to.filter((w) => this.info(w).game);
+		if (!games.length) return this.error(ws, name + " needs the newest JenoXx version in Minecraft for this.");
+		const here = (this.presence(me) || {}).where || "";
+		if (!this.areFriends(me, other) && !games.some((w) => { const near = this.nearby().get(w); return (near && near.has(me)) || (here && this.info(w).where === here); }))
+			return this.error(ws, "You can only share with friends or players on your server.");
+		this._shared.set(me, [...last, now]);
+		this.sql.exec("DELETE FROM shares WHERE time < ?", now - 30 * 60 * 1000);
+		const id = randomHex(8), code = kind === "pack" ? randomHex(12) : "-";
+		this.sql.exec("INSERT INTO shares (id, src, dst, kind, time) VALUES (?, ?, ?, ?, ?)", id, me, other, kind, now);
+		if (kind === "pack") this.sql.exec("INSERT INTO relays (code, uid, created) VALUES (?, ?, ?)", code, me, now);
+		this.send(ws, "SHAREID", id, kind, code, name);
+		for (const w of games) this.send(w, "SHARED", id, this.display(me), kind, code, data);
 	}
 
 	fail(ws, msg) {
@@ -968,6 +1022,18 @@ export class FriendHub {
 		return r && ROLES[r.role] ? r.role : "";
 	}
 
+	/** Die vergebene Rolle, egal welchen Stern der Spieler zeigt. */
+	realRole(uid) {
+		return uid === this.ownerId() ? "owner" : this.roleOf(uid);
+	}
+
+	/** Der Stern, den alle sehen: die Rolle, oder was sich der Spieler von seinen Sternen ausgesucht hat. "" = JenoXx+ schwarz, sonst weiss. */
+	starOf(uid) {
+		const role = this.roleOf(uid), r = uid === this.ownerId() ? null : this.one("SELECT pick FROM stars WHERE uid = ?", uid);
+		if (!r || r.pick === "role" || (r.pick === "plus" && !this.hasPlus(uid))) return role;
+		return role || this.hasPlus(uid) ? r.pick : "";
+	}
+
 	/** Geschenk merken und zeigen. Es bleibt liegen, bis das Spiel meldet, dass es zu sehen war (auch wenn der Spieler gerade offline ist). */
 	addGift(uid, item, text, src) {
 		this.sql.exec("INSERT INTO gifts (uid, item, text, src, time) VALUES (?, ?, ?, ?, ?)", uid, item, text, src, Date.now());
@@ -983,7 +1049,7 @@ export class FriendHub {
 	/** Fuer die Verschenken-Seite des Besitzers: was ein Spieler schon hat. */
 	sendPlayer(ws, name) {
 		const uid = lc(name), u = this.user(uid), pj = this.perksJson(uid);
-		this.send(ws, "PLAYER", b64(JSON.stringify({ n: u ? u.name : name, known: !!u, on: this.online(uid), plus: pj.plus, until: pj.until, items: pj.items, role: pj.role || "",
+		this.send(ws, "PLAYER", b64(JSON.stringify({ n: u ? u.name : name, known: !!u, on: this.online(uid), plus: pj.plus, until: pj.until, items: pj.items, role: this.roleOf(uid),
 			discord: pj.discord, waiting: this.one("SELECT COUNT(*) AS c FROM gifts WHERE uid = ?", uid).c })));
 	}
 
@@ -1032,7 +1098,8 @@ export class FriendHub {
 			items: [...this.ownedItems(uid)],
 			free: [...this.freeItems()],
 			owner,
-			role: this.roleOf(uid),
+			role: this.starOf(uid),
+			ownRole: this.realRole(uid),
 			maxFriends: this.maxFriends(uid),
 			style: this.styleOf(uid) || cleanStyle({}),
 			maxGroups: this.maxGroups(uid),
@@ -1108,7 +1175,7 @@ export class FriendHub {
 		if (me !== this.ownerId()) return this.error(ws, "Only the owner can do that.");
 		const op = (p[1] || "").toUpperCase();
 		const target = lc(p[2] || "");
-		const done = (msg) => this.notice(me, msg);
+		const done = (msg) => (ws.say ? ws.say(msg) : this.notice(me, msg));
 		const keyOf = (raw) => {
 			const id = lc(raw || "").replace(/[^a-z0-9_]/g, "");
 			if (id.startsWith("emote_")) return "emote:" + id.slice(6);
@@ -1198,7 +1265,7 @@ export class FriendHub {
 			if (!this.user(target)) return this.error(ws, (p[2] || "?") + " has never used JenoXx.");
 			const pj = this.perksJson(target);
 			const until = pj.until === -1 ? "forever" : pj.until > Date.now() ? "until " + new Date(pj.until).toISOString().slice(0, 10) : "no";
-			return done(this.display(target) + ": " + (pj.role ? "role " + (ROLES[pj.role] || "Owner") + ", " : "") + "JenoXx+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
+			return done(this.display(target) + ": " + (pj.ownRole ? "role " + (ROLES[pj.ownRole] || "Owner") + ", " : "") + "JenoXx+ " + until + ", cosmetics: " + (pj.items.join(", ") || "none") + (pj.discord ? ", Discord: " + pj.discord : ""));
 		}
 		return this.error(ws, "Unknown admin command.");
 	}

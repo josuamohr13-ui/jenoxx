@@ -32,7 +32,7 @@ const NAME = /^[A-Za-z0-9_]{1,16}$/;
 
 const json = (v, status = 200) => Response.json(v, { status, headers: { "cache-control": "no-store" } });
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
-async function sha(s) {
+export async function sha(s) {
 	return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 /** Kurzer Code zum Vergleichen (ohne leicht verwechselbare Zeichen). */

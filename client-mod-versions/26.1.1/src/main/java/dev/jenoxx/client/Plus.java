@@ -52,7 +52,8 @@ public final class Plus {
 			"duck_hat", "duck_ring", "duck_slippers", "balloons", "teddy", "music_aura", "corgi", "balloon_pet", "drone_pet");
 	/** Emotes, die etwas kosten (2,99 EUR); alle anderen sind gratis. */
 	public static final Set<String> PAID_EMOTES = Set.of("guitar_solo", "air_guitar", "dj", "rocket", "disco", "confetti", "jump_rope", "meditate", "superhero", "dodge",
-			"windmill", "bench", "anvil", "campfire", "magic", "light_blade", "basketball", "tornado", "throne");
+			"windmill", "bench", "anvil", "campfire", "magic", "light_blade", "basketball", "tornado", "throne",
+			"six_seven", "ufo", "power_up", "hoverboard", "piano", "balloon_ride", "trophy", "painter");
 	/** Besondere Cosmetics (6 EUR statt 2 EUR). */
 	public static final Set<String> PREMIUM = Set.of("comet_cape", "ember_dragon", "celestial_wings", "celestial_cape",
 			"celestial_halo", "celestial_aura", "moon_pet",
@@ -84,7 +85,8 @@ public final class Plus {
 	public record Extra(boolean plus, Roles.Role role, Style style, String musicTitle, String musicArtist, String skinUrl, boolean slim) {}
 
 	private static volatile boolean plus, owner, shop, discordReady;
-	private static volatile Roles.Role role;
+	/** role = der Stern, den alle sehen; realRole = die vergebene Rolle. */
+	private static volatile Roles.Role role, realRole;
 	private static volatile long until;
 	private static volatile Set<String> items = Set.of(), free = Set.of();
 	private static volatile Map<String, Integer> prices = Map.of();
@@ -113,6 +115,26 @@ public final class Plus {
 	/** Eigene Rolle, null = keine. */
 	public static Roles.Role role() {
 		return role;
+	}
+
+	/** Die vergebene Rolle, egal welchen Stern man gerade zeigt; null = keine. */
+	public static Roles.Role realRole() {
+		return realRole;
+	}
+
+	/** Gibt es einen besonderen Stern, zwischen dem und dem weissen man wechseln kann? */
+	static boolean hasStars() {
+		return !owner && (realRole != null || plus);
+	}
+
+	/** Traegt man gerade einen besonderen (nicht den weissen) Stern? */
+	public static boolean specialStar() {
+		return role != null ? !role.id().equals("white") : plus;
+	}
+
+	/** Welchen eigenen Stern alle sehen: role, plus oder white. */
+	static void pickStar(String pick) {
+		FriendClient.send("STAR", pick);
 	}
 
 	/** Rolle eines Spielers in der Naehe (oder die eigene), null = keine. */
@@ -248,6 +270,7 @@ public final class Plus {
 			plus = o.get("plus").getAsBoolean();
 			owner = o.has("owner") && o.get("owner").getAsBoolean();
 			role = Roles.of(str(o, "role"));
+			realRole = o.has("ownRole") ? Roles.of(str(o, "ownRole")) : role;
 			until = o.has("until") ? o.get("until").getAsLong() : 0;
 			items = strings(o.getAsJsonArray("items"));
 			free = strings(o.getAsJsonArray("free"));
@@ -443,6 +466,8 @@ public final class Plus {
 	static void onConnected() {
 		lastMusic = "";
 		SkinSync.resend();
+		FriendClient.send("GAME", JenoMenus.clientVersion(), JenoMenus.mcVersion());
+		BugReport.onConnected();
 		FriendClient.send("GIFTS");
 	}
 }

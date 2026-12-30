@@ -96,12 +96,16 @@ public final class ChatMenu {
 				}));
 			}
 			entries.add(new Entry("JenoXx message", () -> mc.setScreen(new ChatScreen("/jxmsg " + sender + " "))));
+			share(mc, sender);
 		}
 		if (Settings.CHAT_UTILS_COPY.bool()) {
 			entries.add(new Entry("Copy message", () -> copy(mc, fInfo.text, "Message copied.")));
 		}
 		if (sender != null && Settings.CHAT_UTILS_NAME.bool()) {
 			entries.add(new Entry("Copy name", () -> copy(mc, sender, "Name copied.")));
+		}
+		if (sender != null && Settings.CHAT_WINDOWS.bool()) {
+			entries.add(new Entry("New tab for " + shorten(sender), () -> ChatWindows.tabFor(sender)));
 		}
 		if (entries.isEmpty()) {
 			return false;
@@ -126,6 +130,7 @@ public final class ChatMenu {
 			}
 			// Ob er Nachrichten annimmt (nur Freunde / alle), entscheidet der Freunde-Server
 			entries.add(new Entry("JenoXx message", () -> mc.setScreen(new ChatScreen("/jxmsg " + name + " "))));
+			share(mc, name);
 		}
 		entries.add(new Entry("Message " + shorten(name), () -> {
 			String cmd = Settings.CHAT_UTILS_CMD.getText().trim();
@@ -142,6 +147,12 @@ public final class ChatMenu {
 		my = (int) y;
 		open = true;
 		return true;
+	}
+
+	/** Hotkeys oder das ganze Pack an diesen Spieler schicken. */
+	private static void share(Minecraft mc, String to) {
+		entries.add(new Entry("Share hotkeys", () -> mc.setScreen(new ShareKeysScreen(null, to, null))));
+		entries.add(new Entry("Share pack", () -> mc.setScreen(new SharePackScreen(null, to, null))));
 	}
 
 	private static String shorten(String s) {

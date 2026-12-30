@@ -58,28 +58,52 @@ public final class ChatWindows {
 		final List<ChatFilter> filters = new ArrayList<>();
 		/** Passende Nachrichten nicht mehr im normalen Chat zeigen. */
 		boolean hide;
-		boolean sound;
+		/** Ton bei neuen Nachrichten (0 = aus, sonst {@link #SOUNDS}) und Meldung oben rechts. */
+		int sound;
+		boolean popup;
+		private long popped;
 		/** Neueste zuerst. */
 		final List<Msg> messages = new ArrayList<>();
 		int unread;
 		int scroll;
 
 		boolean wants(Component c, String text) {
-			boolean hit = false;
+			boolean hit = false, show = false;
 			for (ChatFilter f : filters) {
-				if (f.type.equals(ChatFilter.NOT)) {
+				if (f.hide) {
 					if (f.test(c, text)) {
 						return false;
 					}
-				} else if (!hit) {
-					hit = f.test(c, text);
+				} else {
+					show = true;
+					hit = hit || f.test(c, text);
 				}
 			}
-			return hit;
+			return show ? hit : !filters.isEmpty(); // nur Ausblende-Filter: alles andere zeigen
 		}
 
-		boolean has(String preset) {
-			return filters.stream().anyMatch(f -> f.type.equals(preset));
+		/** 0 = aus, 1 = zeigen, 2 = ausblenden. */
+		int state(String preset) {
+			for (ChatFilter f : filters) {
+				if (f.type.equals(preset)) {
+					return f.hide ? 2 : 1;
+				}
+			}
+			return 0;
+		}
+
+		/** Naechster Zustand einer Vorlage: aus - zeigen - ausblenden - aus. */
+		void cycle(String preset) {
+			int s = state(preset);
+			filters.removeIf(f -> f.type.equals(preset));
+			if (s < 2) {
+				filters.add(new ChatFilter(preset, "", s == 1));
+			}
+		}
+
+		void add(ChatFilter n) {
+			filters.removeIf(f -> f.type.equals(n.type) && f.value.equalsIgnoreCase(n.value));
+			filters.add(n);
 		}
 	}
 
@@ -121,6 +145,24 @@ public final class ChatWindows {
 	private static double clamp(double v) {
 		return Math.max(0, Math.min(1, v));
 	}
+
+	static final String[] SOUNDS = {"Off", "Ding", "Bell", "Pling", "Chime"};
+
+	/** Ton eines Tabs abspielen. */
+	static void play(int sound) {
+		var ev = switch (sound) {
+			case 2 -> SoundEvents.NOTE_BLOCK_BELL.value();
+			case 3 -> SoundEvents.NOTE_BLOCK_PLING.value();
+			case 4 -> SoundEvents.AMETHYST_BLOCK_CHIME;
+			default -> SoundEvents.EXPERIENCE_ORB_PICKUP;
+		};
+		if (sound > 0) {
+			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(ev, sound == 1 ? 1.4f : 1.1f, 0.5f));
+		}
+	}
+
+	/** Die letzten Nachrichten, neueste zuerst (fuer die Vorschau beim Einrichten). */
+	static final List<Msg> RECENT = new ArrayList<>();
 
 	private static List<Win> wins;
 	private static String loadedFrom;
@@ -169,11 +211,10 @@ public final class ChatWindows {
 					Tab t = new Tab();
 					t.name = to.get("n").getAsString();
 					t.hide = to.has("h");
-					t.sound = to.has("s");
+					t.sound = to.has("s") ? Math.max(0, Math.min(SOUNDS.length - 1, to.get("s").getAsInt())) : 0;
+					t.popup = to.has("p");
 					for (JsonElement fe : to.getAsJsonArray("f")) {
-						String s = fe.getAsString();
-						int c = s.indexOf(':');
-						t.filters.add(c < 0 ? new ChatFilter(s, "") : new ChatFilter(s.substring(0, c), s.substring(c + 1)));
+						t.filters.add(ChatFilter.read(fe.getAsString()));
 					}
 					if (w.tabs.size() < MAX_TABS) {
 						w.tabs.add(t);
@@ -215,12 +256,15 @@ public final class ChatWindows {
 				if (t.hide) {
 					to.addProperty("h", 1);
 				}
-				if (t.sound) {
-					to.addProperty("s", 1);
+				if (t.sound > 0) {
+					to.addProperty("s", t.sound);
+				}
+				if (t.popup) {
+					to.addProperty("p", 1);
 				}
 				JsonArray fs = new JsonArray();
 				for (ChatFilter f : t.filters) {
-					fs.add(f.value.isEmpty() ? f.type : f.type + ":" + f.value);
+					fs.add(f.write());
 				}
 				to.add("f", fs);
 				tabs.add(to);
@@ -248,15 +292,69 @@ public final class ChatWindows {
 		return w;
 	}
 
+	/** Eigener Tab fuer einen Spieler (aus dem Chat-Menue): im ersten Fenster mit Platz, sonst in einem neuen. */
+	static void tabFor(String player) {
+		Settings.CHAT_WINDOWS.set(1);
+		Win w = null;
+		for (Win o : all()) {
+			for (int i = 0; i < o.tabs.size(); i++) {
+				Tab t = o.tabs.get(i);
+				if (t.filters.stream().anyMatch(f -> f.type.equals(ChatFilter.PLAYER) && !f.hide && f.value.equalsIgnoreCase(player))) {
+					o.active = i; // gibt es schon
+					save();
+					return;
+				}
+			}
+			w = w == null && o.tabs.size() < MAX_TABS ? o : w;
+		}
+		if (w == null) {
+			w = create();
+			if (w == null) {
+				return;
+			}
+			w.tabs.clear();
+		}
+		Tab t = new Tab();
+		t.name = player;
+		t.filters.add(new ChatFilter(ChatFilter.PLAYER, player, false));
+		for (int i = RECENT.size() - 1; i >= 0; i--) { // was schon da steht, gleich mitnehmen
+			Msg m = RECENT.get(i);
+			if (t.wants(m.original, m.plain)) {
+				t.messages.add(0, new Msg(m.original, m.plain, m.at));
+			}
+		}
+		w.tabs.add(t);
+		w.active = w.tabs.size() - 1;
+		save();
+	}
+
+	/** Filter geaendert: den Tab aus den letzten Nachrichten neu fuellen. */
+	static void refill(Tab t) {
+		t.messages.clear();
+		t.scroll = t.unread = 0;
+		for (Msg m : RECENT) {
+			if (t.wants(m.original, m.plain)) {
+				t.messages.add(new Msg(m.original, m.plain, m.at));
+			}
+		}
+	}
+
 	// ---------- Nachrichten ----------
 
 	/** Jede neue Chat-Nachricht. @return true = nicht mehr im normalen Chat zeigen. */
 	public static boolean onMessage(Component c) {
+		String text = c.getString();
+		boolean hide = false, old = ChatHistory.restoring;
+		if (!text.isBlank()) {
+			RECENT.add(0, new Msg(c, text, old ? 0 : System.currentTimeMillis()));
+			if (RECENT.size() > 150) {
+				RECENT.remove(RECENT.size() - 1);
+			}
+		}
 		if (!on() || all().isEmpty()) {
 			return false;
 		}
-		String text = c.getString();
-		boolean hide = false, ping = false, old = ChatHistory.restoring;
+		int ping = 0;
 		for (Win w : all()) {
 			for (int i = 0; i < w.tabs.size(); i++) {
 				Tab t = w.tabs.get(i);
@@ -283,16 +381,19 @@ public final class ChatWindows {
 					}
 				}
 				if (!old) {
-					ping |= t.sound;
+					ping = Math.max(ping, t.sound);
+					if (t.popup && System.currentTimeMillis() - t.popped > 1500) {
+						t.popped = System.currentTimeMillis();
+						String who = ChatFeatures.senderOf(text);
+						FriendToasts.show(t.name, text, who == null ? t.name : Nick.realName(who), FriendToasts.BLUE);
+					}
 					if (i != w.active) {
 						t.unread++;
 					}
 				}
 			}
 		}
-		if (ping) {
-			Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.4f, 0.5f));
-		}
+		play(ping);
 		return hide;
 	}
 

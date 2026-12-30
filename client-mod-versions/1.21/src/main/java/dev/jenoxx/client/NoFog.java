@@ -17,10 +17,8 @@ public final class NoFog {
 		float start = RenderSystem.getShaderFogStart();
 		float end = RenderSystem.getShaderFogEnd();
 		int view = ClearFluids.view(camera);
-		if (view >= 0) {
-			if (view >= ClearFluids.FREE) {
-				FogRenderer.setupNoFog();
-			} else {
+		if (view >= 0 && view < ClearFluids.FREE) {
+			if (mode != FogRenderer.FogMode.FOG_SKY) {
 				RenderSystem.setShaderFogStart(view * 0.25f);
 				RenderSystem.setShaderFogEnd(view);
 			}

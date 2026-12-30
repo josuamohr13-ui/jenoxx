@@ -44,7 +44,7 @@ public final class GlassButton extends Button {
 			return;
 		}
 		int r = kind == 4 || kind == 6 ? 12 : Math.min(10, h / 2);
-		if (kind == 1 || kind == 2 || kind == 6) { // Hauptknopf in der Akzentfarbe
+		if ((kind == 1 || kind == 2 || kind == 6) && active) { // Hauptknopf in der Akzentfarbe
 			if (Liquid.on() && Minecraft.getInstance().gui.screen() instanceof HudEditorScreen) { // direkt ueber der Welt: klare Linse
 				Liquid.lens(g, x, y, w, h, h / 2, Look.alpha(Ui.BLUE, hov ? 0xD8 : 0xB4), Look.alpha(Ui.BLUE, hov ? 0xB8 : 0x8C));
 			} else {

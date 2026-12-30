@@ -59,7 +59,7 @@ public class PlusScreen extends Screen {
 	}
 
 	private String[] tabs() {
-		return Plus.owner() ? TABS : new String[]{TABS[0], TABS[1], TABS[2]};
+		return Plus.owner() ? TABS : Plus.hasStars() ? new String[]{TABS[0], TABS[1], TABS[2], "Star"} : new String[]{TABS[0], TABS[1], TABS[2]};
 	}
 
 	private static Plus.Style draft() {
@@ -94,7 +94,7 @@ public class PlusScreen extends Screen {
 			initPlans(cx, cw, top);
 		} else if (tab == 1) {
 			initName(cx, cw, top);
-		} else if (tab == 3) {
+		} else if (tab == 3 && Plus.owner()) {
 			initRoles(cx, cw, top);
 		} else if (tab == 4) {
 			initOwner(cx, cw, top);
@@ -378,7 +378,7 @@ public class PlusScreen extends Screen {
 		int seg = Ui.segmentAt(font, px + PAD, py + 48, tw, 20, t, mx, my);
 		if (seg >= 0 && seg != tab) {
 			tab = seg;
-			if (tab == 3) {
+			if (tab == 3 && Plus.owner()) {
 				Plus.admin("ROLES");
 			}
 			if (tab == 4) {
@@ -388,7 +388,19 @@ public class PlusScreen extends Screen {
 			return true;
 		}
 		int cx = px + PAD, top = py + TOP;
-		if (tab == 3 && button == 0 && rolesClick(mx, my, cx, pw - 2 * PAD, top)) {
+		if (tab == 3 && button == 0 && !Plus.owner()) {
+			List<Roles.Role> own = myStars();
+			for (int i = 0; i < own.size(); i++) {
+				int[] r = myStarTile(cx, pw - 2 * PAD, top, own.size(), i);
+				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+					String id = own.get(i).id();
+					Plus.pickStar(id.equals("plus") || id.equals("white") ? id : "role");
+					MenuFrame.click();
+					return true;
+				}
+			}
+		}
+		if (tab == 3 && button == 0 && Plus.owner() && rolesClick(mx, my, cx, pw - 2 * PAD, top)) {
 			return true;
 		}
 		if (tab == 4 && button == 0 && GiftPage.click(font, mx, my)) {
@@ -499,6 +511,8 @@ public class PlusScreen extends Screen {
 			renderName(g, cx, cw, top, mouseX, mouseY);
 		} else if (tab == 2) {
 			renderMusic(g, cx, cw, top, mouseX, mouseY);
+		} else if (tab == 3 && !Plus.owner()) {
+			renderStars(g, cx, cw, top, mouseX, mouseY);
 		} else if (tab == 3) {
 			renderRoles(g, cx, cw, top, mouseX, mouseY);
 		} else {
@@ -643,6 +657,57 @@ public class PlusScreen extends Screen {
 
 	private int roleTileH() {
 		return big() ? 92 : 50;
+	}
+
+	/** Alle Sterne, die der Spieler tragen darf: Rolle, JenoXx+ (schwarz), normal (weiss). */
+	private static List<Roles.Role> myStars() {
+		List<Roles.Role> l = new ArrayList<>();
+		if (Plus.realRole() != null) {
+			l.add(Plus.realRole());
+		}
+		if (Plus.active()) {
+			l.add(Roles.of("plus"));
+		}
+		l.add(Roles.of("white"));
+		return l;
+	}
+
+	private int[] myStarTile(int cx, int cw, int top, int n, int i) {
+		int w = Math.min(150, (cw - 10 * (n - 1)) / n);
+		return new int[]{cx + i * (w + 10), top + 24, w, 112};
+	}
+
+	/** "Star": zwischen dem besonderen und dem normalen Stern wechseln. */
+	private void renderStars(GuiGraphics g, int cx, int cw, int top, int mouseX, int mouseY) {
+		List<Roles.Role> own = myStars();
+		String shown = Plus.role() != null ? Plus.role().id() : Plus.active() ? "plus" : "white", who = minecraft.getUser().getName();
+		Ui.text(g, font, "Choose the star in front of your name. Everyone with JenoXx sees it.", cx, top + 4, Ui.DIM);
+		for (int i = 0; i < own.size(); i++) {
+			Roles.Role role = own.get(i);
+			int[] r = myStarTile(cx, cw, top, own.size(), i);
+			boolean on = role.id().equals(shown), hov = Ui.in(mouseX, mouseY, r[0], r[1], r[2], r[3]);
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 16, hov ? 1f : 0f, on ? 0.5f : 0f);
+			if (on) {
+				Ui.ring(g, r[0], r[1], r[2], r[3], 16, 0xFF000000 | role.rgb());
+			}
+			int mid = r[0] + r[2] / 2;
+			if (Ui.light()) {
+				Ui.fill(g, mid - 25, r[1] + 10, 50, 44, 12, 0xFF3A3F4A);
+			}
+			star(g, role, mid, r[1] + 14, 36);
+			Ui.center(g, font, role.id().equals("white") ? "Normal" : role.name(), mid, r[1] + 62, Ui.TEXT);
+			Component icon = NameStyle.icon(role, true); // so steht es ueber dem Kopf
+			float k = Math.min(0.9f, (r[2] - 20) / (float) (font.width(icon) + 11 + font.width(who)));
+			int tw = Math.round((font.width(icon) + 3 + font.width(who)) * k);
+			Ui.fill(g, mid - tw / 2 - 4, r[1] + 78, tw + 8, 13, 5, 0x90000000);
+			Gfx.push(g);
+			Gfx.translate(g, mid - tw / 2f, r[1] + 81);
+			Gfx.scale(g, k);
+			Txt.drawString(g, font, icon, 0, 0, 0xFFFFFFFF, false);
+			Txt.drawString(g, font, who, font.width(icon) + 3, 0, 0xFFFFFFFF, false);
+			Gfx.pop(g);
+			Ui.center(g, font, on ? "You wear this" : "Click to wear", mid, r[1] + 97, on ? Ui.TEXT : Ui.MUTE);
+		}
 	}
 
 	/** Kachel i der Rollen: 0 = Owner (fest), danach die vergebbaren. */

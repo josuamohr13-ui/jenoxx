@@ -238,6 +238,7 @@ func (s *server) handler() http.Handler {
 	get := map[string]http.HandlerFunc{
 		"events":                s.events,
 		"api/state":             s.state,
+		"api/shared/list":       s.sharedList,
 		"api/versions":          s.versions,
 		"api/mods":              s.modsList,
 		"api/account":           s.accountState,
@@ -321,6 +322,8 @@ func (s *server) handler() http.Handler {
 		"api/cf/install":        s.cfInstallHandler,
 		"api/modpack/import":    s.modpackImport,
 		"api/modpack/upload":    s.modpackUpload,
+		"api/shared/import":     s.sharedImport,
+		"api/shared/remove":     s.sharedRemove,
 		"api/import/local/run":  s.importLocalRun,
 		"api/quit":              s.quit,
 		"api/window/show":       s.windowShow,

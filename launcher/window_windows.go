@@ -659,7 +659,7 @@ func (w *ownWindow) created(hr, ctl uintptr) {
 }
 
 func openExternal(u string) {
-	if strings.HasPrefix(u, "https://") {
+	if strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "jenoxx://login?") { // Anmeldung im Launcher bestaetigen (Dev JenoXx)
 		openLink(u)
 	}
 }

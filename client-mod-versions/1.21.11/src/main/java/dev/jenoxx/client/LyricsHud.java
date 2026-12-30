@@ -212,45 +212,162 @@ public final class LyricsHud {
 	private static final List<Lyric> PREVIEW = List.of(new Lyric(0, "Lyrics appear here"),
 			new Lyric(1200, "This is the line being sung"), new Lyric(6000, "and this is the next one"), new Lyric(9000, "and the one after that"));
 
-	public static void render(GuiGraphics g, Minecraft mc) {
+	/** Aktuelles Lied: Zeilen (leer = nichts zu zeigen) und Stelle in Millisekunden. */
+	private static List<Lyric> now;
+	private static long nowPos;
+
+	private static void update() {
 		MediaBridge.want();
 		MediaBridge.Info info = MediaBridge.latest();
-		List<Lyric> list = List.of();
-		long pos = 0;
+		now = List.of();
+		nowPos = 0;
 		if (info != null && !info.title().isBlank()) {
 			String key = info.title() + "|" + info.artist();
 			if (!key.equals(trackKey)) {
 				trackKey = key;
 				fetch(key, info.title(), info.artist(), info.durMs());
 			}
-			list = lyrics;
-			pos = info.posMs() + (info.playing() ? System.currentTimeMillis() - info.receivedAt() : 0) + Settings.LY_OFFSET.get();
+			now = lyrics;
+			nowPos = info.posMs() + (info.playing() ? System.currentTimeMillis() - info.receivedAt() : 0) + Settings.LY_OFFSET.get();
 		} else if (!MediaBridge.supported()) {
 			status = "Lyrics need Windows (same as the music overlay)";
 		}
-		if (list.isEmpty()) {
+	}
+
+	private static void preview() {
+		now = PREVIEW;
+		nowPos = 1200 + (System.currentTimeMillis() % 3000); // Karaoke laeuft durch
+	}
+
+	public static void render(GuiGraphics g, Minecraft mc) {
+		if (Settings.LY_PLACE.get() == 1 && Preview.hud == null) {
+			return; // nur in der Luft
+		}
+		update();
+		if (now.isEmpty()) {
 			if (!HudEditorScreen.active) {
 				return;
 			}
-			list = PREVIEW;
-			pos = 1200 + (System.currentTimeMillis() % 3000); // Vorschau im HUD-Editor: Karaoke laeuft durch
+			preview();
 		}
-		draw(g, mc, list, indexAt(list, pos), pos);
+		draw(g, mc, now, indexAt(now, nowPos), nowPos);
 	}
 
-	private static void draw(GuiGraphics g, Minecraft mc, List<Lyric> list, int idx, long pos) {
+	// ---------- In der Luft ----------
+
+	/** Wo der Text gerade schwebt (Welt) und wohin er schaut. */
+	private static double ax, ay, az;
+	private static float ayaw;
+	private static long airAt;
+	private static Object airLevel;
+	/** Zum Ausprobieren ohne Musik (Tests). */
+	static boolean airDemo;
+
+	/** Schwebt vor dem Spieler in der Welt: folgt weich oder bleibt stehen, jede Zeile an ihrem eigenen Platz im Raum. */
+	static void air(GuiGraphics g, Minecraft mc, net.minecraft.client.Camera cam, float partialTick) {
+		if (Settings.LY_PLACE.get() == 0 || mc.player == null) {
+			return;
+		}
+		if (airDemo) {
+			preview();
+		} else {
+			update();
+		}
+		if (now.isEmpty()) {
+			airLevel = null; // naechstes Lied: wieder vor dem Spieler
+			return;
+		}
+		var eye = mc.player.getEyePosition(partialTick);
+		float yaw = mc.player.getViewYRot(partialTick);
+		double dist = Settings.LY_AIR_DIST.get(), high = Settings.LY_AIR_HEIGHT.get() / 10.0;
+		long time = System.currentTimeMillis();
+		float dt = Math.min(0.1f, (time - airAt) / 1000f);
+		airAt = time;
+		boolean stay = Settings.LY_AIR_MOVE.get() == 1;
+		double far = Math.sqrt((ax - eye.x) * (ax - eye.x) + (ay - eye.y - high) * (ay - eye.y - high) + (az - eye.z) * (az - eye.z));
+		if (airLevel != mc.level || far > dist + (stay ? 14 : 10)) {
+			airLevel = mc.level;
+			ayaw = yaw;
+			ax = eye.x - Math.sin(Math.toRadians(ayaw)) * dist;
+			ay = eye.y + high;
+			az = eye.z + Math.cos(Math.toRadians(ayaw)) * dist;
+		} else if (!stay) {
+			// erst nachkommen, wenn man deutlich woanders hinschaut, dann weich hinterher
+			float diff = net.minecraft.util.Mth.wrapDegrees(yaw - ayaw), free = 16;
+			if (Math.abs(diff) > free) {
+				ayaw += (diff - Math.signum(diff) * free) * Math.min(1, dt * 3.2f);
+			}
+			float k = 1 - (float) Math.exp(-dt * 4.5f);
+			ax += (eye.x - Math.sin(Math.toRadians(ayaw)) * dist - ax) * k;
+			ay += (eye.y + high - ay) * k;
+			az += (eye.z + Math.cos(Math.toRadians(ayaw)) * dist - az) * k;
+		}
+		paintAir(g, mc, cam, time);
+	}
+
+	private static void paintAir(GuiGraphics g, Minecraft mc, net.minecraft.client.Camera cam, long time) {
 		Font font = mc.font;
-		HudSettings hud = Settings.LY_HUD;
+		int mode = Settings.LY_SHOW.get(), idx = indexAt(now, nowPos);
+		if (idx != shownIdx) {
+			shownAt = shownIdx == Integer.MIN_VALUE ? 0 : time;
+			shownIdx = idx;
+		}
+		List<Row> rows = layout(font, now, idx, nowPos);
+		float e = 1;
+		if (mode != 2 && Settings.LY_SMOOTH.bool() && shownAt > 0) {
+			float t = Math.min(1f, (time - shownAt) / 420f);
+			e = 1f - (1f - t) * (1f - t) * (1f - t);
+		}
+		float unit = 0.03f * Settings.LY_AIR_SIZE.get() / 100f; // Bloecke pro Text-Pixel
+		float above = 0;
+		for (Row r : rows) {
+			if (r.dist < 0) {
+				above += rowH(r);
+			}
+		}
+		float step = above > 0 ? 11 : 0, y = -above + (1 - e) * step;
+		boolean wave = Settings.LY_AIR_WAVE.bool(), fade = Settings.LY_FADE.bool();
+		int base = 0xFF000000 | Settings.LY_HUD.color.rgb(), sung = 0xFF000000 | Settings.LY_SUNG.rgb();
+		double fx = -Math.sin(Math.toRadians(ayaw)), fz = Math.cos(Math.toRadians(ayaw)), rx = -fz, rz = fx;
+		for (Row r : rows) {
+			float rh = rowH(r), mid = y + rh / 2;
+			y += rh;
+			// weiter entfernte Zeilen schweben auch weiter hinten
+			float back = 0.32f * Math.abs(r.dist - (1 - e) * -1) + 0.02f, sway = wave ? (float) Math.sin(time / 900.0 + r.dist * 0.9) : 0, lift = wave ? (float) Math.sin(time / 700.0 + r.dist * 1.3) : 0;
+			double wx = ax + fx * back + rx * sway * 0.09, wy = ay - mid * unit + lift * 0.035, wz = az + fz * back + rz * sway * 0.09;
+			float[] p = WorldLabels.project(mc, cam, wx, wy, wz, g.guiWidth(), g.guiHeight(), 700);
+			if (p == null) {
+				continue;
+			}
+			float a = r.dist == 0 ? 1f : fade ? Math.max(0.14f, 0.55f - 0.13f * (Math.abs(r.dist) - 1)) : 0.5f;
+			if (r.dist == 0 && shownAt > 0) {
+				a = 0.55f + 0.45f * e;
+			}
+			float k = Math.min(40, p[3] * unit);
+			int w = Math.max(8, (int) Math.ceil(rowWidth(font, r) * r.scale) + 8);
+			Gfx.push(g);
+			Gfx.translate(g, p[0], p[1]);
+			Gfx.scale(g, k);
+			if (wave) {
+				Gfx.rotate(g, 1.4f * (float) Math.sin(time / 1100.0 + r.dist));
+			}
+			Gfx.translate(g, -w / 2f, -rh / 2f);
+			if (r.dist == 0) {
+				int gw = w / 2 + 12;
+				Ui.sprite(g, "glow", w / 2 - gw, Math.round(rh / 2) - 13, gw * 2, 24, 128, Draw.withAlpha(0xFF000000, 0.34f * a)); // lesbar auch vor hellem Himmel
+			}
+			drawRow(g, font, r, 1, w, base, sung, a, true, mode, time);
+			Gfx.pop(g);
+		}
+	}
+
+	/** Welche Reihen zu sehen sind (Zeilen davor und danach, umgebrochen, Karaoke-Stand). */
+	private static List<Row> layout(Font font, List<Lyric> list, int idx, long pos) {
 		int mode = Settings.LY_SHOW.get();
 		int maxW = Settings.LY_WIDTH.get();
 		boolean wrap = Settings.LY_WRAP.bool();
 		float big = Settings.LY_BIG.get() / 100f;
 		long now = System.currentTimeMillis();
-		if (idx != shownIdx) {
-			shownAt = shownIdx == Integer.MIN_VALUE ? 0 : now;
-			shownIdx = idx;
-		}
-
 		List<Row> rows = new ArrayList<>();
 		int curWord = -1;
 		if (mode == 2) {
@@ -310,6 +427,19 @@ public final class LyricsHud {
 				}
 			}
 		}
+		return rows;
+	}
+
+	private static void draw(GuiGraphics g, Minecraft mc, List<Lyric> list, int idx, long pos) {
+		Font font = mc.font;
+		HudSettings hud = Settings.LY_HUD;
+		int mode = Settings.LY_SHOW.get(), maxW = Settings.LY_WIDTH.get();
+		long now = System.currentTimeMillis();
+		if (idx != shownIdx) {
+			shownAt = shownIdx == Integer.MIN_VALUE ? 0 : now;
+			shownIdx = idx;
+		}
+		List<Row> rows = layout(font, list, idx, pos);
 
 		// Groesse
 		int w = 0;

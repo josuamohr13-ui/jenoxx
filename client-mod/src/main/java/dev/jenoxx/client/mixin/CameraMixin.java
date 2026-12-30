@@ -28,4 +28,12 @@ public abstract class CameraMixin {
 	private float jenoxx$pitch(float pitch) {
 		return jenoxx$active() ? Features.freelookPitch : pitch;
 	}
+
+	/** Clear Water und Clear Lava: in klarer Fluessigkeit ist es fuer Minecraft (und Shader), als waere man in der Luft. */
+	@org.spongepowered.asm.mixin.injection.Inject(method = "getFluidInCamera", at = @At("RETURN"), cancellable = true, require = 0)
+	private void jenoxx$clear(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.level.material.FogType> cir) {
+		if (dev.jenoxx.client.ClearFluids.hides(cir.getReturnValue())) {
+			cir.setReturnValue(net.minecraft.world.level.material.FogType.NONE);
+		}
+	}
 }

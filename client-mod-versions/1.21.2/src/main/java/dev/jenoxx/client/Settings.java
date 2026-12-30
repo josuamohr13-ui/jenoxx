@@ -1128,6 +1128,12 @@ public final class Settings {
 			"lyrics", "Lyrics", "The lyrics of the song you are listening to (when timed lyrics exist).",
 			false, ClientModule.none())
 			.withStatus(LyricsHud::status);
+	public static final Setting LY_PLACE = LYRICS.choice("place", "Where", 0, "On the screen (HUD)", "In the air", "Both");
+	public static final Setting LY_AIR_MOVE = LYRICS.choice("air_follow", "In the air: movement", 0, "Floats along with me", "Stays where it is").visibleIf(() -> LY_PLACE.get() > 0);
+	public static final Setting LY_AIR_DIST = LYRICS.slider("air_distance", "In the air: distance", 2, 12, 1, 5, v -> v + " blocks").visibleIf(() -> LY_PLACE.get() > 0);
+	public static final Setting LY_AIR_HEIGHT = LYRICS.slider("air_height", "In the air: height", -10, 40, 5, 10, v -> v == 0 ? "Eye level" : (v > 0 ? "+" : "") + v / 10f + " blocks").visibleIf(() -> LY_PLACE.get() > 0);
+	public static final Setting LY_AIR_SIZE = LYRICS.slider("air_size", "In the air: size", 50, 250, 10, 100, Setting.PCT).visibleIf(() -> LY_PLACE.get() > 0);
+	public static final Setting LY_AIR_WAVE = LYRICS.toggle("air_wave", "In the air: gently wave", true).visibleIf(() -> LY_PLACE.get() > 0);
 	public static final Setting LY_H_TEXT = LYRICS.header("Text");
 	public static final Setting LY_SHOW = LYRICS.choice("show", "Show", 1, "Whole line", "Karaoke", "Sung word only", "Words so far");
 	public static final Setting LY_SUNG = LYRICS.color("sung", "Sung words colour", 0x7CC4FF)
@@ -1217,11 +1223,15 @@ public final class Settings {
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_SERVER_PREVIEW = CLIENT.toggle("server_preview", "Show which server it is when adding one", true);
 	public static final Setting CL_SERVERS = CLIENT.toggle("server_button", "Multiplayer button in the pause menu (switch servers right from the game)", true);
+	public static final Setting CL_BUG = CLIENT.button("Something is broken?", "Report a bug", BugScreen::open);
+	public static final Setting CL_CRASH = CLIENT.choice("crash_reports", "Send crash reports to the JenoXx team", 0, "Ask me", "Always", "Never");
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
 	public static final Setting CL_PROFILE = CLIENT.data("profile", "Default");
 	public static final Setting CL_COSMETICS_KEY = CLIENT.keyBind("cosmetics_key", "Key to open cosmetics", CosmeticsScreen::openKey);
 	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true)
+			.visibleIf(() -> CL_SHOW_ICON.bool());
+	public static final Setting CL_OWN_STAR = CLIENT.toggle("own_star", "See my own name and star in 3rd person (roles and JenoXx+)", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
 	public static final Setting CL_TAB_ICON = CLIENT.toggle("tab_icon", "JenoXx icon and name style in the tab list", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
@@ -1277,6 +1287,8 @@ public final class Settings {
 	public static final Setting FR_MSG_ALL = CLIENT.toggle("allow_messages_all", "Anyone can write to me (not only friends)", false)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_REQUESTS = CLIENT.toggle("allow_requests", "Anyone can send me friend requests", true)
+			.visibleIf(() -> FR_ON.bool());
+	public static final Setting FR_SHARE = CLIENT.choice("share_who", "Who can share hotkeys and packs with me", 0, "Everyone", "Friends", "Nobody")
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_GROUPS = CLIENT.toggle("allow_groups", "Friends can invite me to groups", true)
 			.visibleIf(() -> FR_ON.bool());
@@ -1700,9 +1712,11 @@ public final class Settings {
 			.hiddenInMenu();
 	public static final Setting WP_DISTANCE = WAYPOINTS.toggle("show_distance", "Show distance", true);
 	public static final Setting WP_COORDS = WAYPOINTS.toggle("show_coords", "Show coordinates", false);
-	public static final Setting WP_MARKER = WAYPOINTS.toggle("marker", "Show colored marker", true);
-	public static final Setting WP_STYLE = WAYPOINTS.choice("label_style", "Label style", 0,
-			"Badge + distance", "Badge + name + distance", "Diamond + name + distance");
+	public static final Setting WP_MARKER = WAYPOINTS.toggle("marker", "Show the marker", true);
+	public static final Setting WP_STYLE = WAYPOINTS.choice("look", "Marker", 0, "Crystal", "Map pin", "Arrow", "Badge with letters", "Small diamond");
+	public static final Setting WP_BEAM = WAYPOINTS.toggle("beam", "Light beam into the sky", true);
+	public static final Setting WP_MOVE = WAYPOINTS.toggle("animated", "Marker turns and floats", true);
+	public static final Setting WP_NAME = WAYPOINTS.choice("name", "Show the name", 0, "Always", "When I look at it", "Never");
 	public static final Setting WP_BG = WAYPOINTS.toggle("background", "Label background", true);
 	public static final Setting WP_FADE = WAYPOINTS.toggle("fade", "Fade near crosshair", true);
 	public static final Setting WP_SCALE = WAYPOINTS.slider("scale", "Label size", 50, 200, 5, 100, Setting.PCT);

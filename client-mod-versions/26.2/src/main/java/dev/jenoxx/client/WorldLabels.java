@@ -29,6 +29,9 @@ public final class WorldLabels {
 		Waypoints.renderWorld(g, mc, cam);
 		Pings.render(g, mc, cam, partialTick);
 		PlusLabels.render(g, mc, cam, partialTick);
+		if (Settings.LYRICS.enabled) {
+			LyricsHud.air(g, mc, cam, partialTick);
+		}
 		Bench.hint(g, mc);
 		if (!Settings.TNT_TIMER.enabled) {
 			return;

@@ -16,6 +16,9 @@ public abstract class LivingEntityRendererMixin {
 			at = @At("RETURN"), cancellable = true, require = 0)
 	private void jenoxx$ownNametag(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
 		if (!Settings.NAMETAGS.enabled) {
+			if (!cir.getReturnValue() && jenoxx$ownStar(entity)) {
+				cir.setReturnValue(true);
+			}
 			return;
 		}
 		double distanceSq = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(entity.position());
@@ -27,12 +30,19 @@ public abstract class LivingEntityRendererMixin {
 			}
 			return;
 		}
-		if (cir.getReturnValue() || !Settings.NAME_OWN.bool()) {
+		if (cir.getReturnValue()) {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		if (entity == mc.player && !mc.options.getCameraType().isFirstPerson() && Minecraft.renderNames()) {
+		if (jenoxx$ownStar(entity) || Settings.NAME_OWN.bool() && entity == mc.player && !mc.options.getCameraType().isFirstPerson() && Minecraft.renderNames()) {
 			cir.setReturnValue(true);
 		}
+	}
+
+	/** Wer einen besonderen Stern hat, sieht den eigenen Namen von aussen auch selbst. */
+	private static boolean jenoxx$ownStar(LivingEntity entity) {
+		Minecraft mc = Minecraft.getInstance();
+		return entity == mc.player && Settings.CL_OWN_STAR.bool() && Settings.CL_SHOW_ICON.bool() && dev.jenoxx.client.Plus.specialStar()
+				&& !mc.options.getCameraType().isFirstPerson() && mc.screen == null && Minecraft.renderNames() && !entity.isInvisible();
 	}
 }

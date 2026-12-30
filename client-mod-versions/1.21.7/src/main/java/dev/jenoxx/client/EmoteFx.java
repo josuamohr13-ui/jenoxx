@@ -107,7 +107,11 @@ final class EmoteFx {
 	}
 
 	/** Kleines Pixelbild, das in der Luft steht und sich leicht dreht. */
-	private static void glyph(PoseStack pose, Cosmetics.Sink sink, String[] rows, float x, float y, float z, float px, float yaw, float roll, int col) {
+	static String[] note(int i) {
+		return i % 2 == 0 ? NOTE : NOTES;
+	}
+
+	static void glyph(PoseStack pose, Cosmetics.Sink sink, String[] rows, float x, float y, float z, float px, float yaw, float roll, int col) {
 		pose.pushPose();
 		pose.translate(x * PX, y * PX, z * PX);
 		pose.mulPose(Axis.YP.rotationDegrees(yaw));
@@ -163,7 +167,7 @@ final class EmoteFx {
 	}
 
 	/** Konfetti mit Flugbahn: hochgeschossen, dann trudelnd zu Boden. */
-	private static void confetti(PoseStack pose, Cosmetics.Sink sink, float t, float w, int n, int burst) {
+	static void confetti(PoseStack pose, Cosmetics.Sink sink, float t, float w, int n, int burst) {
 		if (t < 0) {
 			return;
 		}
