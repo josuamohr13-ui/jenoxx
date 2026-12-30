@@ -941,5 +941,11 @@
 "Melde dich zuerst mit deinem Minecraft-Konto an.": "Önce Minecraft hesabınla giriş yap.",
 "Schreib kurz, was nicht geht.": "Neyin çalışmadığını kısaca yaz.",
 "Danke! Dein Bericht ist beim JenoXx-Team angekommen.": "Teşekkürler! Raporun JenoXx ekibine ulaştı.",
-"Der Bericht ging nicht raus. Versuch es später nochmal.": "Rapor gönderilemedi. Daha sonra tekrar dene."
+"Der Bericht ging nicht raus. Versuch es später nochmal.": "Rapor gönderilemedi. Daha sonra tekrar dene.",
+"Deine komplette Spielzeit": "Toplam oyun süren",
+"Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern.": "Launcher toplam oyun süreni JenoXx ekibine gönderebilir mi? Sadece bu tek sayı; günler, sunucular veya dünyalar yok. Bunu ayarlardan istediğin zaman değiştirebilirsin.",
+"Ja, schicken": "Evet, gönder",
+"Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt.": "JenoXx ekibine yalnızca toplam oyun süren gider, geri kalan her şey bu bilgisayarda kalır. Bu güncellemeden önceki günler profillerinin günlüklerinden tahmin edilir.",
+"Gesamte Spielzeit schicken": "Toplam oyun süresini gönder",
+"Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.": "JenoXx ekibi toplam ne kadar oynadığını görür. Sadece bu tek sayı."
 }

@@ -120,6 +120,9 @@ const short = (a) => { const m = new Map(); for (const x of a) { const k = (x.k 
 const list = (a) => { const t = Math.max(1, ...a.map((x) => x.n)); return a.length ? a.map((x) => `<div class="row" data-tip="${esc((x.k || "unbekannt") + ": " + num(x.n))}"><span>${esc(x.k || "unbekannt")}</span><div><u style="width:${(x.n / t) * 100}%"></u></div><b>${num(x.n)}</b></div>`).join("") : '<div class="none">Noch keine Daten</div>'; };
 const kpi = (l, v, s) => `<div class="card kpi"><span>${l}</span><strong>${v}</strong><small>${s || "&nbsp;"}</small></div>`;
 
+/* Bezahlarten im Shop: einschalten geht nur bei Stripe selbst */
+const pays = (p) => p ? `<div class="card" style="margin-top:14px"><div class="ch"><h2>Bezahlarten im Shop</h2><a class="btn clear sm" href="https://dashboard.stripe.com/settings/payment_methods" target="_blank" rel="noopener">Bei Stripe ändern</a></div>${[["card", "Visa, Mastercard"], ["paypal", "PayPal"], ["google_pay", "Google Pay"], ["apple_pay", "Apple Pay"], ["klarna", "Klarna"]].map(([k, n]) => `<dl style="padding:6px 0"><dt>${n}</dt><dd>${p[k] === "on" ? '<i class="dot g"></i>an' : p[k] === "wait" ? "fast fertig, bei Stripe fehlt noch etwas" : '<span class="soft">aus</span>'}</dd></dl>`).join("")}</div>` : "";
+
 async function home(ok) {
   const o = await api("overview"); if (!ok()) return; badge(o.bugs);
   const m = o.money, dl = Object.values(o.downloads).reduce((a, b) => a + b, 0);
@@ -129,6 +132,7 @@ async function home(ok) {
     <div class="card" style="margin-top:14px"><div class="ch"><h2>Letzte 30 Tage</h2><div class="seg"><button data-c="n">Spieler</button><button data-c="h">Stunden</button></div></div><div id="ch"></div></div>
     <div class="two"><div class="card"><div class="ch"><h2>Mod-Versionen</h2></div>${list(short(o.versions))}</div><div class="card"><div class="ch"><h2>Minecraft-Versionen</h2></div>${list(o.mc)}</div>
     ${m ? `<div class="card"><div class="ch"><h2>Am meisten verkauft</h2></div>${list(m.best)}</div><div class="card"><div class="ch"><h2>Letzte Käufe</h2></div>${m.last.map((p) => `<dl style="padding:6px 0"><dt>${esc(p.n)} · ${esc(p.item)}${p.by ? " · Geschenk von " + esc(p.by) : ""}</dt><dd>${eur(p.cents)} <span class="soft">${ago(p.time)}</span></dd></dl>`).join("") || '<div class="none">Noch keine Käufe</div>'}</div>` : ""}</div>
+    ${pays(o.pay)}
     ${m && m.guess ? '<p class="soft" style="margin-top:14px;font-size:13px">≈ Bei älteren Käufen wurde der Betrag nicht gespeichert, dort zählt der normale Preis.</p>' : ""}`;
   const draw = () => { $("#ch").innerHTML = bars(o.days, chart, chart === "n" ? "Spieler" : "Stunden"); for (const b of M.querySelectorAll("[data-c]")) b.classList.toggle("on", b.dataset.c === chart); };
   for (const b of M.querySelectorAll("[data-c]")) b.onclick = () => { chart = b.dataset.c; draw(); }; draw();

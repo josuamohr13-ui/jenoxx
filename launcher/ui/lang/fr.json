@@ -941,5 +941,11 @@
 "Melde dich zuerst mit deinem Minecraft-Konto an.": "Connecte-toi d'abord avec ton compte Minecraft.",
 "Schreib kurz, was nicht geht.": "Écris en quelques mots ce qui ne marche pas.",
 "Danke! Dein Bericht ist beim JenoXx-Team angekommen.": "Merci ! Ton rapport est arrivé à l'équipe JenoXx.",
-"Der Bericht ging nicht raus. Versuch es später nochmal.": "Le rapport n'a pas pu être envoyé. Réessaie plus tard."
+"Der Bericht ging nicht raus. Versuch es später nochmal.": "Le rapport n'a pas pu être envoyé. Réessaie plus tard.",
+"Deine komplette Spielzeit": "Ton temps de jeu complet",
+"Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern.": "Le launcher peut-il envoyer ton temps de jeu total à l'équipe JenoXx ? C'est seulement ce nombre, sans jours, serveurs ni mondes. Tu peux changer cela à tout moment dans les réglages.",
+"Ja, schicken": "Oui, envoyer",
+"Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt.": "Seul ton temps de jeu total est envoyé à l'équipe JenoXx, tout le reste reste sur ce PC. Les jours d'avant cette mise à jour sont estimés d'après les journaux de tes profils.",
+"Gesamte Spielzeit schicken": "Envoyer le temps de jeu total",
+"Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.": "L'équipe JenoXx voit combien de temps tu joues au total. Seulement ce nombre."
 }

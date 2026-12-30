@@ -1167,5 +1167,11 @@
 "Melde dich zuerst mit deinem Minecraft-Konto an.": "Sign in with your Minecraft account first.",
 "Schreib kurz, was nicht geht.": "Write a few words about what is broken.",
 "Danke! Dein Bericht ist beim JenoXx-Team angekommen.": "Thank you! Your report reached the JenoXx team.",
-"Der Bericht ging nicht raus. Versuch es später nochmal.": "This report could not be sent. Try again later."
+"Der Bericht ging nicht raus. Versuch es später nochmal.": "This report could not be sent. Try again later.",
+"Deine komplette Spielzeit": "Your complete play time",
+"Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern.": "May the launcher send your total play time to the JenoXx team? It is only this one number, no days, servers or worlds. You can change this in the settings at any time.",
+"Ja, schicken": "Yes, send it",
+"Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt.": "Only your total play time goes to the JenoXx team, everything else stays on this PC. Days before this update are estimated from the logs of your profiles.",
+"Gesamte Spielzeit schicken": "Send total play time",
+"Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.": "The JenoXx team sees how long you play in total. Only this one number."
 }

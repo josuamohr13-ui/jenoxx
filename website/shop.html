@@ -78,7 +78,7 @@ dialog::backdrop{background:rgba(4,5,10,.6);-webkit-backdrop-filter:blur(8px);ba
 .box{padding:26px;border-radius:var(--r-xl);background:var(--bg);box-shadow:inset 0 0 0 1px var(--line-2),0 40px 100px rgba(0,0,0,.5)}
 .box h3{font-size:25px}.box .pv{width:200px;height:200px;margin:0 auto 14px;border-radius:var(--r-lg);object-fit:contain}
 .box .small{font-size:14px;color:var(--ink-2);margin-top:6px}.box label{display:block;font-size:13.5px;font-weight:600;margin:16px 4px 6px}.box .txt{width:100%}
-.sum{display:flex;justify-content:space-between;margin:20px 4px 0;font-size:19px;font-weight:700}.acts{display:flex;gap:10px;margin-top:18px}.acts .btn{flex:1}
+.pays{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.pays:empty{display:none}.pays span{padding:5px 11px;border-radius:99px;background:var(--fill,rgba(127,127,127,.14));font-size:12.5px;font-weight:600;color:var(--ink)}footer .pays{justify-content:center;margin:0 auto 16px}.sum{display:flex;justify-content:space-between;margin:20px 4px 0;font-size:19px;font-weight:700}.acts{display:flex;gap:10px;margin-top:18px}.acts .btn{flex:1}
 dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}
 
 @media(max-width:1180px){.shop{grid-template-columns:minmax(0,1fr) 340px;gap:20px}.cats{grid-column:1/-1;position:static;display:flex;overflow-x:auto;gap:4px;margin:0 -24px;padding:0 24px}.cats small{display:none}}
@@ -135,7 +135,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   </div>
 </main>
 
-<footer><div class="wrap"><span>© JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden.</span><span>Bezahlung sicher über Stripe · <a href="./">Startseite</a></span></div></footer>
+<footer><div class="pays wrap" data-pays></div><div class="wrap"><span>© JenoXx Client. Nicht offiziell mit Mojang oder Microsoft verbunden.</span><span>Bezahlung sicher über Stripe · <a href="./">Startseite</a></span></div></footer>
 
 <dialog id="buy"><div class="box">
   <div id="bPic"></div>
@@ -143,7 +143,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   <div id="bForm">
     <div id="bWho"><label for="bName">Dein Minecraft-Name</label><input class="txt" id="bName" maxlength="16" spellcheck="false" autocomplete="off"></div>
     <label for="bFor">Verschenken an (optional)</label><input class="txt" id="bFor" maxlength="16" placeholder="Name eines Freundes" spellcheck="false" autocomplete="off">
-    <div class="sum"><span>Preis</span><span class="price" id="bPrice"></span></div><div class="small" id="bNote"></div>
+    <div class="sum"><span>Preis</span><span class="price" id="bPrice"></span></div><div class="pays" data-pays></div><div class="small" id="bNote"></div>
   </div>
   <div class="acts"><button class="btn clear" id="bCancel">Abbrechen</button><button class="btn solid" id="bGo">Zur Bezahlung</button></div>
 </div></dialog>
@@ -272,6 +272,12 @@ $("nameForm").onsubmit = (e) => { e.preventDefault(); loadName(); };
 
 /* ---------- Kaufen ---------- */
 let buyKey = "";
+/* Nur zeigen, was im Stripe-Konto wirklich an ist */
+const PAYS = { paypal: ["PayPal"], card: ["Visa", "Mastercard"], google_pay: ["Google Pay"], apple_pay: ["Apple Pay"], klarna: ["Klarna"], link: ["Link"] };
+function showPays() {
+  const on = SHOP.shop ? Object.keys(PAYS).filter((k) => SHOP.pay ? SHOP.pay[k] === "on" : k === "card").flatMap((k) => PAYS[k]) : [];
+  document.querySelectorAll("[data-pays]").forEach((b) => b.replaceChildren(...on.map((n) => Object.assign(document.createElement("span"), { textContent: n }))));
+}
 function openBuy(key, has) {
   buyKey = key;
   const id = key.slice(key.indexOf(":") + 1), emo = key.startsWith("emote:"), it = (emo ? CAT.emotes : CAT.items).find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id), plus = key.startsWith("plus_");
@@ -283,7 +289,7 @@ function openBuy(key, has) {
   $("bWho").hidden = !!JXL.ses;
   $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = ""; $("bPrice").innerHTML = priceHtml(key);
   $("bNote").textContent = SHOP.shop ? "Du bezahlst sicher über Stripe. " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") : "Der Shop wird gerade eingerichtet. Bald geht es los.";
-  $("bGo").disabled = !SHOP.shop;
+  $("bGo").disabled = !SHOP.shop; showPays();
   $("buy").showModal();
 }
 $("bCancel").onclick = () => $("buy").close();
@@ -318,7 +324,7 @@ const ticket = location.hash; if (ticket.startsWith("#ticket=")) history.replace
     SHOP = s; const m = s.prices.plus_month, y = s.prices.plus_year;
     if (m) $("pMonth").textContent = euro(m); if (y) $("pYear").textContent = euro(y); if (m && y) $("pSave").textContent = Math.round(100 - y * 100 / (m * 12)) + " % günstiger";
   }
-  renderCats(); renderList();
+  renderCats(); renderList(); showPays();
   const first = CAT.sets[0]; if (first) wearSet(first); // schoenes Start-Outfit
   mark();
   let saved = ""; try { saved = localStorage.getItem("jxName") || ""; } catch (e) {}

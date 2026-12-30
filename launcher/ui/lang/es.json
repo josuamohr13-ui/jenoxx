@@ -941,5 +941,11 @@
 "Melde dich zuerst mit deinem Minecraft-Konto an.": "Inicia sesión primero con tu cuenta de Minecraft.",
 "Schreib kurz, was nicht geht.": "Escribe brevemente qué no funciona.",
 "Danke! Dein Bericht ist beim JenoXx-Team angekommen.": "¡Gracias! Tu informe ha llegado al equipo de JenoXx.",
-"Der Bericht ging nicht raus. Versuch es später nochmal.": "No se pudo enviar el informe. Inténtalo más tarde."
+"Der Bericht ging nicht raus. Versuch es später nochmal.": "No se pudo enviar el informe. Inténtalo más tarde.",
+"Deine komplette Spielzeit": "Tu tiempo de juego completo",
+"Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern.": "¿Puede el launcher enviar tu tiempo total de juego al equipo de JenoXx? Es solo este número, sin días, servidores ni mundos. Puedes cambiarlo en los ajustes cuando quieras.",
+"Ja, schicken": "Sí, enviar",
+"Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt.": "Solo tu tiempo total de juego va al equipo de JenoXx, todo lo demás se queda en este PC. Los días anteriores a esta versión se estiman con los registros de tus perfiles.",
+"Gesamte Spielzeit schicken": "Enviar tiempo total de juego",
+"Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.": "El equipo de JenoXx ve cuánto juegas en total. Solo este número."
 }

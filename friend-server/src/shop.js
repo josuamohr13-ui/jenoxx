@@ -198,6 +198,35 @@ async function stripe(env, path, form) {
 	return j;
 }
 
+let payCache = { at: 0, v: null };
+
+/** Welche Bezahlarten im Stripe-Konto an sind: { card: "on" | "off" | "wait", paypal: ... } oder null. Einschalten kann sie nur der Besitzer bei Stripe. */
+export async function payMethods(env) {
+	if (!env.STRIPE_SECRET_KEY) return null;
+	if (Date.now() - payCache.at < 5 * 60 * 1000) return payCache.v;
+	let v = null;
+	try {
+		const r = await fetch("https://api.stripe.com/v1/payment_method_configurations?limit=100", { headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY }, signal: AbortSignal.timeout(5000) });
+		const j = await r.json();
+		if (!r.ok) throw new Error((j.error && j.error.message) || "Stripe " + r.status);
+		v = payStates(j.data || []);
+	} catch (e) {
+		console.error("Bezahlarten: " + e.message);
+	}
+	payCache = { at: Date.now(), v };
+	return v;
+}
+
+/** Aus der Liste von Stripe; es gilt die Standard-Einstellung. "wait" = an, aber noch nicht fertig eingerichtet. */
+export function payStates(list) {
+	const c = list.find((x) => x.is_default && x.active && !x.application) || list.find((x) => x.active);
+	if (!c) return null;
+	return Object.fromEntries(["card", "paypal", "google_pay", "apple_pay", "klarna", "link"].map((k) => {
+		const m = c[k] || {}, on = (m.display_preference || {}).value === "on";
+		return [k, on ? (m.available ? "on" : "wait") : "off"];
+	}));
+}
+
 async function hmacHex(secret, msg) {
 	const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 	const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(msg));
@@ -418,6 +447,7 @@ export async function shopRoute(request, env, url, path) {
 		return Response.json({
 			discount: PLUS_DISCOUNT,
 			shop: !!env.STRIPE_SECRET_KEY,
+			pay: await payMethods(env),
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 			names: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.name])),
 			sets: Object.fromEntries(Object.entries(CATALOG).filter(([k, v]) => v.items).map(([k, v]) => [k, v.items])),

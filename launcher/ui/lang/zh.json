@@ -941,5 +941,11 @@
 "Melde dich zuerst mit deinem Minecraft-Konto an.": "请先登录你的 Minecraft 账号。",
 "Schreib kurz, was nicht geht.": "请简单写下哪里有问题。",
 "Danke! Dein Bericht ist beim JenoXx-Team angekommen.": "谢谢！你的报告已送达 JenoXx 团队。",
-"Der Bericht ging nicht raus. Versuch es später nochmal.": "报告无法发送，请稍后再试。"
+"Der Bericht ging nicht raus. Versuch es später nochmal.": "报告无法发送，请稍后再试。",
+"Deine komplette Spielzeit": "你的全部游戏时间",
+"Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern.": "启动器可以把你的总游戏时间发送给 JenoXx 团队吗？只有这一个数字，不包含日期、服务器或世界。你可以随时在设置中更改。",
+"Ja, schicken": "好的，发送",
+"Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt.": "只有你的总游戏时间会发送给 JenoXx 团队，其他数据都保存在此电脑上。此更新之前的日期根据配置日志估算。",
+"Gesamte Spielzeit schicken": "发送总游戏时间",
+"Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.": "JenoXx 团队可以看到你总共玩了多久。只有这一个数字。"
 }

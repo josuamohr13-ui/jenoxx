@@ -109,3 +109,19 @@ func TestStreaks(t *testing.T) {
 		t.Errorf("vorgestern: Serie muss vorbei sein, ist %d", now)
 	}
 }
+
+// Bei mehreren Konten bekommt nur das meistgespielte die gesamte Spielzeit.
+func TestTimeOf(t *testing.T) {
+	st := &statsFile{Before: 1000, Tracked: 200, Sessions: []playSession{{Player: "Haupt", Secs: 150}, {Player: "Zweit", Secs: 50}, {Player: "Weg", Secs: 900}}}
+	for _, c := range []struct {
+		name string
+		want int64
+	}{{"haupt", 1200}, {"Zweit", 0}} {
+		if got := st.timeOf(c.name, []string{"Haupt", "Zweit"}); got != c.want {
+			t.Errorf("%s: %d statt %d", c.name, got, c.want)
+		}
+	}
+	if got := (&statsFile{Before: 7}).timeOf("Neu", []string{"Neu"}); got != 7 {
+		t.Errorf("ohne Sitzungen: %d", got)
+	}
+}

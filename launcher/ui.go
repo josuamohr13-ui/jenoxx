@@ -272,6 +272,7 @@ func (s *server) handler() http.Handler {
 		"api/screenshots":       s.screenshots,
 		"api/clips":             s.clipsList,
 		"api/stats":             s.statsGet,
+		"api/stats/time":        s.statsTime,
 		"api/ui/state":          s.uiStateGet,
 		"api/clips/frame":       s.clipFrame,
 		"api/clips/audio":       s.clipAudio,

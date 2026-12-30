@@ -16,7 +16,7 @@ import (
 )
 
 // Statistik (Seite "Stats"): Spielzeit pro Tag, Stunde und Server, Serien, Sitzungen und die Zahlen aus den eigenen Welten.
-// Alles bleibt in stats.json auf diesem PC.
+// Alles bleibt in stats.json auf diesem PC. Nur die gesamte Spielzeit (eine Zahl) geht an das JenoXx-Team, wenn der Spieler Ja gesagt hat.
 
 type playSession struct {
 	Profile string `json:"profile"`
@@ -428,6 +428,34 @@ func countFiles(dir string, ext ...string) (n int) {
 		}
 	}
 	return n
+}
+
+// statsTime: gesamte Spielzeit fuer das angemeldete Konto (die Oberflaeche schickt sie als TIME an den Freunde-Server).
+func (s *server) statsTime(w http.ResponseWriter, r *http.Request) {
+	statsMu.Lock()
+	st, _ := readStats()
+	statsMu.Unlock()
+	me := auth.info()
+	var names []string
+	for _, a := range me.Accounts {
+		names = append(names, a.Name)
+	}
+	writeJSON(w, 200, map[string]any{"secs": st.timeOf(me.Name, names)})
+}
+
+// timeOf: Die Zeit gilt fuer den ganzen Launcher. Bei mehreren Konten bekommt sie nur das, mit dem am meisten gespielt wurde.
+func (st *statsFile) timeOf(name string, accounts []string) int64 {
+	by := map[string]int64{}
+	for _, x := range st.Sessions {
+		by[strings.ToLower(x.Player)] += x.Secs
+	}
+	me := by[strings.ToLower(name)]
+	for _, a := range accounts {
+		if by[strings.ToLower(a)] > me {
+			return 0
+		}
+	}
+	return st.Before + st.Tracked
 }
 
 func (s *server) statsGet(w http.ResponseWriter, r *http.Request) {

@@ -941,5 +941,11 @@
 "Melde dich zuerst mit deinem Minecraft-Konto an.": "Сначала войди в свой аккаунт Minecraft.",
 "Schreib kurz, was nicht geht.": "Коротко напиши, что не работает.",
 "Danke! Dein Bericht ist beim JenoXx-Team angekommen.": "Спасибо! Отчёт дошёл до команды JenoXx.",
-"Der Bericht ging nicht raus. Versuch es später nochmal.": "Не удалось отправить отчёт. Попробуй позже."
+"Der Bericht ging nicht raus. Versuch es später nochmal.": "Не удалось отправить отчёт. Попробуй позже.",
+"Deine komplette Spielzeit": "Всё твоё игровое время",
+"Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern.": "Можно ли лаунчеру отправить команде JenoXx твоё общее игровое время? Это только одно число, без дней, серверов и миров. Это можно изменить в настройках в любой момент.",
+"Ja, schicken": "Да, отправить",
+"Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt.": "Команде JenoXx отправляется только общее игровое время, всё остальное остаётся на этом ПК. Дни до этого обновления оценены по журналам твоих профилей.",
+"Gesamte Spielzeit schicken": "Отправлять общее игровое время",
+"Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.": "Команда JenoXx видит, сколько ты играешь всего. Только это одно число."
 }

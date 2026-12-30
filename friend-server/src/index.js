@@ -592,6 +592,8 @@ export class FriendHub {
 				return this.send(ws, "PONG");
 			case "GAME": // nur das Spiel, nicht der Launcher: Version und Beginn der Spielzeit
 				return this.desk.game(ws, me, p[1], p[2]);
+			case "TIME": // vom Launcher: gesamte Spielzeit in Sekunden
+				return this.desk.time(me, p[1]);
 			case "BUG":
 				{
 					const r = this.desk.bug(me, p[1], unb64(p[2] || ""));

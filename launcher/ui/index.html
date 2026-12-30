@@ -1269,6 +1269,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
           <h3><span class="ic" data-i="warn"></span>Fehler</h3>
           <div class="setrow"><div class="st"><b>Fehler melden</b><span>Geht etwas nicht? Schick es mit Log und Mods an das JenoXx-Team.</span></div><button class="btn sm" id="setBug">Fehler melden</button></div>
           <div class="setrow"><div class="st"><b>Nach einem Absturz</b><span>Bericht, Log und Mod-Liste an das JenoXx-Team senden.</span></div><div class="seg" id="setBugAuto"><button data-v="">Fragen</button><button data-v="always">Immer</button><button data-v="never">Nie</button></div></div>
+          <div class="setrow"><div class="st"><b>Gesamte Spielzeit schicken</b><span>Das JenoXx-Team sieht, wie lange du insgesamt spielst. Nur diese eine Zahl.</span></div><label class="sw"><input type="checkbox" id="setTime"><span></span></label></div>
         </div>
         <div class="card" data-s="updates">
           <h3><span class="ic" data-i="download"></span>Updates</h3>
@@ -2256,7 +2257,7 @@ async function frConnect() {
           try { const r = await api("friends/auth", { challenge: p[1] }); frSend(...r.fields); }
           catch (e) { FR.status = "error"; FR.msg = e.message; FR.retry = Math.max(FR.retry, 60000); renderFriendsCount(); }
           break;
-        case "WELCOME": FR.status = "on"; FR.retry = 2000; FR.msg = ""; clearInterval(FR.ping); FR.ping = setInterval(() => frSend("PING"), 25000); renderFriendsCount(); break;
+        case "WELCOME": FR.status = "on"; FR.retry = 2000; FR.msg = ""; clearInterval(FR.ping); FR.ping = setInterval(() => frSend("PING"), 25000); renderFriendsCount(); timeSync(); break;
         case "SYNC": try { FR.state = JSON.parse(p[1]); } catch (e) {} renderFriendsCount(); chatSync(); break;
         case "HIST": try { chatHist(JSON.parse(p[1])); } catch (e) {} break;
         case "CHAT": try { chatIn(JSON.parse(p[1])); } catch (e) {} break;
@@ -2421,6 +2422,20 @@ addEventListener("focus", () => { if (page === "friends" && CHAT.conv) { chatRea
 let STATS = null;
 const LEVELS = ["Neuling", "Holzfäller", "Steinmetz", "Bergarbeiter", "Eisenritter", "Goldsucher", "Redstone-Tüftler", "Diamantjäger", "Netheritritter", "Enderbezwinger", "Legende"];
 const nf = n => Math.round(n || 0).toLocaleString(LOC);
+/* Gesamte Spielzeit ans JenoXx-Team: nur diese eine Zahl, erst nach einem Ja */
+let timeAsked = false, timeWait = 0;
+async function timeSync() {
+  if (!CFG || FR.status !== "on") return;
+  if (!CFG.shareTime && !timeAsked) {
+    if (document.hidden || document.querySelector(".overlay.show")) { clearTimeout(timeWait); timeWait = setTimeout(timeSync, 20000); return; }
+    timeAsked = true;
+    const yes = await confirmBox(tr("Deine komplette Spielzeit"), tr("Darf der Launcher deine gesamte Spielzeit an das JenoXx-Team schicken? Es ist nur diese eine Zahl, keine Tage, Server oder Welten. Du kannst das in den Einstellungen jederzeit ändern."), tr("Ja, schicken"), null, true);
+    await saveCfg({ shareTime: yes ? "on" : "off" });
+  }
+  if (CFG.shareTime !== "on") return;
+  try { const { secs } = await api("stats/time"); if (secs > 0) frSend("TIME", secs); } catch (e) {}
+}
+setInterval(timeSync, 600000);
 async function loadStats() { try { STATS = await api("stats"); renderStats(); } catch (e) { toast(e.message, "err"); } }
 setInterval(() => { if (page === "stats" && !document.hidden) loadStats(); }, 30000);
 const shortTime = s => s >= 36000 ? nf(s / 3600) + " Std." : fmtTime(s);
@@ -2479,7 +2494,7 @@ function renderStats() {
   box.append(card("", "Erfolge (" + goals.filter(g => g.p >= 100).length + "/" + goals.length + ")", "trophy", h("div", { class: "stgoals" }, goals.map(g => h("div", { class: "stgoal" + (g.p >= 100 ? " done" : ""), style: "--p:" + g.p }, h("span", { class: "gi" }, icon(g.ic, 17)), h("div", {}, h("b", {}, g.name), h("span", {}, g.txt)))))));
   if ((s.sessions || []).length) box.append(card("", "Letzte Sitzungen", "play", s.sessions.slice(0, 8).map(x => { const p = S.profiles.find(q => q.id === x.profile); return h("div", { class: "stses" }, profileIcon(p || { id: x.profile, mc: x.mc }, "sm"),
     h("div", { class: "t" }, h("b", { "data-notr": "" }, x.name), h("span", { "data-notr": "" }, fmtDate(x.start) + (x.server ? "  ·  " + (x.server === "solo" ? tr("Eigene Welten") : x.server) : ""))), x.crash ? h("span", { class: "chip red" }, "Abgestürzt") : null, h("b", {}, fmtTime(x.secs))); })));
-  box.append(h("div", { class: "sthow" }, "Deine Statistik bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt."));
+  box.append(h("div", { class: "sthow" }, CFG.shareTime === "on" ? "Nur deine gesamte Spielzeit geht an das JenoXx-Team, alles andere bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt." : "Deine Statistik bleibt auf diesem PC. Tage vor diesem Update sind aus den Protokollen deiner Profile geschätzt."));
   $("p-stats").scrollTop = y;
 }
 function friendHead(name) {
@@ -4571,6 +4586,7 @@ function renderGeneral() {
   fontBox($("setFont"), CFG.font);
   document.querySelectorAll("#setAfter button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.afterLaunch || "")));
   document.querySelectorAll("#setBugAuto button").forEach(b => b.classList.toggle("on", b.dataset.v === (CFG.bugAuto || "")));
+  $("setTime").checked = CFG.shareTime === "on";
   $("setReopenRow").classList.toggle("hide", CFG.afterLaunch !== "close"); $("setReopen").checked = !!CFG.reopenAfter;
 }
 $("setFont").onclick = () => fontPick($("setFont"), CFG.font || "", id => document.documentElement.style.setProperty("--font", fontStack(id == null ? CFG.font : id)), async id => { await saveCfg({ font: id }); renderGeneral(); });
@@ -4586,6 +4602,7 @@ async function setGameLanguage(v) {
   renderGeneral();
 }
 $("setBug").onclick = () => bugOpen(); $("setBugAuto").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ bugAuto: b.dataset.v }); renderGeneral(); } };
+$("setTime").onchange = async () => { const on = $("setTime").checked; await saveCfg({ shareTime: on ? "on" : "off" }); if (on) timeSync(); else frSend("TIME", -1); };
 $("setAfter").onclick = async e => { const b = e.target.closest("button"); if (b) { await saveCfg({ afterLaunch: b.dataset.v }); renderGeneral(); } };
 $("setReopen").onchange = () => saveCfg({ reopenAfter: $("setReopen").checked });
 /* Minecraft-Fenster: Vollbild oder Fenster mit Seitenverhaeltnis und Groesse */

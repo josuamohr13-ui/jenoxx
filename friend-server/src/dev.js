@@ -9,14 +9,16 @@
  *
  * Spielzeit zaehlt der Server selbst, solange das Spiel verbunden ist (ab dem Zeitpunkt, an dem es diese Datei gibt).
  * Gesamtzeit (Tabelle online) = Spiel oder Launcher offen, beides gleichzeitig zaehlt einmal; sie beginnt mit der bisherigen Spielzeit.
+ * Was davor war, kennt nur der Launcher des Spielers: er schickt seine gesamte Spielzeit als eine Zahl (TIME, Tabelle launchertime), wenn der Spieler Ja gesagt hat.
  * Fehlerberichte kommen vom Spiel oder Launcher, nur wenn der Spieler zustimmt. Dazu gehoeren Log und Mod-Liste (gepackt);
  * Chat, Server, Ordner und Namen sind dort schon entfernt. Je Fehler bleiben die letzten 6 Berichte, hoechstens 30 Tage.
  */
-import { CATALOG } from "./shop.js";
+import { CATALOG, payMethods } from "./shop.js";
 
 export const DEV_TABLES = `
 	CREATE TABLE IF NOT EXISTS play (uid TEXT PRIMARY KEY, secs INTEGER NOT NULL DEFAULT 0, starts INTEGER NOT NULL DEFAULT 0, first INTEGER, version TEXT, mc TEXT);
 	CREATE TABLE IF NOT EXISTS online (uid TEXT PRIMARY KEY, secs INTEGER NOT NULL DEFAULT 0);
+	CREATE TABLE IF NOT EXISTS launchertime (uid TEXT PRIMARY KEY, secs INTEGER NOT NULL);
 	CREATE TABLE IF NOT EXISTS playdays (day TEXT NOT NULL, uid TEXT NOT NULL, secs INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, uid));
 	CREATE TABLE IF NOT EXISTS bugs (sig TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, first INTEGER, last INTEGER, status TEXT NOT NULL DEFAULT 'open', note TEXT NOT NULL DEFAULT '', sample TEXT NOT NULL, versions TEXT NOT NULL DEFAULT '{}');
 	CREATE TABLE IF NOT EXISTS bugusers (sig TEXT NOT NULL, uid TEXT NOT NULL, time INTEGER, PRIMARY KEY (sig, uid));
@@ -164,6 +166,13 @@ export class DevDesk {
 		this.hub.setInfo(ws, { ...i, on: end ? 0 : Date.now() });
 	}
 
+	/** TIME: gesamte Spielzeit laut Launcher (bei mehreren PCs die groesste); -1 = nicht mehr zeigen. */
+	time(uid, raw) {
+		const n = Number(raw);
+		if (n === -1) this.hub.sql.exec("DELETE FROM launchertime WHERE uid = ?", uid);
+		else if (Number.isInteger(n) && n > 0 && n < 20 * 365 * 86400) this.hub.sql.exec("INSERT INTO launchertime (uid, secs) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET secs = MAX(secs, excluded.secs)", uid, n);
+	}
+
 	ping(ws) {
 		const i = this.hub.info(ws), h = this.heard.get(ws);
 		if (!i.on) this.enter(ws);
@@ -232,7 +241,7 @@ export class DevDesk {
 		if (!level) return [{ error: "Dieses Konto hat keinen Zugang", name: s.name }, 403];
 		switch (op) {
 			case "me": return [{ name: s.name, level }, 200];
-			case "overview": return [this.overview(level), 200];
+			case "overview": return [{ ...this.overview(level), ...(level === 3 ? { pay: await payMethods(this.hub.env) } : {}) }, 200];
 			case "players": return [this.players(b, level), 200];
 			case "player": return this.player(String(b.name || ""), level);
 			case "bugs": return [{ list: this.bugList(String(b.status || "open")) }, 200];
@@ -286,7 +295,7 @@ export class DevDesk {
 		const out = {
 			players: n("SELECT COUNT(*) AS n FROM users"), online: live.size, playing: [...live.values()].filter((x) => x.game).length,
 			week: Math.max([...live.values()].filter((x) => x.game).length, n("SELECT COUNT(DISTINCT uid) AS n FROM playdays WHERE day > ?", day(now - 7 * DAY))), fresh: n("SELECT COUNT(*) AS n FROM play WHERE first > ?", now - 7 * DAY),
-			plus: n("SELECT COUNT(*) AS n FROM perks WHERE plus_until = -1 OR plus_until > ?", now), hours: Math.round(n("SELECT SUM(secs) AS n FROM play") / 3600), total: Math.round(n("SELECT SUM(MAX(COALESCE(o.secs, 0), COALESCE(p.secs, 0))) AS n FROM users u LEFT JOIN online o ON o.uid = u.id LEFT JOIN play p ON p.uid = u.id") / 3600),
+			plus: n("SELECT COUNT(*) AS n FROM perks WHERE plus_until = -1 OR plus_until > ?", now), hours: Math.round(n("SELECT SUM(MAX(COALESCE(p.secs, 0), COALESCE(t.secs, 0))) AS n FROM users u LEFT JOIN play p ON p.uid = u.id LEFT JOIN launchertime t ON t.uid = u.id") / 3600), total: Math.round(n("SELECT SUM(MAX(COALESCE(o.secs, 0), COALESCE(p.secs, 0)) + MAX(0, COALESCE(t.secs, 0) - COALESCE(p.secs, 0))) AS n FROM users u LEFT JOIN online o ON o.uid = u.id LEFT JOIN play p ON p.uid = u.id LEFT JOIN launchertime t ON t.uid = u.id") / 3600),
 			downloads: h.all("SELECT k, n FROM counters").reduce((o, r) => ({ ...o, [r.k]: r.n }), {}),
 			bugs: n("SELECT COUNT(*) AS n FROM bugs WHERE status IN ('open', 'back')"), days,
 			versions: h.all("SELECT version AS k, COUNT(*) AS n FROM play GROUP BY version ORDER BY n DESC LIMIT 80"), mc: h.all("SELECT mc AS k, COUNT(*) AS n FROM play GROUP BY mc ORDER BY n DESC LIMIT 8"),
@@ -315,10 +324,10 @@ export class DevDesk {
 			const who = p.buyer || p.uid;
 			spent.set(who, (spent.get(who) || 0) + priceOf(p));
 		}
-		let list = h.all("SELECT u.id, u.name, u.uuid, u.seen, o.secs AS total, p.secs, p.starts, p.first, p.version, p.mc, k.plus_until AS pl, r.role FROM users u LEFT JOIN play p ON p.uid = u.id LEFT JOIN online o ON o.uid = u.id LEFT JOIN perks k ON k.uid = u.id LEFT JOIN roles r ON r.uid = u.id WHERE instr(u.id, ?) > 0", q)
+		let list = h.all("SELECT u.id, u.name, u.uuid, u.seen, o.secs AS total, t.secs AS mine, p.secs, p.starts, p.first, p.version, p.mc, k.plus_until AS pl, r.role FROM users u LEFT JOIN play p ON p.uid = u.id LEFT JOIN online o ON o.uid = u.id LEFT JOIN launchertime t ON t.uid = u.id LEFT JOIN perks k ON k.uid = u.id LEFT JOIN roles r ON r.uid = u.id WHERE instr(u.id, ?) > 0", q)
 			.map((r) => {
 				const l = live.get(r.id);
-				return { n: r.name, seen: r.seen, on: l ? (l.game ? 2 : 1) : 0, secs: Math.round((r.secs || 0) + (l ? l.extra : 0)), total: this.total(r.total, r.secs, l), v: r.version || "", mc: r.mc || "", plus: r.id === h.ownerId() || r.pl === -1 || r.pl > Date.now(), role: h.roleOf(r.id), ...(level >= 2 ? { spent: spent.get(r.id) || 0 } : {}) };
+				return { n: r.name, seen: r.seen, on: l ? (l.game ? 2 : 1) : 0, ...this.times(r.total, r.secs, r.mine, l), v: r.version || "", mc: r.mc || "", plus: r.id === h.ownerId() || r.pl === -1 || r.pl > Date.now(), role: h.roleOf(r.id), ...(level >= 2 ? { spent: spent.get(r.id) || 0 } : {}) };
 			});
 		const f = { online: (p) => p.on, plus: (p) => p.plus, role: (p) => p.role, paid: (p) => p.spent > 0 }[b.filter];
 		if (f) list = list.filter(f);
@@ -328,9 +337,10 @@ export class DevDesk {
 		return { total: list.length, list: list.slice(page * 50, page * 50 + 50) };
 	}
 
-	/** Alle Zeit mit JenoXx: Spiel und Launcher zusammen, nie kleiner als die Spielzeit. */
-	total(all, play, l) {
-		return Math.round(Math.max((all ?? play ?? 0) + (l ? l.on : 0), (play || 0) + (l ? l.extra : 0)));
+	/** secs = Spielzeit, total = Spiel und Launcher zusammen. mine = gesamte Spielzeit laut Launcher, also auch die vor der Zaehlung hier. */
+	times(all, play, mine, l) {
+		const secs = (play || 0) + (l ? l.extra : 0), before = Math.max(0, (mine || 0) - secs);
+		return { secs: Math.round(secs + before), total: Math.round(Math.max((all ?? play ?? 0) + (l ? l.on : 0), secs) + before) };
 	}
 
 	player(name, level) {
@@ -338,7 +348,7 @@ export class DevDesk {
 		if (!u) return [{ error: "Diesen Spieler gibt es bei JenoXx nicht" }, 404];
 		const p = h.one("SELECT * FROM play WHERE uid = ?", uid) || {}, k = h.perksJson(uid), l = this.live().get(uid), rows = new Map(h.all("SELECT day, secs FROM playdays WHERE uid = ?", uid).map((r) => [r.day, r.secs])), days = [];
 		for (let i = 29; i >= 0; i--) days.push({ d: day(Date.now() - i * DAY), h: Math.round((rows.get(day(Date.now() - i * DAY)) || 0) / 360) / 10 });
-		const out = { n: u.name, uuid: u.uuid || "", seen: u.seen, on: l ? (l.game ? 2 : 1) : 0, secs: Math.round((p.secs || 0) + (l ? l.extra : 0)), total: this.total((h.one("SELECT secs FROM online WHERE uid = ?", uid) || {}).secs, p.secs, l), starts: p.starts || 0, first: p.first || 0, v: p.version || "", mc: p.mc || "",
+		const out = { n: u.name, uuid: u.uuid || "", seen: u.seen, on: l ? (l.game ? 2 : 1) : 0, ...this.times((h.one("SELECT secs FROM online WHERE uid = ?", uid) || {}).secs, p.secs, (h.one("SELECT secs FROM launchertime WHERE uid = ?", uid) || {}).secs, l), starts: p.starts || 0, first: p.first || 0, v: p.version || "", mc: p.mc || "",
 			plus: k.plus, until: k.until, role: h.realRole(uid), items: k.items, discord: k.discord, friends: h.friendIds(uid).length, days,
 			bugs: h.all("SELECT b.sig, b.title, x.time FROM bugusers x JOIN bugs b ON b.sig = x.sig WHERE x.uid = ? ORDER BY x.time DESC LIMIT 10", uid) };
 		if (level >= 2) {
