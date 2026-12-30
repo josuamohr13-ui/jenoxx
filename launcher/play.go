@@ -48,6 +48,9 @@ func cleanPlaySettings(b *launcherSettings) {
 	if b.BugAuto != "always" && b.BugAuto != "never" {
 		b.BugAuto = ""
 	}
+	if b.ShareTech != "on" && b.ShareTech != "off" {
+		b.ShareTech = ""
+	}
 	if b.ShareTime != "on" && b.ShareTime != "off" {
 		b.ShareTime = ""
 	}

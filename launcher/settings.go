@@ -33,6 +33,7 @@ type launcherSettings struct {
 	// Spielstart und neue Profile
 	ConsoleOnLaunch   bool   `json:"consoleOnLaunch"`   // beim Spielstart zur Konsole wechseln
 	BugAuto           string `json:"bugAuto"`           // Abstuerze an das JenoXx-Team: "" = fragen, always, never
+	ShareTech         string `json:"shareTech"`         // System, RAM, Grafikkarte und Mods fuer die Statistik: "" = noch nicht gefragt, on, off
 	ShareTime         string `json:"shareTime"`         // gesamte Spielzeit an das JenoXx-Team: "" = noch nicht gefragt, on, off
 	NotifyGameEnd     bool   `json:"notifyGameEnd"`     // Hinweis, wenn Minecraft beendet wurde
 	DefaultJVMArgs    string `json:"defaultJvmArgs"`    // JVM-Argumente fuer neue Profile

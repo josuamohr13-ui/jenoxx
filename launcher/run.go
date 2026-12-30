@@ -295,6 +295,9 @@ func startGame(p Profile, s session) error {
 				d.Report = filepath.Base(report)
 			}
 			d.At = time.Now().Format(time.RFC3339)
+			if q, ok := profiles.get(p.ID); ok {
+				d.Fix = usefulFix(q, gameDir, d.Fix)
+			}
 			setCrash(p.ID, d)
 			logln(fmt.Sprintf("Minecraft ist abgestuerzt (Code %d): %s", code, d.Title))
 		} else {

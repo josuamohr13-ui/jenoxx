@@ -273,6 +273,7 @@ func (s *server) handler() http.Handler {
 		"api/clips":             s.clipsList,
 		"api/stats":             s.statsGet,
 		"api/stats/time":        s.statsTime,
+		"api/stats/tech":        s.techHandler,
 		"api/ui/state":          s.uiStateGet,
 		"api/clips/frame":       s.clipFrame,
 		"api/clips/audio":       s.clipAudio,
@@ -286,6 +287,7 @@ func (s *server) handler() http.Handler {
 		"api/import/local":      s.importLocalList,
 	}
 	post := map[string]http.HandlerFunc{
+		"api/fix":               s.fixHandler,
 		"api/profile/create":    s.profileCreate,
 		"api/profile/duplicate": s.profileDuplicate,
 		"api/profile/official":  s.profileOfficial,

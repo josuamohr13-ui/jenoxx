@@ -14,14 +14,15 @@ import (
 // und gibt dem Nutzer eine verstaendliche Anleitung statt eines Java-Stacktraces.
 
 type crashDiag struct {
-	Title    string   `json:"title"`
-	Hint     string   `json:"hint"`
-	Action   string   `json:"action"` // "" | repair | settings | mods | login
-	Detail   string   `json:"detail,omitempty"`
-	Suspects []string `json:"suspects,omitempty"`
-	Report   string   `json:"report,omitempty"`
-	Code     int      `json:"code"`
-	At       string   `json:"at,omitempty"`
+	Title    string    `json:"title"`
+	Hint     string    `json:"hint"`
+	Action   string    `json:"action"` // "" | repair | settings | mods | login
+	Detail   string    `json:"detail,omitempty"`
+	Suspects []string  `json:"suspects,omitempty"`
+	Report   string    `json:"report,omitempty"`
+	Code     int       `json:"code"`
+	At       string    `json:"at,omitempty"`
+	Fix      []fixStep `json:"fix,omitempty"` // was der Launcher selbst beheben kann
 }
 
 // ---------- Ringpuffer fuer die letzte Spielausgabe ----------
@@ -110,6 +111,7 @@ func crule(pattern, detail, title, hint, action string) crashRule {
 	return r
 }
 
+// Die Stelle in dieser Liste zaehlt: fixFor (fix.go) waehlt danach die Schritte.
 var crashRules = []crashRule{
 	crule(`(?i)java\.lang\.OutOfMemoryError|Java heap space|GC overhead limit exceeded`, "",
 		"Nicht genug Arbeitsspeicher",
@@ -228,10 +230,11 @@ func analyzeCrash(lines []string, report string, code int) crashDiag {
 	if m := reMixinMod.FindStringSubmatch(text); m != nil {
 		d.Suspects = addUnique(d.Suspects, m[1])
 	}
-	for _, r := range crashRules {
+	for i, r := range crashRules {
 		if r.re.MatchString(text) {
 			d.Title, d.Hint, d.Action = r.title, r.hint, r.action
 			d.Detail = pickDetail(text, r)
+			d.Fix = fixFor(i, text, d.Suspects)
 			return d
 		}
 	}
@@ -239,6 +242,7 @@ func analyzeCrash(lines []string, report string, code int) crashDiag {
 	if len(d.Suspects) > 0 {
 		d.Hint = "Der Absturzbericht nennt verdaechtige Mods. Aktualisiere oder deaktiviere sie im Tab \"Mods\" und starte erneut."
 		d.Action = "mods"
+		d.Fix = fixFor(-1, text, d.Suspects)
 	} else {
 		d.Hint = "Eine genaue Ursache wurde nicht erkannt. Teste, ob das Spiel ohne zusaetzliche Mods startet, und nutze \"Reparieren\". Mit \"Diagnose kopieren\" bekommst du einen Bericht zum Weitergeben."
 		d.Action = "repair"

@@ -594,6 +594,12 @@ export class FriendHub {
 				return this.desk.game(ws, me, p[1], p[2]);
 			case "TIME": // vom Launcher: gesamte Spielzeit in Sekunden
 				return this.desk.time(me, p[1]);
+			case "TECH": // vom Launcher, freiwillig: System, RAM, Grafikkarte, Mods
+				return this.desk.tech(me, p[1] === "-" ? "-" : unb64(p[1] || ""));
+			case "FIXES": // Launcher: gibt es Loesungen fuer mich?
+				return this.desk.fixes(ws, me);
+			case "FIXANS":
+				return this.desk.fixAnswer(me, p[1], p[2]);
 			case "BUG":
 				{
 					const r = this.desk.bug(me, p[1], unb64(p[2] || ""));
@@ -855,7 +861,7 @@ export class FriendHub {
 				// eigene Cosmetics (z. B. "wings:angel,cape:galaxy"), gilt fuer alle Verbindungen des Spielers
 				const code = this.filterCos(me, (p[1] || "").toLowerCase().replace(/[^a-z0-9_:,@]/g, "").slice(0, 400));
 				for (const w of this.sockets(me)) this.setInfo(w, { ...this.info(w), cos: code });
-				return;
+				return this.desk.worn(me, code);
 			}
 			case "MARK": {
 				// Ping (markierter Block/Mob) an JenoXx-Spieler, die mich in der Naehe haben - optional nur Freunde
