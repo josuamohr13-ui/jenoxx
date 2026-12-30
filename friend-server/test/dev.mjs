@@ -78,8 +78,9 @@ ok(r.total >= r.secs && r.total <= (Date.now() - t0) / 1000 + 2, "Gesamtzeit min
 	c.send("TIME", "100"); c.send("TIME", "abc"); c.send("TIME", "9e15"); await sleep(200); ok((await p()).secs === T, "kleinere und falsche Werte zaehlen nicht");
 	r = await api(so, "players", { q: C.name.toLowerCase(), sort: "play" }); ok(r.list[0].secs === T, "Liste zeigt die komplette Spielzeit", r.list[0]); const o = await api(so, "overview"); ok(o.hours >= 65 && o.total >= o.hours && o.pay === null, "Uebersicht mit kompletter Spielzeit", [o.hours, o.total]);
 	c.send("TIME", "-1"); await sleep(200); ok((await p()).secs === a.secs, "ausgeschaltet: wieder nur die eigene Zaehlung"); c.ws.close(); }
-{ const { payStates } = await import("../src/shop.js"), m = (v, available = true) => ({ available, display_preference: { value: v } }), s = payStates([{ active: true, is_default: false }, { active: true, is_default: true, card: m("on"), paypal: m("on", false), google_pay: m("off") }]);
-	ok(s.card === "on" && s.paypal === "wait" && s.google_pay === "off" && s.klarna === "off" && payStates([]) === null, "Bezahlarten gelesen", s); }
+{ const { payStates, accountState } = await import("../src/shop.js"), m = (v, available = true) => ({ available, display_preference: { value: v } }), s = payStates([{ active: true, is_default: false }, { active: true, is_default: true, card: m("on"), paypal: m("on", false), google_pay: m("off") }]);
+	ok(s.card === "on" && s.paypal === "wait" && s.google_pay === "off" && s.klarna === "off" && payStates([]) === null, "Bezahlarten gelesen", s);
+	ok(accountState({ charges_enabled: true }) === "ok" && accountState({}) === "setup" && accountState({ details_submitted: true, requirements: { currently_due: ["x"] } }) === "due" && accountState({ details_submitted: true, requirements: { disabled_reason: "under_review" } }) === "review" && accountState({ details_submitted: true, requirements: { disabled_reason: "rejected.other" } }) === "blocked", "Stand des Stripe-Kontos"); }
 ok((await api(so, "player", { name: "gibtsnicht" })).status === 404, "unbekannter Spieler");
 await api(so, "teamset", { name: A.name, level: 0 }); ok((await api(sa, "me")).status === 403, "Zugang wieder weg");
 console.log(failed ? failed + " Fehler" : "Alles gut"); process.exit(failed ? 1 : 0);

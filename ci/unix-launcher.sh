@@ -117,7 +117,10 @@ FINDER
   [ -f "/Volumes/$vol/.DS_Store" ] && echo "DMG $arch: Anordnung gespeichert"
   # Der Finder haelt das Laufwerk manchmal noch kurz fest
   for i in 1 2 3 4 5; do hdiutil detach -quiet "/Volumes/$vol" $([ $i -gt 3 ] && echo -force) && break; sleep 2; done
-  for i in 1 2 3 4 5 6; do hdiutil convert "$tmp/$arch.dmg" -format ULMO -ov -o "$out/darwin-$arch.dmg" > /dev/null && break; sleep 3; done
+  # Das Abbild selbst bleibt manchmal gesperrt, eine Kopie davon nicht. Zur Not ein schlichtes DMG ohne Anordnung.
+  cp "$tmp/$arch.dmg" "$tmp/$arch-fertig.dmg"
+  for i in 1 2 3 4; do hdiutil convert "$tmp/$arch-fertig.dmg" -format ULMO -ov -o "$out/darwin-$arch.dmg" > /dev/null && break; sleep 3; done
+  [ -s "$out/darwin-$arch.dmg" ] || { echo "DMG $arch: schlicht"; hdiutil create -quiet -volname "$vol" -srcfolder "$src" -fs HFS+ -format ULMO -ov "$out/darwin-$arch.dmg"; }
   hdiutil verify -quiet "$out/darwin-$arch.dmg"
 done
 ls -l "$out"

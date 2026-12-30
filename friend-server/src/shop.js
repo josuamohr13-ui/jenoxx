@@ -206,15 +206,27 @@ export async function payMethods(env) {
 	if (Date.now() - payCache.at < 5 * 60 * 1000) return payCache.v;
 	let v = null;
 	try {
-		const r = await fetch("https://api.stripe.com/v1/payment_method_configurations?limit=100", { headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY }, signal: AbortSignal.timeout(5000) });
-		const j = await r.json();
-		if (!r.ok) throw new Error((j.error && j.error.message) || "Stripe " + r.status);
-		v = payStates(j.data || []);
+		const get = async (path) => {
+			const r = await fetch("https://api.stripe.com/v1/" + path, { headers: { Authorization: "Bearer " + env.STRIPE_SECRET_KEY }, signal: AbortSignal.timeout(5000) }), j = await r.json();
+			if (!r.ok) throw new Error((j.error && j.error.message) || "Stripe " + r.status);
+			return j;
+		};
+		const [list, acc] = await Promise.all([get("payment_method_configurations?limit=100"), get("account").catch((e) => console.error("Stripe-Konto: " + e.message))]);
+		v = payStates(list.data || []);
+		if (v && acc) v.account = accountState(acc);
 	} catch (e) {
 		console.error("Bezahlarten: " + e.message);
 	}
 	payCache = { at: Date.now(), v };
 	return v;
+}
+
+/** Darf das Stripe-Konto Geld annehmen? ok, setup = Anmeldung nicht fertig, due = Angaben fehlen, review = Stripe prueft, blocked = gesperrt */
+export function accountState(a) {
+	if (a.charges_enabled) return "ok";
+	if (!a.details_submitted) return "setup";
+	const r = a.requirements || {}, n = (r.currently_due || []).length + (r.past_due || []).length;
+	return n ? "due" : /review|pending/.test(r.disabled_reason || "pending") ? "review" : "blocked";
 }
 
 /** Aus der Liste von Stripe; es gilt die Standard-Einstellung. "wait" = an, aber noch nicht fertig eingerichtet. */
