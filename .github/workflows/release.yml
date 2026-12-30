@@ -72,7 +72,7 @@ jobs:
   mac:
     name: Launcher fuer Mac
     needs: [setup, mods]
-    runs-on: macos-latest
+    runs-on: macos-15-intel # baut beide Arten; macos-latest (Apple-Chip) ist oft ausgelastet
     timeout-minutes: 12
     continue-on-error: true # ohne Mac-Datei erscheint der Rest trotzdem
     steps:

@@ -12,8 +12,9 @@ rm -rf "$pub" dist; mkdir -p "$pub" dist
 # Launcher: eingebaute Mod + Quellcode + Version
 bash ci/launcher-src.sh "$version" "$site"
 bash ci/unix-launcher.sh linux
-# Mac: kommt fertig aus dem Mac-Job (systems/); fehlt sie, gibt es dieses Mal nur Windows und Linux
+# Mac: kommt fertig aus dem Mac-Job (systems/); fehlt sie, bleibt die letzte online
 mkdir -p dist/systems; cp systems/* dist/systems/
+node ci/older-systems.js "$site" "$channel" dist/systems dist/older
 cd launcher
 go test ./...
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w -H=windowsgui" -o "$root/dist/JenoXxClient.exe" .

@@ -639,7 +639,7 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
     $("shaCopy").onclick = async () => { try { await navigator.clipboard.writeText(s.sha256); $("shaCopy").textContent = "Kopiert"; } catch (e) {} };
   }).catch(() => {});
   // ueber /dl/ zaehlt der Server den Download und leitet zur Datei weiter
-  const S = L.systems || {}, ua = navigator.userAgent, OS = [
+  const S = { ...L.older, ...L.systems }, ua = navigator.userAgent, OS = [
     ["Windows", "", L, "JenoXxClient.exe", "Windows 10 oder 11 (64-Bit)", "<b>JenoXxClient.exe</b> laden und öffnen."],
     ["Linux", "linux-amd64", 0, "JenoXxClient-linux-amd64.tar.gz", "Linux, 64-Bit (Intel oder AMD)", "Die Datei laden, entpacken und <b>JenoXxClient</b> starten.",
       "<b>So startest du ihn im Terminal:</b><br><code>tar xzf JenoXxClient-linux-amd64.tar.gz && ./JenoXxClient</code><br>Danach steht JenoXx Client im Startmenü. Am schönsten sieht er mit Chrome, Chromium, Edge oder Brave aus."],
@@ -650,7 +650,7 @@ const vkey = (v) => v.split(".").map((x) => x.padStart(3, "0")).join(".");
   const useOS = (o) => {
     all("a.dl").forEach((a) => { a.href = "dl/launcher" + (o[1] && "/" + o[1]); a.setAttribute("download", o[3]); const s = a.querySelector("span"); if (s) s.textContent = "Für " + o[0].split(" ")[0] + " laden"; });
     all("#osSeg button").forEach((b) => b.classList.toggle("on", b.textContent === o[0]));
-    $("dlInfo").textContent = "Version " + L.version + (o[2].size ? ", " + mb(o[2].size) : "") + ", " + o[4];
+    $("dlInfo").textContent = "Version " + (o[2].version && o[1] ? o[2].version : L.version) + (o[2].size ? ", " + mb(o[2].size) : "") + ", " + o[4];
     $("osStep").innerHTML = o[5]; $("winHelp").hidden = !!o[1]; $("osHelp").hidden = !o[1]; $("osHelp").innerHTML = o[6] || macHelp;
   };
   $("osSeg").hidden = OS.length < 2;

@@ -65,9 +65,10 @@ type modRelease struct {
 
 // systemFile: Launcher fuer Linux oder Mac ("linux-amd64", "darwin-arm64", "darwin-amd64").
 type systemFile struct {
-	URL    string `json:"url"`
-	SHA256 string `json:"sha256"`
-	Size   int64  `json:"size,omitempty"`
+	URL     string `json:"url"`
+	SHA256  string `json:"sha256"`
+	Size    int64  `json:"size,omitempty"`
+	Version string `json:"version,omitempty"` // nur bei older
 }
 
 type manifest struct {
@@ -81,6 +82,8 @@ type manifest struct {
 		Size    int64  `json:"size,omitempty"`
 		Notes   string `json:"notes,omitempty"`
 		Systems map[string]systemFile `json:"systems,omitempty"`
+		// Letzte Datei eines Systems, das dieses Mal nicht gebaut wurde (ci/older-systems.js); nur zum Herunterladen
+		Older map[string]systemFile `json:"older,omitempty"`
 	} `json:"launcher"`
 	Mods    map[string]modRelease `json:"mods"`
 	News    []newsItem            `json:"news"`
@@ -180,6 +183,8 @@ func prepare(site string) error {
 
 var reSystem = regexp.MustCompile(`^(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip)$`)
 
+var reOlder = regexp.MustCompile(`^JenoXxClient-(.+)-(linux-amd64|darwin-arm64|darwin-amd64)\.(tar\.gz|zip)$`)
+
 var reJar = regexp.MustCompile(`^jenoxx-client-(\d+\.\d+(?:\.\d+)?)\.jar$`)
 
 func publish(outDir, site, version, notes, exe, jarDir string) error {
@@ -248,6 +253,25 @@ func publish(outDir, site, version, notes, exe, jarDir string) error {
 			m.Launcher.Systems = map[string]systemFile{}
 		}
 		m.Launcher.Systems[g[1]] = systemFile{URL: chBase + name, SHA256: s, Size: sz}
+	}
+	older, _ := os.ReadDir(filepath.Join(filepath.Dir(exe), "older"))
+	for _, e := range older {
+		g := reOlder.FindStringSubmatch(e.Name())
+		if g == nil || m.Launcher.Systems[g[2]].URL != "" {
+			continue
+		}
+		path := filepath.Join(filepath.Dir(exe), "older", e.Name())
+		s, sz, err := fileInfo(path)
+		if err != nil {
+			return err
+		}
+		if err := copyFile(path, filepath.Join(out, e.Name())); err != nil {
+			return err
+		}
+		if m.Launcher.Older == nil {
+			m.Launcher.Older = map[string]systemFile{}
+		}
+		m.Launcher.Older[g[2]] = systemFile{URL: chBase + e.Name(), SHA256: s, Size: sz, Version: g[1]}
 	}
 
 	entries, err := os.ReadDir(jarDir)

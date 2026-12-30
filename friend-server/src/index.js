@@ -161,7 +161,7 @@ async function downloadRoute(env, url, kind, mc) {
 	if (!manifest) return text("Download gerade nicht verfuegbar", 503);
 	let target = null;
 	if (kind === "launcher") {
-		const l = manifest.launcher || {}, s = mc && l.systems && l.systems[mc]; // Linux und Mac
+		const l = manifest.launcher || {}, s = mc && ((l.systems || {})[mc] || (l.older || {})[mc]); // Linux und Mac
 		target = mc ? s && s.url : l.url;
 	}
 	else if (mc && manifest.mods && manifest.mods[mc]) target = manifest.mods[mc].url;
