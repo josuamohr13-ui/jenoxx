@@ -31,9 +31,6 @@ public final class Tv {
 	/** Was gerade laeuft (von der Seite gelesen). */
 	record Now(String url, String title, boolean media, double pos, double dur, boolean on, boolean password) {}
 
-	/** Bildschirm in der Welt: Mitte unten, Drehung in Grad, Ort. */
-	private record Place(double x, double y, double z, float yaw, Object level) {}
-
 	private static final ExecutorService DECODE = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "JenoXx-Tv-Picture");
 		t.setDaemon(true);
@@ -52,11 +49,11 @@ public final class Tv {
 	/** Zwei Bilder im Wechsel: in das eine wird nebenbei gemalt, das andere ist zu sehen. */
 	private static final DynamicTexture[] TEX = new DynamicTexture[2];
 	private static final Identifier[] ID = {Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/tv_0"), Identifier.fromNamespaceAndPath("jenoxxclient", "dynamic/tv_1")};
-	private static int front, tw, th;
+	private static int front;
 	private static volatile byte[] newest;
+	private static long taken;
 	private static CompletableFuture<Boolean> job;
 	private static boolean has;
-	private static Place place;
 	private static int ticks, size = -1;
 	private static float volume = -1;
 	/** Vom Gastgeber gewuenschte Stelle. */
@@ -83,12 +80,37 @@ public final class Tv {
 		return n.on ? n.pos + (System.currentTimeMillis() - nowAt) / 1000.0 : n.pos;
 	}
 
-	static int width() {
-		return Settings.TV_QUALITY.get() == 0 ? 640 : Settings.TV_QUALITY.get() == 1 ? 854 : 1280;
+	/** So gross ist die Seite fuer den Browser: immer gleich, damit sich nichts verschiebt. Wie scharf das Bild davon ist, sagt {@link #level}. */
+	static final int PAGE_W = 1024, PAGE_H = 576;
+	private static final int[] WIDTHS = {640, 1280, 1920, 2560};
+	/** So viele Bildpunkte ist das Bild gerade breit zu sehen (groesster Wert seit dem letzten Nachsehen). */
+	private static double seen;
+	private static int level = 1, other, otherFor;
+
+	/** Schaerfe: fest eingestellt, oder so viele Bildpunkte, wie man wirklich sieht. */
+	private static int level() {
+		int q = Settings.TV_QUALITY.get();
+		if (q > 0) {
+			return level = q - 1;
+		}
+		if (ticks % 5 != 0 || seen <= 0) {
+			return level;
+		}
+		int to = seen * 0.8 <= WIDTHS[0] ? 0 : seen * 0.8 <= WIDTHS[1] ? 1 : 2;
+		seen = 0;
+		otherFor = to == level ? 0 : to == other ? otherFor + 1 : 1;
+		other = to;
+		if (otherFor > (to > level ? 2 : 15)) { // schaerfer sofort, weniger scharf erst nach ein paar Sekunden
+			otherFor = 0;
+			level = to;
+		}
+		return level;
 	}
 
-	static int height() {
-		return Settings.TV_QUALITY.get() == 0 ? 360 : Settings.TV_QUALITY.get() == 1 ? 480 : 720;
+	/** Fuer Tests: Breite des Bildes, das gerade zu sehen ist. */
+	static int sharp() {
+		var i = TEX[front] == null ? null : TEX[front].getPixels();
+		return i == null ? 0 : i.getWidth();
 	}
 
 	private static int fps() {
@@ -131,7 +153,7 @@ public final class Tv {
 		}
 		starting = true;
 		has = false;
-		size = Settings.TV_QUALITY.get() * 10 + Settings.TV_FPS.get();
+		size = level();
 		volume = -1;
 		TvBrowser b = new TvBrowser(new TvBrowser.Events() {
 			@Override
@@ -148,7 +170,7 @@ public final class Tv {
 			}
 		});
 		browser = b;
-		b.start(url, width(), height(), fps()).thenAccept(ok -> Minecraft.getInstance().execute(() -> {
+		b.start(url, WIDTHS[level]).thenAccept(ok -> Minecraft.getInstance().execute(() -> {
 			starting = false;
 			if (!ok && browser == b) {
 				status = "The browser did not start";
@@ -173,7 +195,9 @@ public final class Tv {
 		}
 		forget();
 		want = null;
-		place = null;
+		TvWindow.drop();
+		TvWindow.place = null;
+		TvWindow.cursor(Minecraft.getInstance(), 0);
 		TvRoom.leave();
 	}
 
@@ -267,10 +291,10 @@ public final class Tv {
 			close();
 			return;
 		}
-		int q = Settings.TV_QUALITY.get() * 10 + Settings.TV_FPS.get();
+		int q = level();
 		if (q != size) {
 			size = q;
-			b.size(width(), height(), fps());
+			b.size(WIDTHS[level]);
 		}
 		if (ticks % 8 == 0) {
 			b.eval(ask(loud(mc))).thenAccept(Tv::read);
@@ -308,11 +332,12 @@ public final class Tv {
 	private static float loud(Minecraft mc) {
 		float v = Settings.TV_VOLUME.get() / 100f;
 		v *= v; // wie ein normaler Lautstaerke-Regler
+		TvWindow.Place place = TvWindow.place;
 		if (Settings.TV_WHERE.get() == 1 && place != null && Settings.TV_DISTANCE.bool()) {
-			if (mc.player == null || mc.level != place.level) {
+			if (mc.player == null || mc.level != place.level()) {
 				return 0;
 			}
-			double d = Math.sqrt(mc.player.distanceToSqr(place.x, place.y, place.z)), full = 5 + Settings.TV_SIZE.get();
+			double d = Math.sqrt(mc.player.distanceToSqr(place.x(), place.y(), place.z())), full = 5 + TvWindow.size();
 			v *= (float) Math.max(0, Math.min(1, 1 - (d - full) / 28));
 		}
 		return v;
@@ -384,25 +409,41 @@ public final class Tv {
 			}
 		}
 		byte[] j = newest;
-		if (job != null || j == null || browser == null) {
+		long now = System.nanoTime();
+		if (job != null || j == null || browser == null || now - taken < 900_000_000L / fps()) {
 			return;
 		}
+		taken = now;
 		newest = null;
 		browser.more();
-		if (tw != width() || TEX[0] == null) {
-			tw = width();
-			th = height();
-			for (int i = 0; i < 2; i++) {
-				TEX[i] = Gfx.texture(tw, th);
-				mc.getTextureManager().register(ID[i], TEX[i]);
-			}
-			has = false;
+		int[] d = measure(j);
+		if (d == null) {
+			return;
 		}
-		NativeImage img = TEX[front ^ 1].getPixels();
-		int w = tw, h = th;
+		int back = front ^ 1, w = d[0], h = d[1];
+		NativeImage img = TEX[back] == null ? null : TEX[back].getPixels();
+		if (img == null || img.getWidth() != w || img.getHeight() != h) { // Schaerfe geaendert: das alte Bild bleibt zu sehen, bis das neue fertig ist
+			TEX[back] = Gfx.picture(w, h);
+			mc.getTextureManager().register(ID[back], TEX[back]);
+			img = TEX[back].getPixels();
+		}
+		NativeImage to = img;
 		if (img != null) {
-			job = CompletableFuture.supplyAsync(() -> unpack(j, img, w, h), DECODE);
+			job = CompletableFuture.supplyAsync(() -> unpack(j, to, w, h), DECODE);
 		}
+	}
+
+	/** Breite und Hoehe aus dem Kopf des JPEG. */
+	private static int[] measure(byte[] b) {
+		for (int i = 2; i + 9 < b.length; ) {
+			int m = b[i + 1] & 0xFF;
+			if (m >= 0xC0 && m <= 0xC2) {
+				int h = (b[i + 5] & 0xFF) << 8 | b[i + 6] & 0xFF, w = (b[i + 7] & 0xFF) << 8 | b[i + 8] & 0xFF;
+				return w < 16 || h < 16 || w > 4096 || h > 4096 ? null : new int[]{w, h};
+			}
+			i += 2 + ((b[i + 2] & 0xFF) << 8 | b[i + 3] & 0xFF);
+		}
+		return null;
 	}
 
 	private static boolean unpack(byte[] jpeg, NativeImage img, int w, int h) {
@@ -440,6 +481,7 @@ public final class Tv {
 		if (!has) {
 			return false;
 		}
+		seen = Math.max(seen, w * Minecraft.getInstance().getWindow().getGuiScale());
 		Gfx.blit(g, ID[front], x, y, w, h);
 		return true;
 	}
@@ -462,8 +504,9 @@ public final class Tv {
 		if (!has) {
 			return false;
 		}
-		float pw = p[2] * tw, ph = p[3] * th, k = Math.min(w / pw, h / ph);
-		int dw = Math.max(1, Math.round(pw * k)), dh = Math.max(1, Math.round(ph * k)), fw = Math.round(tw * k), fh = Math.round(th * k);
+		float pw = p[2] * PAGE_W, ph = p[3] * PAGE_H, k = Math.min(w / pw, h / ph);
+		int dw = Math.max(1, Math.round(pw * k)), dh = Math.max(1, Math.round(ph * k)), fw = Math.round(PAGE_W * k), fh = Math.round(PAGE_H * k);
+		seen = Math.max(seen, fw * Minecraft.getInstance().getWindow().getGuiScale() * Settings.TV_HUD.scale.get() / 100.0);
 		Gfx.blitPart(g, ID[front], x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, p[0] * fw, p[1] * fh, fw, fh);
 		return true;
 	}
@@ -513,49 +556,52 @@ public final class Tv {
 		if (mc.player == null || mc.level == null) {
 			return;
 		}
-		double h = Settings.TV_SIZE.get() * 9 / 16.0;
+		double h = TvWindow.high();
 		HitResult hit = mc.player.pick(12, 1, false);
 		float yaw = Math.round(mc.player.getYRot() / 15f) * 15f + 180;
 		if (hit instanceof BlockHitResult b && hit.getType() == HitResult.Type.BLOCK) {
 			Vec3 p = b.getLocation();
 			Direction d = b.getDirection();
 			if (d.getAxis().isHorizontal()) {
-				place = new Place(p.x + d.getStepX() * 0.09, p.y - h / 2, p.z + d.getStepZ() * 0.09, d.toYRot(), mc.level);
+				TvWindow.place = new TvWindow.Place(p.x + d.getStepX() * 0.09, p.y - h / 2, p.z + d.getStepZ() * 0.09, d.toYRot(), mc.level);
 			} else {
-				place = new Place(p.x, d == Direction.UP ? p.y + 0.15 : p.y - h - 0.15, p.z, yaw, mc.level);
+				TvWindow.place = new TvWindow.Place(p.x, d == Direction.UP ? p.y + 0.15 : p.y - h - 0.15, p.z, yaw, mc.level);
 			}
 		} else {
 			Vec3 l = mc.player.getViewVector(1f), e = mc.player.getEyePosition();
-			double far = 2 + Settings.TV_SIZE.get() * 0.8;
-			place = new Place(e.x + l.x * far, e.y + l.y * far - h / 2, e.z + l.z * far, yaw, mc.level);
+			double far = 2 + TvWindow.size() * 0.8;
+			TvWindow.place = new TvWindow.Place(e.x + l.x * far, e.y + l.y * far - h / 2, e.z + l.z * far, yaw, mc.level);
 		}
 	}
 
 	static boolean placed(Minecraft mc) {
-		return place != null && place.level == mc.level;
+		return TvWindow.place != null && TvWindow.place.level() == mc.level;
 	}
 
 	/** Aus PetWorld.render: Kamera steht bei cam, pose ist an der Kamera. */
 	static void world(PoseStack pose, MultiBufferSource src, Vec3 cam) {
 		Minecraft mc = Minecraft.getInstance();
-		Place p = place;
-		if (!Settings.TV.enabled || Settings.TV_WHERE.get() != 1 || !running() || p == null || p.level != mc.level || pose == null || src == null) {
+		if (pose == null || src == null || !TvWindow.here(mc)) {
 			return;
 		}
-		double d2 = (p.x - cam.x) * (p.x - cam.x) + (p.y - cam.y) * (p.y - cam.y) + (p.z - cam.z) * (p.z - cam.z);
+		TvWindow.frame(mc, cam);
+		TvWindow.Place p = TvWindow.place;
+		double d2 = (p.x() - cam.x) * (p.x() - cam.x) + (p.y() - cam.y) * (p.y() - cam.y) + (p.z() - cam.z) * (p.z() - cam.z);
 		if (d2 > 96 * 96) {
 			return;
 		}
 		if (!(mc.screen instanceof TvScreen) || steering()) {
 			picture(mc);
 		}
-		float w = Settings.TV_SIZE.get() / 2f, h = w * 9 / 8f, e = 0.05f + w * 0.012f;
+		float w = TvWindow.size() / 2f, h = TvWindow.high(), e = TvWindow.edge();
+		seen = Math.max(seen, 2 * w / shown()[2] * WorldLabels.perBlock(mc, TvWindow.distance(cam)));
 		pose.pushPose();
-		pose.translate(p.x - cam.x, p.y - cam.y, p.z - cam.z);
-		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-p.yaw));
-		int light = Gfx.lightAt(mc.level, BlockPos.containing(p.x, p.y + h / 2, p.z));
+		pose.translate(p.x() - cam.x, p.y() - cam.y, p.z() - cam.z);
+		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-p.yaw()));
+		int light = Gfx.lightAt(mc.level, BlockPos.containing(p.x(), p.y() + h / 2, p.z()));
 		Emit out = new Emit(src.getBuffer(Gfx.meshType()), pose.last());
 		box(out, -w - e, -e, -0.06f, w + e, h + e, 0.02f, 0xFF16161A, Math.max(light, 0x600060));
+		TvWindow.draw(pose.last(), src.getBuffer(Gfx.meshType()));
 		if (has) {
 			VertexConsumer v = src.getBuffer(Gfx.pictureType(ID[front]));
 			PoseStack.Pose at = pose.last();
@@ -579,6 +625,11 @@ public final class Tv {
 
 	private static boolean aimed;
 	private static long aimedAt;
+	private static int zone;
+
+	static boolean aimed() {
+		return aimed;
+	}
 
 	/** Gerade mit der Maus auf dem Bildschirm in der Welt (dann ist die ganze Seite zu sehen). */
 	private static boolean steering() {
@@ -587,51 +638,51 @@ public final class Tv {
 
 	/** Welche Stelle der Seite (0..1) liegt unter diesem Bildpunkt? null = daneben. */
 	static double[] at(Minecraft mc, double sx, double sy, int w, int h) {
-		Place p = place;
-		if (mc.player == null || p == null || p.level != mc.level || !has || Settings.TV_WHERE.get() != 1 || !mc.options.getCameraType().isFirstPerson()) {
+		double[] l = has ? TvWindow.local(mc, sx / w, sy / h) : null;
+		if (l == null) {
 			return null;
 		}
-		double a = Math.toRadians(p.yaw);
-		Vec3 n = new Vec3(-Math.sin(a), 0, Math.cos(a)), o = new Vec3(p.x, p.y, p.z).add(n.scale(0.03)), eye = mc.player.getEyePosition(1f);
-		Vec3 q = eye.subtract(o).dot(n) <= 0 ? null : WorldLabels.hit(mc, sx, sy, w, h, o, n);
-		if (q == null) {
-			return null;
-		}
-		double hw = Settings.TV_SIZE.get() / 2.0, hh = hw * 9 / 8, far = q.distanceTo(eye);
+		double hw = TvWindow.size() / 2, hh = TvWindow.high();
 		float[] c = shown();
 		double r = c[2] / c[3], x = r >= 1 ? hw : hw * r, y = r >= 1 ? hh * (1 - 1 / r) / 2 : 0;
-		double u = ((q.x - o.x) * Math.cos(a) + (q.z - o.z) * Math.sin(a) + x) / (2 * x), v = (hh - y - (q.y - o.y)) / (hh - 2 * y);
-		if (u < 0 || u > 1 || v < 0 || v > 1 || far > 8 + hw * 5) {
+		double u = (l[0] + x) / (2 * x), v = (hh - y - l[1]) / (hh - 2 * y);
+		if (u < 0 || u > 1 || v < 0 || v > 1) {
 			return null;
 		}
-		return new double[]{c[0] + u * c[2], c[1] + v * c[3], far};
+		return new double[]{c[0] + u * c[2], c[1] + v * c[3], l[2]};
 	}
 
 	/** Vor jedem Tick: zeigt das Fadenkreuz auf den Bildschirm? Dann wird aus einem Klick die Maus statt Abbauen oder Benutzen. */
 	static void aim(Minecraft mc) {
-		boolean on = false;
-		if (Settings.TV.enabled && running() && mc.screen == null && !mc.options.hideGui && Settings.TV_WHERE.get() == 1) {
-			double[] p = at(mc, 0.5, 0.5, 1, 1);
-			if (p != null) {
+		boolean on = TvWindow.dragging() && mc.screen == null;
+		int z = 0;
+		if (!on && mc.screen == null && !mc.options.hideGui && TvWindow.here(mc)) {
+			double[] p = TvWindow.local(mc, 0.5, 0.5);
+			z = TvWindow.zone(p);
+			if (z != TvWindow.NONE) {
 				HitResult b = mc.player.pick(p[2], 1f, false);
 				on = b.getType() == HitResult.Type.MISS || b.getLocation().distanceTo(mc.player.getEyePosition(1f)) > p[2] - 0.2;
 			}
 		}
-		if (on && !aimed) {
+		if (on && (!aimed || z != zone && !TvWindow.dragging())) {
 			aimedAt = System.currentTimeMillis();
 		}
+		zone = TvWindow.dragging() ? zone : z;
 		aimed = on;
 		if (!on) {
 			return;
 		}
-		boolean click = false;
+		net.minecraft.client.KeyMapping click = null;
 		for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{mc.options.keyAttack, mc.options.keyUse}) {
 			while (k.consumeClick()) {
-				click = true;
+				click = k;
 			}
 			k.setDown(false);
 		}
-		if (click && TvRoom.steer()) {
+		if (click == null || TvWindow.dragging() || TvWindow.grab(mc, 0.5, 0.5, click, false)) {
+			return;
+		}
+		if (TvRoom.steer()) {
 			mc.setScreen(new TvScreen(null, true));
 		}
 	}
@@ -653,7 +704,8 @@ public final class Tv {
 		Gfx.push(g);
 		Gfx.translate(g, cx, cy);
 		Gfx.scale(g, 0.75f);
-		for (int y = 0; y < ARROW.length; y++) {
+		boolean arrows = TvWindow.arrows(g);
+		for (int y = 0; !arrows && y < ARROW.length; y++) {
 			String s = ARROW[y];
 			for (int x = 0, e; x < s.length(); x = e) {
 				for (e = x + 1; e < s.length() && s.charAt(e) == s.charAt(x); e++) {
@@ -664,8 +716,9 @@ public final class Tv {
 			}
 		}
 		Gfx.pop(g);
-		if (System.currentTimeMillis() - aimedAt < 2500 || !TvRoom.steer()) {
-			hint(g, TvRoom.steer() ? "Click to use the mouse" : TvRoom.host() + " controls the video", cx, cy + 18);
+		boolean guest = zone == TvWindow.PAGE && !TvRoom.steer();
+		if (!TvWindow.dragging() && (System.currentTimeMillis() - aimedAt < 2500 || guest)) {
+			hint(g, guest ? TvRoom.host() + " controls the video" : TvWindow.hint(), cx, cy + 18);
 		}
 		return true;
 	}
@@ -681,7 +734,7 @@ public final class Tv {
 		v.addVertex(at, x, y, 0.03f).setColor(0xFFFFFFFF).setUv(u, t).setLight(0xF000F0);
 	}
 
-	private static void box(Emit o, float x0, float y0, float z0, float x1, float y1, float z1, int c, int light) {
+	static void box(Emit o, float x0, float y0, float z0, float x1, float y1, float z1, int c, int light) {
 		float[][] f = {
 				{x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1, 0, 0, 1}, {x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0, 0, 0, -1},
 				{x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1, -1, 0, 0}, {x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0, 1, 0, 0},

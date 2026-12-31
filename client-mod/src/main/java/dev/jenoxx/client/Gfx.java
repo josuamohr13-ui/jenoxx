@@ -66,6 +66,18 @@ public final class Gfx {
 		return new DynamicTexture(w, h, true);
 	}
 
+	/** Bild, das immer weich gezeichnet wird (sonst ist Schrift darin zackig). */
+	public static DynamicTexture picture(int w, int h) {
+		DynamicTexture t = new DynamicTexture(w, h, true) {
+			@Override
+			public void setFilter(boolean blur, boolean mipmap) {
+				super.setFilter(true, false);
+			}
+		};
+		t.setFilter(true, false);
+		return t;
+	}
+
 	/** Pixel in ARGB setzen. */
 	public static void pixel(NativeImage img, int x, int y, int argb) {
 		img.setPixel(x, y, argb);

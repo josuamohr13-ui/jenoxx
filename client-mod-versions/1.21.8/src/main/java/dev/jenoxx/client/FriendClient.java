@@ -758,6 +758,7 @@ public final class FriendClient {
 			case "PLAYER" -> GiftPage.onPlayer(p[1]);
 			case "GIFT" -> mc.execute(() -> GiftPage.onGifts(p[1]));
 			case "CREATORS" -> mc.execute(() -> Creators.onList(p.length > 1 ? p[1] : "[]"));
+			case "WISHES" -> mc.execute(() -> Creators.onWishes(p.length > 1 ? p[1] : "[]"));
 			case "ROLES" -> mc.execute(() -> Roles.onList(p.length > 1 ? p[1] : "[]"));
 			case "TOKEN" -> Plus.onToken(p.length > 1 ? p[1] : "", p.length > 2 ? p[2] : "");
 			case "MARK" -> {

@@ -69,6 +69,7 @@ select.txt{appearance:none;padding-right:16px;cursor:pointer}select option{backg
   <button class="tab" data-t="stats"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.5 8H16z"/></svg>Statistik</button>
   <button class="tab" data-t="players"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 4.5a4 4 0 0 1 0 7M19 15c2 1 3 3 3 6"/></svg>Spieler</button>
   <button class="tab" data-t="bugs"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M7 12H3M7 16l-3 2M17 12h4M17 16l3 2M8 5 6 3M16 5l2-2"/></svg>Fehler<b id="bn" hidden></b></button>
+  <button class="tab" data-t="wishes"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2zM19 16v5M16.5 18.5h5"/></svg>Wünsche<b id="wn" hidden></b></button>
   <button class="tab" data-t="team" id="tt" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 7.5 8 9 4.5-1.5 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>Team</button>
   <div id="who"></div>
 </aside>
@@ -115,10 +116,11 @@ async function enter() {
 }
 
 /* ---- Seiten ---- */
-const PAGES = { home, stats, players, bugs, team };
+const PAGES = { home, stats, players, bugs, wishes, team };
 function go(t, quiet) { tab = t; if (!quiet) { M.scrollTop = 0; side.hidden = true; } for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.t === t); const n = ++run; PAGES[t](() => n === run).catch((e) => { if (n === run && !quiet) { M.innerHTML = '<div class="none"></div>'; $(".none").textContent = e.status ? e.message : "Keine Verbindung zum Server."; } }); }
 document.querySelector("aside").onclick = (e) => { const b = e.target.closest("[data-t]"); if (b) go(b.dataset.t); };
 function badge(n) { $("#bn").hidden = !n; $("#bn").textContent = n; }
+function wished(n) { $("#wn").hidden = !n; $("#wn").textContent = n; }
 
 /** Balken, eine Reihe: Tage mit Wert; Achse mit Hoechstwert und Haelfte. */
 function bars(days, key, unit) {
@@ -138,7 +140,7 @@ const ACC = { setup: "Dein Stripe-Konto ist noch nicht fertig angemeldet. Bis da
 const pays = (p) => p && p.provider === "paypal" ? ppCard(p) : p ? `<div class="card" style="margin-top:14px"><div class="ch"><h2>Bezahlarten im Shop</h2><a class="btn clear sm" href="https://dashboard.stripe.com/settings/payment_methods" target="_blank" rel="noopener">Bei Stripe ändern</a></div>${ACC[p.account] ? `<p style="margin:0 0 10px"><b>${ACC[p.account]}</b> <a href="https://dashboard.stripe.com/account/onboarding" target="_blank" rel="noopener">Bei Stripe ansehen</a></p>` : ""}${[["card", "Visa, Mastercard"], ["paypal", "PayPal"], ["google_pay", "Google Pay"], ["apple_pay", "Apple Pay"], ["klarna", "Klarna"]].map(([k, n]) => `<dl style="padding:6px 0"><dt>${n}</dt><dd>${p[k] === "on" ? '<i class="dot g"></i>an' : p[k] === "wait" ? "fast fertig, bei Stripe fehlt noch etwas" : '<span class="soft">aus</span>'}</dd></dl>`).join("")}</div>` : "";
 
 async function home(ok) {
-  const o = await api("overview"); if (!ok()) return; badge(o.bugs);
+  const o = await api("overview"); if (!ok()) return; badge(o.bugs); wished(o.wishes);
   const m = o.money, dl = Object.values(o.downloads).reduce((a, b) => a + b, 0);
   M.innerHTML = `<div class="head"><h1>Übersicht</h1></div>${(o.notes || []).length ? `<div class="notes">${o.notes.map((x) => `<button class="note" data-go="${esc(x.go)}"><i class="dot ${{ bad: "r", warn: "l", good: "g" }[x.kind] || ""}"></i>${esc(x.text)}</button>`).join("")}</div>` : ""}<div class="grid">
     ${kpi('<i class="dot g"></i>Gerade online', num(o.online), num(o.playing) + " davon im Spiel")}${kpi("Spieler insgesamt", num(o.players), num(o.fresh) + " neu in 7 Tagen")}${kpi("Aktiv in 7 Tagen", num(o.week), "mindestens einmal gespielt")}${kpi("Zeit mit JenoXx", num(o.total) + " Std", "alle zusammen, " + num(o.hours) + " Std im Spiel")}
@@ -339,6 +341,18 @@ async function bug(sig) {
   composer($("#comp", side), { sig, users: b.users, people: b.people, steps: A.steps, suspects: A.suspects, why: A.rule, newest: b.newest, done: () => bug(sig) });
   $("[data-n]", side).onclick = () => set({ note: $("textarea", side).value }, "Notiz gespeichert").catch(bad);
   for (const x of side.querySelectorAll("[data-p]")) x.onclick = () => player(x.dataset.p).catch(bad);
+}
+
+/* Creator wuenschen sich ein eigenes Symbol */
+async function wishes(ok) {
+  const r = await api("wishes"); if (!ok()) return; wished(r.list.filter((w) => w.state === "open").length);
+  M.innerHTML = `<div class="head"><h1>Icon-Wünsche</h1></div>${r.list.map((w, i) => `<div class="card" style="max-width:760px;margin-bottom:12px"><div class="ch"><div class="pl"><i data-f="${esc(w.name)}"></i>${esc(w.name)}</div><span class="soft" style="margin-left:auto">${w.state === "work" ? "Wird gezeichnet" : ago(w.at)}</span></div>
+    <p style="margin:12px 0 16px;overflow-wrap:anywhere"><i class="dot" style="background:#${w.rgb.toString(16).padStart(6, "0")}"></i>${esc(w.text)}</p>
+    <div class="acts" style="margin:0"><button class="btn solid sm" data-c="${i}">Wunsch kopieren</button><button class="btn clear sm" data-w="${i}">${w.state === "work" ? "Doch noch offen" : "Wird gezeichnet"}</button><button class="btn clear sm" data-x="${i}">Geht nicht</button></div></div>`).join("") || '<div class="card"><div class="none">Gerade hat kein Creator einen Wunsch.</div></div>'}`;
+  faces(M); const set = (w, state, m) => api("wishset", { name: w.name, state }).then(() => { toast(m); go("wishes", true); }).catch(bad), each = (k, f) => { for (const b of M.querySelectorAll(`[data-${k}]`)) b.onclick = () => f(r.list[b.dataset[k]]); };
+  each("c", (w) => navigator.clipboard.writeText(`Creator-Icon für ${w.name}, Farbe #${w.rgb.toString(16).padStart(6, "0")}: ${w.text}`).then(() => toast("Kopiert"), () => toast("Kopieren geht hier nicht")));
+  each("w", (w) => set(w, w.state === "work" ? "open" : "work", w.state === "work" ? "Wieder offen" : w.name + " sieht jetzt, dass ihr daran arbeitet"));
+  each("x", (w) => set(w, "no", w.name + " kann sich etwas anderes wünschen"));
 }
 
 async function team(ok) {

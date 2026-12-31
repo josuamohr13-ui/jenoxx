@@ -61,6 +61,8 @@ final class TvBrowser implements WebSocket.Listener {
 	private volatile boolean closed;
 	private CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
 	private volatile int lastFrame;
+	/** Bilder, die angekommen, aber noch nicht bestaetigt sind. */
+	private final java.util.concurrent.atomic.AtomicInteger unseen = new java.util.concurrent.atomic.AtomicInteger();
 
 	TvBrowser(Events events) {
 		this.events = events;
@@ -107,10 +109,10 @@ final class TvBrowser implements WebSocket.Listener {
 	}
 
 	/** Startet unsichtbar; true, sobald Bilder kommen koennen. */
-	CompletableFuture<Boolean> start(String url, int w, int h, int fps) {
+	CompletableFuture<Boolean> start(String url, int sharp) {
 		return CompletableFuture.supplyAsync(() -> {
 			try {
-				launch(url, w, h, fps);
+				launch(url, sharp);
 				return true;
 			} catch (Exception e) {
 				JenoXxClient.LOGGER.warn("Browser fuer Watch Together startet nicht: {}", e.toString());
@@ -120,7 +122,7 @@ final class TvBrowser implements WebSocket.Listener {
 		}, WORK);
 	}
 
-	private void launch(String url, int w, int h, int fps) throws Exception {
+	private void launch(String url, int sharp) throws Exception {
 		Path exe = find(), dir = dir(), profile = dir.resolve("profile"), port = profile.resolve("DevToolsActivePort");
 		if (exe == null) {
 			throw new IOException("kein Browser");
@@ -130,7 +132,7 @@ final class TvBrowser implements WebSocket.Listener {
 		Files.deleteIfExists(port);
 		List<String> cmd = args(exe, profile);
 		cmd.addAll(List.of("--headless=new", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--autoplay-policy=no-user-gesture-required",
-				"--hide-scrollbars", "--window-size=" + w + "," + h, "about:blank"));
+				"--hide-scrollbars", "--window-size=" + Tv.PAGE_W + "," + Tv.PAGE_H, "--force-device-scale-factor=2.5", "about:blank"));
 		Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
 		process = p;
 		Files.writeString(dir.resolve("running"), p.pid() + " " + p.info().startInstant().map(i -> i.toEpochMilli()).orElse(0L));
@@ -166,7 +168,7 @@ final class TvBrowser implements WebSocket.Listener {
 		call("Runtime.enable");
 		call("Browser.setDownloadBehavior", "behavior", "deny");
 		call("Page.addScriptToEvaluateOnNewDocument", "source", HOOK);
-		size(w, h, fps);
+		size(sharp);
 		go(url);
 	}
 
@@ -183,8 +185,16 @@ final class TvBrowser implements WebSocket.Listener {
 				String[] s = Files.readString(f).trim().split(" ");
 				long since = Long.parseLong(s[1]);
 				ProcessHandle.of(Long.parseLong(s[0])).filter(h -> since > 0 && h.info().startInstant().map(i -> i.toEpochMilli() == since).orElse(false)).ifPresent(h -> {
-					h.descendants().forEach(ProcessHandle::destroy);
-					h.destroy();
+					List<ProcessHandle> all = new ArrayList<>(h.descendants().toList());
+					all.add(h);
+					all.forEach(ProcessHandle::destroy);
+					for (ProcessHandle x : all) { // erst wenn alle zu sind, ist der Ordner wieder frei
+						try {
+							x.onExit().get(3, TimeUnit.SECONDS);
+						} catch (Exception e) {
+							x.destroyForcibly();
+						}
+					}
 				});
 				Files.deleteIfExists(f);
 			}
@@ -246,18 +256,18 @@ final class TvBrowser implements WebSocket.Listener {
 		call("Page.reload");
 	}
 
-	void size(int w, int h, int fps) {
+	/** Die Seite bleibt gleich gross, das Bild davon wird sharp Bildpunkte breit. */
+	void size(int sharp) {
 		call("Page.stopScreencast");
-		call("Emulation.setDeviceMetricsOverride", "width", w, "height", h, "deviceScaleFactor", 1, "mobile", false);
-		call("Page.startScreencast", "format", "jpeg", "quality", 78, "maxWidth", w, "maxHeight", h, "everyNthFrame", fps >= 60 ? 1 : 2);
+		unseen.set(0);
+		call("Emulation.setDeviceMetricsOverride", "width", Tv.PAGE_W, "height", Tv.PAGE_H, "deviceScaleFactor", sharp / (double) Tv.PAGE_W, "mobile", false);
+		call("Page.startScreencast", "format", "jpeg", "quality", sharp < 1000 ? 78 : 86, "maxWidth", sharp, "maxHeight", sharp * 9 / 16, "everyNthFrame", 1); // jedes: sonst fehlt bei ruhigen Seiten das letzte Bild
 	}
 
 	/** Das naechste Bild schicken; ohne das wartet der Browser (spart Leistung, wenn niemand hinschaut). */
 	void more() {
-		int f = lastFrame;
-		if (f != 0) {
-			lastFrame = 0;
-			call("Page.screencastFrameAck", "sessionId", f);
+		for (int n = unseen.getAndSet(0); n > 0; n--) {
+			call("Page.screencastFrameAck", "sessionId", lastFrame);
 		}
 	}
 
@@ -360,6 +370,7 @@ final class TvBrowser implements WebSocket.Listener {
 		switch (text(o, "method")) {
 			case "Page.screencastFrame" -> {
 				lastFrame = p.get("sessionId").getAsInt();
+				unseen.incrementAndGet();
 				events.frame(java.util.Base64.getDecoder().decode(p.get("data").getAsString().getBytes(StandardCharsets.ISO_8859_1)));
 			}
 			case "Page.javascriptDialogOpening" -> call("Page.handleJavaScriptDialog", "accept", "beforeunload".equals(text(p, "type")));

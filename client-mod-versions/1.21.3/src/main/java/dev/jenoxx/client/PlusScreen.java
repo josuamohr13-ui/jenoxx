@@ -266,11 +266,32 @@ public class PlusScreen extends Screen {
 				rebuildWidgets();
 			}));
 		}
-		creatorState = String.valueOf(Creators.own != null) + Plus.owner();
+		if (CreatorPage.wishPage()) {
+			FlatEditBox box = new FlatEditBox(font, CreatorPage.wishBox()[0], CreatorPage.wishBox()[1], CreatorPage.wishBox()[2], CreatorPage.wishBox()[3], Component.literal("Your icon"));
+			box.setMaxLength(160);
+			box.setHint(Component.literal("for example: a blue wolf with headphones"));
+			box.setValue(CreatorPage.wish);
+			box.setResponder(v -> CreatorPage.wish = v);
+			box.setEditable(!CreatorPage.wishLocked());
+			addRenderableWidget(box);
+			int[] r = CreatorPage.wishButton();
+			GlassButton send = new GlassButton(r[0], r[1], r[2], r[3], Creators.wish != null && Creators.wish.state().equals("open") ? "Change wish" : "Send wish", 1, b -> {
+				CreatorPage.sendWish();
+				rebuildWidgets();
+			});
+			send.active = FriendClient.connected() && !CreatorPage.wishLocked();
+			addRenderableWidget(send);
+		}
+		creatorState = creatorState();
 	}
 
 	/** Womit die Creator-Seite aufgebaut wurde; aendert sich das, wird sie neu aufgebaut. */
 	private String creatorState = "";
+
+	private static String creatorState() {
+		return String.valueOf(Creators.own != null) + Plus.owner() + (CreatorPage.wishPage() && Creators.wish != null ? Creators.wish.state() : "");
+	}
+
 
 	private void field(int[] r, String hint, String value, java.util.function.Consumer<String> to) {
 		FlatEditBox box = new FlatEditBox(font, r[0], r[1], r[2], r[3], Component.literal(hint));
@@ -576,7 +597,7 @@ public class PlusScreen extends Screen {
 		} else if (tab == 3) {
 			renderRoles(g, cx, cw, top, mouseX, mouseY);
 		} else if (tab == CREATOR) {
-			if (picker == 0 && !creatorState.equals(String.valueOf(Creators.own != null) + Plus.owner())) {
+			if (picker == 0 && !creatorState.equals(creatorState())) {
 				minecraft.execute(this::rebuildWidgets);
 			}
 			CreatorPage.render(g, font, mouseX, mouseY);

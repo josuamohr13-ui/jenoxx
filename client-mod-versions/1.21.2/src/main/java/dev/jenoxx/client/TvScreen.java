@@ -499,17 +499,17 @@ public class TvScreen extends Screen {
 	private double[] spot = {0.5, 0.5};
 
 	private double x(double mx) {
-		return inWorld ? spot[0] * Tv.width() : (mx - vx) * Tv.width() / vw;
+		return inWorld ? spot[0] * Tv.PAGE_W : (mx - vx) * Tv.PAGE_W / vw;
 	}
 
 	private double y(double my) {
-		return inWorld ? spot[1] * Tv.height() : (my - vy) * Tv.height() / vh;
+		return inWorld ? spot[1] * Tv.PAGE_H : (my - vy) * Tv.PAGE_H / vh;
 	}
 
 	@Override
 	public void mouseMoved(double mx, double my) {
 		long t = System.nanoTime();
-		if (page(mx, my) && t - movedAt > 25_000_000L) {
+		if (!TvWindow.dragging() && page(mx, my) && t - movedAt > 25_000_000L) {
 			movedAt = t;
 			Tv.browser().mouse("mouseMoved", x(mx), y(my), down ? 0 : -1, down ? 1 : 0);
 		}
@@ -520,7 +520,9 @@ public class TvScreen extends Screen {
 		double mx = mouseX, my = mouseY;
 		clickX = mx;
 		if (inWorld && !page(mx, my)) {
-			onClose();
+			if (!TvWindow.grab(minecraft, mx / width, my / height, null, false)) {
+				onClose();
+			}
 			return true;
 		}
 		if (button == 0) {
@@ -553,6 +555,9 @@ public class TvScreen extends Screen {
 	@Override
 	public boolean mouseReleased(double mouseX, double mouseY, int button) {
 		double mx = mouseX, my = mouseY;
+		if (TvWindow.drop()) {
+			return true;
+		}
 		if (volume) {
 			volume = false;
 			Settings.save();
@@ -568,6 +573,9 @@ public class TvScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+		if (TvWindow.wheel(dy)) {
+			return true;
+		}
 		if (page(mx, my)) {
 			Tv.browser().wheel(x(mx), y(my), -dy * 100);
 		} else if (people && mx > vx + vw) {
@@ -607,6 +615,12 @@ public class TvScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(keyCode, scanCode, modifiers);
+	}
+
+	@Override
+	public void removed() {
+		TvWindow.drop();
+		TvWindow.cursor(minecraft, 0);
 	}
 
 	@Override

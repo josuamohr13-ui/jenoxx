@@ -70,6 +70,8 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public void removed() {
 		active = false;
+		TvWindow.drop();
+		TvWindow.cursor(minecraft, 0);
 		Settings.save();
 	}
 
@@ -236,8 +238,8 @@ public class HudEditorScreen extends Screen {
 		Ui.text(g, font, "Client", Ui.LIGHT, width / 2 - tw / 2 + Ui.width(font, "JenoXx", Ui.BOLD) + 5, height / 2 - 20, 0xFFE0E0E6);
 		if (!Hooks.configOk) {
 			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, height / 2 + 30, Ui.RED);
-		} else {
-			String s = picked.size() > 1 ? picked.size() + " HUDs selected - drag one to move them all" : "Drag a frame around HUDs to move them together";
+		} else if (picked.size() > 1) {
+			String s = picked.size() + " HUDs selected - drag one to move them all";
 			Ui.textScaled(g, font, s, Ui.REG, width / 2f - Ui.width(font, s) * 0.4f, height / 2 + 26, 0xB0FFFFFF, 0.8f);
 		}
 	}
@@ -295,6 +297,9 @@ public class HudEditorScreen extends Screen {
 			return true;
 		}
 		picked.clear();
+		if (button <= 1 && TvWindow.grab(minecraft, mouseX / width, mouseY / height, null, true)) {
+			return true; // Bildschirm von Watch Together in der Welt
+		}
 		if (button == 0) {
 			band = true;
 			bandX = bandX1 = (int) mouseX;
@@ -411,6 +416,9 @@ public class HudEditorScreen extends Screen {
 		In.mods = jxEvent.modifiers();
 		double mouseX = jxEvent.x(), mouseY = jxEvent.y();
 		int button = jxEvent.button();
+		if (TvWindow.drop()) {
+			return true;
+		}
 		if (band && button == 0) {
 			band = false;
 			return true;

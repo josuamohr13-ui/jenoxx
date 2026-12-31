@@ -5,10 +5,18 @@
  *   ADMIN CREATOR name code | ADMIN CREATOR name none | ADMIN CREATORS
  *   CODE code ("-" = keinen mehr)          -> PERKS
  *   CICON form farbe                       nur fuer Creator
+ *   CWISH b64(text) farbe                  Creator wuenscht sich ein eigenes Symbol, "-" = Wunsch zurueck
+ *   ADMIN WISHES | ADMIN WISH name open|work|no
+ *
+ * Ein gewuenschtes Symbol fertig machen: in tools/creator-icons/Draw.java zeichnen (naechste freie Nummer ab 40), in der Mod
+ * Creators.TOTAL erhoehen und hier bei MADE eintragen. Beim naechsten Update bekommt es der Creator von selbst, und nur er.
  */
+/** Eigene Symbole: Name klein geschrieben -> Nummern der Symbole. */
+export const MADE = {};
 export const CREATOR_TABLES = `
 	CREATE TABLE IF NOT EXISTS creators (uid TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, icon INTEGER NOT NULL DEFAULT 0, rgb INTEGER NOT NULL DEFAULT 16777215, since INTEGER);
 	CREATE TABLE IF NOT EXISTS creator_fans (uid TEXT PRIMARY KEY, code TEXT NOT NULL, since INTEGER);
+	CREATE TABLE IF NOT EXISTS creator_wishes (uid TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, rgb INTEGER NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'open', had INTEGER NOT NULL DEFAULT 0, told INTEGER NOT NULL DEFAULT 0);
 	CREATE INDEX IF NOT EXISTS creator_fans_code ON creator_fans (code);
 `;
 /** Anzahl der Symbole in der Schrift der Mod (\ue010 ...). */
@@ -18,10 +26,21 @@ const NATURAL = [0xffd23d, 0xff4d6a, 0x3dd8ff, 0xff8a3d, 0x7ce4ff, 0xc9b8ff, 0xf
 const CODE_RE = /^[a-z0-9_]{3,16}$/;
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
+/** Text aus b64: eine Zeile, keine Steuer- und Farbzeichen, hoechstens 160 Zeichen. */
+export function cleanWish(raw) {
+	try {
+		const t = new TextDecoder().decode(Uint8Array.from(atob(String(raw || "").slice(0, 1200).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+		return [...t.replace(/\u00a7./g, "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ue000-\uf8ff]/g, " ").replace(/ +/g, " ").trim()].slice(0, 160).join("");
+	} catch {
+		return "";
+	}
+}
+
 export class Creators {
 	constructor(hub) {
 		this.hub = hub;
 		this.asked = new Map();
+		this.wished = new Map();
 	}
 
 	byUid(uid) {
@@ -45,9 +64,67 @@ export class Creators {
 	/** Fuer PERKS: eigener Creator-Eintrag und benutzter Code. */
 	perks(uid) {
 		const own = this.byUid(uid), f = this.hub.one("SELECT c.* FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", uid), out = {};
-		if (own) out.creator = { code: own.code, icon: own.icon, rgb: own.rgb, fans: this.fans(own.code) };
+		if (own) {
+			out.creator = { code: own.code, icon: own.icon, rgb: own.rgb, fans: this.fans(own.code), made: this.made(uid) };
+			const w = this.wishOf(uid);
+			if (w) {
+				out.creator.wish = { text: w.text, rgb: w.rgb, state: w.state };
+				if (w.state === "done" && !w.told) {
+					this.hub.sql.exec("UPDATE creator_wishes SET told = 1 WHERE uid = ?", uid);
+					this.hub.notice(uid, "Your own creator icon is ready! Pick it in JenoXx+ -> Creator.");
+				}
+			}
+		}
 		if (f) out.fan = { code: f.code, name: f.name, icon: f.icon, rgb: f.rgb };
 		return out;
+	}
+
+	made(uid) {
+		return Object.hasOwn(MADE, uid) ? MADE[uid] : [];
+	}
+
+	/** Wunsch dieses Creators; "done", sobald seit dem Wunsch ein neues eigenes Symbol dazugekommen ist. */
+	wishOf(uid) {
+		const w = this.hub.one("SELECT * FROM creator_wishes WHERE uid = ?", uid);
+		return w ? { ...w, state: this.made(uid).length > w.had ? "done" : w.state } : null;
+	}
+
+	/** Creator schreibt, welches Symbol er gern haette. Ein Wunsch auf einmal; solange keiner daran arbeitet, kann er ihn aendern. */
+	wish(ws, me, raw, color) {
+		const hub = this.hub, own = this.byUid(me), old = this.wishOf(me), now = Date.now();
+		if (!own) return hub.error(ws, "Only creators can wish for an icon.");
+		if (old && old.state === "work") return hub.error(ws, "The JenoXx team is already drawing your icon.");
+		if (raw === "-") {
+			hub.sql.exec("DELETE FROM creator_wishes WHERE uid = ?", me);
+			return hub.sendPerks(me);
+		}
+		const text = cleanWish(raw), rgb = Number(color);
+		if (text.length < 3) return hub.error(ws, "Describe your icon in a few words.");
+		const last = (this.wished.get(me) || []).filter((t) => now - t < 3600000);
+		if (last.length >= 6) return hub.error(ws, "Too many changes. Try again later.");
+		if (this.wished.size > 1000) this.wished.clear();
+		this.wished.set(me, [...last, now]);
+		hub.sql.exec("INSERT OR REPLACE INTO creator_wishes (uid, name, text, rgb, at, state, had, told) VALUES (?, ?, ?, ?, ?, 'open', ?, 0)",
+			me, own.name, text, Number.isInteger(rgb) && rgb >= 0 && rgb <= 0xffffff ? rgb : own.rgb, now, this.made(me).length);
+		hub.sendPerks(me);
+		hub.notice(me, "Your wish is with the JenoXx team now.");
+		const boss = hub.ownerId();
+		if (boss !== me) hub.notice(boss, own.name + (old && old.state === "open" ? " changed the wish for an icon: " : " wishes for an icon: ") + text);
+	}
+
+	/** Offene Wuensche, neue zuerst. */
+	wishes() {
+		return this.hub.all("SELECT uid, name, text, rgb, at, state FROM creator_wishes WHERE state <> 'no' ORDER BY at DESC LIMIT 200").filter((w) => this.wishOf(w.uid).state !== "done").map(({ uid, ...w }) => w);
+	}
+
+	/** Das Team sagt, wie es mit einem Wunsch weitergeht. false = gibt es nicht. */
+	wishSet(name, state) {
+		const uid = String(name || "").toLowerCase();
+		if (!["open", "work", "no"].includes(state) || !this.wishOf(uid)) return false;
+		this.hub.sql.exec("UPDATE creator_wishes SET state = ? WHERE uid = ?", state, uid);
+		this.hub.sendPerks(uid);
+		if (state === "work") this.hub.notice(uid, "The JenoXx team is drawing your creator icon now.");
+		return true;
 	}
 
 	/** Spieler benutzt einen Code oder legt ihn wieder ab. */
@@ -74,7 +151,7 @@ export class Creators {
 	/** Creator sucht sein Symbol aus. Zwei Creator koennen nicht dasselbe Symbol in derselben Farbe haben. */
 	pick(ws, me, icon, rgb) {
 		const hub = this.hub, i = Number(icon), c = Number(rgb), own = this.byUid(me);
-		if (!own || !Number.isInteger(i) || i < 0 || i >= CREATOR_ICONS || !Number.isInteger(c) || c < 0 || c > 0xffffff) return;
+		if (!own || !Number.isInteger(i) || i < 0 || i >= CREATOR_ICONS && !this.made(me).includes(i) || !Number.isInteger(c) || c < 0 || c > 0xffffff) return;
 		if (hub.one("SELECT 1 AS x FROM creators WHERE icon = ? AND rgb = ? AND uid <> ?", i, c, me)) return hub.error(ws, "Another creator already has this icon in this colour.");
 		hub.sql.exec("UPDATE creators SET icon = ?, rgb = ? WHERE uid = ?", i, c, me);
 		hub.sendPerks(me);
@@ -96,6 +173,7 @@ export class Creators {
 			const fans = hub.all("SELECT uid FROM creator_fans WHERE code = ?", old.code);
 			hub.sql.exec("DELETE FROM creator_fans WHERE code = ?", old.code);
 			hub.sql.exec("DELETE FROM creators WHERE uid = ?", uid);
+			hub.sql.exec("DELETE FROM creator_wishes WHERE uid = ?", uid);
 			hub.sendPerks(uid);
 			fans.forEach((f) => hub.sendPerks(f.uid));
 			this.list(ws);

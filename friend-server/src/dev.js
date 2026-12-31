@@ -339,7 +339,7 @@ export class DevDesk {
 		if (!level) return [{ error: "Dieses Konto hat keinen Zugang", name: s.name }, 403];
 		switch (op) {
 			case "me": return [{ name: s.name, level, steps: STEPS }, 200];
-			case "overview": return [{ ...this.overview(level), ...(level === 3 ? { pay: await payMethods(this.hub.env) } : {}) }, 200];
+			case "overview": return [{ ...this.overview(level), wishes: this.hub.creators.wishes().filter((w) => w.state === "open").length, ...(level === 3 ? { pay: await payMethods(this.hub.env) } : {}) }, 200];
 			case "players": return [this.players(b, level), 200];
 			case "player": return this.player(String(b.name || ""), level);
 			case "bugs": return [this.bugPage(String(b.status || "open")), 200];
@@ -350,6 +350,8 @@ export class DevDesk {
 				const parts = this.hub.all("SELECT data FROM buglogs WHERE rid = ? ORDER BY i", String(b.rid || ""));
 				return parts.length ? [{ data: parts.map((x) => x.data).join("") }, 200] : [{ error: "Zu diesem Bericht gibt es kein Log" }, 404];
 			}
+			case "wishes": return [{ list: this.hub.creators.wishes() }, 200];
+			case "wishset": return this.hub.creators.wishSet(b.name, String(b.state || "")) ? [{ ok: true }, 200] : [{ error: "Diesen Wunsch gibt es nicht mehr" }, 404];
 			case "bugset": return this.bugSet(String(b.sig || ""), String(b.status || ""), b.note, b.v);
 		}
 		if (level < 3) return [{ error: "Das darf nur der Besitzer" }, 403];

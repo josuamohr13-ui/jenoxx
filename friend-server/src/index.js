@@ -627,6 +627,8 @@ export class FriendHub {
 				return this.creators.use(ws, me, p[1]);
 			case "CICON":
 				return this.creators.pick(ws, me, p[1], p[2]);
+			case "CWISH":
+				return this.creators.wish(ws, me, p[1], p[2]);
 			case "TOG": // zusammen schauen und hoeren
 				return this.together.handle(ws, me, p);
 			case "SHARE":
@@ -1235,6 +1237,10 @@ export class FriendHub {
 		};
 		if (op === "ROLES") return this.sendRoles(ws);
 		if (op === "CREATORS") return this.creators.list(ws);
+		if (op === "WISHES" || op === "WISH") {
+			if (op === "WISH" && !this.creators.wishSet(p[2], lc(p[3] || ""))) return this.error(ws, "This wish does not exist anymore.");
+			return this.send(ws, "WISHES", JSON.stringify(this.creators.wishes()));
+		}
 		if (op === "CREATOR") return this.creators.admin(ws, p[2], p[3], done);
 		if (op === "PLAYER") return NAME_RE.test(p[2] || "") ? this.sendPlayer(ws, p[2]) : undefined;
 		if (op === "ROLE") {

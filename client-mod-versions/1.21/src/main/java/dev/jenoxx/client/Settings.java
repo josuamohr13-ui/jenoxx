@@ -245,13 +245,13 @@ public final class Settings {
 	public static final Setting TV_WHERE = TV.choice("where", "Where", 0, "On the screen (HUD)", "In the world");
 	public static final Setting TV_WIDTH = TV.slider("width", "Width on the screen", 100, 480, 10, 200, Setting.PX).visibleIf(() -> TV_WHERE.get() == 0);
 	public static final Setting TV_TITLE = TV.toggle("title", "Title and progress below", true).visibleIf(() -> TV_WHERE.get() == 0);
-	public static final Setting TV_SIZE = TV.slider("size", "Width in the world", 1, 16, 1, 5, v -> v == 1 ? "1 block" : v + " blocks").visibleIf(() -> TV_WHERE.get() == 1);
+	public static final Setting TV_SIZE = TV.slider("size_world", "Width in the world", TvWindow.MIN * 10, TvWindow.MAX * 10, 1, 50, v -> v == 10 ? "1 block" : (v % 10 == 0 ? String.valueOf(v / 10) : String.valueOf(v / 10f)) + " blocks").visibleIf(() -> TV_WHERE.get() == 1);
 	public static final Setting TV_ONLY = TV.toggle("only_video", "Show only the video, not the whole page", true);
 	public static final Setting TV_H_SOUND = TV.header("Sound");
 	public static final Setting TV_VOLUME = TV.slider("volume", "Volume", 0, 100, 5, 60, Setting.PCT);
 	public static final Setting TV_DISTANCE = TV.toggle("distance", "Quieter when I walk away", true).visibleIf(() -> TV_WHERE.get() == 1);
 	public static final Setting TV_H_PICTURE = TV.header("Picture");
-	public static final Setting TV_QUALITY = TV.choice("quality", "Sharpness", 1, "Low (most FPS)", "Normal", "High");
+	public static final Setting TV_QUALITY = TV.choice("sharp", "Sharpness", 0, "Automatic", "Low (most FPS)", "HD", "Full HD", "1440p");
 	public static final Setting TV_FPS = TV.choice("smooth", "Movement", 0, "30 pictures / s", "60 pictures / s");
 	public static final Setting TV_H_FRIENDS = TV.header("Friends");
 	public static final Setting TV_INVITES = TV.toggle("invites", "Others can invite me to watch together", true);

@@ -164,4 +164,13 @@ public final class Gfx {
 	static net.minecraft.network.chat.Style noShadow(net.minecraft.network.chat.Style s) {
 		return s.withShadowColor(0);
 	}
+
+	/** Bild, das immer weich gezeichnet wird (sonst ist Schrift darin zackig). */
+	public static DynamicTexture picture(int w, int h) {
+		return new DynamicTexture("jenoxx_picture", w, h, true) {
+			{
+				sampler = com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getClampToEdge(com.mojang.blaze3d.textures.FilterMode.LINEAR);
+			}
+		};
+	}
 }

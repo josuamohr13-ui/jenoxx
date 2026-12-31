@@ -20,8 +20,12 @@ final class CreatorPage {
 	private static final String[] NAMES = {"Crown", "Heart", "Lightning", "Fire", "Diamond", "Moon", "Cool sun", "Snowflake", "Music", "Gamer", "Sword", "Shield", "Pickaxe", "Paw", "Leaf", "Flower",
 			"Planet", "Rocket", "Ghost", "Skull", "Camera", "Headphones", "Clover", "Sparkle", "Cat", "Dragon", "Fox", "Slime", "Frog", "Panda", "Robot", "Alien",
 			"Devil", "Angel", "Potion", "Donut", "Trophy", "Bomb", "Eye", "Rose"};
-	private static final int ICON = 0, USE = 1, TEAM = 2;
-	private static final String[] VIEWS = {"My icon", "Use a code", "All creators"};
+	private static final int ICON = 0, USE = 1, TEAM = 2, WISH = 3, WISHES = 4;
+	private static final String[] VIEWS = {"My icon", "Use a code", "Creators", "Wish an icon", "Wishes"};
+	/** Text und Farbe vom Wunsch, bevor er abgeschickt ist. */
+	static String wish = "";
+	private static int wishRgb = -1;
+	private static String copiedWish = "";
 	static String code = "", player = "", newCode = "";
 	private static int cx, cw, top, bottom, scroll, view, side;
 	private static int shown = -1;
@@ -44,12 +48,13 @@ final class CreatorPage {
 		FriendClient.send("PERKS");
 		if (Plus.owner()) {
 			Plus.admin("CREATORS");
+			Plus.admin("WISHES");
 		}
 	}
 
 	/** Welche Unterseiten es fuer diesen Spieler gibt. */
 	private static int[] ids() {
-		return Plus.owner() ? Creators.own != null ? new int[]{ICON, USE, TEAM} : new int[]{TEAM, USE} : Creators.own != null ? new int[]{ICON, USE} : new int[]{USE};
+		return Plus.owner() ? Creators.own != null ? new int[]{ICON, WISH, USE, TEAM, WISHES} : new int[]{TEAM, WISHES, USE} : Creators.own != null ? new int[]{ICON, WISH, USE} : new int[]{USE};
 	}
 
 	private static int at() {
@@ -66,13 +71,57 @@ final class CreatorPage {
 		int[] l = ids();
 		String[] out = new String[l.length];
 		for (int i = 0; i < out.length; i++) {
-			out[i] = VIEWS[l[i]];
+			out[i] = l[i] == WISHES && !Creators.wishes().isEmpty() ? VIEWS[WISHES] + " " + Creators.wishes().size() : VIEWS[l[i]];
 		}
 		return out;
 	}
 
 	static boolean usePage() {
 		return view == USE;
+	}
+
+	static boolean wishPage() {
+		return view == WISH && Creators.own != null;
+	}
+
+	static boolean wishLocked() {
+		return Creators.wish != null && Creators.wish.state().equals("work");
+	}
+
+	static int[] wishBox() {
+		return new int[]{cx + 14, y0() + 42, cw - 28, 22};
+	}
+
+	static int[] wishButton() {
+		return new int[]{cx + cw - 104, y0() + 98, 90, 20};
+	}
+
+	static void sendWish() {
+		if (wish.trim().length() >= 3) {
+			FriendClient.send("CWISH", FriendClient.b64(wish.trim()), String.valueOf(wishColor()));
+		}
+	}
+
+	private static int wishColor() {
+		return wishRgb >= 0 ? wishRgb : Creators.wish != null ? Creators.wish.rgb() : COLORS[6];
+	}
+
+	private static int[] wishDot(int i) {
+		int s = Math.min(20, (cw - 140) / COLORS.length);
+		return new int[]{cx + 16 + i * s, y0() + 102, s - 7, s - 7};
+	}
+
+	/** Alle Symbole, die ich aussuchen kann: die normalen und meine eigenen. */
+	private static int[] icons() {
+		int[] m = Creators.made, out = new int[Creators.ICONS + m.length];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = i < Creators.ICONS ? i : m[i - Creators.ICONS];
+		}
+		return out;
+	}
+
+	private static int natural(int icon) {
+		return icon < NATURAL.length ? NATURAL[icon] : Creators.wish != null ? Creators.wish.rgb() : 0xFFFFFF;
 	}
 
 	static boolean teamPage() {
@@ -113,7 +162,7 @@ final class CreatorPage {
 	}
 
 	private static int cell() {
-		int rows = (Creators.ICONS + cols() - 1) / cols();
+		int rows = (icons().length + cols() - 1) / cols();
 		return Math.max(12, Math.min(38, Math.min((cw - 20) / cols(), (bottom - gridY() - 40) / rows)));
 	}
 
@@ -123,7 +172,7 @@ final class CreatorPage {
 	}
 
 	private static int colorY() {
-		return gridY() + 9 + (Creators.ICONS + cols() - 1) / cols() * cell() + 5;
+		return gridY() + 9 + (icons().length + cols() - 1) / cols() * cell() + 5;
 	}
 
 	private static int[] colorCell(int i) {
@@ -155,7 +204,9 @@ final class CreatorPage {
 	}
 
 	static void wheel(double dy) {
-		if (view == TEAM) {
+		if (view == WISHES) {
+			scroll = Math.max(0, Math.min(Math.max(0, Creators.wishes().size() - wishRows()), scroll - (int) Math.signum(dy)));
+		} else if (view == TEAM) {
 			scroll = Math.max(0, Math.min(Math.max(0, (Creators.all().size() + perRow() - 1) / perRow() - rows()), scroll - (int) Math.signum(dy)));
 		}
 	}
@@ -177,6 +228,10 @@ final class CreatorPage {
 			}
 		} else if (view == USE) {
 			use(g, font, mx, my, own);
+		} else if (view == WISH) {
+			wish(g, font, mx, my);
+		} else if (view == WISHES) {
+			wishes(g, font, mx, my);
 		} else {
 			int h = team(g, font, mx, my);
 			if (h >= 0) {
@@ -207,10 +262,12 @@ final class CreatorPage {
 		}
 		int gy = gridY(), size = Math.min(18, cell() - 8);
 		Ui.iosTile(g, cx, gy, cw, colorY() + 24 - gy, 14, 0f, 0f);
-		for (int i = 0; i < Creators.ICONS; i++) {
-			int[] r = iconCell(i);
+		int[] all = icons();
+		for (int n = 0; n < all.length; n++) {
+			int[] r = iconCell(n);
+			int i = all[n];
 			boolean h = Ui.in(mx, my, r[0], r[1], r[2], r[3]), on = i == own.icon();
-			int c = on ? own.rgb() : NATURAL[i];
+			int c = on ? own.rgb() : natural(i);
 			Ui.fill(g, r[0], r[1], r[2], r[3], 9, on ? 0x40000000 | c : h ? Ui.TILE_HOVER : Ui.FIELD);
 			if (on) {
 				Ui.ring(g, r[0], r[1], r[2], r[3], 9, 0xFF000000 | c);
@@ -263,6 +320,127 @@ final class CreatorPage {
 		} else if (own != null && y + 10 < bottom) {
 			Ui.textScaled(g, font, Ui.fit(font, "You are a creator, so your own icon is always shown.", (int) (cw / 0.85f)), Ui.REG, cx + 2, y + 2, Ui.MUTE, 0.85f);
 		}
+	}
+
+	/** Creator: Wunsch schreiben, Farbe dazu, darunter wie es steht. */
+	private static void wish(GuiGraphicsExtractor g, Font font, int mx, int my) {
+		int y = y0(), w = cw - 28;
+		Ui.iosTile(g, cx, y, cw, 128, 14, 0f, 0.1f);
+		Ui.textScaled(g, font, "Wish for your own icon", Ui.BOLD, cx + 14, y + 11, Ui.TEXT, 1.15f);
+		Ui.textScaled(g, font, Ui.fit(font, "Describe it and the JenoXx team draws it, only for you.", (int) (w / 0.85f)), Ui.REG, cx + 14, y + 27, Ui.DIM, 0.85f);
+		Ui.textScaled(g, font, "Main color", Ui.REG, cx + 14, y + 80, Ui.DIM, 0.85f);
+		String n = wish.length() + " / 160";
+		Ui.textScaled(g, font, n, Ui.REG, cx + cw - 14 - Ui.width(font, n) * 0.75f, y + 69, Ui.DIM, 0.75f);
+		for (int i = 0; i < COLORS.length; i++) {
+			int[] r = wishDot(i);
+			boolean on = COLORS[i] == wishColor(), h = Ui.in(mx, my, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6);
+			Ui.fill(g, r[0], r[1], r[2], r[3], r[2] / 2, 0xFF000000 | COLORS[i]);
+			if (on || h) {
+				Ui.ring(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, r[2] / 2 + 2, on ? Ui.TEXT : Ui.MUTE);
+			}
+		}
+		Creators.Wish s = Creators.wish;
+		if (s == null) {
+			return;
+		}
+		y += 136;
+		String t = switch (s.state()) {
+			case "work" -> "The team is drawing your icon";
+			case "done" -> "Your icon is ready! Pick it under My icon.";
+			case "no" -> "This icon is not possible. Send another wish.";
+			default -> "Your wish is with the team";
+		};
+		int dot = s.state().equals("done") ? 0xFF3DDC84 : s.state().equals("no") ? Ui.RED : s.state().equals("work") ? 0xFFFFC53D : 0xFF5C9DFF;
+		List<net.minecraft.util.FormattedCharSequence> l = lines(font, s.text(), cw - 48);
+		Ui.iosTile(g, cx, y, cw, 28 + l.size() * 10, 14, 0f, 0f);
+		Ui.fill(g, cx + 14, y + 11, 6, 6, 3, dot);
+		Ui.text(g, font, Ui.fit(font, t, cw - 60), Ui.BOLD, cx + 26, y + 10, Ui.TEXT);
+		text(g, font, l, cx + 26, y + 23);
+		if (s.state().equals("open")) {
+			int[] x = wishBack();
+			Ui.icon(g, "close", x[0] + 5, x[1] + 5, 8, Ui.in(mx, my, x[0], x[1], x[2], x[3]) ? Ui.RED : Ui.MUTE);
+		}
+	}
+
+	private static int[] wishBack() {
+		return new int[]{cx + cw - 26, y0() + 141, 18, 18};
+	}
+
+	/** Hoechstens drei Zeilen. */
+	private static List<net.minecraft.util.FormattedCharSequence> lines(Font font, String s, int w) {
+		var l = font.split(Ui.c(s, Ui.REG), (int) (w / 0.85f));
+		return l.size() > 3 ? l.subList(0, 3) : l;
+	}
+
+	private static void text(GuiGraphicsExtractor g, Font font, List<net.minecraft.util.FormattedCharSequence> l, int x, int y) {
+		Gfx.push(g);
+		Gfx.translate(g, x, y);
+		Gfx.scale(g, 0.85f);
+		for (int i = 0; i < l.size(); i++) {
+			Txt.drawString(g, font, l.get(i), 0, i * 12, Ui.DIM, false);
+		}
+		Gfx.pop(g);
+	}
+
+	private static int[] wishRow(int i) {
+		return new int[]{cx, y0() + (i - scroll) * 62, cw, 56};
+	}
+
+	private static int wishRows() {
+		return Math.max(1, (bottom - y0() + 6) / 62);
+	}
+
+	/** Knoepfe eines Wunschs: 0 = kopieren, 1 = in Arbeit, 2 = geht nicht. */
+	private static int[] wishAct(int i, int k) {
+		int[] r = wishRow(i);
+		return k == 2 ? new int[]{r[0] + r[2] - 26, r[1] + 7, 18, 18} : new int[]{r[0] + r[2] - (k == 0 ? 82 : 156), r[1] + 7, k == 0 ? 52 : 70, 18};
+	}
+
+	/** Besitzer: was sich die Creator wuenschen. */
+	private static void wishes(GuiGraphicsExtractor g, Font font, int mx, int my) {
+		List<Creators.Wish> all = Creators.wishes();
+		if (all.isEmpty()) {
+			Ui.iosTile(g, cx, y0(), cw, 44, 14, 0f, 0f);
+			Ui.center(g, font, "No wishes yet", cx + cw / 2, y0() + 18, Ui.DIM);
+			return;
+		}
+		for (int i = scroll; i < Math.min(all.size(), scroll + wishRows()); i++) {
+			Creators.Wish s = all.get(i);
+			int[] r = wishRow(i), c = wishAct(i, 0), w = wishAct(i, 1), x = wishAct(i, 2);
+			boolean work = s.state().equals("work");
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 14, 0f, 0f);
+			Ui.fill(g, r[0] + 12, r[1] + 11, 9, 9, 4, 0xFF000000 | s.rgb());
+			Ui.text(g, font, Ui.fit(font, s.name(), w[0] - r[0] - 34), Ui.BOLD, r[0] + 27, r[1] + 12, Ui.TEXT);
+			Ui.fill(g, w[0], w[1], w[2], w[3], 9, work ? Ui.BLUE : Ui.in(mx, my, w[0], w[1], w[2], w[3]) ? Ui.TILE_HOVER : Ui.FIELD);
+			Ui.center(g, font, "Drawing", w[0] + w[2] / 2, w[1] + 5, work ? Ui.ON_ACCENT : Ui.TEXT);
+			Ui.fill(g, c[0], c[1], c[2], c[3], 9, Ui.in(mx, my, c[0], c[1], c[2], c[3]) ? Ui.TILE_HOVER : Ui.FIELD);
+			Ui.center(g, font, copiedWish.equals(s.name()) && System.currentTimeMillis() - copied < 1500 ? "Copied" : "Copy", c[0] + c[2] / 2, c[1] + 5, Ui.TEXT);
+			Ui.icon(g, "close", x[0] + 5, x[1] + 5, 8, Ui.in(mx, my, x[0], x[1], x[2], x[3]) ? Ui.RED : Ui.MUTE);
+			var l = lines(font, s.text(), cw - 30);
+			text(g, font, l.size() > 2 ? l.subList(0, 2) : l, r[0] + 13, r[1] + 31);
+		}
+	}
+
+	private static boolean wishClick(double mx, double my) {
+		List<Creators.Wish> all = Creators.wishes();
+		for (int i = scroll; i < Math.min(all.size(), scroll + wishRows()); i++) {
+			Creators.Wish s = all.get(i);
+			for (int k = 0; k < 3; k++) {
+				int[] r = wishAct(i, k);
+				if (!Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+					continue;
+				}
+				if (k == 0) {
+					Minecraft.getInstance().keyboardHandler.setClipboard(String.format("Creator icon for %s, color #%06X: %s", s.name(), s.rgb(), s.text()));
+					copied = System.currentTimeMillis();
+					copiedWish = s.name();
+				} else {
+					Plus.admin("WISH", s.name(), k == 2 ? "no" : s.state().equals("work") ? "open" : "work");
+				}
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static int team(GuiGraphicsExtractor g, Font font, int mx, int my) {
@@ -325,7 +503,7 @@ final class CreatorPage {
 		Ui.fill(g, -5, -4, font.width(text) + 10, 16, 6, 0xA0000000);
 		Txt.drawString(g, font, text, 0, 0, 0xFFFFFFFF, false);
 		Gfx.pop(g);
-		String s = icon >= 0 ? NAMES[icon] : "No icon yet";
+		String s = icon >= NAMES.length ? "Made for " + me : icon >= 0 ? NAMES[icon] : "No icon yet";
 		Ui.textScaled(g, font, s, Ui.REG, mid - Ui.width(font, s) * 0.85f / 2, top + h - 15, Ui.DIM, 0.85f);
 	}
 
@@ -367,6 +545,9 @@ final class CreatorPage {
 		if (seg >= 0) {
 			view = ids()[seg];
 			scroll = 0;
+			if (view == WISH && wish.isEmpty() && Creators.wish != null && !Creators.wish.state().equals("done")) {
+				wish = Creators.wish.text();
+			}
 			return true;
 		}
 		Creators.Creator own = Creators.own;
@@ -383,10 +564,11 @@ final class CreatorPage {
 				copied = System.currentTimeMillis();
 				return true;
 			}
-			for (int i = 0; i < Creators.ICONS; i++) {
+			int[] all = icons();
+			for (int i = 0; i < all.length; i++) {
 				int[] r = iconCell(i);
 				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-					FriendClient.send("CICON", String.valueOf(i), String.valueOf(NATURAL[i]));
+					FriendClient.send("CICON", String.valueOf(all[i]), String.valueOf(natural(all[i])));
 					return true;
 				}
 			}
@@ -397,6 +579,22 @@ final class CreatorPage {
 					return true;
 				}
 			}
+		} else if (view == WISH && own != null) {
+			int[] x = wishBack();
+			if (Creators.wish != null && Creators.wish.state().equals("open") && Ui.in(mx, my, x[0], x[1], x[2], x[3])) {
+				FriendClient.send("CWISH", "-");
+				wish = "";
+				return true;
+			}
+			for (int i = 0; i < COLORS.length; i++) {
+				int[] r = wishDot(i);
+				if (!wishLocked() && Ui.in(mx, my, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6)) {
+					wishRgb = COLORS[i];
+					return true;
+				}
+			}
+		} else if (view == WISHES && Plus.owner()) {
+			return wishClick(mx, my);
 		} else if (view == TEAM && Plus.owner()) {
 			List<Creators.Creator> all = Creators.all();
 			for (int i = scroll * perRow(); i < Math.min(all.size(), (scroll + rows()) * perRow()); i++) {
