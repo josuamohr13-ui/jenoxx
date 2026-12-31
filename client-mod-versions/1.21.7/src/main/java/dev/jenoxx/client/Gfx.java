@@ -152,4 +152,9 @@ public final class Gfx {
 	public static net.minecraft.client.renderer.RenderType pictureType(net.minecraft.resources.ResourceLocation tex) {
 		return net.minecraft.client.renderer.RenderType.text(tex);
 	}
+
+	/** Text ohne Schatten (bis 1.21.3 liegt der Schatten von selbst ganz unten). */
+	static net.minecraft.network.chat.Style noShadow(net.minecraft.network.chat.Style s) {
+		return s.withShadowColor(0);
+	}
 }

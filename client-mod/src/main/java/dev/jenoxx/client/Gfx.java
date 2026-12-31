@@ -156,4 +156,9 @@ public final class Gfx {
 		draw.run();
 		g.pose().popPose();
 	}
+
+	/** Text ohne Schatten (bis 1.21.3 liegt der Schatten von selbst ganz unten). */
+	static net.minecraft.network.chat.Style noShadow(net.minecraft.network.chat.Style s) {
+		return s.withShadowColor(0);
+	}
 }

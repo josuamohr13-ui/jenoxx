@@ -48,6 +48,7 @@ public class JenoXxClient implements ClientModInitializer {
 				"key." + MOD_ID + ".menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
 
 		ClientTickEvents.START_CLIENT_TICK.register(ToggleSprint::tick);
+		ClientTickEvents.START_CLIENT_TICK.register(Tv::aim);
 		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
 		UpdateCheck.start();
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);

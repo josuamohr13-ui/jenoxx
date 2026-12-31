@@ -7,19 +7,37 @@ import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
-/** Seite "Creator" in JenoXx+: Code eines Creators benutzen, eigenes Symbol aussuchen und (Besitzer) Creator verwalten. */
+/**
+ * Seite "Creator" in JenoXx+: eigenes Symbol aussuchen, Code eines Creators benutzen und (Besitzer) Creator verwalten.
+ * Rechts steht immer die eigene Figur mit dem Namen, so wie andere sie sehen; beim Zeigen auf ein Symbol probiert sie es an.
+ */
 final class CreatorPage {
-	private static final int[] COLORS = {0xFFFFFF, 0xFF4D6A, 0xFF8A3D, 0xFFD23D, 0x7CFF6B, 0x2BD9A0, 0x3DD8FF, 0x5C9DFF, 0x7B5CFF, 0xC45CFF, 0xFF5CC8, 0x9AA3AF};
+	private static final int[] COLORS = {0xFFFFFF, 0xFF4D6A, 0xFF8A3D, 0xFFD23D, 0x7CFF6B, 0x2BD9A0, 0x3DD8FF, 0x5C9DFF, 0x7B5CFF, 0xC45CFF, 0xFF5CC8, 0x9AA3AF, 0x5A5A6E};
+	/** Welche Farbe am besten zu einem Symbol passt (wird beim Aussuchen genommen). */
+	private static final int[] NATURAL = {0xFFD23D, 0xFF4D6A, 0x3DD8FF, 0xFF8A3D, 0x7CE4FF, 0xC9B8FF, 0xFFC93D, 0x8FD8FF, 0xC45CFF, 0x7B5CFF, 0xB9D4E8, 0x5C9DFF, 0x3DD8FF, 0xE0A06A, 0x7CFF6B, 0xFF7CC8,
+			0xFF8A5C, 0xFFFFFF, 0xDDE6FF, 0xF2F2F2, 0x5C9DFF, 0xFF4D6A, 0x2BD96A, 0xFFD23D, 0xFFB060, 0x2BD9A0, 0xFF8A3D, 0x7CFF6B, 0x7CE06B, 0xFFFFFF, 0x9FB4C8, 0x9CFF6B,
+			0xFF4D4D, 0xFFFFFF, 0xFF5CC8, 0xFF8AC0, 0xFFD23D, 0x6A6A80, 0x2BD9A0, 0xFF3D5A};
+	private static final String[] NAMES = {"Crown", "Heart", "Lightning", "Fire", "Diamond", "Moon", "Cool sun", "Snowflake", "Music", "Gamer", "Sword", "Shield", "Pickaxe", "Paw", "Leaf", "Flower",
+			"Planet", "Rocket", "Ghost", "Skull", "Camera", "Headphones", "Clover", "Sparkle", "Cat", "Dragon", "Fox", "Slime", "Frog", "Panda", "Robot", "Alien",
+			"Devil", "Angel", "Potion", "Donut", "Trophy", "Bomb", "Eye", "Rose"};
+	private static final int ICON = 0, USE = 1, TEAM = 2;
+	private static final String[] VIEWS = {"My icon", "Use a code", "All creators"};
 	static String code = "", player = "", newCode = "";
-	private static int cx, cw, top, bottom, scroll;
+	private static int cx, cw, top, bottom, scroll, view, side;
+	private static int shown = -1;
+	private static long shownAt;
 
 	private CreatorPage() {}
 
 	static void layout(int x, int y, int w, int b) {
 		cx = x;
 		top = y;
-		cw = w;
 		bottom = b;
+		side = Math.max(110, Math.min(180, w * 28 / 100));
+		cw = w - side - 10;
+		if (at() < 0) {
+			view = ids()[0];
+		}
 	}
 
 	static void open() {
@@ -29,150 +47,297 @@ final class CreatorPage {
 		}
 	}
 
+	/** Welche Unterseiten es fuer diesen Spieler gibt. */
+	private static int[] ids() {
+		return Plus.owner() ? Creators.own != null ? new int[]{ICON, USE, TEAM} : new int[]{TEAM, USE} : Creators.own != null ? new int[]{ICON, USE} : new int[]{USE};
+	}
+
+	private static int at() {
+		int[] l = ids();
+		for (int i = 0; i < l.length; i++) {
+			if (l[i] == view) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static String[] tabs() {
+		int[] l = ids();
+		String[] out = new String[l.length];
+		for (int i = 0; i < out.length; i++) {
+			out[i] = VIEWS[l[i]];
+		}
+		return out;
+	}
+
+	static boolean usePage() {
+		return view == USE;
+	}
+
+	static boolean teamPage() {
+		return view == TEAM;
+	}
+
+	/** Oberkante des Inhalts unter der Auswahl. */
+	private static int y0() {
+		return ids().length > 1 ? top + 26 : top;
+	}
+
+	private static boolean low() {
+		return bottom - y0() < 190;
+	}
+
 	// ---- Plaetze ----
 
 	/** Eingabefeld und Knopf fuer den Code eines anderen Creators. */
 	static int[] codeBox() {
-		return new int[]{cx + 12, top + 34, 130, 20};
+		return new int[]{cx + 14, y0() + 38, Math.min(170, cw - 122), 22};
 	}
 
 	static int[] codeButton() {
-		return new int[]{cx + 148, top + 34, 74, 20};
+		int[] b = codeBox();
+		return new int[]{b[0] + b[2] + 8, b[1], 86, 22};
 	}
 
-	private static int ownY() {
-		return top + 74;
+	private static int headH() {
+		return low() ? 0 : 46;
+	}
+
+	private static int gridY() {
+		return y0() + headH() + (headH() > 0 ? 8 : 0);
+	}
+
+	private static int cols() {
+		return low() ? 14 : 10;
 	}
 
 	private static int cell() {
-		return Math.min(30, (cw - 24) / 12);
+		int rows = (Creators.ICONS + cols() - 1) / cols();
+		return Math.max(12, Math.min(38, Math.min((cw - 20) / cols(), (bottom - gridY() - 40) / rows)));
 	}
 
 	private static int[] iconCell(int i) {
-		int s = cell();
-		return new int[]{cx + 12 + i % 12 * s, ownY() + 36 + i / 12 * s, s - 4, s - 4};
+		int s = cell(), x0 = cx + (cw - cols() * s) / 2 + 2;
+		return new int[]{x0 + i % cols() * s, gridY() + 9 + i / cols() * s, s - 4, s - 4};
+	}
+
+	private static int colorY() {
+		return gridY() + 9 + (Creators.ICONS + cols() - 1) / cols() * cell() + 5;
 	}
 
 	private static int[] colorCell(int i) {
-		int s = Math.min(22, cell());
-		return new int[]{cx + 12 + i * s, ownY() + 40 + 2 * cell(), s - 5, s - 5};
-	}
-
-	private static int ownH() {
-		return 40 + 2 * cell() + Math.min(22, cell()) + 6;
-	}
-
-	private static int adminY() {
-		return Creators.own != null ? ownY() + ownH() + 10 : ownY();
+		int s = Math.min(24, (cw - 24) / COLORS.length), x0 = cx + (cw - s * COLORS.length) / 2 + 3;
+		return new int[]{x0 + i * s, colorY(), s - 7, s - 7};
 	}
 
 	static int[] adminBox(int i) {
-		return new int[]{cx + 12 + i * 122, adminY() + 24, 116, 20};
+		int w = Math.min(130, (cw - 116) / 2);
+		return new int[]{cx + 12 + i * (w + 6), y0() + 26, w, 20};
 	}
 
 	static int[] adminButton() {
-		return new int[]{cx + 12 + 244, adminY() + 24, 92, 20};
+		int[] b = adminBox(1);
+		return new int[]{b[0] + b[2] + 6, b[1], 84, 20};
+	}
+
+	private static int perRow() {
+		return Math.max(1, cw / 170);
 	}
 
 	private static int rows() {
-		return Math.max(0, (bottom - adminY() - 52) / 26);
+		return Math.max(0, (bottom - y0() - 66) / 38);
 	}
 
 	private static int[] row(int i) {
-		int w = (cw - 30) / 2;
-		return new int[]{cx + 12 + i % 2 * (w + 6), adminY() + 50 + (i / 2 - scroll) * 26, w, 23};
+		int w = (cw - (perRow() - 1) * 6) / perRow();
+		return new int[]{cx + i % perRow() * (w + 6), y0() + 66 + (i / perRow() - scroll) * 38, w, 34};
 	}
 
 	static void wheel(double dy) {
-		scroll = Math.max(0, Math.min(Math.max(0, (Creators.all().size() + 1) / 2 - rows()), scroll - (int) Math.signum(dy)));
+		if (view == TEAM) {
+			scroll = Math.max(0, Math.min(Math.max(0, (Creators.all().size() + perRow() - 1) / perRow() - rows()), scroll - (int) Math.signum(dy)));
+		}
 	}
 
 	// ---- Bild ----
 
 	static void render(GuiGraphicsExtractor g, Font font, int mx, int my) {
-		String me = Minecraft.getInstance().getUser().getName();
-		Creators.Creator fan = Creators.fan, own = Creators.own;
-		Ui.iosTile(g, cx, top, cw, 66, 14, 0f, 0f);
-		Ui.text(g, font, "Use a creator code", Ui.BOLD, cx + 12, top + 10, Ui.TEXT);
-		Ui.textScaled(g, font, Ui.fit(font, "You get the icon of this creator next to your name. It is free.", (int) ((cw - 24) / 0.8f)), Ui.REG, cx + 12, top + 22, Ui.MUTE, 0.8f);
-		int rx = cx + 232, rw = cx + cw - 12 - rx;
-		if (fan != null && rw > 60) {
-			Ui.fill(g, rx, top + 32, rw, 24, 8, Ui.FIELD);
-			big(g, font, fan.icon(), fan.rgb(), rx + 13, top + 37, 14);
-			Ui.text(g, font, Ui.fit(font, "You support " + fan.name(), rw - 46), rx + 26, top + 40, Ui.TEXT);
+		String[] t = tabs();
+		if (t.length > 1) {
+			Ui.segmented(g, font, cx, top, Ui.segmentedWidth(font, t), 20, t, at(), mx, my);
+		}
+		Creators.Creator own = Creators.own, wear = own != null ? own : Creators.fan;
+		int icon = wear == null ? -1 : wear.icon(), rgb = wear == null ? 0xFFFFFF : wear.rgb();
+		if (view == ICON && own != null) {
+			int[] h = mine(g, font, mx, my, own);
+			if (h != null) {
+				icon = h[0];
+				rgb = h[1];
+			}
+		} else if (view == USE) {
+			use(g, font, mx, my, own);
+		} else {
+			int h = team(g, font, mx, my);
+			if (h >= 0) {
+				icon = Creators.all().get(h).icon();
+				rgb = Creators.all().get(h).rgb();
+			}
+		}
+		stage(g, font, icon, rgb);
+	}
+
+	/** Eigenes Symbol: Code gross, Symbole, Farben. Ergebnis: {Symbol, Farbe} unter der Maus. */
+	private static int[] mine(GuiGraphicsExtractor g, Font font, int mx, int my, Creators.Creator own) {
+		int[] hover = null;
+		if (headH() > 0) {
+			int y = y0();
+			Ui.iosTile(g, cx, y, cw, headH(), 14, 0f, 0.1f);
+			Ui.textScaled(g, font, "YOUR CODE", Ui.REG, cx + 14, y + 9, Ui.DIM, 0.75f);
+			Ui.textScaled(g, font, own.code(), Ui.BOLD, cx + 14, y + 20, Ui.TEXT, 1.7f);
+			int[] c = copy(font, own);
+			boolean h = Ui.in(mx, my, c[0], c[1], c[2], c[3]), done = System.currentTimeMillis() - copied < 1500;
+			Ui.fill(g, c[0], c[1], c[2], c[3], 8, h ? Ui.TILE_HOVER : Ui.FIELD);
+			Ui.center(g, font, done ? "Copied" : "Copy", c[0] + c[2] / 2, c[1] + 4, Ui.TEXT);
+			String n = String.valueOf(own.fans());
+			float w = Ui.width(font, n, Ui.BOLD) * 1.7f;
+			Ui.textScaled(g, font, n, Ui.BOLD, cx + cw - 16 - w, y + 9, Ui.TEXT, 1.7f);
+			String s = own.fans() == 1 ? "supporter" : "supporters";
+			Ui.textScaled(g, font, s, Ui.REG, cx + cw - 16 - Ui.width(font, s) * 0.8f, y + 29, Ui.DIM, 0.8f);
+		}
+		int gy = gridY(), size = Math.min(18, cell() - 8);
+		Ui.iosTile(g, cx, gy, cw, colorY() + 24 - gy, 14, 0f, 0f);
+		for (int i = 0; i < Creators.ICONS; i++) {
+			int[] r = iconCell(i);
+			boolean h = Ui.in(mx, my, r[0], r[1], r[2], r[3]), on = i == own.icon();
+			int c = on ? own.rgb() : NATURAL[i];
+			Ui.fill(g, r[0], r[1], r[2], r[3], 9, on ? 0x40000000 | c : h ? Ui.TILE_HOVER : Ui.FIELD);
+			if (on) {
+				Ui.ring(g, r[0], r[1], r[2], r[3], 9, 0xFF000000 | c);
+			}
+			float big = h ? size + 3 : size;
+			big(g, font, i, c, r[0] + r[2] / 2f, r[1] + (r[3] - big) / 2f, big);
+			if (h) {
+				hover = new int[]{i, c};
+			}
+		}
+		for (int i = 0; i < COLORS.length; i++) {
+			int[] r = colorCell(i);
+			boolean on = COLORS[i] == own.rgb(), h = Ui.in(mx, my, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6);
+			Ui.fill(g, r[0], r[1], r[2], r[3], r[2] / 2, 0xFF000000 | COLORS[i]);
+			if (on || h) {
+				Ui.ring(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, r[2] / 2 + 2, on ? Ui.TEXT : Ui.MUTE);
+			}
+			if (h) {
+				hover = new int[]{own.icon(), COLORS[i]};
+			}
+		}
+		return hover;
+	}
+
+	private static long copied;
+
+	private static int[] copy(Font font, Creators.Creator own) {
+		return new int[]{cx + 24 + (int) (Ui.width(font, own.code(), Ui.BOLD) * 1.7f), y0() + 20, 48, 16};
+	}
+
+	private static void use(GuiGraphicsExtractor g, Font font, int mx, int my, Creators.Creator own) {
+		Creators.Creator fan = Creators.fan;
+		int y = y0(), w = cw - 28;
+		Ui.iosTile(g, cx, y, cw, 72, 14, 0f, 0.1f);
+		Ui.textScaled(g, font, "Support your favourite creator", Ui.BOLD, cx + 14, y + 11, Ui.TEXT, 1.15f);
+		Ui.textScaled(g, font, Ui.fit(font, "Their icon appears next to your name. It is free.", (int) (w / 0.85f)), Ui.REG, cx + 14, y + 25, Ui.DIM, 0.85f);
+		y += 80;
+		if (fan != null) {
+			Ui.iosTile(g, cx, y, cw, 44, 14, 0f, 0f);
+			Ui.fill(g, cx + 10, y + 8, 28, 28, 9, 0x40000000 | fan.rgb());
+			big(g, font, fan.icon(), fan.rgb(), cx + 24, y + 13, 18);
+			Ui.text(g, font, Ui.fit(font, fan.name(), cw - 90), Ui.BOLD, cx + 48, y + 12, Ui.TEXT);
+			Ui.textScaled(g, font, Ui.fit(font, "You use the code " + fan.code(), (int) ((cw - 90) / 0.85f)), Ui.REG, cx + 48, y + 25, Ui.MUTE, 0.85f);
 			int[] x = remove();
 			Ui.icon(g, "close", x[0] + 5, x[1] + 5, 8, Ui.in(mx, my, x[0], x[1], x[2], x[3]) ? Ui.RED : Ui.MUTE);
-		} else if (own == null && rw > 60) {
-			Ui.text(g, font, Ui.fit(font, "Ask your favourite creator for the code.", rw), rx, top + 40, Ui.MUTE);
+			y += 52;
 		}
-		if (own != null) {
-			int y = ownY();
-			Ui.iosTile(g, cx, y, cw, ownH(), 14, 0f, 0f);
-			Ui.text(g, font, "Your code: " + own.code(), Ui.BOLD, cx + 12, y + 10, Ui.TEXT);
-			int nx = cx + 18 + Ui.width(font, "Your code: " + own.code(), Ui.BOLD);
-			int copy = Ui.width(font, "Copy") + 10;
-			Ui.fill(g, nx, y + 6, copy, 15, 7, Ui.in(mx, my, nx, y + 6, copy, 15) ? Ui.TILE_HOVER : Ui.FIELD);
-			Ui.text(g, font, "Copy", nx + 5, y + 10, Ui.TEXT);
-			String n = own.fans() == 1 ? "1 player uses it" : own.fans() + " players use it";
-			Ui.text(g, font, n, nx + copy + 7, y + 10, Ui.MUTE);
-			nameplate(g, font, me, own, cx + cw - 12, y + 8);
-			Ui.textScaled(g, font, "Pick your icon and its colour. Everyone with your code wears it too.", Ui.REG, cx + 12, y + 23, Ui.MUTE, 0.8f);
-			for (int i = 0; i < Creators.ICONS; i++) {
-				int[] r = iconCell(i);
-				boolean hov = Ui.in(mx, my, r[0], r[1], r[2], r[3]), on = i == own.icon();
-				Ui.fill(g, r[0], r[1], r[2], r[3], 8, Ui.light() ? 0xFF3A3F4A : hov ? Ui.TILE_HOVER : Ui.FIELD);
-				if (on) {
-					Ui.ring(g, r[0], r[1], r[2], r[3], 8, 0xFF000000 | own.rgb());
-				}
-				big(g, font, i, on || hov ? own.rgb() : 0xC8CCD6, r[0] + r[2] / 2f, r[1] + r[3] / 2f - 7, 14);
-			}
-			for (int i = 0; i < COLORS.length; i++) {
-				int[] r = colorCell(i);
-				boolean on = COLORS[i] == own.rgb();
-				Ui.fill(g, r[0], r[1], r[2], r[3], r[2] / 2, 0xFF000000 | COLORS[i]);
-				if (on || Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-					Ui.ring(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, r[2] / 2 + 2, on ? Ui.TEXT : Ui.MUTE);
-				}
+		if (own == null && y + 10 < bottom) {
+			Ui.textScaled(g, font, Ui.fit(font, "You make videos or streams? Ask the JenoXx team for your own code and icon.", (int) (cw / 0.85f)), Ui.REG, cx + 2, y + 2, Ui.MUTE, 0.85f);
+		} else if (own != null && y + 10 < bottom) {
+			Ui.textScaled(g, font, Ui.fit(font, "You are a creator, so your own icon is always shown.", (int) (cw / 0.85f)), Ui.REG, cx + 2, y + 2, Ui.MUTE, 0.85f);
+		}
+	}
+
+	private static int team(GuiGraphicsExtractor g, Font font, int mx, int my) {
+		int y = y0(), hover = -1;
+		List<Creators.Creator> all = Creators.all();
+		Ui.iosTile(g, cx, y, cw, 58, 14, 0f, 0.1f);
+		Ui.text(g, font, all.size() == 1 ? "1 creator" : all.size() + " creators", Ui.BOLD, cx + 12, y + 10, Ui.TEXT);
+		for (int i = scroll * perRow(); i < Math.min(all.size(), (scroll + rows()) * perRow()); i++) {
+			Creators.Creator c = all.get(i);
+			int[] r = row(i);
+			boolean h = Ui.in(mx, my, r[0], r[1], r[2], r[3]), x = h && mx >= r[0] + r[2] - 24;
+			Ui.iosTile(g, r[0], r[1], r[2], r[3], 12, h ? 1f : 0f, 0f);
+			Ui.fill(g, r[0] + 6, r[1] + 5, 24, 24, 8, 0x40000000 | c.rgb());
+			big(g, font, c.icon(), c.rgb(), r[0] + 18, r[1] + 8, 18);
+			Ui.text(g, font, Ui.fit(font, c.name(), r[2] - 62), Ui.BOLD, r[0] + 37, r[1] + 7, Ui.TEXT);
+			Ui.textScaled(g, font, Ui.fit(font, c.code() + "  ·  " + c.fans() + (c.fans() == 1 ? " supporter" : " supporters"), (int) ((r[2] - 62) / 0.8f)), Ui.REG, r[0] + 37, r[1] + 20, Ui.MUTE, 0.8f);
+			Ui.icon(g, "close", r[0] + r[2] - 17, r[1] + 13, 8, x ? Ui.RED : Ui.MUTE);
+			if (h) {
+				hover = i;
 			}
 		}
-		if (Plus.owner()) {
-			int y = adminY();
-			List<Creators.Creator> all = Creators.all();
-			Ui.text(g, font, "Creators: " + all.size(), Ui.BOLD, cx + 12, y + 8, Ui.TEXT);
-			for (int i = scroll * 2; i < Math.min(all.size(), (scroll + rows()) * 2); i++) {
-				Creators.Creator c = all.get(i);
-				int[] r = row(i);
-				boolean hov = Ui.in(mx, my, r[0], r[1], r[2], r[3]), x = hov && mx >= r[0] + r[2] - 22;
-				Ui.iosTile(g, r[0], r[1], r[2], r[3], 10, hov ? 1f : 0f, 0f);
-				big(g, font, c.icon(), c.rgb(), r[0] + 14, r[1] + 5, 12);
-				Ui.text(g, font, c.name(), Ui.BOLD, r[0] + 26, r[1] + 8, Ui.TEXT);
-				int nx = r[0] + 32 + Ui.width(font, c.name(), Ui.BOLD);
-				Ui.text(g, font, Ui.fit(font, c.code() + " - " + c.fans(), r[0] + r[2] - 26 - nx), nx, r[1] + 8, Ui.MUTE);
-				Ui.icon(g, "close", r[0] + r[2] - 16, r[1] + 7, 8, x ? Ui.RED : Ui.MUTE);
-			}
-		} else if (own == null) {
-			Ui.textScaled(g, font, Ui.fit(font, "You make videos or streams? Ask the JenoXx team for your own code and icon.", (int) (cw / 0.85f)), Ui.REG, cx + 2, ownY() + 2, Ui.MUTE, 0.85f);
+		return hover;
+	}
+
+	/** Rechts: die eigene Figur mit Name und Symbol, dahinter ein Schein in der Farbe. */
+	private static void stage(GuiGraphicsExtractor g, Font font, int icon, int rgb) {
+		Minecraft mc = Minecraft.getInstance();
+		int x = cx + cw + 10, h = bottom - top - 2, mid = x + side / 2;
+		long now = System.currentTimeMillis();
+		if (icon != shown) {
+			shown = icon;
+			shownAt = now;
 		}
+		Ui.iosTile(g, x, top, side, h, 14, 0f, 0f);
+		String me = mc.getUser().getName();
+		int scale = Math.max(20, Math.min(70, Math.min((h - 74) * 100 / 210, (side - 24) * 100 / 130))), feet = top + (h + scale * 2 + 12) / 2, head = feet - scale * 2;
+		if (icon >= 0) {
+			for (int i = 5; i > 0; i--) {
+				int r = scale * (3 + i * 2) / 12;
+				Ui.fill(g, mid - r, feet - scale - r, 2 * r, 2 * r, r, 0x0C000000 | rgb & 0xFFFFFF);
+			}
+		}
+		if (mc.player != null) {
+			Gfx.figure(g, x + 4, head - scale / 5, x + side - 4, feet + scale * 28 / 100, scale, (float) Math.sin(now / 1500.0) * 26, mc.player);
+		} else {
+			var face = Heads.get(me);
+			int s = scale;
+			if (face != null) {
+				Gfx.blit(g, face, mid - s / 2, feet - scale - s / 2, s, s);
+			}
+		}
+		Component text = Component.empty().append(NameStyle.icon(Plus.role(), Plus.active()));
+		text = (icon < 0 ? Component.empty().append(text) : Component.empty().append(text).append(Creators.gap()).append(Creators.glyph(icon, rgb)).append(Creators.gap()).append(Creators.gap())).append(Component.literal(icon < 0 ? " " + me : me));
+		float pop = 1 + 0.12f * Math.max(0, 1 - (now - shownAt) / 220f);
+		float k = Math.min(1.6f, (side - 26f) / font.width(text)) * pop;
+		Gfx.push(g);
+		Gfx.raise(g);
+		Gfx.translate(g, mid - font.width(text) * k / 2, Math.max(top + 14, head - 15 * k));
+		Gfx.scale(g, k);
+		Ui.fill(g, -5, -4, font.width(text) + 10, 16, 6, 0xA0000000);
+		Txt.drawString(g, font, text, 0, 0, 0xFFFFFFFF, false);
+		Gfx.pop(g);
+		String s = icon >= 0 ? NAMES[icon] : "No icon yet";
+		Ui.textScaled(g, font, s, Ui.REG, mid - Ui.width(font, s) * 0.85f / 2, top + h - 15, Ui.DIM, 0.85f);
 	}
 
 	private static int[] remove() {
-		return new int[]{cx + cw - 32, top + 35, 18, 18};
-	}
-
-	/** So steht es im Spiel ueber dem Kopf (rechtsbuendig bei right). */
-	private static void nameplate(GuiGraphicsExtractor g, Font font, String who, Creators.Creator c, int right, int y) {
-		Component text = Component.empty().append(NameStyle.icon(Plus.role(), Plus.active())).append(Component.literal(" ")).append(Creators.glyph(c.icon(), c.rgb()))
-				.append(Component.literal(" " + who));
-		int w = font.width(text);
-		Ui.fill(g, right - w - 10, y, w + 10, 15, 6, 0x90000000);
-		Txt.drawString(g, font, text, right - w - 5, y + 4, 0xFFFFFFFF, false);
+		return new int[]{cx + cw - 28, y0() + 93, 18, 18};
 	}
 
 	private static void big(GuiGraphicsExtractor g, Font font, int icon, int rgb, float mid, float y, float size) {
 		Component c = Creators.glyph(icon, rgb);
 		float k = size / 9f;
 		Gfx.push(g);
-		Gfx.translate(g, mid - (font.width(c) - 1) * k / 2, y);
+		Gfx.translate(g, mid - size / 2, y);
 		Gfx.scale(g, k);
 		Txt.drawString(g, font, c, 0, 0, 0xFFFFFFFF, false);
 		Gfx.pop(g);
@@ -191,43 +356,53 @@ final class CreatorPage {
 	static void make() {
 		if (!player.isBlank() && !newCode.isBlank()) {
 			Plus.admin("CREATOR", player.trim(), newCode.trim().toLowerCase(java.util.Locale.ROOT));
+			player = "";
+			newCode = "";
 		}
 	}
 
 	static boolean click(Font font, double mx, double my) {
-		Creators.Creator own = Creators.own;
-		int[] x = remove();
-		if (Creators.fan != null && Ui.in(mx, my, x[0], x[1], x[2], x[3])) {
-			FriendClient.send("CODE", "-");
+		String[] t = tabs();
+		int seg = t.length < 2 ? -1 : Ui.segmentAt(font, cx, top, Ui.segmentedWidth(font, t), 20, t, mx, my);
+		if (seg >= 0) {
+			view = ids()[seg];
+			scroll = 0;
 			return true;
 		}
-		if (own != null) {
-			int nx = cx + 18 + Ui.width(font, "Your code: " + own.code(), Ui.BOLD);
-			if (Ui.in(mx, my, nx, ownY() + 6, Ui.width(font, "Copy") + 10, 15)) {
+		Creators.Creator own = Creators.own;
+		if (view == USE) {
+			int[] x = remove();
+			if (Creators.fan != null && Ui.in(mx, my, x[0], x[1], x[2], x[3])) {
+				FriendClient.send("CODE", "-");
+				return true;
+			}
+		} else if (view == ICON && own != null) {
+			int[] c = copy(font, own);
+			if (headH() > 0 && Ui.in(mx, my, c[0], c[1], c[2], c[3])) {
 				Minecraft.getInstance().keyboardHandler.setClipboard(own.code());
+				copied = System.currentTimeMillis();
 				return true;
 			}
 			for (int i = 0; i < Creators.ICONS; i++) {
 				int[] r = iconCell(i);
 				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-					FriendClient.send("CICON", String.valueOf(i), String.valueOf(own.rgb()));
+					FriendClient.send("CICON", String.valueOf(i), String.valueOf(NATURAL[i]));
 					return true;
 				}
 			}
 			for (int i = 0; i < COLORS.length; i++) {
 				int[] r = colorCell(i);
-				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
+				if (Ui.in(mx, my, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6)) {
 					FriendClient.send("CICON", String.valueOf(own.icon()), String.valueOf(COLORS[i]));
 					return true;
 				}
 			}
-		}
-		if (Plus.owner()) {
+		} else if (view == TEAM && Plus.owner()) {
 			List<Creators.Creator> all = Creators.all();
-			for (int i = scroll * 2; i < Math.min(all.size(), (scroll + rows()) * 2); i++) {
+			for (int i = scroll * perRow(); i < Math.min(all.size(), (scroll + rows()) * perRow()); i++) {
 				int[] r = row(i);
 				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-					if (mx >= r[0] + r[2] - 22) {
+					if (mx >= r[0] + r[2] - 24) {
 						Plus.admin("CREATOR", all.get(i).name(), "none");
 					} else {
 						player = all.get(i).name();

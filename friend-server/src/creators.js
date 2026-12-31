@@ -12,7 +12,9 @@ export const CREATOR_TABLES = `
 	CREATE INDEX IF NOT EXISTS creator_fans_code ON creator_fans (code);
 `;
 /** Anzahl der Symbole in der Schrift der Mod (\ue010 ...). */
-export const CREATOR_ICONS = 24;
+export const CREATOR_ICONS = 40;
+/** Farbe, die am besten zu jedem Symbol passt (fuer neue Creator). */
+const NATURAL = [0xffd23d, 0xff4d6a, 0x3dd8ff, 0xff8a3d, 0x7ce4ff, 0xc9b8ff, 0xffc93d, 0x8fd8ff, 0xc45cff, 0x7b5cff, 0xb9d4e8, 0x5c9dff, 0x3dd8ff, 0xe0a06a, 0x7cff6b, 0xff7cc8, 0xff8a5c, 0xffffff, 0xdde6ff, 0xf2f2f2, 0x5c9dff, 0xff4d6a, 0x2bd96a, 0xffd23d, 0xffb060, 0x2bd9a0, 0xff8a3d, 0x7cff6b, 0x7ce06b, 0xffffff, 0x9fb4c8, 0x9cff6b, 0xff4d4d, 0xffffff, 0xff5cc8, 0xff8ac0, 0xffd23d, 0x6a6a80, 0x2bd9a0, 0xff3d5a];
 const CODE_RE = /^[a-z0-9_]{3,16}$/;
 const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
@@ -110,7 +112,7 @@ export class Creators {
 			const used = new Set(hub.all("SELECT icon FROM creators").map((r) => r.icon));
 			let icon = 0;
 			while (icon < CREATOR_ICONS - 1 && used.has(icon)) icon++;
-			let rgb = 0x5cb8ff;
+			let rgb = NATURAL[icon];
 			while (hub.one("SELECT 1 AS x FROM creators WHERE icon = ? AND rgb = ?", icon, rgb)) rgb = (rgb + 0x2f4f1d) & 0xffffff;
 			hub.sql.exec("INSERT INTO creators (uid, name, code, icon, rgb, since) VALUES (?, ?, ?, ?, ?, ?)", uid, name, code, icon, rgb, Date.now());
 			hub.notice(uid, "You are a JenoXx creator now! Your code is " + code + ". Pick your icon in JenoXx+ -> Creator.");

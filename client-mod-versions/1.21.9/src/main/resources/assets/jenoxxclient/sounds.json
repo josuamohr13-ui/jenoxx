@@ -1,16 +1,8 @@
 {
-	"emote.balloon": {
+	"emote.cheer": {
 		"sounds": [
 			{
-				"name": "jenoxxclient:emote/balloon",
-				"attenuation_distance": 20
-			}
-		]
-	},
-	"emote.campfire": {
-		"sounds": [
-			{
-				"name": "jenoxxclient:emote/campfire",
+				"name": "jenoxxclient:emote/cheer",
 				"attenuation_distance": 20
 			}
 		]
@@ -78,38 +70,24 @@
 			}
 		]
 	},
-	"emote.n_bell": {
+	"emote.n_charge": {
 		"sounds": [
 			{
-				"name": "jenoxxclient:emote/n_bell"
+				"name": "jenoxxclient:emote/n_charge"
 			}
 		]
 	},
-	"emote.n_chime": {
+	"emote.n_servo": {
 		"sounds": [
 			{
-				"name": "jenoxxclient:emote/n_chime"
+				"name": "jenoxxclient:emote/n_servo"
 			}
 		]
 	},
-	"emote.n_synth": {
+	"emote.n_whoosh": {
 		"sounds": [
 			{
-				"name": "jenoxxclient:emote/n_synth"
-			}
-		]
-	},
-	"emote.n_theremin": {
-		"sounds": [
-			{
-				"name": "jenoxxclient:emote/n_theremin"
-			}
-		]
-	},
-	"emote.n_vibes": {
-		"sounds": [
-			{
-				"name": "jenoxxclient:emote/n_vibes"
+				"name": "jenoxxclient:emote/n_whoosh"
 			}
 		]
 	},
@@ -117,14 +95,6 @@
 		"sounds": [
 			{
 				"name": "jenoxxclient:emote/piano",
-				"attenuation_distance": 20
-			}
-		]
-	},
-	"emote.robot": {
-		"sounds": [
-			{
-				"name": "jenoxxclient:emote/robot",
 				"attenuation_distance": 20
 			}
 		]
@@ -157,6 +127,14 @@
 		"sounds": [
 			{
 				"name": "jenoxxclient:emote/trophy",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.wind": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/wind",
 				"attenuation_distance": 20
 			}
 		]

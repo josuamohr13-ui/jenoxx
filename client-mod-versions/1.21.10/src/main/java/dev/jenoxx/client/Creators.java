@@ -15,8 +15,8 @@ import java.util.List;
  * Was gilt, weiss der Freunde-Server; hier steht nur, was er zuletzt geschickt hat.
  */
 final class Creators {
-	/** Symbole in der Schrift "icons" ab \ue010. */
-	static final int ICONS = 24;
+	/** Symbole in der Schrift "icons": ab \ue010 der Koerper (wird eingefaerbt), ab \ue040 die bunten Teile darueber. */
+	static final int ICONS = 40;
 
 	/** fans = wie viele den Code benutzen (nur beim eigenen Eintrag bekannt, sonst 0). */
 	record Creator(String name, String code, int icon, int rgb, int fans) {}
@@ -78,8 +78,16 @@ final class Creators {
 		return new int[]{icon(c.get(0).getAsInt()), c.get(1).getAsInt() & 0xFFFFFF};
 	}
 
+	/** Zwei Zeichen uebereinander: \ue0ff geht genau eine Zeichenbreite zurueck. */
 	static MutableComponent glyph(int icon, int rgb) {
-		return Component.literal(String.valueOf((char) (0xE010 + icon))).withStyle(NameStyle.icon(null, false).getStyle().withColor(rgb));
+		var s = NameStyle.icon(null, false).getStyle();
+		return Component.empty().append(Component.literal(String.valueOf((char) (0xE010 + icon))).withStyle(s.withColor(rgb)))
+				.append(Component.literal("\ue0ff" + (char) (0xE040 + icon)).withStyle(Gfx.noShadow(s.withColor(0xFFFFFF))));
+	}
+
+	/** Schmaler Abstand zwischen Stern und Symbol. */
+	static MutableComponent gap() {
+		return Component.literal("\ue0fe").withStyle(NameStyle.icon(null, false).getStyle());
 	}
 
 	/** Stern, dahinter das Creator-Symbol (falls es eins gibt), dann ein Leerzeichen. */
@@ -87,7 +95,7 @@ final class Creators {
 		MutableComponent out = Component.empty().append(star);
 		int[] b = who == null || !Settings.CL_CREATOR_ICON.bool() ? null : badge(who);
 		if (b != null) {
-			out.append(Component.literal(" ")).append(glyph(b[0], b[1]));
+			return out.append(gap()).append(glyph(b[0], b[1])).append(gap()).append(gap()); // schmaler als ein Leerzeichen
 		}
 		return out.append(Component.literal(" "));
 	}

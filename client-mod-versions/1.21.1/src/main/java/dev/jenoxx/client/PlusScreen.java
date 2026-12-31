@@ -247,19 +247,24 @@ public class PlusScreen extends Screen {
 
 	private void initCreator(int cx, int cw, int top) {
 		CreatorPage.layout(cx, top, cw, py + ph - 6);
-		field(CreatorPage.codeBox(), "creator code", CreatorPage.code, v -> CreatorPage.code = v);
-		int[] r = CreatorPage.codeButton();
-		GlassButton use = new GlassButton(r[0], r[1], r[2], r[3], "Use code", 1, b -> {
-			CreatorPage.use();
-			rebuildWidgets();
-		});
-		use.active = FriendClient.connected();
-		addRenderableWidget(use);
-		if (Plus.owner()) {
+		if (CreatorPage.usePage()) {
+			field(CreatorPage.codeBox(), "creator code", CreatorPage.code, v -> CreatorPage.code = v);
+			int[] r = CreatorPage.codeButton();
+			GlassButton use = new GlassButton(r[0], r[1], r[2], r[3], "Use code", 1, b -> {
+				CreatorPage.use();
+				rebuildWidgets();
+			});
+			use.active = FriendClient.connected();
+			addRenderableWidget(use);
+		}
+		if (Plus.owner() && CreatorPage.teamPage()) {
 			field(CreatorPage.adminBox(0), "player name", CreatorPage.player, v -> CreatorPage.player = v);
 			field(CreatorPage.adminBox(1), "new code", CreatorPage.newCode, v -> CreatorPage.newCode = v);
-			r = CreatorPage.adminButton();
-			addRenderableWidget(new GlassButton(r[0], r[1], r[2], r[3], "Make creator", 1, b -> CreatorPage.make()));
+			int[] r = CreatorPage.adminButton();
+			addRenderableWidget(new GlassButton(r[0], r[1], r[2], r[3], "Make creator", 1, b -> {
+				CreatorPage.make();
+				rebuildWidgets();
+			}));
 		}
 		creatorState = String.valueOf(Creators.own != null) + Plus.owner();
 	}

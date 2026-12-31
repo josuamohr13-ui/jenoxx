@@ -37,6 +37,9 @@ public final class CrosshairRenderer {
 
 	/** Vom Gui-Mixin: true = Sprite wurde ersetzt bzw. soll entfallen. */
 	public static boolean replace(GuiGraphicsExtractor g, Identifier sprite, int x, int y, int w, int h) {
+		if (sprite.getPath().equals("hud/crosshair") ? Tv.pointer(g, x + w / 2, y + h / 2) : Tv.pointing()) {
+			return true; // Fadenkreuz ist gerade die Maus fuer Watch Together
+		}
 		if (!Settings.CROSSHAIR.enabled) {
 			return false;
 		}
@@ -54,7 +57,7 @@ public final class CrosshairRenderer {
 	}
 
 	public static boolean hideAttackIndicator(Identifier sprite) {
-		return Settings.CROSSHAIR.enabled && ownAttack()
+		return Tv.pointing() || Settings.CROSSHAIR.enabled && ownAttack()
 				&& sprite.getPath().startsWith("hud/crosshair_attack_indicator");
 	}
 

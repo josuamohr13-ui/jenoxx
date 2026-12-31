@@ -44,6 +44,10 @@ final class CosmeticsGlass {
 			// beide Seiten sind gespiegelt gleich: einmal bauen
 			mo.mesh(id, () -> {
 				Soft m = new Soft(0);
+				if (Cosmetics.blocky) {
+					blockWing(m, st, spread, dark);
+					return m;
+				}
 				for (int i = 0; i < len.length; i++) {
 					double a = Math.toRadians(-66 + i * (15 + 9 * spread) + 5 * s(st.phase - i * 0.5f) * st.amp);
 					float lag = 4.4f * st.amp * c(st.phase - 0.4f - i * 0.35f) + st.liftV * 0.8f;
@@ -54,6 +58,59 @@ final class CosmeticsGlass {
 			pose.popPose();
 		}
 		return true;
+	}
+
+	/** Knochen der eckigen Fluegel: Anfang und Verlauf (Grad), Laenge. */
+	private static float[] arm(float f, float spread, float lag) {
+		double a = Math.toRadians(-40 - 10 * spread + 62 * f);
+		float r = 13.5f * f;
+		return new float[]{0.4f + r * c(a * 0.86), r * s(a * 0.95) - 2f * s(f * Math.PI) + 0.5f, lag * f * f};
+	}
+
+	/** Pixel- und Minecraft-Stil: feste, geschliffene Stuecke an einem Fluegelknochen, nichts durchsichtig. */
+	private static void blockWing(Soft m, WingPhysics.State st, float spread, boolean dark) {
+		float ph = st.phase - 0.45f, lag = 4f * st.amp * c(ph) + st.liftV * 0.7f;
+		int[][] col = dark ? new int[][]{{0xFF17151F, 0xFF2B2738, 0xFFB9C2D6}, {0xFF2A2636, 0xFF45405A, 0xFFD9E0EE}}
+				: new int[][]{{0xFFA9CBEE, 0xFFD3E6FA, 0xFFFFFFFF}, {0xFFC4DDF6, 0xFFEAF4FF, 0xFFFFFFFF}};
+		for (int l = 0; l < 2; l++) {
+			int n = 9 - 2 * l;
+			for (int i = 0; i < n; i++) {
+				float f = (i + 0.5f) / n;
+				float[] b = arm(0.08f + 0.92f * f, spread, lag);
+				double a = Math.toRadians(112 - (80 + 12 * spread) * Math.pow(f, 1.2) + l * 5 + 5 * s(ph - f * 1.6) * st.amp);
+				float len = (8 + 9.5f * f) * (l == 0 ? 1 : 0.55f) * (f > 0.9f ? 0.9f : 1);
+				shard(m, b[0], b[1], b[2] + 0.55f - l * 0.6f + 0.05f * (i % 3), c(a), s(a), len, l == 0 ? 1.15f : 1f, lag * 0.5f * (0.4f + f), col[l]);
+			}
+		}
+		for (int i = 0; i < 4; i++) { // Knochen
+			float[] a = arm(i / 4f, spread, lag), b = arm((i + 1.15f) / 4f, spread, lag);
+			float x = b[0] - a[0], y = b[1] - a[1], r = (float) Math.sqrt(x * x + y * y), w = 0.95f - 0.13f * i;
+			bar(m, a[0], a[1], x / r, y / r, 0, r, -w, w, a[2] - 0.75f, b[2] - 0.75f, 1.5f, dark ? 0xFF3A3549 : 0xFFF2F8FF);
+		}
+	}
+
+	/** Ein Splitter: breites Stueck, zwei Stufen zur Spitze, dunkle und helle Schlifflaeche, helle Kante. */
+	private static void shard(Soft m, float x, float y, float z, float dx, float dy, float len, float wide, float lag, int[] col) {
+		float[] at = {0, 0.74f, 0.9f, 1.02f}, w = {1, 0.68f, 0.36f};
+		for (int k = 0; k < 3; k++) {
+			float z0 = z + lag * at[k] * at[k], z1 = z + lag * at[k + 1] * at[k + 1], p = wide * w[k];
+			bar(m, x, y, dx, dy, at[k] * len, at[k + 1] * len, -p, 0, z0, z1, 0.5f, col[0]);
+			bar(m, x, y, dx, dy, at[k] * len, at[k + 1] * len, 0, p, z0, z1, 0.5f, col[1]);
+			bar(m, x, y, dx, dy, at[k] * len, at[k + 1] * len, p - 0.32f, p + 0.02f, z0 - 0.06f, z1 - 0.06f, 0.62f, col[2]);
+		}
+	}
+
+	/** Schraeger Quader: von f0 bis f1 entlang (dx, dy), quer von lo bis hi, thick tief ab z. */
+	private static void bar(Soft m, float x, float y, float dx, float dy, float f0, float f1, float lo, float hi, float z0, float z1, float thick, int col) {
+		float[][] p = new float[8][];
+		for (int i = 0; i < 8; i++) {
+			float f = (i & 1) == 0 ? f0 : f1, q = (i & 2) == 0 ? lo : hi, z = ((i & 1) == 0 ? z0 : z1) + ((i & 4) == 0 ? 0 : thick);
+			p[i] = new float[]{x + dx * f - dy * q, y + dy * f + dx * q, z};
+		}
+		int[][] side = {{0, 1, 3, 2}, {6, 7, 5, 4}, {4, 5, 1, 0}, {2, 3, 7, 6}, {1, 5, 7, 3}, {4, 0, 2, 6}};
+		for (int[] q : side) {
+			m.quad(p[q[0]], p[q[1]], p[q[2]], p[q[3]], col, col, col, col, false);
+		}
 	}
 
 	/** Eine Glasfeder: Grat in der Mitte, zwei Schliff-Flaechen, leuchtende Kante. */
@@ -73,23 +130,8 @@ final class CosmeticsGlass {
 		int base = dark ? 0x15151B : 0xE9F0FF;
 		int edge = dark ? 0xFFB9C2D6 : 0xFFFFFFFF;
 		for (int k = 0; k < 5; k++) {
-			if (Cosmetics.blocky) { // gerade Stufen, die Spitze stumpf
-				for (int i = 0; i < 3; i++) {
-					up[k + 1][i] = mid[k + 1][i] + (up[k][i] - mid[k][i]);
-					low[k + 1][i] = mid[k + 1][i] + (low[k][i] - mid[k][i]);
-				}
-				if (k > 0) {
-					float f = w[k] / Math.max(0.01f, w[k - 1]);
-					for (int i = 0; i < 3; i++) {
-						up[k][i] = mid[k][i] + (up[k][i] - mid[k][i]) * f;
-						low[k][i] = mid[k][i] + (low[k][i] - mid[k][i]) * f;
-						up[k + 1][i] = mid[k + 1][i] + (up[k][i] - mid[k][i]);
-						low[k + 1][i] = mid[k + 1][i] + (low[k][i] - mid[k][i]);
-					}
-				}
-			}
-			int a0 = glass(base, dark ? 0.72f : 0.3f, at[k], sweep), a1 = glass(base, dark ? 0.72f : 0.3f, at[k + 1], sweep);
-			int b0 = glass(base, dark ? 0.86f : 0.46f, at[k], sweep), b1 = glass(base, dark ? 0.86f : 0.46f, at[k + 1], sweep);
+			int a0 = glass(base, dark ? 0.9f : 0.3f, at[k], sweep), a1 = glass(base, dark ? 0.9f : 0.3f, at[k + 1], sweep);
+			int b0 = glass(base, dark ? 0.96f : 0.46f, at[k], sweep), b1 = glass(base, dark ? 0.96f : 0.46f, at[k + 1], sweep);
 			m.quad(up[k], up[k + 1], mid[k + 1], mid[k], a0, a1, a1, a0, false);
 			m.quad(mid[k], mid[k + 1], low[k + 1], low[k], b0, b1, b1, b0, false);
 			rim(m, up[k], up[k + 1], mid[k], 0.13f, edge);

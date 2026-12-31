@@ -40,10 +40,18 @@ public class TvScreen extends Screen {
 	private long movedAt;
 	private String shownUrl = "", inviteTo = "";
 	private int peopleScroll;
+	/** Maus auf dem Bildschirm in der Welt: kein Fenster, Klicks und Tasten gehen auf die Seite. */
+	final boolean inWorld;
 
 	public TvScreen(Screen parent) {
+		this(parent, false);
+	}
+
+	TvScreen(Screen parent, boolean inWorld) {
 		super(Component.literal("Watch Together"));
 		this.parent = parent;
+		this.inWorld = inWorld;
+		inPage = inWorld;
 		home = !Tv.running();
 	}
 
@@ -90,6 +98,9 @@ public class TvScreen extends Screen {
 		address.setMaxLength(500);
 		address.setHint(Component.literal("Paste a link or search on YouTube"));
 		address.setValue(old);
+		if (inWorld) {
+			return;
+		}
 		addRenderableWidget(address);
 		if (focus || home) {
 			setInitialFocus(address);
@@ -133,6 +144,10 @@ public class TvScreen extends Screen {
 	@Override
 	public void renderBackground(GuiGraphics g, int mx, int my, float partialTick) {
 		hits.clear();
+		if (inWorld) {
+			Tv.hint(g, !Tv.status.isEmpty() ? Tv.status : Tv.now().password() ? "Please sign in with the button in the Watch Together menu." : "Click next to the screen or press Esc to leave", width / 2, height - 46);
+			return;
+		}
 		Theme.dim(g, width, height);
 		Theme.panel(g, px, py, pw, ph);
 		Ui.fill(g, px, py, pw, ph, 16, Ui.pick(0x70101014, 0x70F4F4F8));
@@ -456,6 +471,10 @@ public class TvScreen extends Screen {
 
 	@Override
 	public void tick() {
+		if (inWorld && (!Tv.running() || !Tv.placed(minecraft) || !TvRoom.steer())) {
+			onClose();
+			return;
+		}
 		// Aus dem Chat eingeladen: sobald ein Video offen ist, geht die Einladung raus
 		if (!inviteTo.isEmpty() && Tv.running() && Tv.now().media() && !TvRoom.clean(Tv.now().url()).isEmpty()) {
 			TvRoom.invite(inviteTo);
@@ -466,15 +485,25 @@ public class TvScreen extends Screen {
 	// ---------- Maus und Tasten ----------
 
 	private boolean page(double mx, double my) {
+		if (inWorld) {
+			double[] p = Tv.browser() == null || !TvRoom.steer() ? null : Tv.at(minecraft, mx, my, width, height);
+			if (p != null) {
+				spot = p;
+			}
+			return p != null;
+		}
 		return !home && Tv.browser() != null && TvRoom.steer() && Ui.in(mx, my, vx, vy, vw, vh);
 	}
 
+	/** Zuletzt getroffene Stelle der Seite in der Welt. */
+	private double[] spot = {0.5, 0.5};
+
 	private double x(double mx) {
-		return (mx - vx) * Tv.width() / vw;
+		return inWorld ? spot[0] * Tv.width() : (mx - vx) * Tv.width() / vw;
 	}
 
 	private double y(double my) {
-		return (my - vy) * Tv.height() / vh;
+		return inWorld ? spot[1] * Tv.height() : (my - vy) * Tv.height() / vh;
 	}
 
 	@Override
@@ -494,8 +523,12 @@ public class TvScreen extends Screen {
 		int button = jxEvent.button();
 		double mx = mouseX, my = mouseY;
 		clickX = mx;
+		if (inWorld && !page(mx, my)) {
+			onClose();
+			return true;
+		}
 		if (button == 0) {
-			if (Ui.in(mx, my, volX - 4, volY, 62, 20)) {
+			if (!inWorld && Ui.in(mx, my, volX - 4, volY, 62, 20)) {
 				volume = true;
 				setVolume(mx);
 				return true;

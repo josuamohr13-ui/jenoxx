@@ -449,7 +449,7 @@ public final class Tv {
 	/** Der Teil der Seite, der ausserhalb vom Menue zu sehen ist: nur das Video. */
 	private static float[] shown() {
 		float[] p = part;
-		return p == null || !Settings.TV_ONLY.bool() ? ALL : p;
+		return p == null || steering() || !Settings.TV_ONLY.bool() ? ALL : p;
 	}
 
 	/** Nur das Video (ohne die Seite drumherum), mittig in dieser Flaeche. */
@@ -546,7 +546,7 @@ public final class Tv {
 		if (d2 > 96 * 96) {
 			return;
 		}
-		if (!(mc.screen instanceof TvScreen)) {
+		if (!(mc.screen instanceof TvScreen) || steering()) {
 			picture(mc);
 		}
 		float w = Settings.TV_SIZE.get() / 2f, h = w * 9 / 8f, e = 0.05f + w * 0.012f;
@@ -573,6 +573,108 @@ public final class Tv {
 				b.endBatch(Gfx.pictureType(ID[front]));
 			}
 		}
+	}
+
+	// ---------- mit dem Fadenkreuz bedienen ----------
+
+	private static boolean aimed;
+	private static long aimedAt;
+
+	/** Gerade mit der Maus auf dem Bildschirm in der Welt (dann ist die ganze Seite zu sehen). */
+	private static boolean steering() {
+		return Minecraft.getInstance().screen instanceof TvScreen s && s.inWorld;
+	}
+
+	/** Welche Stelle der Seite (0..1) liegt unter diesem Bildpunkt? null = daneben. */
+	static double[] at(Minecraft mc, double sx, double sy, int w, int h) {
+		Place p = place;
+		if (mc.player == null || p == null || p.level != mc.level || !has || Settings.TV_WHERE.get() != 1 || !mc.options.getCameraType().isFirstPerson()) {
+			return null;
+		}
+		double a = Math.toRadians(p.yaw);
+		Vec3 n = new Vec3(-Math.sin(a), 0, Math.cos(a)), o = new Vec3(p.x, p.y, p.z).add(n.scale(0.03)), eye = mc.player.getEyePosition(1f);
+		Vec3 q = eye.subtract(o).dot(n) <= 0 ? null : WorldLabels.hit(mc, sx, sy, w, h, o, n);
+		if (q == null) {
+			return null;
+		}
+		double hw = Settings.TV_SIZE.get() / 2.0, hh = hw * 9 / 8, far = q.distanceTo(eye);
+		float[] c = shown();
+		double r = c[2] / c[3], x = r >= 1 ? hw : hw * r, y = r >= 1 ? hh * (1 - 1 / r) / 2 : 0;
+		double u = ((q.x - o.x) * Math.cos(a) + (q.z - o.z) * Math.sin(a) + x) / (2 * x), v = (hh - y - (q.y - o.y)) / (hh - 2 * y);
+		if (u < 0 || u > 1 || v < 0 || v > 1 || far > 8 + hw * 5) {
+			return null;
+		}
+		return new double[]{c[0] + u * c[2], c[1] + v * c[3], far};
+	}
+
+	/** Vor jedem Tick: zeigt das Fadenkreuz auf den Bildschirm? Dann wird aus einem Klick die Maus statt Abbauen oder Benutzen. */
+	static void aim(Minecraft mc) {
+		boolean on = false;
+		if (Settings.TV.enabled && running() && mc.screen == null && !mc.options.hideGui && Settings.TV_WHERE.get() == 1) {
+			double[] p = at(mc, 0.5, 0.5, 1, 1);
+			if (p != null) {
+				HitResult b = mc.player.pick(p[2], 1f, false);
+				on = b.getType() == HitResult.Type.MISS || b.getLocation().distanceTo(mc.player.getEyePosition(1f)) > p[2] - 0.2;
+			}
+		}
+		if (on && !aimed) {
+			aimedAt = System.currentTimeMillis();
+		}
+		aimed = on;
+		if (!on) {
+			return;
+		}
+		boolean click = false;
+		for (net.minecraft.client.KeyMapping k : new net.minecraft.client.KeyMapping[]{mc.options.keyAttack, mc.options.keyUse}) {
+			while (k.consumeClick()) {
+				click = true;
+			}
+			k.setDown(false);
+		}
+		if (click && TvRoom.steer()) {
+			mc.setScreen(new TvScreen(null, true));
+		}
+	}
+
+	private static final String[] ARROW = {"#", "##", "#o#", "#oo#", "#ooo#", "#oooo#", "#ooooo#", "#oooooo#", "#ooooooo#", "#ooooo####", "#oo#oo#", "#o# #oo#", "##  #oo#", "     ##"};
+
+	static boolean pointing() {
+		return aimed || steering();
+	}
+
+	/** Statt des Fadenkreuzes: Mauszeiger, dazu kurz der Hinweis. true = gezeichnet. */
+	static boolean pointer(GuiGraphics g, int cx, int cy) {
+		if (steering()) {
+			return true; // der echte Mauszeiger ist da
+		}
+		if (!aimed) {
+			return false;
+		}
+		Gfx.push(g);
+		Gfx.translate(g, cx, cy);
+		Gfx.scale(g, 0.75f);
+		for (int y = 0; y < ARROW.length; y++) {
+			String s = ARROW[y];
+			for (int x = 0, e; x < s.length(); x = e) {
+				for (e = x + 1; e < s.length() && s.charAt(e) == s.charAt(x); e++) {
+				}
+				if (s.charAt(x) != ' ') {
+					g.fill(x, y, e, y + 1, s.charAt(x) == '#' ? 0xFF101013 : 0xFFFFFFFF);
+				}
+			}
+		}
+		Gfx.pop(g);
+		if (System.currentTimeMillis() - aimedAt < 2500 || !TvRoom.steer()) {
+			hint(g, TvRoom.steer() ? "Click to use the mouse" : TvRoom.host() + " controls the video", cx, cy + 18);
+		}
+		return true;
+	}
+
+	static void hint(GuiGraphics g, String s, int cx, int y) {
+		var f = Minecraft.getInstance().font;
+		int w = Ui.width(f, s) + 18;
+		Ui.fill(g, cx - w / 2, y, w, 18, 9, 0xC0101013);
+		Ui.center(g, f, s, cx, y + 5, 0xFFFFFFFF);
 	}
 
 	private static void corner(VertexConsumer v, PoseStack.Pose at, float x, float y, float u, float t) {

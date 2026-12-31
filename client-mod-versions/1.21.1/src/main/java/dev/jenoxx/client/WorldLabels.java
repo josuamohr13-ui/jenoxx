@@ -101,6 +101,26 @@ public final class WorldLabels {
 		}
 	}
 
+	/**
+	 * Umgekehrt, nur in der ersten Person: wo trifft der Bildpunkt sx/sy (Bild w x h) die Ebene durch p mit der Richtung n?
+	 * null = daneben oder dahinter.
+	 */
+	static Vec3 hit(Minecraft mc, double sx, double sy, int w, int h, Vec3 p, Vec3 n) {
+		Vec3 eye = mc.player.getEyePosition(1f), look = mc.player.getViewVector(1f), up = mc.player.getUpVector(1f), right = look.cross(up);
+		org.joml.Matrix4f m = hasProjection ? PROJECTION : new org.joml.Matrix4f().perspective((float) Math.toRadians(Features.currentFov(mc)), w / (float) h, 0.05f, 500);
+		double x = sx / w * 2 - 1, y = 1 - sy / h * 2;
+		// drei Gleichungen fuer rechts, oben, hinten: Bild links/rechts, Bild oben/unten, Ebene
+		org.joml.Matrix3d a = new org.joml.Matrix3d(
+				m.m00() - x * m.m03(), m.m01() - y * m.m03(), right.dot(n),
+				m.m10() - x * m.m13(), m.m11() - y * m.m13(), up.dot(n),
+				m.m20() - x * m.m23(), m.m21() - y * m.m23(), -look.dot(n));
+		if (Math.abs(a.determinant()) < 1e-6) {
+			return null;
+		}
+		org.joml.Vector3d v = a.invert().transform(new org.joml.Vector3d(x * m.m33() - m.m30(), y * m.m33() - m.m31(), p.subtract(eye).dot(n)));
+		return v.z > -0.05 ? null : eye.add(right.scale(v.x)).add(up.scale(v.y)).add(look.scale(-v.z));
+	}
+
 	/** Wie oben mit eigenem Rand; [3] = Bildschirm-Pixel pro Block an dieser Stelle. */
 	public static float[] project(Minecraft mc, Camera cam, double wx, double wy, double wz, int w, int h, int margin) {
 		Vec3 c = cam.getPosition();

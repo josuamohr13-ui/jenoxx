@@ -157,4 +157,9 @@ public final class Gfx {
 	public static void blitPart(GuiGraphics g, Identifier tex, int x, int y, int w, int h, float u, float v, int tw, int th) {
 		g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, tw, th);
 	}
+
+	/** Text ohne Schatten (bis 1.21.3 liegt der Schatten von selbst ganz unten). */
+	static net.minecraft.network.chat.Style noShadow(net.minecraft.network.chat.Style s) {
+		return s.withShadowColor(0);
+	}
 }

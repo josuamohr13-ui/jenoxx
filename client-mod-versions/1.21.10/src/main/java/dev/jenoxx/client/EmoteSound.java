@@ -64,50 +64,43 @@ final class EmoteSound {
 		new Track(4, 8 * BEAT_DRUM).music("disco").as("disco", "routine");
 		new Track(4, 96).music("dance").as("dance", "groove", "shuffle", "moonwalk", "floss", "hype", "l_dance");
 		new Track(3.93f, 15.708f).music("six_seven").as("six_seven"); // die Toene kommen genau, wenn die Haende oben sind
-		new Track(16, 128).music("campfire")
-				.hit(0, "block.campfire.crackle", 1f, 1f).hit(19, "block.campfire.crackle", 1.1f, 0.8f).hit(31, "block.campfire.crackle", 0.9f, 1f).hit(52, "block.campfire.crackle", 1f, 0.9f)
+		// ---------- Geraeusche: nur, was man auch sieht ----------
+		new Track(0, 128).hit(0, "block.campfire.crackle", 1f, 1f).hit(19, "block.campfire.crackle", 1.1f, 0.8f).hit(31, "block.campfire.crackle", 0.9f, 1f).hit(52, "block.campfire.crackle", 1f, 0.9f)
 				.hit(74, "block.campfire.crackle", 1.1f, 1f).hit(88, "block.campfire.crackle", 0.95f, 0.8f).hit(109, "block.campfire.crackle", 1f, 1f).as("campfire");
-		new Track(12, 120).music("balloon").as("balloon_ride");
-		new Track(14, 170).music("trophy").hit(60, "entity.firework_rocket.launch", 1f, 0.35f).hit(76, "entity.firework_rocket.twinkle", 1f, 0.5f).hit(112, "entity.firework_rocket.twinkle", 1.1f, 0.4f).as("trophy");
+		new Track(6, 120).music("wind").as("balloon_ride");
+		new Track(12, 170).music("trophy").hit(40, "entity.firework_rocket.launch", 1f, 0.3f).hit(60, "entity.firework_rocket.blast", 1f, 0.4f).hit(66, "entity.firework_rocket.twinkle", 1f, 0.4f).as("trophy");
 		new Track(2, 0).music("throne").as("throne");
-		new Track(14, 160).music("meditate").hit(0, "block.amethyst_block.resonate", 0.7f, 0.3f).as("meditate");
-		new Track(4, 40).music("robot").hit(0, "block.piston.extend", 1.7f, 0.18f).hit(20, "block.piston.contract", 1.7f, 0.18f).as("robot");
+		new Track(14, 160).music("meditate").as("meditate");
+		new Track(0, 32).hit(0.1f, "n_servo", 1f, 0.4f).hit(8, "n_servo", 1.15f, 0.4f).hit(16, "n_servo", 0.9f, 0.4f).hit(24, "n_servo", 1.05f, 0.4f).as("robot"); // alle 8 Ticks eine neue Haltung
 
-		// ---------- Geraeusche ----------
 		new Track(0, 0).hit(1, "block.beacon.power_select", 1.4f, 0.6f).hit(30, "block.beacon.activate", 1.7f, 0.6f)
 				.hit(36, "block.beacon.ambient", 1.8f, 0.8f).hit(66, "block.beacon.ambient", 2f, 0.8f).hit(92, "block.beacon.deactivate", 1.6f, 0.6f)
-				.hit(40, "n_theremin", 0.5f, 0.35f).hit(46, "n_theremin", 0.71f, 0.35f).hit(52, "n_theremin", 1f, 0.35f).hit(58, "n_theremin", 0.71f, 0.35f)
-				.hit(64, "n_theremin", 0.53f, 0.35f).hit(70, "n_theremin", 0.75f, 0.35f).hit(76, "n_theremin", 1.06f, 0.35f).hit(82, "n_theremin", 0.75f, 0.35f)
-				.hit(117, "entity.slime.squish", 1f, 0.6f).hit(126, "n_bell", 1.5f, 0.2f).hit(130, "n_bell", 1.2f, 0.2f).hit(134, "n_bell", 1.5f, 0.2f).as("ufo");
-		Track power = new Track(0, 0).hit(4, "block.beacon.activate", 0.6f, 0.8f);
-		for (int i = 0; i < 17; i++) {
-			power.hit(9 + i * 3, "n_synth", 0.5f + i * 0.09f, 0.12f + i * 0.015f);
-		}
-		power.hit(62, "entity.lightning_bolt.impact", 1.1f, 0.5f).hit(62, "item.totem.use", 1.1f, 0.3f).hit(70, "block.beacon.ambient", 1.7f, 0.9f).hit(98, "block.beacon.ambient", 1.8f, 0.8f).hit(114, "block.beacon.deactivate", 1.2f, 0.6f).as("power_up");
-		new Track(0, 150).hit(2, "block.beacon.ambient", 2f, 0.6f).hit(56, "block.beacon.ambient", 1.9f, 0.6f).hit(110, "item.trident.riptide_1", 1.3f, 0.3f).hit(139, "block.amethyst_block.chime", 1.2f, 1f).as("hoverboard");
+				.hit(117, "entity.player.small_fall", 0.9f, 0.7f).as("ufo");
+		new Track(0, 0).hit(4, "n_charge", 1f, 0.6f).hit(62, "entity.lightning_bolt.impact", 1.1f, 0.5f).hit(62, "item.totem.use", 1.1f, 0.3f).hit(70, "block.beacon.ambient", 1.7f, 0.9f).hit(98, "block.beacon.ambient", 1.8f, 0.8f).hit(114, "block.beacon.deactivate", 1.2f, 0.6f).as("power_up");
+		new Track(0, 150).hit(2, "block.beacon.ambient", 2f, 0.6f).hit(56, "block.beacon.ambient", 1.9f, 0.6f).hit(110, "n_whoosh", 0.8f, 0.5f).hit(122, "n_whoosh", 1f, 0.4f).as("hoverboard");
 		Track paint = new Track(10, 270);
 		for (int i = 0; i < 11; i++) {
 			paint.hit(4 + i * 18, "item.brush.brushing.generic", 1f + (i % 3) * 0.1f, 0.6f);
 		}
-		paint.hit(206, "n_vibes", 1.06f, 0.4f).hit(210, "n_vibes", 1.33f, 0.4f).hit(214, "n_vibes", 1.59f, 0.5f).as("painter");
-		new Track(0, 0).hit(16.6f, "n_vibes", 0.89f, 0.4f).hit(27.1f, "n_vibes", 1.06f, 0.4f).hit(37.6f, "n_vibes", 1.33f, 0.4f).hit(EmotesNew.MAGIC_POOF, "entity.illusioner.mirror_move", 1.1f, 0.6f)
-				.hit(47, "n_chime", 1f, 0.4f).hit(49, "n_chime", 1.26f, 0.4f).hit(51, "n_chime", 1.5f, 0.4f).hit(53, "n_chime", 2f, 0.4f).hit(EmotesNew.MAGIC_HIDE, "entity.item.pickup", 0.8f, 0.5f).as("magic");
+		paint.as("painter");
+		new Track(0, 0).hit(16.6f, "block.wood.hit", 1.5f, 0.4f).hit(27.1f, "block.wood.hit", 1.5f, 0.4f).hit(37.6f, "block.wood.hit", 1.5f, 0.4f).hit(EmotesNew.MAGIC_POOF, "entity.illusioner.mirror_move", 1.1f, 0.6f)
+				.hit(EmotesNew.MAGIC_POOF + 11, "entity.rabbit.jump", 1f, 0.6f).hit(EmotesNew.MAGIC_HIDE, "entity.illusioner.mirror_move", 1.3f, 0.5f).as("magic"); // tippt dreimal an den Hut, Hase raus, Hase weg
 		new Track(0, 120).hit(1, "block.beacon.activate", 2f, 0.4f).hit(10, "entity.player.attack.sweep", 1.6f, 0.3f).hit(21, "entity.player.attack.sweep", 1.4f, 0.3f).hit(31, "entity.player.attack.sweep", 1.6f, 0.3f).hit(42, "entity.player.attack.sweep", 1.4f, 0.3f)
 				.hit(52, "entity.player.attack.sweep", 1.6f, 0.3f).hit(72, "entity.player.attack.strong", 0.7f, 0.6f).hit(72, "entity.player.attack.sweep", 0.8f, 0.6f).hit(30, "block.beacon.ambient", 1f, 0.6f).hit(90, "block.beacon.ambient", 1.1f, 0.6f).as("light_blade");
 		Track ball = new Track(0, EmotesNew.BALL_LOOP);
-		for (int i = 0; i < 6; i++) { // der Ball ist bei der Haelfte jeder Runde unten
+		for (int i = 0; i < 7; i++) { // der Ball ist bei der Haelfte jeder Runde unten
 			ball.hit((i + 0.5f) / 0.085f, "n_ball", 1.25f, 0.5f);
 		}
-		ball.hit(EmotesNew.BALL_THROW + 6, "entity.snowball.throw", 0.7f, 0.4f).hit(EmotesNew.BALL_THROW + 26, "n_vibes", 1.33f, 0.4f).hit(EmotesNew.BALL_THROW + 29, "n_vibes", 2f, 0.4f).as("basketball");
-		new Track(0, 0).hit(3, "entity.breeze.idle_ground", 0.8f, 0.7f).hit(24, "entity.breeze.idle_air", 1f, 0.8f).hit(44, "entity.breeze.idle_air", 1.2f, 0.8f).hit(62, "entity.breeze.idle_air", 1.1f, 0.7f).hit(78, "entity.breeze.land", 1f, 0.7f)
-				.hit(86, "n_bell", 1.5f, 0.2f).hit(90, "n_bell", 1.2f, 0.2f).hit(94, "n_bell", 1.5f, 0.2f).as("tornado");
+		ball.hit(EmotesNew.BALL_THROW, "n_whoosh", 0.9f, 0.35f).hit(EmotesNew.BALL_LOOP - 1, "n_ball", 1.8f, 0.25f).as("basketball"); // hochwerfen und mit der Hand fangen
+		new Track(0, 0).hit(3, "entity.breeze.idle_ground", 0.8f, 0.7f).hit(24, "entity.breeze.idle_air", 1f, 0.8f).hit(44, "entity.breeze.idle_air", 1.2f, 0.8f).hit(62, "entity.breeze.idle_air", 1.1f, 0.7f).hit(78, "entity.breeze.land", 1f, 0.7f).as("tornado");
 		new Track(0, EmotesNew.FISH_LOOP).hit(9, "entity.fishing_bobber.throw", 0.5f, 0.5f).hit(22, "entity.fishing_bobber.splash", 1.4f, 0.12f).hit(EmotesNew.FISH_BITE, "entity.fishing_bobber.splash", 1f, 0.3f)
-				.hit(EmotesNew.FISH_PULL, "entity.fishing_bobber.retrieve", 0.9f, 0.6f).hit(EmotesNew.FISH_PULL + 5, "entity.experience_orb.pickup", 1f, 0.25f).as("fishing");
+				.hit(EmotesNew.FISH_PULL, "entity.fishing_bobber.retrieve", 0.9f, 0.6f).hit(EmotesNew.FISH_PULL + 5, "entity.cod.flop", 1f, 0.6f).hit(EmotesNew.FISH_PULL + 14, "entity.cod.flop", 1.2f, 0.5f).as("fishing");
 		new Track(0, 70).hit(56, "item.book.page_turn", 1f, 0.9f).as("book");
 		new Track(0, 0).hit(EmotesNew.ANVIL_HIT, "block.anvil.land", 0.9f, 0.35f).hit(EmotesNew.ANVIL_POP, "block.slime_block.break", 0.7f, 0.8f).as("anvil");
 		new Track(0, 0).hit(1, "entity.player.attack.sweep", 0.7f, 0.4f).hit(17, "item.mace.smash_ground", 0.8f, 0.7f).hit(17, "entity.generic.explode", 1.2f, 0.18f).as("superhero");
 		new Track(0, 0).hit(2, "entity.creeper.primed", 1.2f, 0.5f).hit(17, "entity.firework_rocket.launch", 0.8f, 0.9f).hit(19, "item.firecharge.use", 0.8f, 0.4f).hit(48, "entity.firework_rocket.twinkle", 1f, 0.5f).hit(74, "entity.generic.big_fall", 0.9f, 0.6f).as("rocket");
-		new Track(0, 0).hit(11, "entity.chicken.egg", 0.7f, 0.6f).hit(12, "entity.firework_rocket.blast", 1.2f, 0.6f).hit(18, "entity.firework_rocket.twinkle", 1.2f, 0.6f).hit(14, "n_vibes", 1.06f, 0.5f).hit(18, "n_vibes", 1.41f, 0.5f).as("confetti", "celebrate");
+		new Track(0, 0).hit(11, "entity.firework_rocket.blast", 1.3f, 0.7f).hit(18, "entity.firework_rocket.twinkle", 1.2f, 0.5f).as("confetti");
+		new Track(6, 52).music("cheer").as("celebrate");
 		new Track(0, (float) (2 * Math.PI / Emotes.ROPE)).hit(6, "entity.player.attack.sweep", 1.9f, 0.1f).hit(2.5f, "block.wood.step", 1.2f, 0.4f).as("jump_rope");
 		new Track(6, 44).hit(0, "entity.chicken.ambient", 1f, 0.5f).hit(17, "entity.chicken.ambient", 1.2f, 0.5f).as("chicken");
 	}

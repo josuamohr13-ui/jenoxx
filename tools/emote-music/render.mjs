@@ -247,6 +247,30 @@ class Mix {
 }
 const one = (x, level = 0.8) => { let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= level / p; const f = Math.min(x.length, 2000); for (let i = 0; i < f; i++) x[x.length - 1 - i] *= i / f; return x; };
 
+/** Rauschen durch einen Bandpass, der wandert; vol(t) = Lautstaerke. */
+function sweep(sec, freq, q, vol) {
+	const x = buf(sec);
+	let l = 0, b = 0;
+	for (let i = 0; i < x.length; i++) { const t = i / SR, g = 2 * Math.sin((Math.PI * Math.min(9000, freq(t))) / SR); l += g * b; b += g * (rnd() - l - b / q); x[i] = b * vol(t); }
+	return x;
+}
+/** Anfang ein- und Ende ausblenden: aufeinanderfolgende Runden gehen ineinander ueber. */
+function seam(x, n) { const f = x.length - n; for (let i = 0; i < f; i++) { x[i] *= Math.sin((i / f) * Math.PI / 2); x[x.length - 1 - i] *= Math.sin((i / f) * Math.PI / 2); } return x; }
+function crowd(ticks, voices, claps) {
+	const m = new Mix(ticks, 1.3), T = ticks / 20;
+	for (let v = 0; v < voices; v++) { // "wooo" und "jaaa": Tonhoehe steigt und faellt
+		const len = 0.7 + Math.abs(rnd()) * 1.1, x = buf(len), f0 = (Math.abs(rnd()) < 0.5 ? 170 : 300) * (1 + rnd() * 0.25), bend = 0.25 + Math.abs(rnd()) * 0.4, f1 = 480 + Math.abs(rnd()) * 420, f2 = 1050 + Math.abs(rnd()) * 700, vr = 5 + rnd();
+		let p = 0;
+		for (let i = 0; i < x.length; i++) { const t = i / SR, k = t / len; p += (f0 * (1 + bend * Math.sin(Math.PI * Math.min(1, k * 1.25)) + 0.012 * Math.sin(PI2 * vr * t))) / SR; x[i] = (2 * (p % 1) - 1 + rnd() * 0.5) * Math.min(1, t / 0.08) * Math.min(1, (len - t) / 0.3); }
+		const y = Float32Array.from(x); biquad(x, "bp", f1, 3); biquad(y, "bp", f2, 5); add(x, y, 0, 0.6);
+		const at = (v < voices * 0.4 ? Math.abs(rnd()) * 0.5 : Math.abs(rnd()) * T) * SR, a = 0.3 + Math.abs(rnd()) * 0.5;
+		add(m.out, x, at, a); add(m.wet, x, at, a * 0.7);
+	}
+	for (let c = 0; c < claps; c++) { const at = (0.2 + Math.abs(rnd()) * (T - 0.2)) * SR, y = biquad(clap(), "peak", 1000 + Math.abs(rnd()) * 1400, 1, 5), a = 0.08 + Math.abs(rnd()) * 0.12; add(m.out, y, at, a); add(m.wet, y, at, a); }
+	add(m.out, seam(sweep(m.out.length / SR, () => 900, 0.7, () => 1), m.n), 0, 0.07); // Raunen im Hintergrund
+	return m.done(0.13);
+}
+
 // ---------- die Stuecke (Laenge in Ticks = eine Runde des Emotes) ----------
 const DRUM = 7.854, DJ = 10.472;
 const SONGS = {
@@ -283,23 +307,21 @@ const SONGS = {
 		.voice(trumpet, 54, 3, 0.2, ". . . . . . . . . . . . . . 13+17 15+18 | 17+22 - - . . . . . 15+20 - - . . . . .", { room: 0.4 }).done(0.19),
 	six_seven: () => new Mix(15.708, 0.9).voice(trumpet, 54, 7.854, 0.5, "10+15+22 12+17+24", { gate: 0.45, room: 0.35, human: 0 }).voice(bass, 30, 7.854, 0.9, "3 5", { gate: 0.7, room: 0.02, human: 0 })
 		.drums(3.927, 0.8, "k.s.").drums(3.927, 0.7, "..p.").drums(1.9635, 0.5, "h.hhh.hh").done(0.19),
-	campfire: () => new Mix(128, 1.8).voice(acoustic, 42, 4, 0.7, "3 10 15 18 22 18 15 10 | 6 13 18 22 18 13 10 13 | 11 15 18 23 18 15 11 15 | 1 8 13 17 20 17 13 8", { gate: 3.4, room: 0.3 })
-		.voice(acoustic, 30, 4, 0.5, "3 - - - - - 15 - | 6 - - - - - 18 - | 11 - - - - - 11 - | 1 - - - 13 - - -", { room: 0.2 })
-		.voice(flute, 54, 4, 0.2, "22 - - - 18 - 20 - | 22 - 25 - 22 - - - | 23 - 22 - 18 - - - | 20 - - - - - . .", { room: 0.6, gate: 1 }).done(0.15),
-	balloon: () => new Mix(120, 1.8).voice(musicbox, 66, 5, 0.6, "18 . 13 15 . 13 10 . 13 6 . . | 8 . 10 11 . 10 8 . 6 1 . .", { room: 0.4 })
-		.voice(harp, 42, 2.5, 0.4, "6 13 18 22 18 13 3 10 15 18 15 10 6 13 18 22 18 13 3 10 15 18 15 10 | 8 15 20 23 20 15 11 15 18 23 18 15 8 15 20 23 20 15 1 8 13 17 13 8", { gate: 3, room: 0.4 })
-		.voice(strings, 54, 5, 0.14, "6+10+13 - - 3+6+10 - - 6+10+13 - - 3+6+10 - - | 8+11+15 - - 6+11+15 - - 8+11+15 - - 1+5+8 - -", { gate: 1.05, room: 0.6 }).done(0.14),
-	trophy: () => new Mix(170, 1.8).voice(trumpet, 54, 3, 0.42, "13 . 13 13 18 - - 13 18 - 22 - - 20 - 22 - - - - - .", { room: 0.45, gate: 0.85 })
-		.voice(trumpet, 54, 3, 0.3, "8 . 8 8 13 - - 10 13 - 18 - - 17 - 18 - - - - - .", { room: 0.45, gate: 0.85 })
-		.voice(horn, 42, 3, 0.4, "13 . 13 13 18 - - 13 18 - 22 - - 13+20 - 13+18+22 - - - - - .", { room: 0.45 })
-		.voice(timpani, 30, 3, 0.7, "13 . . . 18 . . 13 18 . . . . 13 13 18 13 13 13 18 . .", { room: 0.4 })
-		.drums(3, 0.45, "s.sss...s.s..s.sssss...").drums(3, 0.6, "............... c").done(0.12),
-	meditate: () => new Mix(160, 3).voice(bowl, 42, 20, 0.6, "6 . . . 10 . . .", { room: 0.6, human: 0 }).voice(bowl, 54, 20, 0.25, ". . 13 . . . 15 .", { room: 0.6 })
-		.voice(flute, 54, 10, 0.18, "18 - - 20 22 - - - . . 20 18 15 - - .", { room: 0.9, gate: 1 }).voice(harp, 54, 5, 0.25, "6 . 13 . 18 . . . . . . . . . . . 10 . 15 . 22 . . . . . . . . . . .", { room: 0.6 }).done(0.11),
-	robot: () => new Mix(40, 0.6).voice(chip, 42, 2.5, 0.22, "12 . 24 . 5 . 17 . 12 . 24 15 0 . 12 .", { gate: 0.5, room: 0.15, human: 0 }).voice(sub, 30, 5, 0.6, "12 . 5 . 12 . 0 .", { room: 0.02, human: 0 }).drums(5, 0.6, "k.p.k.ph").done(0.15),
+	// nur die Klangschale
+	meditate: () => new Mix(160, 3).voice(bowl, 42, 20, 0.6, "6 . . . . . . .", { room: 0.6, human: 0 }).voice(bowl, 54, 20, 0.2, ". . . . 6 . . .", { room: 0.6 }).done(0.09),
+	// ---------- Geraeusche ----------
+	/** Jubelnde Menge: viele Stimmen, die durcheinander rufen, dazu Klatschen. */
+	trophy: () => crowd(170, 34, 90),
+	cheer: () => crowd(44, 20, 22),
+	/** Wind beim Schweben, wird staerker und schwaecher. */
+	wind: () => { const m = new Mix(120, 1.3); m.out = seam(sweep(m.out.length / SR, (t) => 420 + 190 * Math.sin(PI2 * t / 6) + 90 * Math.sin(PI2 * t / 2.3), 1.1, (t) => 0.6 + 0.3 * Math.sin(PI2 * t / 6 + 0.6) + 0.1 * Math.sin(PI2 * t / 1.7)), m.n); return m.done(0.07); },
+	/** Kraft sammeln: Brummen und Rauschen steigen, bis es losgeht. */
+	n_charge: () => { const T = 2.9, x = sweep(T, (t) => 180 + 2600 * Math.pow(t / T, 2.2), 2.2, (t) => Math.pow(t / T, 1.5)); let p = 0, q = 0; for (let i = 0; i < x.length; i++) { const t = i / SR, k = t / T, f = 46 + 120 * k * k; p += PI2 * f / SR; q += PI2 * f * 2.01 / SR; x[i] = x[i] * 0.8 + (Math.sin(p) + 0.45 * Math.sin(q) + 0.25 * Math.sin(p * 3)) * 0.4 * Math.min(1, t * 3) * (0.4 + 0.6 * k) * (0.72 + 0.28 * Math.sin(PI2 * (5 + 13 * k) * t)); } return one(x, 0.8); },
 	throne: () => new Mix(60, 1.6).voice(trumpet, 54, 4, 0.4, "10 10 10 15 - - 13 15 17+22 - - -", { room: 0.5 }).voice(horn, 42, 4, 0.45, "10 10 10 15 - - 13 15 17+22 - - -", { room: 0.5 }).voice(timpani, 30, 4, 0.7, "10 . . 15 . . 13 13 10 . . .", { room: 0.4 }).done(0.14),
 	// ---------- einzelne Toene (Tonhoehe 1 = Fis wie beim Notenblock) ----------
-	n_vibes: () => one(vibes(66, 1), 0.7), n_bell: () => one(glock(90), 0.7), n_chime: () => one(harp(90, 1.2, 0.7), 0.7), n_theremin: () => one(theremin(78, 0.28), 0.6), n_synth: () => one(chip(66, 0.16, 1), 0.5),
+	n_whoosh: () => one(sweep(0.42, (t) => 500 + 1700 * Math.sin(Math.PI * Math.min(1, t / 0.4)), 1.3, (t) => Math.pow(Math.sin(Math.PI * Math.min(1, t / 0.42)), 2)), 0.7),
+	/** Stellmotor: kurzes Surren, am Ende rastet er ein. */
+	n_servo: () => { const x = buf(0.24); let p = 0; for (let i = 0; i < x.length; i++) { const t = i / SR, on = t < 0.13 ? Math.min(1, t / 0.012) * Math.min(1, (0.13 - t) / 0.015) : 0; p += (PI2 * (290 + 260 * Math.sin(Math.PI * Math.min(1, t / 0.13)))) / SR; x[i] = on * (0.5 * Math.sin(p + 1.3 * Math.sin(p * 2)) + 0.22 * Math.sin(p * 5.02) + rnd() * 0.12); } biquad(x, "hp", 220); biquad(x, "lp", 5200); add(x, modal(410, 0.1, [[1, 0.6, 0.05], [2.7, 0.5, 0.035], [5.9, 0.3, 0.02]], 0.6), 0.125 * SR, 0.8); return one(x, 0.7); },
 	n_ball: () => { const x = buf(0.3); let p = 0; for (let i = 0; i < x.length; i++) { const t = i / SR; p += (PI2 * (92 + 60 * Math.exp(-t / 0.02))) / SR; x[i] = Math.sin(p) * Math.exp(-t / 0.05) + 0.16 * Math.sin(PI2 * 1030 * t) * Math.exp(-t / 0.05) + rnd() * 0.22 * Math.exp(-t / 0.004); } return one(x, 0.85); },
 };
 
