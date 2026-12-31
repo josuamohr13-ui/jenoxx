@@ -26,6 +26,15 @@ import (
 //go:embed all:modsrc
 var modsrc embed.FS
 
+// sourceFS: beim Veroeffentlichen liegt der Quellcode als eine ZIP in modsrc (ci/launcher-src.sh), das spart mehrere MB.
+func sourceFS() (fs.FS, error) {
+	b, err := modsrc.ReadFile("modsrc/src.zip")
+	if err != nil {
+		return fs.Sub(modsrc, "modsrc")
+	}
+	return zip.NewReader(bytes.NewReader(b), int64(len(b)))
+}
+
 const (
 	gradleVersion = "8.12"
 	toolsSubdir   = "JenoXxClient"
@@ -67,7 +76,11 @@ func workDir() (string, error) {
 func sourceHash() (string, int, error) {
 	h := sha256.New()
 	var paths []string
-	err := fs.WalkDir(modsrc, "modsrc", func(p string, d fs.DirEntry, err error) error {
+	src, err := sourceFS()
+	if err != nil {
+		return "", 0, err
+	}
+	err = fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -81,7 +94,7 @@ func sourceHash() (string, int, error) {
 	}
 	sort.Strings(paths)
 	for _, p := range paths {
-		b, err := modsrc.ReadFile(p)
+		b, err := fs.ReadFile(src, p)
 		if err != nil {
 			return "", 0, err
 		}
@@ -95,19 +108,22 @@ func extractSource(dst string) error {
 	if err := os.RemoveAll(filepath.Join(dst, "src")); err != nil {
 		return err
 	}
-	if err := fs.WalkDir(modsrc, "modsrc", func(p string, d fs.DirEntry, err error) error {
+	src, err := sourceFS()
+	if err != nil {
+		return err
+	}
+	if err := fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel := strings.TrimPrefix(strings.TrimPrefix(p, "modsrc"), "/")
-		if rel == "" || d.Name() == ".keep" {
+		if p == "." || d.Name() == ".keep" {
 			return nil
 		}
-		target := filepath.Join(dst, filepath.FromSlash(rel))
+		target := filepath.Join(dst, filepath.FromSlash(p))
 		if d.IsDir() {
 			return os.MkdirAll(target, 0o755)
 		}
-		b, err := modsrc.ReadFile(p)
+		b, err := fs.ReadFile(src, p)
 		if err != nil {
 			return err
 		}

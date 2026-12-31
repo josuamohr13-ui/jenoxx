@@ -13,5 +13,9 @@ cp -r "$root/client-mod/src" modsrc/src
 # Bilder, Toene und Schriften stecken schon in der eingebauten Jar (launcher/build.go holt sie von dort)
 find modsrc/src/main/resources/assets/jenoxxclient -type f \( -name "*.png" -o -name "*.ogg" -o -name "*.ttf" \) -delete
 sed -i.bak "s/^mod_version=.*/mod_version=$version/" modsrc/gradle.properties && rm modsrc/gradle.properties.bak
+# Als ZIP: Go legt eingebettete Dateien sonst unkomprimiert in die EXE
+rm -f src.zip
+(cd modsrc && zip -q -X -D -r ../src.zip . -x .keep)
+rm -rf modsrc && mkdir modsrc && mv src.zip modsrc/src.zip
 echo "$version" > version.txt
 go run ./tools/release prepare "$site"
