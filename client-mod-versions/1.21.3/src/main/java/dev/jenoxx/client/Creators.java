@@ -15,18 +15,13 @@ import java.util.List;
  * Was gilt, weiss der Freunde-Server; hier steht nur, was er zuletzt geschickt hat.
  */
 final class Creators {
-	/** Symbole in der Schrift "icons": ab \ue010 der Koerper (wird eingefaerbt), ab \ue040 die bunten Teile darueber. */
-	static final int ICONS = 40;
-	/** Dahinter kommen die Symbole, die sich ein Creator gewuenscht hat; die kann nur er aussuchen. */
-	static final int TOTAL = 40;
+	/** So viele Symbole kennt diese Version (jedes fuer einen Creator gezeichnet). In der Schrift "icons": ab U+E010 der Koerper, der eingefaerbt wird, ab U+E040 die bunten Teile darueber. */
+	static final int TOTAL = 0;
 	/** Wunsch fuer ein eigenes Symbol: open, work, no oder done. */
 	record Wish(String name, String text, int rgb, String state) {}
 
 	static volatile Wish wish;
 	private static volatile List<Wish> wishes = List.of();
-	/** Nummern meiner eigenen Symbole. */
-	static volatile int[] made = {};
-
 	/** fans = wie viele den Code benutzen (nur beim eigenen Eintrag bekannt, sonst 0). */
 	record Creator(String name, String code, int icon, int rgb, int fans) {}
 
@@ -41,23 +36,15 @@ final class Creators {
 				o.get("rgb").getAsInt() & 0xFFFFFF, o.has("fans") ? o.get("fans").getAsInt() : 0);
 	}
 
+	/** -1 = noch keins, oder neuer als diese Version. */
 	private static int icon(int i) {
-		return i >= 0 && i < TOTAL ? i : 23; // neueres Symbol als diese Version kennt
+		return i >= 0 && i < TOTAL ? i : -1;
 	}
 
 	static void onPerks(JsonObject o) {
 		own = o.has("creator") ? read(o.getAsJsonObject("creator"), Minecraft.getInstance().getUser().getName()) : null;
 		JsonObject c = own == null ? new JsonObject() : o.getAsJsonObject("creator");
 		wish = c.has("wish") ? wish(c.getAsJsonObject("wish")) : null;
-		List<Integer> l = new ArrayList<>();
-		if (c.has("made")) {
-			for (var e : c.getAsJsonArray("made")) {
-				if (e.getAsInt() >= ICONS && e.getAsInt() < TOTAL) {
-					l.add(e.getAsInt());
-				}
-			}
-		}
-		made = l.stream().mapToInt(i -> i).toArray();
 		fan = o.has("fan") ? read(o.getAsJsonObject("fan"), "") : null;
 	}
 
@@ -105,7 +92,7 @@ final class Creators {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null && name.equalsIgnoreCase(mc.player.getName().getString())) {
 			Creator c = own != null ? own : fan;
-			return c == null ? null : new int[]{c.icon(), c.rgb()};
+			return c == null || c.icon() < 0 ? null : new int[]{c.icon(), c.rgb()};
 		}
 		Plus.Extra e = Plus.extra(name);
 		return e == null ? null : e.badge();
@@ -116,7 +103,8 @@ final class Creators {
 			return null;
 		}
 		JsonArray c = extra.getAsJsonArray("c");
-		return new int[]{icon(c.get(0).getAsInt()), c.get(1).getAsInt() & 0xFFFFFF};
+		int i = icon(c.get(0).getAsInt());
+		return i < 0 ? null : new int[]{i, c.get(1).getAsInt() & 0xFFFFFF};
 	}
 
 	/** Zwei Zeichen uebereinander: \ue0ff geht genau eine Zeichenbreite zurueck. */

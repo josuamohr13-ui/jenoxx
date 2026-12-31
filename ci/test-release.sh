@@ -22,5 +22,5 @@ printf '/*\n  X-Robots-Tag: noindex, nofollow\n' >> "$pub/_headers"
 printf 'User-agent: *\nDisallow: /\n' > "$pub/robots.txt"
 node ci/test-config.js friend-server/wrangler.toml friend-server/wrangler-test.toml
 cd friend-server
-npx --yes wrangler@4 deploy --config wrangler-test.toml ${DRY_RUN:+--dry-run --outdir "$root/dist/worker"}
+npx --yes wrangler@4 deploy --config wrangler-test.toml ${DISCORD_APP:+--var DISCORD_APP_ID:$DISCORD_APP} ${DRY_RUN:+--dry-run --outdir "$root/dist/worker"}
 echo "Test-Version $version: $site"

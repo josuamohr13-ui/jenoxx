@@ -292,7 +292,6 @@ public class PlusScreen extends Screen {
 		return String.valueOf(Creators.own != null) + Plus.owner() + (CreatorPage.wishPage() && Creators.wish != null ? Creators.wish.state() : "");
 	}
 
-
 	private void field(int[] r, String hint, String value, java.util.function.Consumer<String> to) {
 		FlatEditBox box = new FlatEditBox(font, r[0], r[1], r[2], r[3], Component.literal(hint));
 		box.setMaxLength(16);

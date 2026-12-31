@@ -1,6 +1,7 @@
 // Test: Creator Codes und zusammen schauen.
 // npx wrangler dev --var ALLOW_OFFLINE:1 --var OWNER:PlusOwner   dann: node test/creators.mjs
 import { safeUrl, cleanState } from "../src/together.js";
+import { Creators, MADE } from "../src/creators.js";
 const BASE = process.argv[2] || "ws://127.0.0.1:8787";
 let failed = 0;
 const ok = (cond, msg) => { console.log((cond ? "  ok   " : "  FAIL ") + msg); if (!cond) failed++; };
@@ -30,15 +31,12 @@ const code = "crea" + n;
 o.send("ADMIN", "CREATOR", c.name, code.toUpperCase());
 const list = JSON.parse((await o.wait((p) => p[0] === "CREATORS"))[1]);
 ok(list.some((x) => x.name === c.name && x.code === code && x.fans === 0), "Creator angelegt, Code klein geschrieben");
-let pc = await c.perks(); ok(pc.creator && pc.creator.code === code && pc.creator.icon >= 0, "Creator sieht seinen Code");
-c.send("CICON", "5", String(0xff8800)); await sleep(100); pc = await c.perks(); ok(pc.creator.icon === 5 && pc.creator.rgb === 0xff8800, "Creator waehlt Symbol und Farbe");
-c.send("CICON", "99", "1"); c.send("CICON", "2", "-5"); await sleep(100); pc = await c.perks(); ok(pc.creator.icon === 5, "falsches Symbol abgelehnt");
-c.send("CICON", "40", "1"); await sleep(80); ok((await c.perks()).creator.icon === 5, "eigene Symbole anderer gehen nicht");
+let pc = await c.perks(); ok(pc.creator && pc.creator.code === code && pc.creator.icon === -1, "Creator sieht seinen Code");
 // Wunsch fuer ein eigenes Symbol
 f.send("CWISH", b64("Ein Drache"), "1"); ok(!!(await f.wait((p) => p[0] === "ERROR")), "nur Creator wuenschen sich ein Symbol");
 c.send("CWISH", b64(" "), "1"); ok(!!(await c.wait((p) => p[0] === "ERROR")), "leerer Wunsch abgelehnt");
 c.send("CWISH", b64("  Ein \u00a7cblauer\n Wolf mit \u00c4pfeln \ud83d\udc3a " + "x".repeat(300)), String(0x3366ff)); await sleep(120); pc = await c.perks();
-ok(pc.creator.wish.state === "open" && pc.creator.wish.text.startsWith("Ein blauer Wolf mit \u00c4pfeln \ud83d\udc3a x") && [...pc.creator.wish.text].length === 160 && pc.creator.wish.rgb === 0x3366ff && pc.creator.made.length === 0, "Wunsch gespeichert und bereinigt");
+ok(pc.creator.wish.state === "open" && pc.creator.wish.text.startsWith("Ein blauer Wolf mit \u00c4pfeln \ud83d\udc3a x") && [...pc.creator.wish.text].length === 160 && pc.creator.wish.rgb === 0x3366ff, "Wunsch gespeichert und bereinigt");
 f.send("ADMIN", "WISHES"); ok(!!(await f.wait((p) => p[0] === "ERROR")), "Wuensche sieht nur das Team");
 o.clear(); o.send("ADMIN", "WISHES"); let wl = JSON.parse((await o.wait((p) => p[0] === "WISHES"))[1]); ok(wl.some((w) => w.name === c.name && w.state === "open" && !w.uid), "Besitzer sieht den Wunsch");
 o.send("ADMIN", "WISH", c.name, "work"); await o.wait((p) => p[0] === "WISHES"); c.clear(); c.send("CWISH", b64("Doch ein Hai"), "1"); ok(!!(await c.wait((p) => p[0] === "ERROR")) && (await c.perks()).creator.wish.state === "work", "in Arbeit: nicht mehr aenderbar");
@@ -49,7 +47,14 @@ f.send("CODE", "gibtsnicht"); ok(!!(await f.wait((p) => p[0] === "ERROR")), "unb
 c.send("CODE", code); ok(!!(await c.wait((p) => p[0] === "ERROR")), "eigener Code geht nicht");
 f.send("CODE", " " + code.toUpperCase() + " "); await f.wait((p) => p[0] === "NOTICE"); let pf = await f.perks(); ok(pf.fan && pf.fan.code === code && pf.fan.name === c.name && !pf.creator, "Fan benutzt den Code");
 g.send("WHO", c.name + "," + f.name + "," + o.name); let ex = JSON.parse((await g.wait((p) => p[0] === "JXEXTRA"))[1]);
-ok(ex[f.name].c.join() === "5," + 0xff8800 && ex[c.name].c.join() === ex[f.name].c.join() && !(ex[o.name] || {}).c, "andere sehen das Symbol bei Creator und Fan");
+ok(![c, f, o].some((p) => (ex[p.name] || {}).c), "ohne gezeichnetes Symbol steht nichts am Namen");
+{ // sobald eins gezeichnet ist (MADE), haben es Creator und Fan, und der Wunsch ist erfuellt
+	const row = { uid: "x", name: "X", code: "x", state: "work", had: -1, told: 0 }, seen = [];
+	const t = new Creators({ one: (q, u) => (/creator_wishes/.test(q) || !/creator_fans/.test(q) && u !== "x" ? /creator_wishes/.test(q) ? { ...row } : null : /COUNT/.test(q) ? { n: 1 } : { ...row }), sql: { exec() {} }, notice: (u, m) => seen.push(m) });
+	ok(t.iconOf("x") === null && t.perks("x").creator.wish.state === "work" && !seen.length, "noch nicht gezeichnet");
+	MADE.x = [3, 0xff8800];
+	const p = t.perks("x"); ok(t.iconOf("x").join() === "3," + 0xff8800 && t.iconOf("fan").join() === "3," + 0xff8800 && p.creator.icon === 3 && p.creator.wish.state === "done" && seen.length === 1, "gezeichnet: Creator und Fan haben es, der Creator erfaehrt es");
+}
 ok((await c.perks()).creator.fans === 1, "Creator sieht die Zahl");
 o.send("ADMIN", "CREATOR", g.name, code); ok(!!(await o.wait((p) => p[0] === "ERROR")), "Code gibt es nur einmal");
 o.send("ADMIN", "CREATOR", c.name, code + "b"); await sleep(120); ok((await f.perks()).fan.code === code + "b", "Code geaendert, Fans bleiben");

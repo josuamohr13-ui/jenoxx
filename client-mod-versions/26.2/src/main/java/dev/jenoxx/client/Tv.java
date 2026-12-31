@@ -79,31 +79,31 @@ public final class Tv {
 		return n.on ? n.pos + (System.currentTimeMillis() - nowAt) / 1000.0 : n.pos;
 	}
 
-	/** So gross ist die Seite fuer den Browser: immer gleich, damit sich nichts verschiebt. Wie scharf das Bild davon ist, sagt {@link #level}. */
+	/** So gross ist die Seite fuer den Browser: immer gleich, damit sich nichts verschiebt. Wie scharf das Bild davon ist, sagt {@link #wide}. */
 	static final int PAGE_W = 1024, PAGE_H = 576;
 	private static final int[] WIDTHS = {640, 1280, 1920, 2560};
 	/** So viele Bildpunkte ist das Bild gerade breit zu sehen (groesster Wert seit dem letzten Nachsehen). */
 	private static double seen;
-	private static int level = 1, other, otherFor;
+	private static int wide = 1280, otherFor;
 
-	/** Schaerfe: fest eingestellt, oder so viele Bildpunkte, wie man wirklich sieht. */
-	private static int level() {
+	/** Breite des Bildes: fest eingestellt oder passend zu dem, was man sieht. Seiten mit Text doppelt so fein (wird beim Verkleinern gestochen scharf), Videos sparsamer. */
+	private static int wide() {
 		int q = Settings.TV_QUALITY.get();
 		if (q > 0) {
-			return level = q - 1;
+			return wide = WIDTHS[q - 1];
 		}
-		if (ticks % 5 != 0 || seen <= 0) {
-			return level;
+		if (ticks % 5 != 0 || seen <= 0 || TvWindow.dragging()) {
+			return wide;
 		}
-		int to = seen * 0.8 <= WIDTHS[0] ? 0 : seen * 0.8 <= WIDTHS[1] ? 1 : 2;
+		boolean video = now.on && part != null;
+		int to = Math.max(512, Math.min(video ? 1920 : 2560, (int) Math.ceil(seen * (video ? 1.15 : 2) / 128) * 128));
 		seen = 0;
-		otherFor = to == level ? 0 : to == other ? otherFor + 1 : 1;
-		other = to;
-		if (otherFor > (to > level ? 2 : 15)) { // schaerfer sofort, weniger scharf erst nach ein paar Sekunden
+		otherFor = to <= wide * 1.1 && to > wide * 0.75 ? 0 : otherFor + 1;
+		if (otherFor > (to > wide || to < wide / 2 ? 2 : 6)) { // viel zu gross waere aus der Ferne zerhackt
 			otherFor = 0;
-			level = to;
+			wide = to;
 		}
-		return level;
+		return wide;
 	}
 
 	/** Fuer Tests: Breite des Bildes, das gerade zu sehen ist. */
@@ -152,7 +152,7 @@ public final class Tv {
 		}
 		starting = true;
 		has = false;
-		size = level();
+		size = wide();
 		volume = -1;
 		TvBrowser b = new TvBrowser(new TvBrowser.Events() {
 			@Override
@@ -169,7 +169,7 @@ public final class Tv {
 			}
 		});
 		browser = b;
-		b.start(url, WIDTHS[level]).thenAccept(ok -> Minecraft.getInstance().execute(() -> {
+		b.start(url, wide).thenAccept(ok -> Minecraft.getInstance().execute(() -> {
 			starting = false;
 			if (!ok && browser == b) {
 				status = "The browser did not start";
@@ -200,15 +200,43 @@ public final class Tv {
 		TvRoom.leave();
 	}
 
+	/** Letzte Seite, die keine Anmeldung war: dahin geht es danach zurueck. */
+	private static volatile String last = "";
+	private static int asked;
+	private static final String YOUTUBE_LOGIN = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26next%3D%252F";
+
+	private static boolean login(Now n) {
+		String s = site(n.url);
+		return n.password || s.equals("accounts.google.com") || s.equals("accounts.spotify.com") || s.endsWith("twitch.tv") && n.url.contains("/login");
+	}
+
+	/** Google und andere erlauben die Anmeldung nur in einem richtigen Browser: ist man auf so einer Seite, geht er von selbst auf. */
+	private static void watchLogin() {
+		if (!login(now)) {
+			asked = 0;
+			if (now.url.startsWith("https://")) {
+				last = now.url;
+			}
+		} else if (++asked >= 3 && TvRoom.steer()) { // kurz warten: manche Seiten leiten nur durch
+			asked = 0;
+			Minecraft.getInstance().execute(() -> {
+				if (browser != null && !signingIn) {
+					signIn();
+				}
+			});
+		}
+	}
+
 	/** Normales Browser-Fenster zum Anmelden; wenn es zu ist, geht es im Spiel weiter. */
 	static void signIn() {
-		String url = now.url.startsWith("https://") ? now.url : "https://www.youtube.com/";
+		String here = now.url.startsWith("https://") ? now.url : "https://www.youtube.com/", back = login(now) ? last.isEmpty() ? "https://www.youtube.com/" : last : here;
+		String url = !site(back).endsWith("youtube.com") ? site(here).equals("accounts.google.com") ? back : here : YOUTUBE_LOGIN;
 		if (browser != null) {
 			browser.close();
 		}
 		forget();
 		signingIn = true;
-		signUrl = url;
+		signUrl = back;
 		CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(1800, java.util.concurrent.TimeUnit.MILLISECONDS))
 				.thenCompose(x -> TvBrowser.signIn(url)).thenRun(() -> Minecraft.getInstance().execute(() -> {
 					signingIn = false;
@@ -272,6 +300,9 @@ public final class Tv {
 
 	public static void tick(Minecraft mc) {
 		ticks++;
+		if (signingIn && ticks % 30 == 0 && mc.level != null) {
+			mc.gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal("Sign in in the browser window, then close it"), false);
+		}
 		TvRoom.tick(mc);
 		if (!Settings.TV.enabled) {
 			if (browser != null) {
@@ -290,10 +321,10 @@ public final class Tv {
 			close();
 			return;
 		}
-		int q = level();
+		int q = wide();
 		if (q != size) {
 			size = q;
-			b.size(WIDTHS[level]);
+			b.size(wide);
 		}
 		if (ticks % 8 == 0) {
 			b.eval(ask(loud(mc))).thenAccept(Tv::read);
@@ -309,6 +340,7 @@ public final class Tv {
 			JsonObject o = JsonParser.parseString(s).getAsJsonObject();
 			now = new Now(o.get("u").getAsString(), o.get("t").getAsString(), o.get("m").getAsBoolean(), o.get("p").getAsDouble(), o.get("d").getAsDouble(), o.get("o").getAsBoolean(), o.get("w").getAsBoolean());
 			nowAt = System.currentTimeMillis();
+			watchLogin();
 			loading = o.has("b") && o.get("b").getAsBoolean();
 			boolean stopped = o.has("e") && o.get("e").getAsBoolean();
 			if (stopped) {

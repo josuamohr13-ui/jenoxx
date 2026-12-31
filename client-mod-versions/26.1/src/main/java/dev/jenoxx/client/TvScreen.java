@@ -145,7 +145,7 @@ public class TvScreen extends Screen {
 	public void extractBackground(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		hits.clear();
 		if (inWorld) {
-			Tv.hint(g, !Tv.status.isEmpty() ? Tv.status : Tv.now().password() ? "Please sign in with the button in the Watch Together menu." : "Click next to the screen or press Esc to leave", width / 2, height - 46);
+			Tv.hint(g, !Tv.status.isEmpty() ? Tv.status : Tv.now().password() ? "To sign in, a normal browser window opens in a moment." : "Click next to the screen or press Esc to leave", width / 2, height - 46);
 			return;
 		}
 		Theme.dim(g, width, height);
@@ -259,7 +259,7 @@ public class TvScreen extends Screen {
 		if (!Tv.status.isEmpty()) {
 			note(g, Tv.status);
 		} else if (Tv.now().password()) {
-			note(g, "Please use the sign in button at the top for passwords.");
+			note(g, "To sign in, a normal browser window opens in a moment.");
 		} else if (!TvRoom.steer()) {
 			note(g, TvRoom.host() + " controls the video");
 		}

@@ -1351,6 +1351,10 @@ public final class Settings {
 	public static final Setting FR_SOUND = CLIENT.toggle("notify_sound", "Sound for messages and invites", true)
 			.visibleIf(() -> FR_ON.bool());
 	public static final Setting FR_TIME = CLIENT.slider("popup_time", "Pop-ups stay for", 2, 15, 1, 5, v -> v + " s").visibleIf(() -> FR_ON.bool() && FR_TOASTS.bool());
+	public static final Setting CL_H_DISCORD = CLIENT.header("Discord");
+	public static final Setting CL_DISCORD = CLIENT.toggle("discord_status", "Show on Discord that I play with JenoXx Client", true);
+	public static final Setting CL_DISCORD_SERVER = CLIENT.toggle("discord_server", "Show the name of the server too", false).visibleIf(() -> CL_DISCORD.bool());
+	public static final Setting CL_DISCORD_APP = CLIENT.data("discord_app", "");
 	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
 	public static final Setting PLUS_OPEN = CLIENT.button("JenoXx+ menu", "Open", () -> PlusScreen.open(null));
 	public static final Setting WEB_LOGIN = CLIENT.toggle("web_login", "Ask me here when someone signs in as me on the website", true);

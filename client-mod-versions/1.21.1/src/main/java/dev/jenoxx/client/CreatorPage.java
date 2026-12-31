@@ -8,20 +8,13 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 /**
- * Seite "Creator" in JenoXx+: eigenes Symbol aussuchen, Code eines Creators benutzen und (Besitzer) Creator verwalten.
- * Rechts steht immer die eigene Figur mit dem Namen, so wie andere sie sehen; beim Zeigen auf ein Symbol probiert sie es an.
+ * Seite "Creator" in JenoXx+: eigenes Symbol wuenschen, Code eines Creators benutzen und (Besitzer) Creator verwalten.
+ * Rechts steht immer die eigene Figur mit dem Namen, so wie andere sie sehen.
  */
 final class CreatorPage {
 	private static final int[] COLORS = {0xFFFFFF, 0xFF4D6A, 0xFF8A3D, 0xFFD23D, 0x7CFF6B, 0x2BD9A0, 0x3DD8FF, 0x5C9DFF, 0x7B5CFF, 0xC45CFF, 0xFF5CC8, 0x9AA3AF, 0x5A5A6E};
-	/** Welche Farbe am besten zu einem Symbol passt (wird beim Aussuchen genommen). */
-	private static final int[] NATURAL = {0xFFD23D, 0xFF4D6A, 0x3DD8FF, 0xFF8A3D, 0x7CE4FF, 0xC9B8FF, 0xFFC93D, 0x8FD8FF, 0xC45CFF, 0x7B5CFF, 0xB9D4E8, 0x5C9DFF, 0x3DD8FF, 0xE0A06A, 0x7CFF6B, 0xFF7CC8,
-			0xFF8A5C, 0xFFFFFF, 0xDDE6FF, 0xF2F2F2, 0x5C9DFF, 0xFF4D6A, 0x2BD96A, 0xFFD23D, 0xFFB060, 0x2BD9A0, 0xFF8A3D, 0x7CFF6B, 0x7CE06B, 0xFFFFFF, 0x9FB4C8, 0x9CFF6B,
-			0xFF4D4D, 0xFFFFFF, 0xFF5CC8, 0xFF8AC0, 0xFFD23D, 0x6A6A80, 0x2BD9A0, 0xFF3D5A};
-	private static final String[] NAMES = {"Crown", "Heart", "Lightning", "Fire", "Diamond", "Moon", "Cool sun", "Snowflake", "Music", "Gamer", "Sword", "Shield", "Pickaxe", "Paw", "Leaf", "Flower",
-			"Planet", "Rocket", "Ghost", "Skull", "Camera", "Headphones", "Clover", "Sparkle", "Cat", "Dragon", "Fox", "Slime", "Frog", "Panda", "Robot", "Alien",
-			"Devil", "Angel", "Potion", "Donut", "Trophy", "Bomb", "Eye", "Rose"};
-	private static final int ICON = 0, USE = 1, TEAM = 2, WISH = 3, WISHES = 4;
-	private static final String[] VIEWS = {"My icon", "Use a code", "Creators", "Wish an icon", "Wishes"};
+	private static final int ICON = 0, USE = 1, TEAM = 2, WISHES = 3;
+	private static final String[] VIEWS = {"My icon", "Use a code", "Creators", "Wishes"};
 	/** Text und Farbe vom Wunsch, bevor er abgeschickt ist. */
 	static String wish = "";
 	private static int wishRgb = -1;
@@ -54,7 +47,7 @@ final class CreatorPage {
 
 	/** Welche Unterseiten es fuer diesen Spieler gibt. */
 	private static int[] ids() {
-		return Plus.owner() ? Creators.own != null ? new int[]{ICON, WISH, USE, TEAM, WISHES} : new int[]{TEAM, WISHES, USE} : Creators.own != null ? new int[]{ICON, WISH, USE} : new int[]{USE};
+		return Plus.owner() ? Creators.own != null ? new int[]{ICON, USE, TEAM, WISHES} : new int[]{TEAM, WISHES, USE} : Creators.own != null ? new int[]{ICON, USE} : new int[]{USE};
 	}
 
 	private static int at() {
@@ -81,7 +74,7 @@ final class CreatorPage {
 	}
 
 	static boolean wishPage() {
-		return view == WISH && Creators.own != null;
+		return view == ICON && Creators.own != null;
 	}
 
 	static boolean wishLocked() {
@@ -89,11 +82,11 @@ final class CreatorPage {
 	}
 
 	static int[] wishBox() {
-		return new int[]{cx + 14, y0() + 42, cw - 28, 22};
+		return new int[]{cx + 14, wishY() + 42, cw - 28, 22};
 	}
 
 	static int[] wishButton() {
-		return new int[]{cx + cw - 104, y0() + 98, 90, 20};
+		return new int[]{cx + cw - 104, wishY() + 98, 90, 20};
 	}
 
 	static void sendWish() {
@@ -108,20 +101,7 @@ final class CreatorPage {
 
 	private static int[] wishDot(int i) {
 		int s = Math.min(20, (cw - 140) / COLORS.length);
-		return new int[]{cx + 16 + i * s, y0() + 102, s - 7, s - 7};
-	}
-
-	/** Alle Symbole, die ich aussuchen kann: die normalen und meine eigenen. */
-	private static int[] icons() {
-		int[] m = Creators.made, out = new int[Creators.ICONS + m.length];
-		for (int i = 0; i < out.length; i++) {
-			out[i] = i < Creators.ICONS ? i : m[i - Creators.ICONS];
-		}
-		return out;
-	}
-
-	private static int natural(int icon) {
-		return icon < NATURAL.length ? NATURAL[icon] : Creators.wish != null ? Creators.wish.rgb() : 0xFFFFFF;
+		return new int[]{cx + 16 + i * s, wishY() + 102, s - 7, s - 7};
 	}
 
 	static boolean teamPage() {
@@ -134,7 +114,7 @@ final class CreatorPage {
 	}
 
 	private static boolean low() {
-		return bottom - y0() < 190;
+		return bottom - y0() < 246;
 	}
 
 	// ---- Plaetze ----
@@ -153,31 +133,9 @@ final class CreatorPage {
 		return low() ? 0 : 46;
 	}
 
-	private static int gridY() {
+	/** Oberkante der Kachel mit dem Wunsch. */
+	private static int wishY() {
 		return y0() + headH() + (headH() > 0 ? 8 : 0);
-	}
-
-	private static int cols() {
-		return low() ? 14 : 10;
-	}
-
-	private static int cell() {
-		int rows = (icons().length + cols() - 1) / cols();
-		return Math.max(12, Math.min(38, Math.min((cw - 20) / cols(), (bottom - gridY() - 40) / rows)));
-	}
-
-	private static int[] iconCell(int i) {
-		int s = cell(), x0 = cx + (cw - cols() * s) / 2 + 2;
-		return new int[]{x0 + i % cols() * s, gridY() + 9 + i / cols() * s, s - 4, s - 4};
-	}
-
-	private static int colorY() {
-		return gridY() + 9 + (icons().length + cols() - 1) / cols() * cell() + 5;
-	}
-
-	private static int[] colorCell(int i) {
-		int s = Math.min(24, (cw - 24) / COLORS.length), x0 = cx + (cw - s * COLORS.length) / 2 + 3;
-		return new int[]{x0 + i * s, colorY(), s - 7, s - 7};
 	}
 
 	static int[] adminBox(int i) {
@@ -221,15 +179,9 @@ final class CreatorPage {
 		Creators.Creator own = Creators.own, wear = own != null ? own : Creators.fan;
 		int icon = wear == null ? -1 : wear.icon(), rgb = wear == null ? 0xFFFFFF : wear.rgb();
 		if (view == ICON && own != null) {
-			int[] h = mine(g, font, mx, my, own);
-			if (h != null) {
-				icon = h[0];
-				rgb = h[1];
-			}
+			mine(g, font, mx, my, own);
 		} else if (view == USE) {
 			use(g, font, mx, my, own);
-		} else if (view == WISH) {
-			wish(g, font, mx, my);
 		} else if (view == WISHES) {
 			wishes(g, font, mx, my);
 		} else {
@@ -242,9 +194,8 @@ final class CreatorPage {
 		stage(g, font, icon, rgb);
 	}
 
-	/** Eigenes Symbol: Code gross, Symbole, Farben. Ergebnis: {Symbol, Farbe} unter der Maus. */
-	private static int[] mine(GuiGraphics g, Font font, int mx, int my, Creators.Creator own) {
-		int[] hover = null;
+	/** Eigener Code gross, darunter der Wunsch fuer das Symbol. */
+	private static void mine(GuiGraphics g, Font font, int mx, int my, Creators.Creator own) {
 		if (headH() > 0) {
 			int y = y0();
 			Ui.iosTile(g, cx, y, cw, headH(), 14, 0f, 0.1f);
@@ -260,36 +211,7 @@ final class CreatorPage {
 			String s = own.fans() == 1 ? "supporter" : "supporters";
 			Ui.textScaled(g, font, s, Ui.REG, cx + cw - 16 - Ui.width(font, s) * 0.8f, y + 29, Ui.DIM, 0.8f);
 		}
-		int gy = gridY(), size = Math.min(18, cell() - 8);
-		Ui.iosTile(g, cx, gy, cw, colorY() + 24 - gy, 14, 0f, 0f);
-		int[] all = icons();
-		for (int n = 0; n < all.length; n++) {
-			int[] r = iconCell(n);
-			int i = all[n];
-			boolean h = Ui.in(mx, my, r[0], r[1], r[2], r[3]), on = i == own.icon();
-			int c = on ? own.rgb() : natural(i);
-			Ui.fill(g, r[0], r[1], r[2], r[3], 9, on ? 0x40000000 | c : h ? Ui.TILE_HOVER : Ui.FIELD);
-			if (on) {
-				Ui.ring(g, r[0], r[1], r[2], r[3], 9, 0xFF000000 | c);
-			}
-			float big = h ? size + 3 : size;
-			big(g, font, i, c, r[0] + r[2] / 2f, r[1] + (r[3] - big) / 2f, big);
-			if (h) {
-				hover = new int[]{i, c};
-			}
-		}
-		for (int i = 0; i < COLORS.length; i++) {
-			int[] r = colorCell(i);
-			boolean on = COLORS[i] == own.rgb(), h = Ui.in(mx, my, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6);
-			Ui.fill(g, r[0], r[1], r[2], r[3], r[2] / 2, 0xFF000000 | COLORS[i]);
-			if (on || h) {
-				Ui.ring(g, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4, r[2] / 2 + 2, on ? Ui.TEXT : Ui.MUTE);
-			}
-			if (h) {
-				hover = new int[]{own.icon(), COLORS[i]};
-			}
-		}
-		return hover;
+		wish(g, font, mx, my);
 	}
 
 	private static long copied;
@@ -308,7 +230,7 @@ final class CreatorPage {
 		if (fan != null) {
 			Ui.iosTile(g, cx, y, cw, 44, 14, 0f, 0f);
 			Ui.fill(g, cx + 10, y + 8, 28, 28, 9, 0x40000000 | fan.rgb());
-			big(g, font, fan.icon(), fan.rgb(), cx + 24, y + 13, 18);
+			face(g, font, fan, cx + 24, y + 13);
 			Ui.text(g, font, Ui.fit(font, fan.name(), cw - 90), Ui.BOLD, cx + 48, y + 12, Ui.TEXT);
 			Ui.textScaled(g, font, Ui.fit(font, "You use the code " + fan.code(), (int) ((cw - 90) / 0.85f)), Ui.REG, cx + 48, y + 25, Ui.MUTE, 0.85f);
 			int[] x = remove();
@@ -324,9 +246,9 @@ final class CreatorPage {
 
 	/** Creator: Wunsch schreiben, Farbe dazu, darunter wie es steht. */
 	private static void wish(GuiGraphics g, Font font, int mx, int my) {
-		int y = y0(), w = cw - 28;
+		int y = wishY(), w = cw - 28;
 		Ui.iosTile(g, cx, y, cw, 128, 14, 0f, 0.1f);
-		Ui.textScaled(g, font, "Wish for your own icon", Ui.BOLD, cx + 14, y + 11, Ui.TEXT, 1.15f);
+		Ui.textScaled(g, font, Creators.own.icon() < 0 ? "Which icon would you like?" : "Would you like a new icon?", Ui.BOLD, cx + 14, y + 11, Ui.TEXT, 1.15f);
 		Ui.textScaled(g, font, Ui.fit(font, "Describe it and the JenoXx team draws it, only for you.", (int) (w / 0.85f)), Ui.REG, cx + 14, y + 27, Ui.DIM, 0.85f);
 		Ui.textScaled(g, font, "Main color", Ui.REG, cx + 14, y + 80, Ui.DIM, 0.85f);
 		String n = wish.length() + " / 160";
@@ -346,7 +268,7 @@ final class CreatorPage {
 		y += 136;
 		String t = switch (s.state()) {
 			case "work" -> "The team is drawing your icon";
-			case "done" -> "Your icon is ready! Pick it under My icon.";
+			case "done" -> "Your icon is ready!";
 			case "no" -> "This icon is not possible. Send another wish.";
 			default -> "Your wish is with the team";
 		};
@@ -363,7 +285,7 @@ final class CreatorPage {
 	}
 
 	private static int[] wishBack() {
-		return new int[]{cx + cw - 26, y0() + 141, 18, 18};
+		return new int[]{cx + cw - 26, wishY() + 141, 18, 18};
 	}
 
 	/** Hoechstens drei Zeilen. */
@@ -454,7 +376,7 @@ final class CreatorPage {
 			boolean h = Ui.in(mx, my, r[0], r[1], r[2], r[3]), x = h && mx >= r[0] + r[2] - 24;
 			Ui.iosTile(g, r[0], r[1], r[2], r[3], 12, h ? 1f : 0f, 0f);
 			Ui.fill(g, r[0] + 6, r[1] + 5, 24, 24, 8, 0x40000000 | c.rgb());
-			big(g, font, c.icon(), c.rgb(), r[0] + 18, r[1] + 8, 18);
+			face(g, font, c, r[0] + 18, r[1] + 8);
 			Ui.text(g, font, Ui.fit(font, c.name(), r[2] - 62), Ui.BOLD, r[0] + 37, r[1] + 7, Ui.TEXT);
 			Ui.textScaled(g, font, Ui.fit(font, c.code() + "  ·  " + c.fans() + (c.fans() == 1 ? " supporter" : " supporters"), (int) ((r[2] - 62) / 0.8f)), Ui.REG, r[0] + 37, r[1] + 20, Ui.MUTE, 0.8f);
 			Ui.icon(g, "close", r[0] + r[2] - 17, r[1] + 13, 8, x ? Ui.RED : Ui.MUTE);
@@ -503,12 +425,23 @@ final class CreatorPage {
 		Ui.fill(g, -5, -4, font.width(text) + 10, 16, 6, 0xA0000000);
 		g.drawString(font, text, 0, 0, 0xFFFFFFFF, false);
 		Gfx.pop(g);
-		String s = icon >= NAMES.length ? "Made for " + me : icon >= 0 ? NAMES[icon] : "No icon yet";
-		Ui.textScaled(g, font, s, Ui.REG, mid - Ui.width(font, s) * 0.85f / 2, top + h - 15, Ui.DIM, 0.85f);
+		if (icon < 0) {
+			String s = "No icon yet";
+			Ui.textScaled(g, font, s, Ui.REG, mid - Ui.width(font, s) * 0.85f / 2, top + h - 15, Ui.DIM, 0.85f);
+		}
 	}
 
 	private static int[] remove() {
 		return new int[]{cx + cw - 28, y0() + 93, 18, 18};
+	}
+
+	/** Symbol vom Creator; solange es noch keins gibt, sein Anfangsbuchstabe. */
+	private static void face(GuiGraphics g, Font font, Creators.Creator c, int mid, int y) {
+		if (c.icon() >= 0) {
+			big(g, font, c.icon(), c.rgb(), mid, y, 18);
+		} else {
+			Ui.center(g, font, c.name().substring(0, 1).toUpperCase(java.util.Locale.ROOT), mid, y + 5, Ui.TEXT);
+		}
 	}
 
 	private static void big(GuiGraphics g, Font font, int icon, int rgb, float mid, float y, float size) {
@@ -545,7 +478,7 @@ final class CreatorPage {
 		if (seg >= 0) {
 			view = ids()[seg];
 			scroll = 0;
-			if (view == WISH && wish.isEmpty() && Creators.wish != null && !Creators.wish.state().equals("done")) {
+			if (view == ICON && wish.isEmpty() && Creators.wish != null && !Creators.wish.state().equals("done")) {
 				wish = Creators.wish.text();
 			}
 			return true;
@@ -564,22 +497,6 @@ final class CreatorPage {
 				copied = System.currentTimeMillis();
 				return true;
 			}
-			int[] all = icons();
-			for (int i = 0; i < all.length; i++) {
-				int[] r = iconCell(i);
-				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-					FriendClient.send("CICON", String.valueOf(all[i]), String.valueOf(natural(all[i])));
-					return true;
-				}
-			}
-			for (int i = 0; i < COLORS.length; i++) {
-				int[] r = colorCell(i);
-				if (Ui.in(mx, my, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6)) {
-					FriendClient.send("CICON", String.valueOf(own.icon()), String.valueOf(COLORS[i]));
-					return true;
-				}
-			}
-		} else if (view == WISH && own != null) {
 			int[] x = wishBack();
 			if (Creators.wish != null && Creators.wish.state().equals("open") && Ui.in(mx, my, x[0], x[1], x[2], x[3])) {
 				FriendClient.send("CWISH", "-");

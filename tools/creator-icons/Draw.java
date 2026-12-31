@@ -5,11 +5,17 @@ import java.io.File;
 import java.util.function.Consumer;
 
 /**
- * Malt die 40 Creator-Symbole (eigene Formen) in zwei Raster 8 x 5: creators.png wird im Spiel in der Farbe des Creators eingefaerbt
+ * Malt die Creator-Symbole (eigene Formen) in zwei Raster, 8 nebeneinander: creators.png wird im Spiel in der Farbe des Creators eingefaerbt
  * (Koerper mit Verlauf und dunkler Kontur), creators_top.png kommt unveraendert darueber (Augen, Steine, Flammenkern, Glanz).
  * Aufruf: java Draw.java <Ordner> [vorschau.png]
+ *
+ * Neues Symbol fuer einen Creator: 1. unten in icon(..) zeichnen (0 bis 39 sind Vorlagen), 2. die Nummer hinten an SHIP anhaengen,
+ * 3. mit dem Ordner assets/jenoxxclient/textures/font aufrufen; die zwei Eintraege fuer font/icons.json werden ausgegeben,
+ * 4. Creators.TOTAL = Anzahl in SHIP, 5. in friend-server/src/creators.js bei MADE: name: [Platz in SHIP ab 0, Farbe].
  */
 public class Draw {
+	/** Diese Symbole sind im Spiel. Nie umsortieren, nur anhaengen. */
+	static final int[] SHIP = {};
 	static final int C = 36, COLS = 8, ROWS = 5;
 	static Graphics2D a, b;
 	static int cell;
@@ -120,6 +126,27 @@ public class Draw {
 		return g;
 	}
 
+	/** Nur die Symbole aus SHIP, dazu die Eintraege fuer die Schrift. */
+	static void ship(File dir, BufferedImage low, BufferedImage top) throws Exception {
+		if (SHIP.length == 0) {
+			System.out.println("SHIP ist leer: kein Symbol im Spiel.");
+			return;
+		}
+		int rows = (SHIP.length + COLS - 1) / COLS;
+		BufferedImage[] from = {low, top};
+		String[] name = {"creators", "creators_top"};
+		for (int k = 0; k < 2; k++) {
+			BufferedImage out = new BufferedImage(C * COLS, C * rows, BufferedImage.TYPE_INT_ARGB);
+			StringBuilder chars = new StringBuilder();
+			for (int i = 0; i < rows * COLS; i++) {
+				if (i < SHIP.length) out.setRGB(i % COLS * C, i / COLS * C, C, C, from[k].getRGB(SHIP[i] % COLS * C, SHIP[i] / COLS * C, C, C, null, 0, C), 0, C);
+				chars.append(i % COLS == 0 ? (i == 0 ? "\"" : "\", \"") : "").append(String.format("\\%c%04x", 'u', i < SHIP.length ? (k == 0 ? 0xE010 : 0xE040) + i : 0));
+			}
+			javax.imageio.ImageIO.write(out, "png", new File(dir, name[k] + ".png"));
+			System.out.println("{\"type\": \"bitmap\", \"file\": \"jenoxxclient:font/" + name[k] + ".png\", \"ascent\": 8, \"height\": 9, \"chars\": [" + chars + "\"]},");
+		}
+	}
+
 	public static void main(String[] args) throws Exception {
 		BufferedImage low = new BufferedImage(C * COLS, C * ROWS, BufferedImage.TYPE_INT_ARGB), top = new BufferedImage(C * COLS, C * ROWS, BufferedImage.TYPE_INT_ARGB);
 		for (int i = 0; i < COLS * ROWS; i++) {
@@ -138,8 +165,7 @@ public class Draw {
 			low.getRaster().setRect(i % COLS * C, i / COLS * C, x.getRaster());
 			top.getRaster().setRect(i % COLS * C, i / COLS * C, y.getRaster());
 		}
-		javax.imageio.ImageIO.write(low, "png", new File(args[0], "creators.png"));
-		javax.imageio.ImageIO.write(top, "png", new File(args[0], "creators_top.png"));
+		ship(new File(args[0]), low, top);
 		if (args.length > 1) {
 			int[] cs = {0xFFD23D, 0xFF4D6A, 0x3DD8FF, 0xFF8A3D, 0x7CE4FF, 0xC9B8FF, 0xFFC93D, 0x8FD8FF, 0xC45CFF, 0x7B5CFF, 0xB9D4E8, 0x5C9DFF, 0x3DD8FF, 0xE0A06A, 0x7CFF6B, 0xFF7CC8, 0xFF8A5C, 0xFFFFFF, 0xDDE6FF, 0xF2F2F2, 0x5C9DFF, 0xFF4D6A, 0x2BD96A, 0xFFD23D, 0xFFB060, 0x2BD9A0, 0xFF8A3D, 0x7CFF6B, 0x7CE06B, 0xFFFFFF, 0x9FB4C8, 0x9CFF6B, 0xFF4D4D, 0xFFFFFF, 0xFF5CC8, 0xFF8AC0, 0xFFD23D, 0x6A6A80, 0x2BD9A0, 0xFF3D5A};
 			int k = 3, w = C * COLS * k;

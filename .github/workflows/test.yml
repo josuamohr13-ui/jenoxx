@@ -75,6 +75,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      # Nur die oeffentliche Nummer der Discord-App (steht im Token ganz vorne), damit "Spielt JenoXx Client" auch in Test-Versionen geht
+      - id: discord
+        run: |
+          app="$(node -e 'const n=Buffer.from((process.env.T||"").trim().split(".")[0],"base64").toString();process.stdout.write(/^\d{15,22}$/.test(n)?n:"")')"
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+        env:
+          T: ${{ secrets.DISCORD_BOT_TOKEN }}
       - run: bash ci/test-release.sh "${{ needs.setup.outputs.version }}" "${{ needs.setup.outputs.site }}"
         env:
           NOTES: ${{ github.event.head_commit.message }}
@@ -82,3 +89,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ needs.setup.outputs.account }}
           JENOXX_UPDATE_KEY: ${{ secrets.JENOXX_UPDATE_KEY }}
+          DISCORD_APP: ${{ steps.discord.outputs.app }}

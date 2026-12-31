@@ -54,6 +54,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> DiscordAccount.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(DiscordStatus::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Look.update());
 		// Hitboxen, Block-Overlay und Licht-Overlay: ab 1.21.9 ueber LevelRendererMixin (Fabric API ohne WorldRenderEvents)
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);

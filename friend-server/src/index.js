@@ -491,6 +491,8 @@ export class FriendHub {
 			return Response.json(res, { status });
 		}
 		if (url.pathname === "/discord/interactions") return this.bot.interaction(request);
+		// Nummer der App, damit die Mod bei Discord "Spielt JenoXx Client" zeigen kann (steht oeffentlich in jedem Bot-Link)
+		if (url.pathname === "/discord/app") return Response.json({ app: this.discordApp() }, { headers: { "Cache-Control": "public, max-age=3600" } });
 		if (url.pathname === "/discord/setup" && request.method === "POST") {
 			const b = await request.json();
 			if (Date.now() - (this.lastSetup || 0) < (this.bot.ready() ? 60000 : 5000)) return Response.json(this.bot.info());
@@ -625,8 +627,6 @@ export class FriendHub {
 			}
 			case "CODE": // Creator Code benutzen, "-" = keinen mehr
 				return this.creators.use(ws, me, p[1]);
-			case "CICON":
-				return this.creators.pick(ws, me, p[1], p[2]);
 			case "CWISH":
 				return this.creators.wish(ws, me, p[1], p[2]);
 			case "TOG": // zusammen schauen und hoeren
@@ -1146,10 +1146,15 @@ export class FriendHub {
 			discord: r.discord_name || (r.discord ? "linked" : ""),
 			shop: payReady(this.env),
 			discordReady: this.bot.ready(),
-			discordApp: this.bot.get("app"),
+			discordApp: this.discordApp(),
 			discordOff: !!this.bot.get("off:" + uid),
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 		};
+	}
+
+	/** Oeffentliche Nummer der JenoXx-App bei Discord; der Test-Server hat keinen eigenen Bot und bekommt sie beim Aufspielen. */
+	discordApp() {
+		return this.bot.get("app") || String(this.env.DISCORD_APP_ID || "");
 	}
 
 	sendPerks(uid) {

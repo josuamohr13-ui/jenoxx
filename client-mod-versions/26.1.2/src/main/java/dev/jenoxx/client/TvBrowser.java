@@ -203,12 +203,17 @@ final class TvBrowser implements WebSocket.Listener {
 		}
 	}
 
+	/** Tests: hierhin geht die Adresse, statt ein Fenster zu oeffnen. */
+	static java.util.function.Consumer<String> instead;
+
 	/** Ein ganz normales Browser-Fenster mit demselben Profil, zum Anmelden: Passwoerter gehen so nie durch das Spiel. */
 	static CompletableFuture<Void> signIn(String url) {
 		return CompletableFuture.runAsync(() -> {
 			try {
 				Path exe = find();
-				if (exe != null) {
+				if (instead != null) {
+					instead.accept(url);
+				} else if (exe != null) {
 					Files.createDirectories(dir().resolve("profile"));
 					List<String> cmd = args(exe, dir().resolve("profile"));
 					cmd.addAll(List.of("--new-window", url));
@@ -261,7 +266,7 @@ final class TvBrowser implements WebSocket.Listener {
 		call("Page.stopScreencast");
 		unseen.set(0);
 		call("Emulation.setDeviceMetricsOverride", "width", Tv.PAGE_W, "height", Tv.PAGE_H, "deviceScaleFactor", sharp / (double) Tv.PAGE_W, "mobile", false);
-		call("Page.startScreencast", "format", "jpeg", "quality", sharp < 1000 ? 78 : 86, "maxWidth", sharp, "maxHeight", sharp * 9 / 16, "everyNthFrame", 1); // jedes: sonst fehlt bei ruhigen Seiten das letzte Bild
+		call("Page.startScreencast", "format", "jpeg", "quality", sharp < 1000 ? 88 : 93, "maxWidth", sharp, "maxHeight", sharp * 9 / 16, "everyNthFrame", 1); // jedes: sonst fehlt bei ruhigen Seiten das letzte Bild
 	}
 
 	/** Das naechste Bild schicken; ohne das wartet der Browser (spart Leistung, wenn niemand hinschaut). */

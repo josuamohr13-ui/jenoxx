@@ -23,6 +23,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class DiscordAccount {
 	record User(String id, String name) {}
 
+	/** Offene Leitung zur Discord-App und wer dort angemeldet ist. */
+	record Line(Pipe pipe, User user) {}
+
+	record Frame(int op, String text) {}
+
+	/** Bei dieser Leitung mit dem Suchen anfangen (Tests nehmen eine eigene). */
+	static int first;
+
 	private static final AtomicBoolean BUSY = new AtomicBoolean();
 	private static volatile long nextTry;
 	private static volatile int tries;
@@ -74,32 +82,63 @@ final class DiscordAccount {
 
 	/** Fragt die Discord-App. null = nicht offen. */
 	static User ask(String app) {
+		Line l = connect(app);
+		if (l == null) {
+			return null;
+		}
+		try (Pipe p = l.pipe()) {
+			return l.user();
+		} catch (IOException e) {
+			return l.user();
+		}
+	}
+
+	/** Meldet sich bei der Discord-App an und laesst die Leitung offen. null = Discord ist nicht offen. */
+	static Line connect(String app) {
 		boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
-		for (int i = 0; i < 10; i++) {
-			try (Pipe p = windows ? new WindowsPipe(i) : UnixPipe.open(i)) {
-				if (p == null) {
-					continue;
-				}
-				User u = hello(p, app);
+		for (int i = first; i < 10; i++) {
+			Pipe p = null;
+			try {
+				p = windows ? new WindowsPipe(i) : UnixPipe.open(i);
+				User u = p == null ? null : hello(p, app);
 				if (u != null) {
-					return u;
+					return new Line(p, u);
 				}
 			} catch (IOException | RuntimeException e) {
 				// diese Leitung gibt es nicht: naechste
+			}
+			if (p != null) {
+				try {
+					p.close();
+				} catch (IOException e) {
+					// schon zu
+				}
 			}
 		}
 		return null;
 	}
 
-	private static User hello(Pipe p, String app) throws IOException {
-		byte[] body = ("{\"v\":1,\"client_id\":\"" + app + "\"}").getBytes(StandardCharsets.UTF_8);
-		p.write(ByteBuffer.allocate(8 + body.length).order(ByteOrder.LITTLE_ENDIAN).putInt(0).putInt(body.length).put(body).array());
+	static void write(Pipe p, int op, String text) throws IOException {
+		byte[] body = text.getBytes(StandardCharsets.UTF_8);
+		p.write(ByteBuffer.allocate(8 + body.length).order(ByteOrder.LITTLE_ENDIAN).putInt(op).putInt(body.length).put(body).array());
+	}
+
+	static Frame read(Pipe p) throws IOException {
 		ByteBuffer head = ByteBuffer.wrap(p.read(8)).order(ByteOrder.LITTLE_ENDIAN);
 		int op = head.getInt(), len = head.getInt();
-		if (op != 1 || len < 2 || len > 65536) {
+		if (len < 0 || len > 65536) {
+			throw new IOException("Discord");
+		}
+		return new Frame(op, new String(p.read(len), StandardCharsets.UTF_8));
+	}
+
+	private static User hello(Pipe p, String app) throws IOException {
+		write(p, 0, "{\"v\":1,\"client_id\":\"" + app + "\"}");
+		Frame f = read(p);
+		if (f.op() != 1) {
 			return null;
 		}
-		JsonObject o = JsonParser.parseString(new String(p.read(len), StandardCharsets.UTF_8)).getAsJsonObject();
+		JsonObject o = JsonParser.parseString(f.text()).getAsJsonObject();
 		if (!o.has("data") || !o.get("data").isJsonObject() || !o.getAsJsonObject("data").has("user")) {
 			return null;
 		}
@@ -110,7 +149,7 @@ final class DiscordAccount {
 		return id.matches("\\d{15,22}") ? new User(id, name) : null;
 	}
 
-	private interface Pipe extends AutoCloseable {
+	interface Pipe extends AutoCloseable {
 		void write(byte[] b) throws IOException;
 
 		byte[] read(int n) throws IOException;
