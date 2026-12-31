@@ -10,8 +10,8 @@ printf '# Adresse des JenoXx Friend Servers (wird beim Veroeffentlichen gesetzt)
 rm -rf modsrc && mkdir modsrc && touch modsrc/.keep
 cp "$root"/client-mod/{build.gradle,gradle.properties,settings.gradle} modsrc/
 cp -r "$root/client-mod/src" modsrc/src
-# Vorschaubilder stecken schon in der eingebauten Jar (launcher/build.go holt sie von dort)
-rm -rf modsrc/src/main/resources/assets/jenoxxclient/textures/cosmetic_thumbs
+# Bilder, Toene und Schriften stecken schon in der eingebauten Jar (launcher/build.go holt sie von dort)
+find modsrc/src/main/resources/assets/jenoxxclient -type f \( -name "*.png" -o -name "*.ogg" -o -name "*.ttf" \) -delete
 sed -i.bak "s/^mod_version=.*/mod_version=$version/" modsrc/gradle.properties && rm modsrc/gradle.properties.bak
 echo "$version" > version.txt
 go run ./tools/release prepare "$site"

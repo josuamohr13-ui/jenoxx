@@ -91,21 +91,27 @@ func TestEmbeddedSource(t *testing.T) {
 }
 
 // Die Vorschaubilder kommen beim Selberbauen aus der eingebauten Jar.
-func TestRestoreThumbs(t *testing.T) {
+func TestRestoreAssets(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	for _, n := range []string{thumbsDir + "crown.png", thumbsDir + "../evil.png", "assets/other.png"} {
+	for _, n := range []string{assetsDir + "textures/cosmetic_thumbs/crown.png", assetsDir + "sounds/a.ogg", assetsDir + "font/icons.json", assetsDir + "textures/cosmetic_thumbs/../evil.png", "assets/other.png"} {
 		w, _ := zw.Create(n)
 		_, _ = w.Write([]byte("bild"))
 	}
 	_ = zw.Close()
 	dst := t.TempDir()
-	if err := restoreThumbs(fstest.MapFS{"payload/mod.jar": {Data: buf.Bytes()}}, dst); err != nil {
+	if err := restoreAssets(fstest.MapFS{"payload/mod.jar": {Data: buf.Bytes()}}, dst); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(dst, "src", "main", "resources", filepath.FromSlash(thumbsDir))
+	dir := filepath.Join(dst, "src", "main", "resources", filepath.FromSlash(assetsDir), "textures", "cosmetic_thumbs")
 	if b, _ := os.ReadFile(filepath.Join(dir, "crown.png")); string(b) != "bild" {
 		t.Error("Vorschaubild fehlt")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "..", "..", "sounds", "a.ogg")); err != nil {
+		t.Error("Ton fehlt")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "..", "..", "font")); err == nil {
+		t.Error("json kommt aus dem Quellcode, nicht aus der Jar")
 	}
 	if e, _ := os.ReadDir(dir); len(e) != 1 {
 		t.Errorf("unerwartete Dateien: %d", len(e))

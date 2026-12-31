@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -114,14 +115,14 @@ func extractSource(dst string) error {
 	}); err != nil {
 		return err
 	}
-	return restoreThumbs(payload, dst)
+	return restoreAssets(payload, dst)
 }
 
-const thumbsDir = "assets/jenoxxclient/textures/cosmetic_thumbs/"
+const assetsDir = "assets/jenoxxclient/"
 
-// restoreThumbs holt die Vorschaubilder der Cosmetics aus der eingebauten Mod-Jar. Im Quellcode fehlen sie
-// (ci/release.sh), damit sie nicht doppelt in der EXE stecken: Cloudflare nimmt hoechstens 25 MiB je Datei.
-func restoreThumbs(from fs.FS, dst string) error {
+// restoreAssets holt Bilder, Toene und Schriften aus der eingebauten Mod-Jar. Im mitgelieferten Quellcode fehlen sie
+// (ci/launcher-src.sh), damit sie nicht doppelt in der EXE stecken: Cloudflare nimmt hoechstens 25 MiB je Datei.
+func restoreAssets(from fs.FS, dst string) error {
 	jars, _ := fs.Glob(from, "payload/*.jar")
 	for _, name := range jars {
 		b, err := fs.ReadFile(from, name)
@@ -132,20 +133,24 @@ func restoreThumbs(from fs.FS, dst string) error {
 		if err != nil {
 			return err
 		}
-		out := filepath.Join(dst, "src", "main", "resources", filepath.FromSlash(thumbsDir))
-		if err := os.MkdirAll(out, 0o755); err != nil {
-			return err
-		}
 		for _, f := range zr.File {
-			file, ok := strings.CutPrefix(f.Name, thumbsDir)
-			if !ok || !strings.HasSuffix(file, ".png") || strings.ContainsAny(file, `/\:`) {
+			if !strings.HasPrefix(f.Name, assetsDir) || !fs.ValidPath(f.Name) || strings.ContainsAny(f.Name, "\\:") {
+				continue
+			}
+			switch path.Ext(f.Name) {
+			case ".png", ".ogg", ".ttf":
+			default:
 				continue
 			}
 			data, err := fs.ReadFile(zr, f.Name)
 			if err != nil {
 				return err
 			}
-			if err := os.WriteFile(filepath.Join(out, file), data, 0o644); err != nil {
+			out := filepath.Join(dst, "src", "main", "resources", filepath.FromSlash(f.Name))
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(out, data, 0o644); err != nil {
 				return err
 			}
 		}
