@@ -101,6 +101,7 @@ final class DiscordStatus {
 		args.addProperty("pid", ProcessHandle.current().pid());
 		if (!state.isEmpty()) {
 			JsonObject a = new JsonObject(), time = new JsonObject(), pic = new JsonObject(), b = new JsonObject();
+			a.addProperty("name", "JenoXx Client"); // sonst steht dort der Name vom Bot
 			a.addProperty("details", "Minecraft " + VERSION);
 			a.addProperty("state", state.length() > 120 ? state.substring(0, 120) : state);
 			time.addProperty("start", SINCE);

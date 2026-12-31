@@ -392,6 +392,7 @@ export async function discordRoute(request, env, url, path, page, hub) {
 		if (Number(request.headers.get("content-length") || 0) > 65536) return new Response("too big", { status: 413 });
 		return env.HUB.get(env.HUB.idFromName("global")).fetch(new Request("https://hub/discord/interactions", request));
 	}
+	if (path === "/discord/app") return Response.json((await hub(env, "/discord/app", {})) || { app: "" }, { headers: { "Cache-Control": "public, max-age=3600" } });
 	if (path === "/discord/setup") {
 		const i = (await hub(env, "/discord/setup", { origin: url.origin })) || { state: "offline" };
 		if (url.searchParams.has("json")) return Response.json({ state: i.state });

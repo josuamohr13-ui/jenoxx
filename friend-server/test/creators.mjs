@@ -60,6 +60,7 @@ o.send("ADMIN", "CREATOR", g.name, code); ok(!!(await o.wait((p) => p[0] === "ER
 o.send("ADMIN", "CREATOR", c.name, code + "b"); await sleep(120); ok((await f.perks()).fan.code === code + "b", "Code geaendert, Fans bleiben");
 f.send("CODE", "-"); await sleep(80); ok(!(await f.perks()).fan, "Code ablegen"); f.send("CODE", code + "b"); await sleep(80);
 o.send("ADMIN", "CREATOR", c.name, "none"); await sleep(120); ok(!(await c.perks()).creator && !(await f.perks()).fan, "Creator weg, Fans auch"); o.clear(); o.send("ADMIN", "WISHES"); ok(!JSON.parse((await o.wait((p) => p[0] === "WISHES"))[1]).some((w) => w.name === c.name), "Wunsch mit weg");
+ok(/^\d*$/.test((await (await fetch(BASE.replace("ws", "http") + "/discord/app")).json()).app), "Nummer der Discord-App abrufbar");
 // ---------- zusammen ----------
 ok(safeUrl("https://www.youtube.com/watch?v=abc") && !safeUrl("http://youtube.com") && !safeUrl("https://192.168.0.1/x") && !safeUrl("https://router.local/") && !safeUrl("https://a:b@youtube.com/") && !safeUrl("javascript:alert(1)") && !safeUrl("https://localhost/") && !safeUrl("https://x.com:8443/"), "nur echte https-Seiten");
 ok(cleanState({ u: "file:///c:/x", p: -5, t: "a\u00a7b\n" }).u === "" && cleanState({ p: -5 }).p === 0 && cleanState({ t: "a\u00a7b\n" }).t === "ab", "Zustand wird bereinigt");
