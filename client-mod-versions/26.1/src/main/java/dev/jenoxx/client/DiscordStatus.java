@@ -24,7 +24,15 @@ final class DiscordStatus {
 	private static volatile String state = "";
 	private static Thread thread;
 
+	private static volatile boolean shown;
+	private static boolean told;
+
 	private DiscordStatus() {}
+
+	/** Geht gerade nicht, weil das offene Discord einem anderen Windows-Konto gehoert. */
+	static boolean foreign() {
+		return DiscordAccount.foreign && !shown;
+	}
 
 	/** Jeden Tick: nur merken, was dastehen soll. "" = nichts zeigen. */
 	static void tick(Minecraft mc) {
@@ -34,6 +42,11 @@ final class DiscordStatus {
 		}
 		var server = mc.getCurrentServer();
 		state = mc.level == null ? "In the menus" : mc.hasSingleplayerServer() ? "Singleplayer" : server != null && Settings.CL_DISCORD_SERVER.bool() && !server.ip.isBlank() ? "Playing on " + server.ip : "Multiplayer";
+		if (foreign() && !told && mc.level != null) {
+			told = true;
+			JenoXxClient.LOGGER.warn("Discord ist in einem anderen Windows-Konto offen und kann dieses Spiel nicht anzeigen");
+			FriendToasts.show("Discord", "Blocked: Discord is open in another Windows account.", "D", FriendToasts.GREY);
+		}
 		if (thread == null) {
 			thread = new Thread(DiscordStatus::run, "JenoXx-Discord-Status");
 			thread.setDaemon(true);
@@ -50,11 +63,13 @@ final class DiscordStatus {
 					if (l != null) {
 						try (var p = l.pipe()) {
 							talk(p);
+						} finally {
+							shown = false;
 						}
 					}
 				}
 			} catch (IOException | RuntimeException e) {
-				JenoXxClient.LOGGER.debug("Discord-Status", e); // Discord zu: spaeter wieder
+				JenoXxClient.LOGGER.info("Discord-Status: {}", e.toString()); // Discord zu: spaeter wieder
 			}
 			nap(15_000);
 		}
@@ -88,6 +103,9 @@ final class DiscordStatus {
 			} else if (f.op() == 1) {
 				if (f.text().contains("\"evt\":\"ERROR\"")) {
 					JenoXxClient.LOGGER.warn("Discord nimmt den Status nicht an: {}", f.text());
+				} else if (!shown && !state.isEmpty()) {
+					shown = true;
+					JenoXxClient.LOGGER.info("Discord zeigt jetzt: JenoXx Client");
 				}
 				return;
 			} else {

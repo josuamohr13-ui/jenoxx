@@ -31,6 +31,9 @@ final class DiscordAccount {
 	/** Bei dieser Leitung mit dem Suchen anfangen (Tests nehmen eine eigene). */
 	static int first;
 
+	/** Discord laeuft, gehoert aber einem anderen Windows-Konto: dann laesst Windows das Spiel nicht daran. */
+	static volatile boolean foreign;
+
 	private static final AtomicBoolean BUSY = new AtomicBoolean();
 	private static volatile long nextTry;
 	private static volatile int tries;
@@ -102,6 +105,7 @@ final class DiscordAccount {
 				p = windows ? new WindowsPipe(i) : UnixPipe.open(i);
 				User u = p == null ? null : hello(p, app);
 				if (u != null) {
+					foreign = false;
 					return new Line(p, u);
 				}
 			} catch (IOException | RuntimeException e) {
@@ -115,7 +119,21 @@ final class DiscordAccount {
 				}
 			}
 		}
+		foreign = windows && denied();
 		return null;
+	}
+
+	private static boolean denied() {
+		for (int i = first; i < 10; i++) {
+			try (var c = Files.newByteChannel(Path.of("\\\\.\\pipe\\discord-ipc-" + i), java.nio.file.StandardOpenOption.READ, java.nio.file.StandardOpenOption.WRITE)) {
+				return false;
+			} catch (java.nio.file.AccessDeniedException e) {
+				return true;
+			} catch (IOException | RuntimeException e) {
+				// diese Leitung gibt es nicht
+			}
+		}
+		return false;
 	}
 
 	static void write(Pipe p, int op, String text) throws IOException {

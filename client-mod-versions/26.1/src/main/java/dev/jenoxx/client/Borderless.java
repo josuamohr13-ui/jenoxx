@@ -24,6 +24,10 @@ public final class Borderless {
 
 	private static boolean onTop;
 
+	static String info() {
+		return active ? "an" : "aus";
+	}
+
 	public static void tick(Minecraft mc) {
 		if (mc.getWindow() == null || mc.options == null) {
 			return;

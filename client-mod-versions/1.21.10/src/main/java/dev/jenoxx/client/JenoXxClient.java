@@ -303,6 +303,7 @@ public class JenoXxClient implements ClientModInitializer {
 		GlintColorizer.tick(mc);
 		InfoHuds.tick(mc);
 		Borderless.tick(mc);
+		FpsCheck.tick(mc);
 		HostWorld.tick(mc);
 		FriendClient.tick(mc);
 		Emotes.tick(mc);

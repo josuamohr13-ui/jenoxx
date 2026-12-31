@@ -506,6 +506,9 @@ public class ModSettingsScreen extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (FpsCheck.still()) {
+			return;
+		}
 		if (minecraft.level != null) {
 			if (!Liquid.on()) {
 				renderBlurredBackground(g);
@@ -559,6 +562,9 @@ public class ModSettingsScreen extends Screen {
 
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (FpsCheck.still()) {
+			return;
+		}
 		super.render(g, mouseX, mouseY, partialTick);
 		g.pose().pushMatrix();
 		g.pose().scale(uiScale, uiScale);

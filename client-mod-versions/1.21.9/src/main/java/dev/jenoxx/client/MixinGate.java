@@ -17,7 +17,8 @@ import java.util.Set;
 public final class MixinGate implements IMixinConfigPlugin {
 	private static final Map<String, Set<String>> NEEDS = Map.of(
 			"SodiumTerrainMixin", Set.of("tickVisibleRenders()V", "needsUpdate()Z", "update(*)V", "onSectionRemoved(*)V"),
-			"SodiumFrustumMixin", Set.of("testAab(FFFFFF)Z", "testSection(FFF)Z"));
+			"SodiumFrustumMixin", Set.of("testAab(FFFFFF)Z", "testSection(FFF)Z"),
+			"XaeroMapMixin", Set.of("onRenderProcess(*)V"));
 
 	@Override
 	public boolean shouldApplyMixin(String target, String mixin) {

@@ -12,7 +12,40 @@ import org.lwjgl.glfw.GLFWVidMode;
  * Beim Wechsel auf einen anderen Bildschirm (Alt+Tab, zweiter Monitor) bleibt das Spiel sichtbar.
  */
 public final class Borderless {
-	private static final int EXTRA = 1;
+	/** So viel weicht das Fenster vom Monitor ab: x, y, Breite, Hoehe. Der erste Wert reicht fast immer. */
+	private static final int[][] SIZES = {{0, 0, 0, 1}, {0, -1, 0, 2}, {-1, -1, 2, 2}, {0, 0, 0, 8}};
+	private static int capped, tried;
+	private static boolean free;
+
+	private static int[] size() {
+		return SIZES[Math.floorMod(Settings.BL_SIZE.getText().isEmpty() ? 0 : Settings.BL_SIZE.getText().charAt(0) - '0', SIZES.length)];
+	}
+
+	static String info() {
+		return !active ? "aus" : "an (" + Settings.BL_SIZE.getText() + (free ? ", frei)" : ")");
+	}
+
+	/** Bleiben die FPS genau an der Grenze vom Treiber haengen? Dann die naechste Fenstergroesse probieren (sieht man nicht). */
+	private static void uncap(Minecraft mc) {
+		int cap = Integer.getInteger("jenoxx.fpscap", 0), fps = HudOverlay.fps();
+		if (cap <= 0 || free || !active || tried >= SIZES.length || mc.level == null || mc.screen != null || !mc.isWindowActive() || mc.options.framerateLimit().get() < 260 || mc.options.enableVsync().get()) {
+			capped = 0;
+			return;
+		}
+		if (fps > cap * 1.08) {
+			free = true;
+			return;
+		}
+		capped = Math.abs(fps - cap) <= Math.max(3, cap / 50) ? capped + 1 : 0;
+		if (capped > 120) { // sechs Sekunden lang
+			capped = 0;
+			tried++;
+			Settings.BL_SIZE.setText(String.valueOf(Math.floorMod((Settings.BL_SIZE.getText().isEmpty() ? 0 : Settings.BL_SIZE.getText().charAt(0) - '0') + 1, SIZES.length)));
+			Settings.save();
+			JenoXxClient.LOGGER.info("Treiber bremst auf {} FPS: Fenstergroesse {} von {}", cap, tried, SIZES.length);
+			apply(mc, true);
+		}
+	}
 	private static boolean active;
 	private static boolean applying;
 	/** F11: fuer diese Sitzung als normales (kleineres) Fenster - Borderless selbst bleibt eingeschaltet. */
@@ -29,8 +62,24 @@ public final class Borderless {
 	private static int checkTimer;
 	/** Wie oft Borderless von selbst erneut angewendet wurde - begrenzt, damit es nie dauernd mit Windows/Treiber um die Fenstergroesse kaempft. */
 	private static int reapplied;
+	private static int lastW, lastH;
+
+	/** Aufloesung vom Monitor; null, solange keiner da ist (Bildschirm aus, abgezogen, gesperrt): Windows meldet dann 0 x 0. */
+	private static GLFWVidMode mode(long monitor) {
+		GLFWVidMode m = monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor);
+		if (m == null || m.width() < 320 || m.height() < 240) {
+			return null;
+		}
+		if (m.width() != lastW || m.height() != lastH) { // anderer Bildschirm: wieder anpassen duerfen
+			lastW = m.width();
+			lastH = m.height();
+			reapplied = 0;
+		}
+		return m;
+	}
 
 	public static void tick(Minecraft mc) {
+		uncap(mc);
 		boolean want = Settings.BORDERLESS.enabled && !windowed;
 		boolean top = want && active && Settings.BL_TOP.bool();
 		if (top != onTop) {
@@ -65,17 +114,22 @@ public final class Borderless {
 		GLFW.glfwGetWindowPos(h, x, y);
 		GLFW.glfwGetWindowSize(h, ww, hh);
 		long monitor = monitorOf(h, x[0] + ww[0] / 2, y[0] + hh[0] / 2);
-		GLFWVidMode mode = (monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor));
+		GLFWVidMode mode = mode(monitor);
 		int[] mx = new int[1], my = new int[1];
 		if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
 			GLFW.glfwGetMonitorPos(monitor, mx, my);
 		}
-		return mode == null || (x[0] == mx[0] && y[0] == my[0] && ww[0] == mode.width() && hh[0] == mode.height() + EXTRA);
+		int[] s = size();
+		return mode == null || (x[0] == mx[0] + s[0] && y[0] == my[0] + s[1] && ww[0] == mode.width() + s[2] && hh[0] == mode.height() + s[3]);
 	}
 
 	private static void apply(Minecraft mc, boolean on) {
 		Window w = mc.getWindow();
 		long h = w.getWindow();
+		GLFWVidMode main = GLFW.glfwGetPrimaryMonitor() == 0L ? null : GLFW.glfwGetVideoMode(GLFW.glfwGetPrimaryMonitor());
+		if (on && (main == null || main.width() < 320)) {
+			return; // gerade kein Bildschirm: sonst waere das Fenster danach 0 Punkte gross
+		}
 		if (on) {
 			if (w.isFullscreen()) {
 				applying = true;
@@ -108,15 +162,16 @@ public final class Borderless {
 				oldH = hh[0];
 			}
 			long monitor = monitorOf(h, x[0] + ww[0] / 2, y[0] + hh[0] / 2);
-			GLFWVidMode mode = (monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor));
+			GLFWVidMode mode = mode(monitor);
 			int[] mx = new int[1], my = new int[1];
 			if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
 			GLFW.glfwGetMonitorPos(monitor, mx, my);
 		}
 			GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_FALSE);
 			if (mode != null) {
-				GLFW.glfwSetWindowPos(h, mx[0], my[0]);
-				GLFW.glfwSetWindowSize(h, mode.width(), mode.height() + EXTRA);
+				int[] s = size();
+				GLFW.glfwSetWindowPos(h, mx[0] + s[0], my[0] + s[1]);
+				GLFW.glfwSetWindowSize(h, mode.width() + s[2], mode.height() + s[3]);
 			}
 		} else {
 			GLFW.glfwSetWindowAttrib(h, GLFW.GLFW_DECORATED, GLFW.GLFW_TRUE);
@@ -125,7 +180,7 @@ public final class Borderless {
 			GLFW.glfwGetWindowPos(h, cx, cy);
 			GLFW.glfwGetWindowSize(h, cw, ch);
 			long monitor = monitorOf(h, cx[0] + cw[0] / 2, cy[0] + ch[0] / 2);
-			GLFWVidMode mode = (monitor == 0L ? null : GLFW.glfwGetVideoMode(monitor));
+			GLFWVidMode mode = mode(monitor);
 			int[] mx = new int[1], my = new int[1];
 			if (monitor != 0L) { // kein Monitor gefunden (z. B. waehrend eines Wechsels): nicht abstuerzen
 			GLFW.glfwGetMonitorPos(monitor, mx, my);

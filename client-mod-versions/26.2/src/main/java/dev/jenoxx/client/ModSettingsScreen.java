@@ -506,6 +506,9 @@ public class ModSettingsScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		if (FpsCheck.still()) {
+			return;
+		}
 		if (minecraft.level != null) {
 			if (!Liquid.on()) {
 				extractBlurredBackground(g);
@@ -559,6 +562,9 @@ public class ModSettingsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		if (FpsCheck.still()) {
+			return;
+		}
 		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		g.pose().pushMatrix();
 		g.pose().scale(uiScale, uiScale);

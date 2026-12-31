@@ -184,6 +184,7 @@ public final class Tv {
 		has = false;
 		newest = null;
 		part = null;
+		full = false;
 		now = new Now("", "", false, 0, 0, false, false);
 	}
 
@@ -278,6 +279,28 @@ public final class Tv {
 	private static final String PICK = "[...new Set([...(window.__jx||[]),...document.querySelectorAll('video,audio')])].filter(x=>x.readyState>0)"
 			+ ".sort((a,b)=>(a.paused-b.paused)||((b.videoWidth||0)-(a.videoWidth||0)))[0]";
 
+	/** Ist auf der Seite gerade Vollbild an? */
+	private static volatile boolean full;
+
+	static boolean full() {
+		return full && browser != null;
+	}
+
+	/** Vollbild an oder aus: mit dem Knopf der Seite, sonst gleich das groesste Video. */
+	static void full(boolean on) {
+		TvBrowser b = browser;
+		if (b != null) {
+			full = on;
+			b.eval(on ? "(()=>{if(window.__jxf)return;const k=document.querySelector('.ytp-fullscreen-button,[data-a-target=\"player-fullscreen-button\"]');if(k)k.click();"
+					+ "setTimeout(()=>{if(window.__jxf)return;const v=[...document.querySelectorAll('video')].sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0];if(v)v.requestFullscreen()},120)})()"
+					: "document.exitFullscreen()");
+			asking = System.currentTimeMillis() + 1500;
+		}
+	}
+
+	/** Bis dahin gilt, was gerade gedrueckt wurde, nicht der alte Stand der Seite. */
+	private static volatile long asking;
+
 	private static final String RECT = "(()=>{if(!v||!v.videoWidth||!v.isConnected)return null;const r=v.getBoundingClientRect(),W=innerWidth,H=innerHeight;const k=Math.min(r.width/v.videoWidth,r.height/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;"
 			+ "const x=Math.max(0,r.left+(r.width-w)/2),y=Math.max(0,r.top+(r.height-h)/2),X=Math.min(W,r.left+(r.width+w)/2),Y=Math.min(H,r.top+(r.height+h)/2);return X-x<120||Y-y<h*.6?null:[x/W,y/H,(X-x)/W,(Y-y)/H]})()";
 
@@ -285,7 +308,7 @@ public final class Tv {
 		return "(()=>{const s=new Set([...(window.__jx||[]),...document.querySelectorAll('video,audio')]);s.forEach(x=>{if(Math.abs(x.volume-" + String.format(Locale.ROOT, "%.3f", vol)
 				+ ")>.004)x.volume=" + String.format(Locale.ROOT, "%.3f", vol) + "});const v=" + PICK + ";const a=document.activeElement;"
 				+ "const w=document.querySelector('[data-testid=\"now-playing-widget\"] a[href*=\"/track/\"],[data-testid=\"now-playing-widget\"] a[href*=\"/episode/\"]');"
-				+ "return JSON.stringify({u:w?w.href:location.href,t:document.title,m:!!v,p:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0,o:v?!v.paused:false,w:!!a&&a.type==='password',b:v?v.readyState<3:!!document.querySelector('video,audio'),e:!v&&!!document.querySelector('.ytp-error'),r:" + RECT + "})})()";
+				+ "return JSON.stringify({u:w?w.href:location.href,t:document.title,m:!!v,p:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0,o:v?!v.paused:false,w:!!a&&a.type==='password',b:v?v.readyState<3:!!document.querySelector('video,audio'),e:!v&&!!document.querySelector('.ytp-error'),f:!!window.__jxf,r:" + RECT + "})})()";
 	}
 
 	// ---------- jeden Tick ----------
@@ -341,6 +364,9 @@ public final class Tv {
 			now = new Now(o.get("u").getAsString(), o.get("t").getAsString(), o.get("m").getAsBoolean(), o.get("p").getAsDouble(), o.get("d").getAsDouble(), o.get("o").getAsBoolean(), o.get("w").getAsBoolean());
 			nowAt = System.currentTimeMillis();
 			watchLogin();
+			if (System.currentTimeMillis() > asking) {
+				full = o.has("f") && o.get("f").getAsBoolean();
+			}
 			loading = o.has("b") && o.get("b").getAsBoolean();
 			boolean stopped = o.has("e") && o.get("e").getAsBoolean();
 			if (stopped) {

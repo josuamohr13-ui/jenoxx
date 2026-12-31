@@ -38,6 +38,10 @@ public class TvScreen extends Screen {
 	private int vx, vy, vw, vh, px, py, pw, ph;
 	private boolean home, people, inPage, down, volume;
 	private long movedAt;
+	/** Vollbild: das Video fuellt das ganze Spiel. */
+	private boolean big;
+	private long mouseAt;
+	private int lastX, lastY;
 	private String shownUrl = "", inviteTo = "";
 	private int peopleScroll;
 	/** Maus auf dem Bildschirm in der Welt: kein Fenster, Klicks und Tasten gehen auf die Seite. */
@@ -101,10 +105,24 @@ public class TvScreen extends Screen {
 		if (inWorld) {
 			return;
 		}
+		big = wantBig();
+		if (big) {
+			vw = Math.min(width, height * 16 / 9);
+			vh = Math.min(height, (vw * 9 + 15) / 16);
+			vx = (width - vw) / 2;
+			vy = (height - vh) / 2;
+			address.setFocused(false);
+			inPage = true;
+			return;
+		}
 		addRenderableWidget(address);
 		if (focus || home) {
 			setInitialFocus(address);
 		}
+	}
+
+	private boolean wantBig() {
+		return !inWorld && !home && Tv.full();
 	}
 
 	private void again() {
@@ -146,6 +164,21 @@ public class TvScreen extends Screen {
 		hits.clear();
 		if (inWorld) {
 			Tv.hint(g, !Tv.status.isEmpty() ? Tv.status : Tv.now().password() ? "To sign in, a normal browser window opens in a moment." : "Click next to the screen or press Esc to leave", width / 2, height - 46);
+			return;
+		}
+		if (big) {
+			g.fill(0, 0, width, height, 0xFF000000);
+			video(g, mx, my);
+			if (mx != lastX || my != lastY) {
+				lastX = mx;
+				lastY = my;
+				mouseAt = System.currentTimeMillis();
+			}
+			if (System.currentTimeMillis() - mouseAt < 2000) { // Knopf nur, wenn man die Maus bewegt
+				Ui.fill(g, width - 32, 8, 24, 24, 12, 0xB0101013);
+				Ui.icon(g, "shrink", width - 26, 14, 12, 0xFFFFFFFF);
+				hits.add(new Hit(width - 32, 8, 24, 24, () -> Tv.full(false)));
+			}
 			return;
 		}
 		Theme.dim(g, width, height);
@@ -248,7 +281,9 @@ public class TvScreen extends Screen {
 	}
 
 	private void video(GuiGraphics g, int mx, int my) {
-		Ui.fill(g, vx - 1, vy - 1, vw + 2, vh + 2, 4, 0xFF000000);
+		if (!big) {
+			Ui.fill(g, vx - 1, vy - 1, vw + 2, vh + 2, 4, 0xFF000000);
+		}
 		if (!Tv.draw(g, vx, vy, vw, vh)) {
 			int a = (int) (System.currentTimeMillis() / 160 % 8);
 			for (int i = 0; i < 8; i++) {
@@ -289,6 +324,10 @@ public class TvScreen extends Screen {
 				home = true;
 				again();
 			}) - 6;
+		}
+		if (run && !home) {
+			round(g, "expand", right - 20, y, false, mx, my, () -> Tv.full(true));
+			right -= 26;
 		}
 		boolean world = Settings.TV_WHERE.get() == 1;
 		if (minecraft.level != null) {
@@ -471,6 +510,9 @@ public class TvScreen extends Screen {
 
 	@Override
 	public void tick() {
+		if (big != wantBig()) {
+			again();
+		}
 		if (inWorld && (!Tv.running() || !Tv.placed(minecraft) || !TvRoom.steer())) {
 			onClose();
 			return;
@@ -526,7 +568,7 @@ public class TvScreen extends Screen {
 			return true;
 		}
 		if (button == 0) {
-			if (!inWorld && Ui.in(mx, my, volX - 4, volY, 62, 20)) {
+			if (!inWorld && !big && Ui.in(mx, my, volX - 4, volY, 62, 20)) {
 				volume = true;
 				setVolume(mx);
 				return true;
@@ -597,6 +639,10 @@ public class TvScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (keyCode == GLFW.GLFW_KEY_ESCAPE && big) {
+			Tv.full(false);
+			return true;
+		}
 		if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
 			onClose();
 			return true;

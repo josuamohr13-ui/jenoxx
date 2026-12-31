@@ -46,11 +46,18 @@ final class TvBrowser implements WebSocket.Listener {
 		return t;
 	});
 	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-	/** Alle Player der Seite merken (auch solche, die nicht im Dokument haengen); neue Fenster bleiben im selben Bild. */
-	private static final String HOOK = "(()=>{if(window.__jx)return;const m=window.__jx=new Set();const p=HTMLMediaElement.prototype.play;"
-			+ "HTMLMediaElement.prototype.play=function(){m.add(this);return p.apply(this,arguments)};"
-			+ "window.open=u=>{if(u)location.href=u;return null};"
-			+ "document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[target]');if(a)a.removeAttribute('target')},true)})()";
+	/** Alle Player der Seite merken (auch solche, die nicht im Dokument haengen); neue Fenster bleiben im selben Bild. Vollbild lehnt ein
+	 *  unsichtbarer Browser ab ("not granted"): deshalb macht die Seite es hier selbst, innerhalb vom Bild. */
+	private static final String HOOK = """
+			(()=>{if(window.__jx)return;const m=window.__jx=new Set();const p=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){m.add(this);return p.apply(this,arguments)};window.open=u=>{if(u)location.href=u;return null};document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[target]');if(a)a.removeAttribute('target')},true);
+			let full=null;const E=Element.prototype,D=Document.prototype;const say=e=>{for(const n of['fullscreenchange','webkitfullscreenchange'])(e&&e.isConnected?e:document).dispatchEvent(new Event(n,{bubbles:true,composed:true}));window.dispatchEvent(new Event('resize'))};
+			const css=()=>{if(!document.getElementById('jx-full')){const s=document.createElement('style');s.id='jx-full';s.textContent='[data-jx-full]{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;background:#000!important;z-index:2147483647!important;overflow:hidden!important}video[data-jx-full]{object-fit:contain!important}';document.documentElement.appendChild(s)}};
+			const off=()=>{const e=full;if(!e)return Promise.resolve();full=null;window.__jxf=false;if(e.dataset&&'jxFull' in e.dataset){delete e.dataset.jxFull;if(e.__jxp){try{e.hidePopover()}catch(x){}e.removeAttribute('popover');e.__jxp=false}}say(e);return Promise.resolve()};
+			const on=function(){if(full===this)return Promise.resolve();if(full)off();full=this;window.__jxf=true;if(this!==document.documentElement&&this!==document.body){css();this.dataset.jxFull='';if(!this.hasAttribute('popover')){try{this.setAttribute('popover','manual');this.showPopover();this.__jxp=true}catch(x){this.removeAttribute('popover')}}}say(this);return Promise.resolve()};
+			for(const n of['requestFullscreen','webkitRequestFullscreen','webkitRequestFullScreen'])E[n]=on;HTMLVideoElement.prototype.webkitEnterFullscreen=HTMLVideoElement.prototype.webkitEnterFullScreen=on;for(const n of['exitFullscreen','webkitExitFullscreen','webkitCancelFullScreen'])D[n]=off;
+			const get=(o,n,f)=>Object.defineProperty(o,n,{configurable:true,get:f});for(const n of['fullscreenElement','webkitFullscreenElement','webkitCurrentFullScreenElement'])get(D,n,()=>full&&full.isConnected?full:null);for(const n of['fullscreenEnabled','webkitFullscreenEnabled'])get(D,n,()=>true);for(const n of['fullscreen','webkitIsFullScreen'])get(D,n,()=>!!full);
+			document.addEventListener('keydown',e=>{if(e.key==='Escape'&&full){e.preventDefault();e.stopImmediatePropagation();off()}},true)})()
+			""";
 
 	private final Events events;
 	private final AtomicInteger ids = new AtomicInteger();
@@ -265,7 +272,7 @@ final class TvBrowser implements WebSocket.Listener {
 	void size(int sharp) {
 		call("Page.stopScreencast");
 		unseen.set(0);
-		call("Emulation.setDeviceMetricsOverride", "width", Tv.PAGE_W, "height", Tv.PAGE_H, "deviceScaleFactor", sharp / (double) Tv.PAGE_W, "mobile", false);
+		call("Emulation.setDeviceMetricsOverride", "width", Tv.PAGE_W, "height", Tv.PAGE_H, "deviceScaleFactor", sharp / (double) Tv.PAGE_W, "mobile", false, "screenWidth", Tv.PAGE_W, "screenHeight", Tv.PAGE_H);
 		call("Page.startScreencast", "format", "jpeg", "quality", sharp < 1000 ? 88 : 93, "maxWidth", sharp, "maxHeight", sharp * 9 / 16, "everyNthFrame", 1); // jedes: sonst fehlt bei ruhigen Seiten das letzte Bild
 	}
 

@@ -1353,6 +1353,7 @@ public final class Settings {
 	public static final Setting FR_TIME = CLIENT.slider("popup_time", "Pop-ups stay for", 2, 15, 1, 5, v -> v + " s").visibleIf(() -> FR_ON.bool() && FR_TOASTS.bool());
 	public static final Setting CL_H_DISCORD = CLIENT.header("Discord");
 	public static final Setting CL_DISCORD = CLIENT.toggle("discord_status", "Show on Discord that I play with JenoXx Client", true);
+	public static final Setting CL_H_DISCORD_OTHER = CLIENT.header("Discord is open in another Windows account").visibleIf(DiscordStatus::foreign);
 	public static final Setting CL_DISCORD_SERVER = CLIENT.toggle("discord_server", "Show the name of the server too", false).visibleIf(() -> CL_DISCORD.bool());
 	public static final Setting CL_DISCORD_APP = CLIENT.data("discord_app", "");
 	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
@@ -1430,6 +1431,7 @@ public final class Settings {
 			false, ClientModule.none());
 	public static final Setting BL_F11 = BORDERLESS.toggle("f11", "F11 switches between window and borderless", true);
 
+	public static final Setting BL_SIZE = BORDERLESS.data("size", "0");
 	public static final Setting BL_TOP = BORDERLESS.toggle("on_top", "Always on top of other windows", false);
 
 	// ===================== Pings =====================

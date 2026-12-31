@@ -84,7 +84,8 @@
 		"ActionBarMixin",
 		"VoiceChatHideMixin",
 		"SodiumTerrainMixin",
-		"SodiumFrustumMixin"
+		"SodiumFrustumMixin",
+		"XaeroMapMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
