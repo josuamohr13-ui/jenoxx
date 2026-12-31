@@ -65,12 +65,21 @@ public final class ExtraMods {
 			// das letzte Mal im Hintergrund beendet oder abgestuerzt: sonst bliebe das Spiel fuer immer so langsam
 			try {
 				opt.set(Integer.parseInt(Settings.CL_REAL_FPS.getText()));
+				mc.options.save();
 			} catch (NumberFormatException ignored) {
 				// kaputter Wert: Grenze lassen, wie sie ist
 			}
 			remember("");
 		}
-		if (limit) {
+		if (FpsCheck.running() && !away) { // messen: ohne Grenze
+			if (savedLimit < 0) {
+				savedLimit = opt.get();
+				remember(String.valueOf(savedLimit));
+			}
+			if (opt.get() != 260) {
+				opt.set(260);
+			}
+		} else if (limit) {
 			if (savedLimit < 0) {
 				savedLimit = opt.get();
 				remember(String.valueOf(savedLimit));
@@ -89,6 +98,7 @@ public final class ExtraMods {
 		if (savedLimit >= 0) {
 			mc.options.framerateLimit().set(savedLimit);
 			savedLimit = -1;
+			mc.options.save(); // sonst kann in options.txt die kleine Grenze stehen bleiben
 			remember("");
 		}
 	}

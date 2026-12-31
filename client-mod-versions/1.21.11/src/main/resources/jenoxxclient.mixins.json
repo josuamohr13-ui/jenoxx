@@ -2,6 +2,7 @@
 	"required": true,
 	"minVersion": "0.8",
 	"package": "dev.jenoxx.client.mixin",
+	"plugin": "dev.jenoxx.client.MixinGate",
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [],
 	"client": [
@@ -95,7 +96,9 @@
 		"WorldProjectionMixin",
 		"ActionBarMixin",
 		"HotbarMixin",
-		"VoiceChatHideMixin"
+		"VoiceChatHideMixin",
+		"SodiumTerrainMixin",
+		"SodiumFrustumMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

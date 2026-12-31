@@ -39,7 +39,7 @@ public final class HudPicture {
 	}
 
 	static boolean active(Minecraft mc) {
-		return HudCanvas.WORKS && !failed && Settings.FPS_BOOST.enabled && Settings.FB_HUD_DRAW.get() > 0 && mc.screen == null && mc.getOverlay() == null
+		return HudCanvas.WORKS && !failed && Settings.FPS_BOOST.enabled && Settings.FB_HUD_DRAW.get() > 0 && (mc.screen == null || FpsCheck.running()) && mc.getOverlay() == null
 				&& mc.player != null && !mc.options.hideGui && !Settings.MOTION_BLUR.enabled && HudOverlay.fps() > moveRate * 3 / 2;
 	}
 
@@ -107,6 +107,9 @@ public final class HudPicture {
 		parts.jenoxx$overlays(g, delta);
 		HudOverlay.labels(g, delta);
 		HudCanvas.draw(g);
+		if (Settings.TV.enabled) {
+			HudOverlay.tv(g, mc); // Video: jedes Bild neu
+		}
 		parts.jenoxx$crosshair(g, delta);
 	}
 }

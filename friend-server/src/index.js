@@ -23,6 +23,8 @@ import { DiscordBot, DISCORD_TABLES } from "./discord.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT, payReady } from "./shop.js";
 import { WEB_TABLES, WebAsk, sha, webHub, webRoute } from "./weblogin.js";
 import { DEV_TABLES, DevDesk, devRoute } from "./dev.js";
+import { CREATOR_TABLES, Creators } from "./creators.js";
+import { TOGETHER_TABLES, Together } from "./together.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -234,8 +236,10 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES);
+		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES);
 		this.desk = new DevDesk(this);
+		this.creators = new Creators(this);
+		this.together = new Together(this, b64, unb64, randomHex);
 		this.bot = new DiscordBot(this);
 		this.webAsk = new WebAsk(this);
 	}
@@ -538,6 +542,7 @@ export class FriendHub {
 			this.sql.exec("DELETE FROM relays WHERE uid = ?", info.uid);
 			this.syncAround(info.uid);
 		}
+		if (info.authed && info.game) this.together.gone(info.uid);
 	}
 
 	async webSocketError(ws) {
@@ -618,6 +623,12 @@ export class FriendHub {
 				else this.sql.exec("DELETE FROM stars WHERE uid = ?", me);
 				return this.sendPerks(me);
 			}
+			case "CODE": // Creator Code benutzen, "-" = keinen mehr
+				return this.creators.use(ws, me, p[1]);
+			case "CICON":
+				return this.creators.pick(ws, me, p[1], p[2]);
+			case "TOG": // zusammen schauen und hoeren
+				return this.together.handle(ws, me, p);
 			case "SHARE":
 				return this.share(ws, me, p);
 			case "SHAREANS": {
@@ -850,6 +861,8 @@ export class FriendHub {
 					const e = {};
 					const role = this.starOf(uid);
 					if (role) e.r = role;
+					const badge = this.creators.iconOf(uid);
+					if (badge) e.c = badge;
 					if (this.hasPlus(uid)) {
 						e.p = 1;
 						const st = this.styleOf(uid);
@@ -1123,6 +1136,7 @@ export class FriendHub {
 			owner,
 			role: this.starOf(uid),
 			ownRole: this.realRole(uid),
+			...this.creators.perks(uid),
 			maxFriends: this.maxFriends(uid),
 			style: this.styleOf(uid) || cleanStyle({}),
 			maxGroups: this.maxGroups(uid),
@@ -1220,6 +1234,8 @@ export class FriendHub {
 			return CATALOG["set:" + id] ? "set:" + id : "item:" + id;
 		};
 		if (op === "ROLES") return this.sendRoles(ws);
+		if (op === "CREATORS") return this.creators.list(ws);
+		if (op === "CREATOR") return this.creators.admin(ws, p[2], p[3], done);
 		if (op === "PLAYER") return NAME_RE.test(p[2] || "") ? this.sendPlayer(ws, p[2]) : undefined;
 		if (op === "ROLE") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");

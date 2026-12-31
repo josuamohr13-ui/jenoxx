@@ -95,10 +95,10 @@ final class CosmeticTiles {
 			s.spin = 0;
 			s.wears = new EnumMap<>(Map.of(it.slot(), it.id()));
 		}
-		boolean block = Cosmetics.isBlock(it.id());
-		s.fit = FIT.get(it.id() + block);
+		int style = Cosmetics.style(it.id());
+		s.fit = FIT.get(it.id() + style);
 		if (s.fit == null) {
-			s.fit = measure(p.getId(), it, block);
+			s.fit = measure(p.getId(), it, style);
 			if (s.fit == null) {
 				return false;
 			}
@@ -123,7 +123,7 @@ final class CosmeticTiles {
 	}
 
 	/** Wie gross ist das Teil in Bewegung? Einmal je Teil, hoechstens eins je Bild. */
-	private static float[] measure(int entityId, Cosmetics.Item it, boolean block) {
+	private static float[] measure(int entityId, Cosmetics.Item it, int style) {
 		long now = System.nanoTime();
 		if (now - measured < 4_000_000L) {
 			return null;
@@ -131,7 +131,7 @@ final class CosmeticTiles {
 		Cosmetics.tiled = true;
 		float[] v;
 		try {
-			v = PreviewExport.shape(entityId, it, block);
+			v = PreviewExport.shape(entityId, it, style);
 		} finally {
 			Cosmetics.tiled = false;
 		}
@@ -165,7 +165,7 @@ final class CosmeticTiles {
 		}
 		Arrays.sort(r);
 		c[3] = Math.max(2, r[(int) ((1 - cut * 2) * (n - 1))]);
-		FIT.put(it.id() + block, c);
+		FIT.put(it.id() + style, c);
 		return c;
 	}
 

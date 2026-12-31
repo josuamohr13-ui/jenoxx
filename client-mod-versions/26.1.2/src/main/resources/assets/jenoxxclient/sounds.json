@@ -1,0 +1,164 @@
+{
+	"emote.balloon": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/balloon",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.campfire": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/campfire",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.conductor": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/conductor",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.dance": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/dance",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.disco": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/disco",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.dj": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/dj",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.drums": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/drums",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.guitar_solo": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/guitar_solo",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.meditate": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/meditate",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.n_ball": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/n_ball"
+			}
+		]
+	},
+	"emote.n_bell": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/n_bell"
+			}
+		]
+	},
+	"emote.n_chime": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/n_chime"
+			}
+		]
+	},
+	"emote.n_synth": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/n_synth"
+			}
+		]
+	},
+	"emote.n_theremin": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/n_theremin"
+			}
+		]
+	},
+	"emote.n_vibes": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/n_vibes"
+			}
+		]
+	},
+	"emote.piano": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/piano",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.robot": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/robot",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.rock": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/rock",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.six_seven": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/six_seven",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.throne": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/throne",
+				"attenuation_distance": 20
+			}
+		]
+	},
+	"emote.trophy": {
+		"sounds": [
+			{
+				"name": "jenoxxclient:emote/trophy",
+				"attenuation_distance": 20
+			}
+		]
+	}
+}

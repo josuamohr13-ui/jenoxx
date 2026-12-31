@@ -46,10 +46,7 @@ public final class NameIcon {
 		if (!show) {
 			return styled;
 		}
-		return Component.empty()
-				.append(who == null ? NameStyle.icon(null, false) : NameStyle.icon(Plus.roleOf(who), Plus.plusUser(who)))
-				.append(Component.literal(" "))
-				.append(styled);
+		return Creators.mark(who, who == null ? NameStyle.icon(null, false) : NameStyle.icon(Plus.roleOf(who), Plus.plusUser(who))).append(styled);
 	}
 
 	/** Name des Spielers aus PlayerInfo (je nach Version getName() oder name()). */
@@ -84,10 +81,7 @@ public final class NameIcon {
 		if (!show) {
 			return styled;
 		}
-		return Component.empty()
-				.append(NameStyle.icon(Plus.roleOf(player), Plus.plusUser(player)))
-				.append(Component.literal(" "))
-				.append(styled);
+		return Creators.mark(player, NameStyle.icon(Plus.roleOf(player), Plus.plusUser(player))).append(styled);
 	}
 
 	/** Enthaelt der Text das JenoXx-Sternsymbol (Zeichen aus dem privaten Bereich der Icon-Schrift)? */

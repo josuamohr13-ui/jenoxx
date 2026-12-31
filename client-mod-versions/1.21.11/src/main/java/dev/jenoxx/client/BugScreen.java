@@ -32,7 +32,7 @@ public class BugScreen extends PanelScreen {
 	}
 
 	private BugScreen(Screen parent, Path crash, int mode) {
-		super(parent, mode == WRITE ? "Report a bug" : mode == CRASH ? "Minecraft crashed last time" : "Help us fix bugs", 370, mode == WRITE ? 214 : 188);
+		super(parent, mode == WRITE ? "Report a bug" : mode == CRASH ? "Minecraft crashed last time" : "Help us fix bugs", 370, mode == WRITE ? 252 : 226);
 		this.crash = crash;
 		this.mode = mode;
 	}
@@ -106,20 +106,23 @@ public class BugScreen extends PanelScreen {
 			int y = para(g, "When something in the JenoXx Client breaks, it can tell the JenoXx team by itself. Then we can fix it faster.", px + 18, py + 38, w, Ui.TEXT);
 			y = para(g, "We get the error, the game log, the list of your mods and which system you use, together with your player name.", px + 18, y + 6, w, Ui.DIM);
 			para(g, "Chat, servers, folder names and passwords are taken out first. You can change this any time in the settings.", px + 18, y + 6, w, Ui.DIM);
-			look(g, px + 18, py + ph - 52, mx, my);
+			extras(g, py + ph - 92, mx, my);
+			look(g, px + 18, py + ph - 48, mx, my);
 			return;
 		}
 		if (mode == CRASH) {
 			int y = para(g, "Do you want to send the crash to the JenoXx team, so we can fix it?", px + 18, py + 38, w, Ui.TEXT);
 			para(g, "We get the crash report, the game log, the list of your mods and which system you use, together with your player name. Chat, servers, folder names and passwords are taken out first.", px + 18, y + 6, w, Ui.DIM);
-			look(g, px + 18, py + ph - 52, mx, my);
+			extras(g, py + ph - 92, mx, my);
+			look(g, px + 18, py + ph - 48, mx, my);
 			return;
 		}
 		para(g, "Tell the JenoXx team what is broken.", px + 18, py + 38, w, Ui.DIM);
 		row(g, py + 86, "Game log", "What the game wrote since the start", log, mx, my, () -> log = !log);
 		row(g, py + 110, "Mod list", LogBundle.mods().size() + " mods with their versions", mods, mx, my, () -> mods = !mods);
-		small(g, "Chat, servers, folder names and passwords are taken out first.", px + 18, py + 139, Ui.MUTE, w);
-		look(g, px + 18, py + 153, mx, my);
+		extras(g, py + 136, mx, my);
+		small(g, "Chat, servers, folder names and passwords are taken out first.", px + 18, py + 177, Ui.MUTE, w);
+		look(g, px + 18, py + 191, mx, my);
 		int n = ErrorWatch.count();
 		if (n > 0) {
 			small(g, n == 1 ? "1 error since the start" : n + " errors since the start", px + 18, py + ph - 23, RED, pw - 210);
@@ -136,6 +139,29 @@ public class BugScreen extends PanelScreen {
 		int nx = px + 48 + Ui.width(font, name, Ui.BOLD);
 		small(g, what, nx, y + 7, Ui.DIM, px + pw - 24 - nx);
 		hit(px + 16, y, pw - 32, 21, r);
+	}
+
+	/** Freiwillige Extras (ReportExtra): alles aus, bis man es antippt. Gilt auch fuer spaetere Berichte. */
+	private void extras(GuiGraphics g, int y, int mx, int my) {
+		small(g, "Also send, if you like:", px + 18, y, Ui.DIM, pw - 36);
+		int n = ReportExtra.ALL.length, x = px + 16;
+		float room = pw - 32 - 5 * (n - 1);
+		for (String s : ReportExtra.NAMES) {
+			room -= Ui.width(font, s) * 0.85f + 25;
+		}
+		for (int i = 0; i < n; i++) {
+			int w = (int) (Ui.width(font, ReportExtra.NAMES[i]) * 0.85f + 25 + Math.max(0, room / n));
+			Setting s = ReportExtra.ALL[i];
+			boolean hov = Ui.in(mx, my, x, y + 12, w, 19);
+			Ui.box(g, x, y + 12, w, 19, 8, hov ? Ui.TILE_HOVER : Ui.TILE, s.bool() ? OK : Ui.LINE);
+			check(g, x + 5, y + 16, s.bool() ? 1 : 0, hov);
+			small(g, ReportExtra.NAMES[i], x + 19, y + 18, s.bool() ? Ui.TEXT : Ui.DIM, w - 19);
+			hit(x, y + 12, w, 19, () -> {
+				s.set(s.bool() ? 0 : 1);
+				Settings.save();
+			});
+			x += w + 5;
+		}
 	}
 
 	/** Zeigt den ganzen Bericht als Textdatei, bevor er weggeht. */

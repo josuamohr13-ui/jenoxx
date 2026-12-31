@@ -199,7 +199,7 @@ final class CosmeticsGlass {
 		}
 		boolean red = id.equals("crimson_scarf");
 		int c0 = red ? 0xFFB3222F : 0xFFF0F0F3, c1 = red ? 0xFF8E1824 : 0xFF24242B;
-		COLLARS.computeIfAbsent(Cosmetics.blocky ? id + "#b" : id, k -> collar(red, c0, c1)).submit(sink, pose, light);
+		COLLARS.computeIfAbsent(Cosmetics.tag(id), k -> collar(red, c0, c1)).submit(sink, pose, light);
 		Quaternionf q = Motion.rotation(root, body);
 		for (int k = 0; k < 2; k++) {
 			int end = k;

@@ -239,9 +239,7 @@ final class Motion {
 
 	/** Fertige Form unter diesem Namen; neu gebaut wird sie erst nach {@link #refresh}. */
 	Soft mesh(String key, Supplier<Soft> build) {
-		if (Cosmetics.blocky) {
-			key += "#b";
-		}
+		key = Cosmetics.tag(key);
 		Mesh m = meshes.get(key);
 		if (m == null || time < m.at || time - m.at >= refresh()) {
 			m = new Mesh(build.get(), time);

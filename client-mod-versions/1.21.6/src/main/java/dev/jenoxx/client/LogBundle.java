@@ -162,6 +162,7 @@ final class LogBundle {
 		if (!packs.isEmpty()) {
 			o.addProperty("Resource Packs", clean(packs).trim());
 		}
+		ReportExtra.add(o);
 		return o;
 	}
 

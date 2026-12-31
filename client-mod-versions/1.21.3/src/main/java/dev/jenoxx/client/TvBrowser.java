@@ -1,0 +1,427 @@
+package dev.jenoxx.client;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Der Browser hinter "Watch Together": der auf dem PC schon vorhandene Browser (auf Windows immer Edge) laeuft unsichtbar mit einem
+ * eigenen, leeren Profil. Bilder, Klicks und Tasten gehen ueber seine normale Entwickler-Schnittstelle auf diesem PC. Es wird nichts
+ * heruntergeladen, Werbung und Sperren (auch der Jugendschutz von Windows) bleiben so, wie sie im Browser sind.
+ */
+final class TvBrowser implements WebSocket.Listener {
+	interface Events {
+		/** Fertiges JPEG (laeuft im Netzwerk-Faden). */
+		void frame(byte[] jpeg);
+
+		/** Anmelde-Fenster zu, abgestuerzt oder beendet. */
+		void gone(String why);
+	}
+
+	private static final ExecutorService WORK = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "JenoXx-Tv");
+		t.setDaemon(true);
+		return t;
+	});
+	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+	/** Alle Player der Seite merken (auch solche, die nicht im Dokument haengen); neue Fenster bleiben im selben Bild. */
+	private static final String HOOK = "(()=>{if(window.__jx)return;const m=window.__jx=new Set();const p=HTMLMediaElement.prototype.play;"
+			+ "HTMLMediaElement.prototype.play=function(){m.add(this);return p.apply(this,arguments)};"
+			+ "window.open=u=>{if(u)location.href=u;return null};"
+			+ "document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[target]');if(a)a.removeAttribute('target')},true)})()";
+
+	private final Events events;
+	private final AtomicInteger ids = new AtomicInteger();
+	private final Map<Integer, CompletableFuture<JsonObject>> waiting = new ConcurrentHashMap<>();
+	private final StringBuilder part = new StringBuilder();
+	private volatile Process process;
+	private volatile WebSocket socket;
+	private volatile boolean closed;
+	private CompletableFuture<?> sending = CompletableFuture.completedFuture(null);
+	private volatile int lastFrame;
+
+	TvBrowser(Events events) {
+		this.events = events;
+	}
+
+	private static Path dir() {
+		return FabricLoader.getInstance().getConfigDir().resolve("jenoxx-watch");
+	}
+
+	/** Pfad des Browsers oder null. Auf Windows nur Edge und Chrome in dieser Reihenfolge: Edge ist immer da und achtet auf den Jugendschutz. */
+	static Path find() {
+		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+		List<Path> all = new ArrayList<>();
+		if (os.contains("win")) {
+			for (String base : new String[]{"ProgramFiles(x86)", "ProgramFiles"}) {
+				String b = System.getenv(base);
+				if (b != null) {
+					all.add(Path.of(b, "Microsoft", "Edge", "Application", "msedge.exe"));
+				}
+			}
+			for (String base : new String[]{"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"}) {
+				String b = System.getenv(base);
+				if (b != null) {
+					all.add(Path.of(b, "Google", "Chrome", "Application", "chrome.exe"));
+				}
+			}
+		} else if (os.contains("mac")) {
+			for (String n : new String[]{"Google Chrome", "Microsoft Edge", "Chromium", "Brave Browser"}) {
+				all.add(Path.of("/Applications", n + ".app", "Contents", "MacOS", n));
+			}
+		} else {
+			for (String d : new String[]{"/usr/bin", "/usr/local/bin", "/snap/bin", "/opt/google/chrome"}) {
+				for (String n : new String[]{"google-chrome-stable", "google-chrome", "microsoft-edge-stable", "microsoft-edge", "chromium", "chromium-browser", "brave-browser"}) {
+					all.add(Path.of(d, n));
+				}
+			}
+		}
+		for (Path p : all) {
+			if (Files.isRegularFile(p)) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	/** Startet unsichtbar; true, sobald Bilder kommen koennen. */
+	CompletableFuture<Boolean> start(String url, int w, int h, int fps) {
+		return CompletableFuture.supplyAsync(() -> {
+			try {
+				launch(url, w, h, fps);
+				return true;
+			} catch (Exception e) {
+				JenoXxClient.LOGGER.warn("Browser fuer Watch Together startet nicht: {}", e.toString());
+				close();
+				return false;
+			}
+		}, WORK);
+	}
+
+	private void launch(String url, int w, int h, int fps) throws Exception {
+		Path exe = find(), dir = dir(), profile = dir.resolve("profile"), port = profile.resolve("DevToolsActivePort");
+		if (exe == null) {
+			throw new IOException("kein Browser");
+		}
+		Files.createDirectories(profile);
+		old(dir);
+		Files.deleteIfExists(port);
+		List<String> cmd = args(exe, profile);
+		cmd.addAll(List.of("--headless=new", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--autoplay-policy=no-user-gesture-required",
+				"--hide-scrollbars", "--window-size=" + w + "," + h, "about:blank"));
+		Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+		process = p;
+		Files.writeString(dir.resolve("running"), p.pid() + " " + p.info().startInstant().map(i -> i.toEpochMilli()).orElse(0L));
+		String at = "";
+		for (int i = 0; i < 200 && at.isEmpty(); i++) {
+			if (closed || !p.isAlive() && i > 40) {
+				throw new IOException("Browser wieder zu");
+			}
+			Thread.sleep(50);
+			if (Files.exists(port)) {
+				List<String> l = Files.readAllLines(port);
+				at = l.size() > 1 ? l.get(0).trim() : "";
+			}
+		}
+		String page = "";
+		for (int i = 0; i < 40 && page.isEmpty(); i++) {
+			var res = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + Integer.parseInt(at) + "/json/list")).timeout(Duration.ofSeconds(3)).build(), HttpResponse.BodyHandlers.ofString());
+			for (var e : JsonParser.parseString(res.body()).getAsJsonArray()) {
+				JsonObject o = e.getAsJsonObject();
+				if ("page".equals(text(o, "type")) && text(o, "url").startsWith("about:")) {
+					page = text(o, "webSocketDebuggerUrl");
+				}
+			}
+			if (page.isEmpty()) {
+				Thread.sleep(50);
+			}
+		}
+		if (page.isEmpty()) {
+			throw new IOException("keine Seite");
+		}
+		socket = HTTP.newWebSocketBuilder().buildAsync(URI.create(page), this).get(5, TimeUnit.SECONDS);
+		call("Page.enable");
+		call("Runtime.enable");
+		call("Browser.setDownloadBehavior", "behavior", "deny");
+		call("Page.addScriptToEvaluateOnNewDocument", "source", HOOK);
+		size(w, h, fps);
+		go(url);
+	}
+
+	private static List<String> args(Path exe, Path profile) {
+		return new ArrayList<>(List.of(exe.toString(), "--user-data-dir=" + profile.toAbsolutePath(), "--no-first-run", "--no-default-browser-check", "--disable-sync",
+				"--disable-extensions", "--disable-component-update", "--disable-background-mode", "--disable-features=msEdgeSidebarV2,msHubApps"));
+	}
+
+	/** Ist das Spiel beim letzten Mal abgestuerzt, laeuft unser Browser vielleicht noch: genau diesen beenden, keinen anderen. */
+	private static void old(Path dir) {
+		try {
+			Path f = dir.resolve("running");
+			if (Files.exists(f)) {
+				String[] s = Files.readString(f).trim().split(" ");
+				long since = Long.parseLong(s[1]);
+				ProcessHandle.of(Long.parseLong(s[0])).filter(h -> since > 0 && h.info().startInstant().map(i -> i.toEpochMilli() == since).orElse(false)).ifPresent(h -> {
+					h.descendants().forEach(ProcessHandle::destroy);
+					h.destroy();
+				});
+				Files.deleteIfExists(f);
+			}
+		} catch (Exception ignored) {
+			// alte Datei kaputt
+		}
+	}
+
+	/** Ein ganz normales Browser-Fenster mit demselben Profil, zum Anmelden: Passwoerter gehen so nie durch das Spiel. */
+	static CompletableFuture<Void> signIn(String url) {
+		return CompletableFuture.runAsync(() -> {
+			try {
+				Path exe = find();
+				if (exe != null) {
+					Files.createDirectories(dir().resolve("profile"));
+					List<String> cmd = args(exe, dir().resolve("profile"));
+					cmd.addAll(List.of("--new-window", url));
+					new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor();
+				}
+			} catch (Exception e) {
+				JenoXxClient.LOGGER.warn("Anmelde-Fenster: {}", e.toString());
+			}
+		}, r -> {
+			Thread t = new Thread(r, "JenoXx-Tv-SignIn");
+			t.setDaemon(true);
+			t.start();
+		});
+	}
+
+	/** Cookies und Anmeldungen dieses Browsers loeschen (nur unser eigener Ordner). */
+	static void forget() {
+		WORK.execute(() -> {
+			Path p = dir().resolve("profile");
+			try (var s = Files.walk(p)) {
+				s.sorted(java.util.Comparator.reverseOrder()).forEach(f -> {
+					try {
+						Files.deleteIfExists(f);
+					} catch (IOException ignored) {
+						// noch benutzt
+					}
+				});
+			} catch (IOException ignored) {
+				// gibt es noch nicht
+			}
+		});
+	}
+
+	// ---------- Befehle ----------
+
+	void go(String url) {
+		call("Page.navigate", "url", url);
+	}
+
+	void back() {
+		eval("history.back()");
+	}
+
+	void reload() {
+		call("Page.reload");
+	}
+
+	void size(int w, int h, int fps) {
+		call("Page.stopScreencast");
+		call("Emulation.setDeviceMetricsOverride", "width", w, "height", h, "deviceScaleFactor", 1, "mobile", false);
+		call("Page.startScreencast", "format", "jpeg", "quality", 78, "maxWidth", w, "maxHeight", h, "everyNthFrame", fps >= 60 ? 1 : 2);
+	}
+
+	/** Das naechste Bild schicken; ohne das wartet der Browser (spart Leistung, wenn niemand hinschaut). */
+	void more() {
+		int f = lastFrame;
+		if (f != 0) {
+			lastFrame = 0;
+			call("Page.screencastFrameAck", "sessionId", f);
+		}
+	}
+
+	CompletableFuture<String> eval(String js) {
+		return call("Runtime.evaluate", "expression", js, "returnByValue", true, "userGesture", true).thenApply(o -> {
+			var r = o.getAsJsonObject("result");
+			return r != null && r.has("value") && r.get("value").isJsonPrimitive() ? r.get("value").getAsString() : "";
+		});
+	}
+
+	void mouse(String type, double x, double y, int button, int clicks) {
+		call("Input.dispatchMouseEvent", "type", type, "x", x, "y", y, "button", button == 0 ? "left" : "none", "buttons", type.equals("mousePressed") || type.equals("mouseMoved") && clicks > 0 ? 1 : 0, "clickCount", clicks);
+	}
+
+	void wheel(double x, double y, double dy) {
+		call("Input.dispatchMouseEvent", "type", "mouseWheel", "x", x, "y", y, "deltaX", 0, "deltaY", dy);
+	}
+
+	void type(String s) {
+		call("Input.insertText", "text", s);
+	}
+
+	/** Sondertaste mit dem Namen des Browsers und dem Windows-Tastencode. */
+	void key(String key, int code) {
+		for (String t : new String[]{key.equals("Enter") ? "keyDown" : "rawKeyDown", "keyUp"}) {
+			if (t.equals("keyDown")) {
+				call("Input.dispatchKeyEvent", "type", t, "key", key, "code", key, "windowsVirtualKeyCode", code, "text", "\r");
+			} else {
+				call("Input.dispatchKeyEvent", "type", t, "key", key, "code", key, "windowsVirtualKeyCode", code);
+			}
+		}
+	}
+
+	private CompletableFuture<JsonObject> call(String method, Object... params) {
+		CompletableFuture<JsonObject> f = new CompletableFuture<>();
+		WebSocket s = socket;
+		if (s == null || closed) {
+			f.complete(new JsonObject());
+			return f;
+		}
+		JsonObject p = new JsonObject();
+		for (int i = 0; i + 1 < params.length; i += 2) {
+			Object v = params[i + 1];
+			String k = (String) params[i];
+			if (v instanceof Number n) {
+				p.addProperty(k, n);
+			} else if (v instanceof Boolean b) {
+				p.addProperty(k, b);
+			} else {
+				p.addProperty(k, String.valueOf(v));
+			}
+		}
+		int id = ids.incrementAndGet();
+		JsonObject o = new JsonObject();
+		o.addProperty("id", id);
+		o.addProperty("method", method);
+		o.add("params", p);
+		waiting.put(id, f);
+		synchronized (this) { // eine Nachricht nach der anderen
+			sending = sending.exceptionally(e -> null).thenCompose(x -> s.sendText(o.toString(), true));
+		}
+		return f;
+	}
+
+	private static String text(JsonObject o, String k) {
+		return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
+	}
+
+	// ---------- Antworten ----------
+
+	@Override
+	public CompletionStage<?> onText(WebSocket s, CharSequence data, boolean last) {
+		part.append(data);
+		if (last) {
+			String m = part.toString();
+			part.setLength(0);
+			if (part.capacity() > 4_000_000) {
+				part.trimToSize();
+			}
+			try {
+				message(m);
+			} catch (RuntimeException e) {
+				JenoXxClient.LOGGER.debug("Browser-Nachricht", e);
+			}
+		}
+		s.request(1);
+		return null;
+	}
+
+	private void message(String m) {
+		JsonObject o = JsonParser.parseString(m).getAsJsonObject();
+		if (o.has("id")) {
+			var f = waiting.remove(o.get("id").getAsInt());
+			if (f != null) {
+				f.complete(o.has("result") ? o.getAsJsonObject("result") : new JsonObject());
+			}
+			return;
+		}
+		JsonObject p = o.has("params") ? o.getAsJsonObject("params") : new JsonObject();
+		switch (text(o, "method")) {
+			case "Page.screencastFrame" -> {
+				lastFrame = p.get("sessionId").getAsInt();
+				events.frame(java.util.Base64.getDecoder().decode(p.get("data").getAsString().getBytes(StandardCharsets.ISO_8859_1)));
+			}
+			case "Page.javascriptDialogOpening" -> call("Page.handleJavaScriptDialog", "accept", "beforeunload".equals(text(p, "type")));
+			case "Inspector.targetCrashed" -> end("The page crashed");
+			default -> {
+				// nicht wichtig
+			}
+		}
+	}
+
+	@Override
+	public CompletionStage<?> onClose(WebSocket s, int code, String why) {
+		end("The browser was closed");
+		return null;
+	}
+
+	@Override
+	public void onError(WebSocket s, Throwable e) {
+		end("The browser was closed");
+	}
+
+	private void end(String why) {
+		if (!closed) {
+			close();
+			events.gone(why);
+		}
+	}
+
+	boolean open() {
+		return socket != null && !closed;
+	}
+
+	/** Beenden; wartet nicht. */
+	void close() {
+		if (closed) {
+			return;
+		}
+		WebSocket s = socket;
+		if (s != null) {
+			call("Browser.close");
+		}
+		closed = true;
+		waiting.values().forEach(f -> f.complete(new JsonObject()));
+		waiting.clear();
+		Process p = process;
+		if (p != null) {
+			Thread t = new Thread(() -> {
+				try {
+					if (!p.waitFor(1500, TimeUnit.MILLISECONDS)) {
+						kill(p);
+					}
+					Files.deleteIfExists(dir().resolve("running"));
+				} catch (Exception e) {
+					kill(p);
+				}
+			}, "JenoXx-Tv-End");
+			t.start(); // kein Daemon: das Spiel wartet beim Beenden kurz darauf
+		}
+	}
+
+	private static void kill(Process p) {
+		p.descendants().forEach(ProcessHandle::destroy);
+		p.destroy();
+	}
+}

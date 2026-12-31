@@ -136,7 +136,13 @@ public final class FarCull {
 	}
 
 	static void tick(net.minecraft.client.Minecraft mc) {
+		TerrainPace.tick();
 		on = Settings.FPS_BOOST.enabled;
+		// Der Zeichen-Thread kommt vor den Chunk-Threads dran: weniger Ruckler, wenn viel geladen wird
+		int prio = on && Settings.FB_PRIO.bool() ? Thread.NORM_PRIORITY + 3 : Thread.NORM_PRIORITY;
+		if (Thread.currentThread().getPriority() != prio) {
+			Thread.currentThread().setPriority(prio);
+		}
 		behind = on && Settings.FB_BEHIND.bool();
 		walls = on && Settings.FB_WALLS.bool();
 		Setting[] s = {null, Settings.FB_FAR_ITEMS, Settings.FB_FAR_ORBS, Settings.FB_FAR_FRAMES, Settings.FB_FAR_STANDS, Settings.FB_FAR_MOBS, Settings.FB_FAR_MOBS};

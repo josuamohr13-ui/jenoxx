@@ -129,6 +129,16 @@ public final class Gfx {
 	private static final net.minecraft.client.renderer.RenderType GLOW = net.minecraft.client.renderer.RenderType.entityNoOutline(
 			ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png"));
 
+	/** Ausschnitt eines Bildes: Ecke u/v, das ganze Bild waere tw x th gross. */
+	public static void blitPart(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h, float u, float v, int tw, int th) {
+		g.blit(RenderType::guiTextured, tex, x, y, u, v, w, h, tw, th);
+	}
+
+	/** Leuchtendes Bild in der Welt (Bildschirm von Watch Together). */
+	public static net.minecraft.client.renderer.RenderType pictureType(ResourceLocation tex) {
+		return net.minecraft.client.renderer.RenderType.text(tex);
+	}
+
 	/** Wie {@link #meshType}, verdeckt aber nichts dahinter: Leuchten und Partikel. */
 	public static net.minecraft.client.renderer.RenderType glowType() {
 		return GLOW;

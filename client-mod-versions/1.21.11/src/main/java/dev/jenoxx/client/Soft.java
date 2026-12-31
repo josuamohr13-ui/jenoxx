@@ -14,6 +14,12 @@ final class Soft {
 	private final int light;
 	/** Minecraft-Stil: gerade Kanten, jede Flaeche eine Farbe. */
 	private final boolean block = Cosmetics.blocky;
+	/** Pixel-Stil: jede Flaeche bekommt ein passend grosses, gemaltes Stueck aus pixels.png. */
+	private final boolean paint = Cosmetics.blocky && Cosmetics.pixel;
+	private boolean own, edge;
+	private static final net.minecraft.resources.Identifier PIXELS = net.minecraft.resources.Identifier.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/pixels.png");
+	/** Groesstes Stueck in Pixeln, Breite und Hoehe des Bildes (links mit Kanten, rechts ohne). */
+	private static final int TILE = 24, PW = 608, PH = 304;
 	/** Feinheit runder Formen: 1 = alle Flaechen, kleiner = weniger (fuer Figuren, die weiter weg stehen). */
 	static float detail = 1;
 
@@ -23,19 +29,23 @@ final class Soft {
 
 	/** Platz fuer fertige Formen: 0 = realistisch, 1 = Minecraft-Stil. */
 	static int style() {
-		return Cosmetics.blocky ? 1 : 0;
+		return Cosmetics.look();
 	}
 
 	Soft(int light) {
 		this.light = light;
+		if (paint) {
+			t = new float[c.length];
+		}
 	}
 
 	/** Textur-Koordinaten fuer die naechsten Ecken (0.5, 0.5 = weiss). */
 	Soft uv(float u, float v) {
-		if (t == null) {
+		if (t == null || paint && !own) {
 			t = new float[c.length];
 			java.util.Arrays.fill(t, 0.5f);
 		}
+		own = true;
 		tu = u;
 		tv = v;
 		return this;
@@ -73,6 +83,9 @@ final class Soft {
 
 	/** Alle vier Ecken bekommen dieselbe Farbe und dieselbe Normale. */
 	private void flat(int first) {
+		if (paint && !own) {
+			tile(first);
+		}
 		int a = 0, r = 0, g = 0, b = 0, o = first * 6;
 		float nx = 0, ny = 0, nz = 0;
 		for (int i = 0; i < 4; i++) {
@@ -86,6 +99,9 @@ final class Soft {
 			nz += v[o + i * 6 + 5];
 		}
 		int col = a / 4 << 24 | r / 4 << 16 | g / 4 << 8 | b / 4;
+		if (paint && c[first * 2 + 1] == 0) { // das Bild ist nie ganz weiss: Farbe etwas anheben
+			col = a / 4 << 24 | Math.min(255, r * 28 / 100) << 16 | Math.min(255, g * 28 / 100) << 8 | Math.min(255, b * 28 / 100);
+		}
 		float l = Math.max(1e-4f, (float) Math.sqrt(nx * nx + ny * ny + nz * nz));
 		for (int i = 0; i < 4; i++) {
 			c[(first + i) * 2] = col;
@@ -95,13 +111,60 @@ final class Soft {
 		}
 	}
 
+	/** Passendes Stueck aus pixels.png: zwei Pixel je Modell-Pixel, oben im Bild zeigt nach oben. */
+	private void tile(int first) {
+		int o = first * 6;
+		if (c[first * 2 + 1] != 0) { // leuchtet: ohne Muster
+			for (int i = 0; i < 4; i++) {
+				t[(first + i) * 2] = (PW - 1.5f) / PW;
+				t[(first + i) * 2 + 1] = (PH - 1.5f) / PH;
+			}
+			return;
+		}
+		float ax = v[o + 6] - v[o], ay = v[o + 7] - v[o + 1], az = v[o + 8] - v[o + 2];
+		float bx = v[o + 18] - v[o], by = v[o + 19] - v[o + 1], bz = v[o + 20] - v[o + 2];
+		float la = (float) Math.sqrt(ax * ax + ay * ay + az * az), lb = (float) Math.sqrt(bx * bx + by * by + bz * bz);
+		boolean upA = Math.abs(ay) * lb > Math.abs(by) * la;
+		int w = size(upA ? lb : la), h = size(upA ? la : lb);
+		boolean turn = upA ? ay < 0 : by < 0;
+		float u0 = w * (w - 1) / 2 + (edge && w > 2 && h > 2 ? 0 : PW / 2), v0 = h * (h - 1) / 2;
+		for (int i = 0; i < 4; i++) {
+			boolean p = i == 1 || i == 2, q = i >= 2;
+			boolean x = upA ? q : p, y = (upA ? p : q) != turn;
+			t[(first + i) * 2] = (u0 + (x ? w - 0.03f : 0.03f)) / PW;
+			t[(first + i) * 2 + 1] = (v0 + (y ? h - 0.03f : 0.03f)) / PH;
+		}
+	}
+
+	private static int size(float len) {
+		return Math.max(1, Math.min(TILE, Math.round(len * 2)));
+	}
+
 	/** Minecraft-Stil: statt einer Kugel ein Quader aus Bildpunkten, jeder mit der Farbe, die dort auf der Kugel waere. */
 	private Soft pixels(float x, float y, float z, float rx, float ry, float rz, float part, boolean glow, Colour col) {
-		float k = 0.86f, y0 = -ry * k, y1 = part >= 1 ? ry * k : -ry * (float) Math.cos(Math.PI * part);
-		float[] lo = {-rx * k, y0, -rz * k}, hi = {rx * k, Math.max(y0 + 0.05f, y1), rz * k}, p = new float[3];
+		float k = 0.86f, y0 = -ry * k, y1 = part >= 1 ? ry * k : -ry * (float) Math.cos(Math.PI * part), least = Math.min(rx, Math.min(ry, rz));
+		if (paint && part >= 1 && least > 2.9f) { // grosse Kugel: drei Quader durcheinander, die Ecken werden zu Stufen
+			float a = 0.94f, b = 0.66f;
+			box(x, y, z, rx, ry, rz, part, new float[]{-rx * a, -ry * b, -rz * b}, new float[]{rx * a, ry * b, rz * b}, glow, col);
+			box(x, y, z, rx, ry, rz, part, new float[]{-rx * b, -ry * a, -rz * b}, new float[]{rx * b, ry * a, rz * b}, glow, col);
+			return box(x, y, z, rx, ry, rz, part, new float[]{-rx * b, -ry * b, -rz * a}, new float[]{rx * b, ry * b, rz * a}, glow, col);
+		}
+		if (paint && part < 1 && Math.min(rx, rz) > 2.9f && y1 + ry > 2) { // grosse Kuppel: drei Lagen, nach oben schmaler
+			float[] top = {0.45f, 0.78f, 0.97f}, wide = {0.95f, 0.8f, 0.52f};
+			for (int i = 0; i < 3; i++) {
+				float h1 = y1 - (y1 + ry) * (i == 0 ? 0 : top[i - 1]), h0 = y1 - (y1 + ry) * top[i];
+				box(x, y, z, rx, ry, rz, part, new float[]{-rx * wide[i], h0, -rz * wide[i]}, new float[]{rx * wide[i], h1, rz * wide[i]}, glow, col);
+			}
+			return this;
+		}
+		return box(x, y, z, rx, ry, rz, part, new float[]{-rx * k, y0, -rz * k}, new float[]{rx * k, Math.max(y0 + 0.05f, y1), rz * k}, glow, col);
+	}
+
+	private Soft box(float x, float y, float z, float rx, float ry, float rz, float part, float[] lo, float[] hi, boolean glow, Colour col) {
+		float[] p = new float[3];
 		int[] cells = new int[3];
 		for (int i = 0; i < 3; i++) {
-			cells[i] = Math.max(1, Math.min(8, Math.round((hi[i] - lo[i]) * (Math.abs(rx) > 1.2f ? 1 : 1.6f))));
+			cells[i] = Math.max(1, Math.min(paint ? 11 : 8, Math.round((hi[i] - lo[i]) * (Math.abs(rx) > 1.2f ? 1 : 1.6f) * (paint ? 1.5f : 1))));
 		}
 		for (int ax = 0; ax < 3; ax++) {
 			int b = (ax + 1) % 3, d = (ax + 2) % 3;
@@ -118,6 +181,10 @@ final class Soft {
 						if (argb >>> 24 < 4) {
 							continue;
 						}
+						if (paint && !glow && cells[b] > 2 && cells[d] > 2) { // heller Rand oben, dunkler unten
+							int row = ax == 1 ? -1 : b == 1 ? i : j, rows = b == 1 ? cells[b] : cells[d];
+							argb = row == 0 ? shade(argb, 1.12f) : row == rows - 1 ? shade(argb, 0.8f) : argb;
+						}
 						for (int q = 0; q < 4; q++) {
 							p[b] = lo[b] + (i + (q == 1 || q == 2 ? 1 : 0)) * sb;
 							p[d] = lo[d] + (j + (q >= 2 ? 1 : 0)) * sd;
@@ -128,6 +195,11 @@ final class Soft {
 			}
 		}
 		return this;
+	}
+
+	private static int shade(int argb, float k) {
+		int r = Math.min(255, Math.round((argb >> 16 & 255) * k)), g = Math.min(255, Math.round((argb >> 8 & 255) * k)), b = Math.min(255, Math.round((argb & 255) * k));
+		return argb & 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
 	/** Reihenfolge der vier Ecken passend zur Normale: neuere Versionen beleuchten Vorder- und Rueckseite danach. */
@@ -232,6 +304,7 @@ final class Soft {
 		if (block) {
 			rad = 0;
 		}
+		edge = true;
 		int[][] side = {{BoxMesh.WEST, BoxMesh.EAST}, {BoxMesh.DOWN, BoxMesh.UP}, {BoxMesh.NORTH, BoxMesh.SOUTH}};
 		float[] p = new float[3], nn = new float[3];
 		for (int ax = 0; ax < 3; ax++) {
@@ -281,6 +354,7 @@ final class Soft {
 				vert(p[0], p[1], p[2], q == 0 ? s0 * 2 - 1 : 0, q == 1 ? s1 * 2 - 1 : 0, q == 2 ? s2 * 2 - 1 : 0, shade.applyAsInt(p[1]), glow);
 			}
 		}
+		edge = false;
 		return this;
 	}
 
@@ -395,7 +469,9 @@ final class Soft {
 			}
 		}
 		if (block && !closed && thick > 0.6f) {
+			edge = true;
 			stairs(ring, pts, radius, col, glow);
+			edge = false;
 			return this;
 		}
 		for (int j = 0; j + 1 < m; j++) {
@@ -455,6 +531,9 @@ final class Soft {
 	void submit(Cosmetics.Sink sink, PoseStack pose, int light, net.minecraft.resources.Identifier tex) {
 		if (n == 0) {
 			return;
+		}
+		if (paint && !own && tex == null) {
+			tex = PIXELS;
 		}
 		float[] vv = v;
 		int[] cc = c;

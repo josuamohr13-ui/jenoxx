@@ -29,6 +29,7 @@ type launcherSettings struct {
 	DefaultRAM         int    `json:"defaultRam"`
 	Selected           string `json:"selected,omitempty"` // zuletzt gewaehltes Profil
 	UpdateURL          string `json:"updateUrl,omitempty"`
+	TestBuilds         bool   `json:"testBuilds,omitempty"` // neue Versionen vor allen anderen testen (testbuild.go)
 	ShowSnapshots      bool   `json:"showSnapshots"`
 	// Spielstart und neue Profile
 	ConsoleOnLaunch   bool   `json:"consoleOnLaunch"`   // beim Spielstart zur Konsole wechseln
@@ -134,6 +135,9 @@ func (st *settingsStore) get() launcherSettings {
 		if p, err := settingsPath(); err == nil {
 			if b, err := os.ReadFile(p); err == nil {
 				_ = json.Unmarshal(b, &st.s)
+				if isTestURL(st.s.UpdateURL) { // so schaltet man die erste Test-Version ein
+					st.s.UpdateURL, st.s.TestBuilds = "", true
+				}
 			}
 		}
 	}
@@ -220,7 +224,7 @@ func (s *server) settingsSet(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if old.channel() != out.channel() || old.UpdateURL != out.UpdateURL {
+	if old.channel() != out.channel() || old.UpdateURL != out.UpdateURL || old.TestBuilds != out.TestBuilds {
 		upd.Lock()
 		upd.m, upd.err, upd.signed = nil, "", false
 		upd.Unlock()

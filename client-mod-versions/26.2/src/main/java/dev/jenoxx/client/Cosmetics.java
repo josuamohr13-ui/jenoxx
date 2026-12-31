@@ -437,8 +437,9 @@ public final class Cosmetics {
 		for (String part : code.split(",")) {
 			int c = part.indexOf(':'), at = part.indexOf('@');
 			sb.append(sb.length() > 0 ? "," : "").append(part);
-			if (c > 0 && !part.startsWith("minime:") && isBlock(part.substring(c + 1, at > 0 ? at : part.length()))) {
-				sb.append(at > 0 ? "b" : "@b");
+			int look = c > 0 && !part.startsWith("minime:") ? style(part.substring(c + 1, at > 0 ? at : part.length())) : 0;
+			if (look > 0) {
+				sb.append(at > 0 ? "" : "@").append(look == 2 ? "p" : "b");
 			}
 		}
 		return sb.toString();
@@ -476,7 +477,7 @@ public final class Cosmetics {
 				if (it != null && it.slot() == s) {
 					// Mini Me: "id@Spielername" (welcher Skin)
 					String who = at > 0 && s == Slot.MINIME ? MiniMe.cleanName(val.substring(at + 1))
-							: at > 0 && s == Slot.PET && val.substring(at + 1).matches("[fws]b?") ? val.substring(at + 1, at + 2) : ""; // Haustier: Position
+							: at > 0 && s == Slot.PET && val.substring(at + 1).matches("[fws][bp]?") ? val.substring(at + 1, at + 2) : ""; // Haustier: Position
 					m.put(s, who.isEmpty() ? it.id() : it.id() + "@" + who);
 				}
 			} catch (IllegalArgumentException ignored) {
@@ -495,12 +496,12 @@ public final class Cosmetics {
 			if (e > 0) {
 				String name = entry.substring(0, e).toLowerCase(Locale.ROOT);
 				REMOTE.put(name, decode(entry.substring(e + 1)));
-				java.util.EnumSet<Slot> block = java.util.EnumSet.noneOf(Slot.class);
+				Map<Slot, Integer> block = new EnumMap<>(Slot.class);
 				for (String part : entry.substring(e + 1).split(",")) {
-					if (part.matches("[a-z]+:[^@]*@[fws]?b") && !part.startsWith("minime:")) {
+					if (part.matches("[a-z]+:[^@]*@[fws]?[bp]") && !part.startsWith("minime:")) {
 						for (Slot s : Slot.values()) {
 							if (part.startsWith(s.name().toLowerCase(Locale.ROOT) + ":")) {
-								block.add(s);
+								block.put(s, part.endsWith("p") ? 2 : 1);
 							}
 						}
 					}
@@ -516,11 +517,29 @@ public final class Cosmetics {
 
 	/** Was gerade gezeichnet wird, soll aus Quadern und groben Pixeln bestehen (nur im Render-Thread). */
 	static boolean blocky;
-	private static final Map<String, java.util.EnumSet<Slot>> REMOTE_BLOCK = new ConcurrentHashMap<>();
-	private static String styleCode;
-	private static final Map<String, Boolean> STYLE = new HashMap<>();
+	/** Dritter Stil "Pixel": wie blocky, aber jede Flaeche ist fein bemalt, Fluegel und Umhaenge schwingen wie echt. */
+	static boolean pixel;
 
-	private static Map<String, Boolean> styles() {
+	/** Stil fuer alles, was jetzt gezeichnet wird: 0 realistisch, 1 Minecraft, 2 Pixel. */
+	static void look(int style) {
+		blocky = style > 0;
+		pixel = style == 2;
+	}
+
+	static int look() {
+		return pixel ? 2 : blocky ? 1 : 0;
+	}
+
+	/** Anhang fuer fertige Formen, die es je Stil einmal gibt. */
+	static String tag(String key) {
+		return !blocky ? key : pixel ? key + "#p" : key + "#b";
+	}
+
+	private static final Map<String, Map<Slot, Integer>> REMOTE_BLOCK = new ConcurrentHashMap<>();
+	private static String styleCode;
+	private static final Map<String, Integer> STYLE = new HashMap<>();
+
+	private static Map<String, Integer> styles() {
 		String code = Settings.CO_STYLE_OWN.getText();
 		if (!code.equals(styleCode)) {
 			styleCode = code;
@@ -528,64 +547,64 @@ public final class Cosmetics {
 			for (String p : code.split(",")) {
 				int e = p.indexOf('=');
 				if (e > 0) {
-					STYLE.put(p.substring(0, e), p.endsWith("b"));
+					STYLE.put(p.substring(0, e), p.endsWith("p") ? 2 : p.endsWith("b") ? 1 : 0);
 				}
 			}
 		}
 		return STYLE;
 	}
 
-	/** Traegt man selbst dieses Cosmetic im Minecraft-Stil? */
-	static boolean isBlock(String id) {
-		return styles().getOrDefault(id, Settings.CO_STYLE.get() == 1);
+	/** In welchem Stil traegt man selbst dieses Cosmetic? 0 realistisch, 1 Minecraft, 2 Pixel. */
+	static int style(String id) {
+		return styles().getOrDefault(id, Settings.CO_STYLE.get());
 	}
 
-	static void setBlock(String id, boolean block) {
-		Map<String, Boolean> m = new java.util.TreeMap<>(styles());
+	static void setStyle(String id, int style) {
+		Map<String, Integer> m = new java.util.TreeMap<>(styles());
 		m.remove(id);
-		if (block != (Settings.CO_STYLE.get() == 1)) {
-			m.put(id, block);
+		if (style != Settings.CO_STYLE.get()) {
+			m.put(id, style);
 		}
 		StringBuilder sb = new StringBuilder();
-		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v ? "=b" : "=r"));
+		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v == 2 ? "=p" : v == 1 ? "=b" : "=r"));
 		Settings.CO_STYLE_OWN.setText(sb.toString());
 		Settings.save();
 	}
 
 	/** Alle auf einmal umstellen. */
-	/** 0 = alles realistisch, 1 = alles Minecraft-Stil, -1 = gemischt. */
+	/** 0 = alles realistisch, 1 = alles Minecraft-Stil, 2 = alles Pixel, -1 = gemischt. */
 	static int allStyle() {
 		return styles().isEmpty() ? Settings.CO_STYLE.get() : -1;
 	}
 
-	static void setAllBlock(boolean block) {
-		Settings.CO_STYLE.set(block ? 1 : 0);
+	static void setAllStyle(int style) {
+		Settings.CO_STYLE.set(style);
 		Settings.CO_STYLE_OWN.setText("");
 		Settings.save();
 	}
 
-	/** Hat dieses Cosmetic ueberhaupt zwei Stile? Der Mini Me ist immer eine Minecraft-Figur. */
+	/** Hat dieses Cosmetic ueberhaupt mehrere Stile? Der Mini Me ist immer eine Minecraft-Figur. */
 	static boolean hasStyles(Item it) {
 		return it.slot() != Slot.MINIME;
 	}
 
 	/** Stil fuer das, was ein Spieler an diesem Platz traegt. */
-	static boolean blockFor(int entityId, Slot slot, String id) {
+	static int styleFor(int entityId, Slot slot, String id) {
 		if (PreviewExport.exporting) {
-			return blocky;
+			return look();
 		}
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || entityId == mc.player.getId() || CosmeticTiles.of(entityId) != null) {
 			int at = id.indexOf('@');
-			return isBlock(at > 0 ? id.substring(0, at) : id);
+			return style(at > 0 ? id.substring(0, at) : id);
 		}
 		int how = Settings.CO_STYLE_OTHERS.get();
 		if (how > 0) {
-			return how == 2;
+			return how - 1;
 		}
 		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
-		java.util.EnumSet<Slot> s = e == null ? null : REMOTE_BLOCK.get(e.getName().getString().toLowerCase(Locale.ROOT));
-		return s != null && s.contains(slot);
+		Map<Slot, Integer> s = e == null ? null : REMOTE_BLOCK.get(e.getName().getString().toLowerCase(Locale.ROOT));
+		return s == null ? 0 : s.getOrDefault(slot, 0);
 	}
 
 	/** Was die Maus im Cosmetics-Menue gerade zeigt: der eigene Spieler probiert es an (nur fuer einen selbst sichtbar). */
@@ -771,7 +790,7 @@ public final class Cosmetics {
 			if (cubes.isEmpty() && balls.isEmpty() && sprites.isEmpty()) {
 				return;
 			}
-			if (blocky && balls.isEmpty() && sprites.isEmpty()) {
+			if (blocky && !pixel && balls.isEmpty() && sprites.isEmpty()) {
 				blocks(sink, pose);
 				return;
 			}
@@ -796,7 +815,11 @@ public final class Cosmetics {
 				int around = b[3] > 0.8f ? 14 : 8;
 				s.ball(b[0], b[1], b[2], b[3], b[3], b[3], around, around * 3 / 4, glow, (u, v) -> glow ? mix(argb, alpha(0xFFFFFFFF, (argb >>> 24) / 255f), 0.4f * (1 - v)) : shade(argb, 1.12f - 0.34f * v));
 			}
-			if (!sprites.isEmpty()) {
+			if (!sprites.isEmpty() && pixel) { // die kleinen Bilder haben eine eigene Textur
+				Soft fx = new Soft(light);
+				sprites(fx, pose);
+				fx.submit(sink, pose, light);
+			} else if (!sprites.isEmpty()) {
 				sprites(s, pose);
 			}
 			s.submit(sink, pose, light);
@@ -1003,7 +1026,7 @@ public final class Cosmetics {
 		boolean export = PreviewExport.exporting;
 		Sink sink = export ? to : Layers.begin(to);
 		if (!export) {
-			blocky = Settings.CO_STYLE.get() == 1; // Requisiten der Emotes
+			look(Settings.CO_STYLE.get()); // Requisiten der Emotes
 		}
 		try {
 			EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
@@ -1012,7 +1035,7 @@ public final class Cosmetics {
 		} finally {
 			Soft.detail = 1;
 			if (!export) {
-				blocky = false;
+				look(0);
 			}
 		}
 	}
@@ -1048,7 +1071,7 @@ public final class Cosmetics {
 			if (hasBack && e.getKey() == Slot.CAPE) {
 				continue; // der Umhang wuerde durch Rucksack/Schwert gehen
 			}
-			blocky = blockFor(entityId, e.getKey(), e.getValue());
+			look(styleFor(entityId, e.getKey(), e.getValue()));
 			if (e.getKey() == Slot.SHOES) {
 				// Schuhe: an jedem Bein einer (linker Schuh gespiegelt)
 				for (int s = 0; s < 2; s++) {
@@ -1181,9 +1204,7 @@ public final class Cosmetics {
 
 	private static void replay(int entityId, int part, String id, PoseStack pose, Sink sink, int light, Draw shape) {
 		long now = System.nanoTime();
-		if (blocky) {
-			id += "#b";
-		}
+		id = tag(id);
 		Kept k = KEPT.computeIfAbsent((long) entityId << 8 | part, x -> new Kept());
 		long wait = (Settings.FB_COS.get() == 1 ? 16_000_000L : 33_000_000L) * (motion.distance2() > 400 ? 2 : 1);
 		if (k.id == null || !k.id.equals(id) || k.light != light || now - k.at > wait) {
@@ -1257,12 +1278,12 @@ public final class Cosmetics {
 		}
 		pose.pushPose();
 		arm.translateAndRotate(pose);
-		blocky = isBlock(id);
+		look(style(id));
 		// Zeit klein halten: als float waere currentTimeMillis()/50 so gross, dass sich die Animation kaum bewegt
 		if (!CosmeticsXmas.armband(id, -1, pose, sink, light)) {
 			armband(id, pose, sink, (System.currentTimeMillis() % 86_400_000L) / 50f, light);
 		}
-		blocky = false;
+		look(0);
 		pose.popPose();
 	}
 
@@ -1393,9 +1414,14 @@ public final class Cosmetics {
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
 		};
+		int style = look();
+		if (pixel) {
+			blocky = false; // schwingt wie der echte Fluegel, nur das Bild ist aus Pixeln
+		}
 		boolean fine = Art.textured() && !blocky;
 		net.minecraft.resources.Identifier tex = fine ? Art.wing(id) : null;
 		if (fine && tex == null) {
+			look(style);
 			return; // das erste Bild ist gleich fertig
 		}
 		Mesh mesh = fine ? null : wingMesh(sp, t, bend, light);
@@ -1426,6 +1452,7 @@ public final class Cosmetics {
 			}
 			pose.popPose();
 		}
+		look(style);
 	}
 
 	/** Fluegel als gebogene Flaeche mit feiner Textur: mehrere Lagen geben ihm Dicke, darueber die leuchtenden Teile. */
@@ -1615,10 +1642,23 @@ public final class Cosmetics {
 					.submit(sink, pose, light);
 			return;
 		}
+		if (pixel) { // Stoff wie in echt, das Bild aus feinen Pixeln
+			blocky = false;
+			try {
+				realCape(id, pose, sink, t, light);
+			} finally {
+				look(2);
+			}
+			return;
+		}
 		if (blocky) {
 			motion.mesh(id, () -> BlockCosmetics.pixelCape(id, t)).submit(sink, pose, light);
 			return;
 		}
+		realCape(id, pose, sink, t, light);
+	}
+
+	private static void realCape(String id, PoseStack pose, Sink sink, float t, int light) {
 		if (!Art.textured()) {
 			motion.mesh(id, () -> pixelCape(id, t)).submit(sink, pose, light);
 			return;

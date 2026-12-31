@@ -1,0 +1,122 @@
+/*
+ * Creator Codes: der Besitzer macht jemanden zum Creator (Name + Code). Der Creator sucht sich ein eigenes Symbol mit Farbe
+ * aus, das neben seinem Namen steht. Wer seinen Code benutzt, traegt das Symbol auch. Es kostet nichts und gibt keine Rechte.
+ *
+ *   ADMIN CREATOR name code | ADMIN CREATOR name none | ADMIN CREATORS
+ *   CODE code ("-" = keinen mehr)          -> PERKS
+ *   CICON form farbe                       nur fuer Creator
+ */
+export const CREATOR_TABLES = `
+	CREATE TABLE IF NOT EXISTS creators (uid TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, icon INTEGER NOT NULL DEFAULT 0, rgb INTEGER NOT NULL DEFAULT 16777215, since INTEGER);
+	CREATE TABLE IF NOT EXISTS creator_fans (uid TEXT PRIMARY KEY, code TEXT NOT NULL, since INTEGER);
+	CREATE INDEX IF NOT EXISTS creator_fans_code ON creator_fans (code);
+`;
+/** Anzahl der Symbole in der Schrift der Mod (\ue010 ...). */
+export const CREATOR_ICONS = 24;
+const CODE_RE = /^[a-z0-9_]{3,16}$/;
+const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
+
+export class Creators {
+	constructor(hub) {
+		this.hub = hub;
+		this.asked = new Map();
+	}
+
+	byUid(uid) {
+		return this.hub.one("SELECT * FROM creators WHERE uid = ?", uid);
+	}
+
+	byCode(code) {
+		return this.hub.one("SELECT * FROM creators WHERE code = ?", code);
+	}
+
+	fans(code) {
+		return this.hub.one("SELECT COUNT(*) AS n FROM creator_fans WHERE code = ?", code).n;
+	}
+
+	/** Welches Creator-Symbol steht bei diesem Spieler? Das eigene, sonst das vom benutzten Code. */
+	iconOf(uid) {
+		const c = this.byUid(uid) || this.hub.one("SELECT c.* FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", uid);
+		return c ? [c.icon, c.rgb] : null;
+	}
+
+	/** Fuer PERKS: eigener Creator-Eintrag und benutzter Code. */
+	perks(uid) {
+		const own = this.byUid(uid), f = this.hub.one("SELECT c.* FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", uid), out = {};
+		if (own) out.creator = { code: own.code, icon: own.icon, rgb: own.rgb, fans: this.fans(own.code) };
+		if (f) out.fan = { code: f.code, name: f.name, icon: f.icon, rgb: f.rgb };
+		return out;
+	}
+
+	/** Spieler benutzt einen Code oder legt ihn wieder ab. */
+	use(ws, me, raw) {
+		const hub = this.hub, now = Date.now(), code = String(raw || "").trim().toLowerCase();
+		if (code === "-" || !code) {
+			hub.sql.exec("DELETE FROM creator_fans WHERE uid = ?", me);
+			return hub.sendPerks(me);
+		}
+		// nicht durchprobieren lassen
+		const last = (this.asked.get(me) || []).filter((t) => now - t < 600000);
+		if (last.length >= 15) return hub.error(ws, "Too many tries. Wait a few minutes.");
+		if (this.asked.size > 3000) this.asked.clear();
+		this.asked.set(me, [...last, now]);
+		const c = CODE_RE.test(code) ? this.byCode(code) : null;
+		if (!c) return hub.error(ws, "This creator code does not exist.");
+		if (c.uid === me) return hub.error(ws, "This is your own code. You already have the icon.");
+		hub.sql.exec("INSERT INTO creator_fans (uid, code, since) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET code = excluded.code, since = excluded.since", me, code, now);
+		hub.sendPerks(me);
+		hub.sendPerks(c.uid);
+		return hub.notice(me, "You support " + c.name + " now. Their icon is next to your name.");
+	}
+
+	/** Creator sucht sein Symbol aus. Zwei Creator koennen nicht dasselbe Symbol in derselben Farbe haben. */
+	pick(ws, me, icon, rgb) {
+		const hub = this.hub, i = Number(icon), c = Number(rgb), own = this.byUid(me);
+		if (!own || !Number.isInteger(i) || i < 0 || i >= CREATOR_ICONS || !Number.isInteger(c) || c < 0 || c > 0xffffff) return;
+		if (hub.one("SELECT 1 AS x FROM creators WHERE icon = ? AND rgb = ? AND uid <> ?", i, c, me)) return hub.error(ws, "Another creator already has this icon in this colour.");
+		hub.sql.exec("UPDATE creators SET icon = ?, rgb = ? WHERE uid = ?", i, c, me);
+		hub.sendPerks(me);
+		for (const f of hub.all("SELECT uid FROM creator_fans WHERE code = ?", own.code)) hub.sendPerks(f.uid);
+	}
+
+	list(ws) {
+		const rows = this.hub.all("SELECT c.name, c.code, c.icon, c.rgb, (SELECT COUNT(*) FROM creator_fans f WHERE f.code = c.code) AS fans FROM creators c ORDER BY fans DESC, c.since DESC LIMIT 200");
+		this.hub.send(ws, "CREATORS", JSON.stringify(rows));
+	}
+
+	/** Nur der Besitzer: Creator machen, Code aendern oder wegnehmen. */
+	admin(ws, rawName, rawCode, done) {
+		const hub = this.hub, name = String(rawName || ""), uid = name.toLowerCase(), code = String(rawCode || "").trim().toLowerCase();
+		if (!NAME_RE.test(name)) return hub.error(ws, "Enter a valid player name.");
+		const old = this.byUid(uid);
+		if (code === "none") {
+			if (!old) return done(name + " is not a creator.");
+			const fans = hub.all("SELECT uid FROM creator_fans WHERE code = ?", old.code);
+			hub.sql.exec("DELETE FROM creator_fans WHERE code = ?", old.code);
+			hub.sql.exec("DELETE FROM creators WHERE uid = ?", uid);
+			hub.sendPerks(uid);
+			fans.forEach((f) => hub.sendPerks(f.uid));
+			this.list(ws);
+			return done(name + " is no creator anymore.");
+		}
+		if (!CODE_RE.test(code)) return hub.error(ws, "A code has 3 to 16 letters, numbers or _.");
+		const other = this.byCode(code);
+		if (other && other.uid !== uid) return hub.error(ws, "This code already belongs to " + other.name + ".");
+		if (old) {
+			hub.sql.exec("UPDATE creators SET name = ?, code = ? WHERE uid = ?", name, code, uid);
+			hub.sql.exec("UPDATE creator_fans SET code = ? WHERE code = ?", code, old.code);
+		} else {
+			// ein Symbol, das noch keiner hat
+			const used = new Set(hub.all("SELECT icon FROM creators").map((r) => r.icon));
+			let icon = 0;
+			while (icon < CREATOR_ICONS - 1 && used.has(icon)) icon++;
+			let rgb = 0x5cb8ff;
+			while (hub.one("SELECT 1 AS x FROM creators WHERE icon = ? AND rgb = ?", icon, rgb)) rgb = (rgb + 0x2f4f1d) & 0xffffff;
+			hub.sql.exec("INSERT INTO creators (uid, name, code, icon, rgb, since) VALUES (?, ?, ?, ?, ?, ?)", uid, name, code, icon, rgb, Date.now());
+			hub.notice(uid, "You are a JenoXx creator now! Your code is " + code + ". Pick your icon in JenoXx+ -> Creator.");
+		}
+		hub.sendPerks(uid);
+		this.list(ws);
+		return done(name + " has the creator code " + code + ".");
+	}
+}

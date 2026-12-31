@@ -45,5 +45,13 @@ else
   worker=$(grep -E '^name *= *"' friend-server/wrangler.toml | head -n1 | sed -E 's/^name *= *"([^"]+)".*/\1/')
   site="https://${worker:-client}.$sub.workers.dev"
 fi
+if [ -n "${TEST_BUILD:-}" ]; then
+  # Test-Version: eigener Server, Version zwischen dem letzten und dem naechsten Update (z. B. 1.0.0-beta.123.2)
+  live=$(curl -sf "$site/beta/update.json?t=$RANDOM" | jq -r '.launcher.version // empty')
+  [ -n "$live" ] || fail "Die aktuelle Version auf $site ist nicht lesbar."
+  version="$live.$GITHUB_RUN_NUMBER"
+  out version "$version"
+  site=$(echo "$site" | sed -E 's#^https://([^.]+)\.#https://\1-test.#')
+fi
 out site "$site"
 echo "Version $version, Adresse $site, Minecraft $list"

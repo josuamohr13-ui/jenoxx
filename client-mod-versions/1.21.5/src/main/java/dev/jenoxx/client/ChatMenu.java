@@ -151,6 +151,9 @@ public final class ChatMenu {
 
 	/** Hotkeys oder das ganze Pack an diesen Spieler schicken: eigene Seite bei den Freunden. */
 	private static void share(Minecraft mc, String to) {
+		if (!TvRoom.who().contains(to)) {
+			entries.add(new Entry("Watch together ...", () -> TvScreen.with(to)));
+		}
 		entries.add(new Entry("Share ...", () -> mc.setScreen(FriendsScreen.share(null, to))));
 	}
 

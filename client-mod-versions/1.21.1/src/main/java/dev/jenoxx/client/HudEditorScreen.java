@@ -35,6 +35,11 @@ public class HudEditorScreen extends Screen {
 	private float resizeW0;
 	private float resizeH0;
 
+	/** Mehrere HUDs auf einmal: mit der Maus auf freier Flaeche umrahmen oder mit Umschalt anklicken. */
+	private final java.util.Set<ClientModule> picked = new java.util.LinkedHashSet<>();
+	private boolean band;
+	private int bandX, bandY, bandX1, bandY1;
+
 	/** Aktive Hilfslinien: {Position, Farbe}. */
 	private final List<int[]> guidesV = new ArrayList<>();
 	private final List<int[]> guidesH = new ArrayList<>();
@@ -172,7 +177,7 @@ public class HudEditorScreen extends Screen {
 				continue;
 			}
 			HudSettings h = m.hud;
-			boolean act = m == focus;
+			boolean act = m == focus || picked.contains(m);
 			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, act ? Ui.TEXT : Look.alpha(Ui.TEXT, 0x50));
 			if (act) {
 				Ui.fill(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 4, Look.alpha(Ui.BLUE, 0x18));
@@ -180,6 +185,16 @@ public class HudEditorScreen extends Screen {
 			Ui.ring(g, h.bx - 2, h.by - 2, h.bw + 4, h.bh + 4, 3, act ? 0xF0FFFFFF : 0x36FFFFFF);
 		}
 
+		if (band) {
+			int x = Math.min(bandX, bandX1), y = Math.min(bandY, bandY1), w = Math.abs(bandX1 - bandX), h = Math.abs(bandY1 - bandY);
+			if (w > 2 || h > 2) {
+				g.fill(x, y, x + w, y + h, 0x28FFFFFF);
+				g.fill(x, y, x + w, y + 1, 0xC0FFFFFF);
+				g.fill(x, y + h - 1, x + w, y + h, 0xC0FFFFFF);
+				g.fill(x, y, x + 1, y + h, 0xC0FFFFFF);
+				g.fill(x + w - 1, y, x + w, y + h, 0xC0FFFFFF);
+			}
+		}
 		// Hilfslinien
 		for (int[] v : guidesV) {
 			g.fill(v[0], 0, v[0] + 1, height, v[1]);
@@ -221,6 +236,9 @@ public class HudEditorScreen extends Screen {
 		Ui.text(g, font, "Client", Ui.LIGHT, width / 2 - tw / 2 + Ui.width(font, "JenoXx", Ui.BOLD) + 5, height / 2 - 20, 0xFFE0E0E6);
 		if (!Hooks.configOk) {
 			Ui.center(g, font, "Mixin config missing - some mods are off!", width / 2, height / 2 + 30, Ui.RED);
+		} else {
+			String s = picked.size() > 1 ? picked.size() + " HUDs selected - drag one to move them all" : "Drag a frame around HUDs to move them together";
+			Ui.textScaled(g, font, s, Ui.REG, width / 2f - Ui.width(font, s) * 0.4f, height / 2 + 26, 0xB0FFFFFF, 0.8f);
 		}
 	}
 
@@ -254,6 +272,15 @@ public class HudEditorScreen extends Screen {
 		}
 		ClientModule m = hit(mouseX, mouseY);
 		if (m != null) {
+			if (hasShiftDown() && button == 0) {
+				if (!picked.remove(m)) {
+					picked.add(m);
+				}
+				return true;
+			}
+			if (!picked.contains(m)) {
+				picked.clear();
+			}
 			// links und rechts: beides verschiebt
 			if (button <= 1 && dragging == null) {
 				dragging = m;
@@ -261,6 +288,13 @@ public class HudEditorScreen extends Screen {
 				grabX = (int) mouseX - m.hud.bx;
 				grabY = (int) mouseY - m.hud.by;
 			}
+			return true;
+		}
+		picked.clear();
+		if (button == 0) {
+			band = true;
+			bandX = bandX1 = (int) mouseX;
+			bandY = bandY1 = (int) mouseY;
 			return true;
 		}
 		return false;
@@ -284,8 +318,24 @@ public class HudEditorScreen extends Screen {
 			HudRenderer.moveTo(h, topLeftX, topLeftY, width, height);
 			return true;
 		}
+		if (band && button == 0) {
+			bandX1 = (int) mouseX;
+			bandY1 = (int) mouseY;
+			picked.clear();
+			for (ClientModule m : modules()) {
+				if (bounds(m) && m.hud.bx < Math.max(bandX, bandX1) && m.hud.bx + m.hud.bw > Math.min(bandX, bandX1)
+						&& m.hud.by < Math.max(bandY, bandY1) && m.hud.by + m.hud.bh > Math.min(bandY, bandY1)) {
+					picked.add(m);
+				}
+			}
+			return true;
+		}
 		if (dragging != null && button == dragButton) {
 			HudSettings h = dragging.hud;
+			if (picked.size() > 1 && picked.contains(dragging)) {
+				moveAll((int) mouseX - grabX - h.bx, (int) mouseY - grabY - h.by);
+				return true;
+			}
 			int x = Math.max(0, Math.min(width - h.bw, (int) mouseX - grabX));
 			int y = Math.max(0, Math.min(height - h.bh, (int) mouseY - grabY));
 			int[] snapped = snap(dragging, x, y);
@@ -293,6 +343,21 @@ public class HudEditorScreen extends Screen {
 			return true;
 		}
 		return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+	}
+
+	/** Alle ausgewaehlten HUDs gemeinsam verschieben; am Bildrand halten alle zusammen an. */
+	private void moveAll(int dx, int dy) {
+		picked.removeIf(m -> !bounds(m));
+		for (ClientModule m : picked) {
+			dx = Math.max(-m.hud.bx, Math.min(width - m.hud.bw - m.hud.bx, dx));
+			dy = Math.max(-m.hud.by, Math.min(height - m.hud.bh - m.hud.by, dy));
+		}
+		for (ClientModule m : picked) {
+			int x = m.hud.bx + dx, y = m.hud.by + dy;
+			HudRenderer.moveTo(m.hud, x, y, width, height);
+			m.hud.bx = x; // bis zum naechsten Bild
+			m.hud.by = y;
+		}
 	}
 
 	/** Rastet an Bildschirmmitte, Raendern und anderen HUDs ein und sammelt die Hilfslinien. */
@@ -336,6 +401,10 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		if (band && button == 0) {
+			band = false;
+			return true;
+		}
 		if (dragging != null || resizing != null) {
 			dragging = null;
 			resizing = null;

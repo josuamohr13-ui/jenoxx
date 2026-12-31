@@ -12,13 +12,27 @@ public final class SharePopup {
 	private static final long SHOW = 22_000, SLIDE = 260;
 	private static final int H = 62;
 	private static String id = "";
+	/** Andere Frage (gemeinsam schauen); null = keine. */
+	private record Ask(String from, String title, String text, String yes, Runnable join, Runnable refuse) {}
+
+	private static Ask ask;
 	private static long since;
 	private static int px, py, pw, yesX, noX, bw;
 
 	private SharePopup() {}
 
+	static void ask(String from, String title, String text, String yes, Runnable join, Runnable refuse) {
+		ask = new Ask(from, title, text, yes, join, refuse);
+		ring();
+	}
+
 	static void show(Share.Offer o) {
 		id = o.id();
+		ask = null;
+		ring();
+	}
+
+	private static void ring() {
 		since = System.currentTimeMillis();
 		Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1.6F, 0.6F));
 	}
@@ -30,7 +44,15 @@ public final class SharePopup {
 	}
 
 	/** Was gerade gezeigt wird, sonst null. */
-	private static Share.Offer open() {
+	private static Ask open() {
+		if (ask != null) {
+			return System.currentTimeMillis() - since > SHOW ? null : ask;
+		}
+		Share.Offer o = offer();
+		return o == null ? null : new Ask(o.from(), o.from() + " wants to share", Share.what(o), "Take a look", () -> Share.open(o, null), () -> Share.decline(o));
+	}
+
+	private static Share.Offer offer() {
 		return covered() || id.isEmpty() || System.currentTimeMillis() - since > SHOW ? null : Share.offer(id);
 	}
 
@@ -40,18 +62,20 @@ public final class SharePopup {
 	}
 
 	public static void yes() {
-		Share.Offer o = open();
+		Ask o = open();
 		if (o != null) {
 			id = "";
-			Share.open(o, null);
+			ask = null;
+			o.join.run();
 		}
 	}
 
 	public static void no() {
-		Share.Offer o = open();
+		Ask o = open();
 		if (o != null) {
 			id = "";
-			Share.decline(o);
+			ask = null;
+			o.refuse.run();
 		}
 	}
 
@@ -71,7 +95,7 @@ public final class SharePopup {
 	}
 
 	public static void render(GuiGraphicsExtractor g) {
-		Share.Offer o = open();
+		Ask o = open();
 		if (o == null) {
 			return;
 		}
@@ -81,7 +105,7 @@ public final class SharePopup {
 		long age = System.currentTimeMillis() - since;
 		float in = Math.min(1, age / (float) SLIDE), out = Math.max(0, (age - SHOW + SLIDE) / (float) SLIDE);
 		in = (1 - (1 - in) * (1 - in) * (1 - in)) * (1 - out);
-		String title = o.from() + " wants to share", text = Share.what(o);
+		String title = o.title, text = o.text;
 		pw = Math.min(g.guiWidth() - 12, Math.max(214, Math.max(Ui.width(font, title, Ui.BOLD), Ui.width(font, text)) + 58));
 		px = (g.guiWidth() - pw) / 2;
 		py = Math.round(-H - 4 + in * (H + 12));
@@ -92,7 +116,7 @@ public final class SharePopup {
 		Ui.gradient(g, px, py, pw, H, 16, dark ? 0xDC303036 : 0xF2FFFFFF, dark ? 0xE60E0E11 : 0xE8ECECF1);
 		Ui.gradient(g, px + 1, py + 1, pw - 2, H - 2, 15, dark ? 0x1EFFFFFF : 0x60FFFFFF, 0x00FFFFFF);
 		Ui.edge(g, px, py, pw, H, 16, dark ? 0x80FFFFFF : 0xFFFFFFFF, dark ? 0x26FFFFFF : 0x24000000);
-		Identifier head = Heads.get(o.from());
+		Identifier head = Heads.get(o.from);
 		int hx = px + 12, hy = py + 9;
 		if (head != null) {
 			Gfx.blit(g, head, hx, hy, 22, 22);
@@ -107,7 +131,7 @@ public final class SharePopup {
 		noX = px + pw - 12 - bw;
 		boolean mouse = mc.gui.screen() != null;
 		double mx = mouse ? mc.mouseHandler.xpos() * g.guiWidth() / mc.getWindow().getScreenWidth() : -1, my = mouse ? mc.mouseHandler.ypos() * g.guiHeight() / mc.getWindow().getScreenHeight() : -1;
-		pill(g, yesX, "Take a look", mouse ? null : Settings.FR_SHARE_YES, true, mx, my);
+		pill(g, yesX, o.yes, mouse ? null : Settings.FR_SHARE_YES, true, mx, my);
 		pill(g, noX, "No thanks", mouse ? null : Settings.FR_SHARE_NO, false, mx, my);
 		Gfx.pop(g);
 	}

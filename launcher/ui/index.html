@@ -1294,6 +1294,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
           <h3><span class="ic" data-i="download"></span>Updates</h3>
           <div id="updCard"></div>
           <div class="setrow"><div class="st"><b>Update-Kanal</b><span>Beta bekommt neue Funktionen zuerst.</span></div><div class="seg" id="chanSeg"><button data-c="beta">Beta</button><button data-c="stable">Stabil</button></div></div>
+          <div class="setrow hide" id="testRow"><div class="st"><b>Test-Versionen</b><span>Du bekommst neue Updates vor allen anderen. Sie laufen auf einem eigenen Test-Server, dort sind deine Freunde nicht dabei.</span></div><label class="sw"><input type="checkbox" id="setTest"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Launcher automatisch aktualisieren</b><span>Neue Versionen beim Start sofort installieren.</span></div><label class="sw"><input type="checkbox" id="setAutoL"><span></span></label></div>
           <div class="setrow"><div class="st"><b>JenoXx-Mod automatisch aktualisieren</b><span>Vor jedem Spielstart die neueste Mod-Version laden.</span></div><label class="sw"><input type="checkbox" id="setAutoM"><span></span></label></div>
         </div>
@@ -4571,6 +4572,7 @@ async function saveCfg(patch) { Object.assign(CFG, patch); applyLook(); try { CF
 function renderSettings() {
   setSection(setSec);
   document.querySelectorAll("#chanSeg button").forEach(b => b.classList.toggle("on", b.dataset.c === CFG.channel));
+  $("setTest").checked = !!CFG.testBuilds; $("testRow").classList.toggle("hide", !CFG.testBuilds && !(U && U.test) && String((A && A.name) || "").toLowerCase() !== "jenoxx_");
   $("setAutoL").checked = !!CFG.autoUpdateLauncher; $("setAutoM").checked = !!CFG.autoUpdateMods; $("setAnim").checked = !!CFG.animations;
   $("setRam").value = CFG.defaultRam || 4096; $("defRamTxt").textContent = ram(+$("setRam").value);
   $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setPreview").checked = !CFG.hidePreview;
@@ -4638,6 +4640,7 @@ function renderAccounts() {
 }
 $("chanSeg").onclick = async e => { const b = e.target.closest("button"); if (!b) return; await saveCfg({ channel: b.dataset.c }); await loadUpdate(true); renderSettings(); };
 $("setAutoL").onchange = () => saveCfg({ autoUpdateLauncher: $("setAutoL").checked });
+$("setTest").onchange = async () => { await saveCfg({ testBuilds: $("setTest").checked }); await loadUpdate(true); renderSettings(); };
 $("setAutoM").onchange = () => saveCfg({ autoUpdateMods: $("setAutoM").checked });
 $("setAnim").onchange = () => saveCfg({ animations: $("setAnim").checked });
 $("setSync").onchange = () => saveCfg({ themeSync: $("setSync").checked });
@@ -4748,7 +4751,7 @@ $("setDl").onchange = () => saveCfg({ downloadWorkers: +$("setDl").value });
 $("openLauncherDir").onclick = () => api("openfolder", { which: "launcher" }).catch(() => {});
 $("openMcDir").onclick = () => api("openfolder", { which: "minecraft" }).catch(() => {});
 $("setReset").onclick = async () => {
-  const keep = { selected: CFG.selected, updateUrl: CFG.updateUrl };
+  const keep = { selected: CFG.selected, updateUrl: CFG.updateUrl, testBuilds: CFG.testBuilds };
   try { CFG = await api("settings/save", Object.assign({ channel: "beta", autoUpdateLauncher: true, autoUpdateMods: true, accent: "#3d8bff", animations: true, defaultRam: 4096,
     notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, hidePreview: false, language: CFG.language || "", gameLanguage: CFG.gameLanguage || "", langOnlyHere: !!CFG.langOnlyHere,
     bgMode: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgDim: 0, bgBlur: 0, bgNoGlow: false, bgImage: CFG.bgImage || "" }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
@@ -5012,7 +5015,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && pa
 async function loadUpdate(force) {
   try { U = await api("update" + (force ? "?force=1" : "")); } catch (e) { return; }
   $("updBadge").classList.toggle("hide", !U.available); $("verUpd").classList.toggle("hide", !U.available);
-  $("verTxt").textContent = String(U.version || S.version || "").replace("1.0.0-", "").replace("beta.", "Beta ");
+  $("verTxt").textContent = String(U.version || S.version || "").replace("1.0.0-", "").replace("beta.", "Beta ") + (U.test ? " Test" : "");
   if (page === "home") renderHome();
   if (U.available) setTimeout(offerUpdate, 1500);
 }

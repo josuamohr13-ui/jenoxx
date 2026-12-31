@@ -416,6 +416,11 @@ public final class FriendClient {
 		return new ArrayList<>(JX_USERS);
 	}
 
+	/** Spielt dieser Spieler in meiner Naehe mit JenoXx? */
+	static boolean usesJenoXx(String name) {
+		return JX_USERS.contains(name);
+	}
+
 	/** Steht im Text (Namensschild) der Name eines Spielers, der gerade JenoXx nutzt? */
 	public static boolean jenoxxUserIn(String text) {
 		if (!connected) {
@@ -752,6 +757,7 @@ public final class FriendClient {
 			case "PERKS" -> mc.execute(() -> Plus.onPerks(p.length > 1 ? p[1] : "{}"));
 			case "PLAYER" -> GiftPage.onPlayer(p[1]);
 			case "GIFT" -> mc.execute(() -> GiftPage.onGifts(p[1]));
+			case "CREATORS" -> mc.execute(() -> Creators.onList(p.length > 1 ? p[1] : "[]"));
 			case "ROLES" -> mc.execute(() -> Roles.onList(p.length > 1 ? p[1] : "[]"));
 			case "TOKEN" -> Plus.onToken(p.length > 1 ? p[1] : "", p.length > 2 ? p[2] : "");
 			case "MARK" -> {
@@ -780,6 +786,11 @@ public final class FriendClient {
 			case "NOTICE" -> notify(Component.literal(unb64(p[1])), true);
 			case "WEBLOGIN" -> mc.execute(() -> WebLogin.onAsk(p));
 			case "WEBDONE" -> mc.execute(() -> WebLogin.onDone(p.length > 1 ? p[1] : ""));
+			case "TOGROOM" -> mc.execute(() -> TvRoom.onRoom(p[1]));
+			case "TOGINV" -> mc.execute(() -> TvRoom.onInvite(p[1], p[2], p[3]));
+			case "TOGSTATE" -> mc.execute(() -> TvRoom.onState(p[1]));
+			case "TOGHI" -> mc.execute(TvRoom::onHi);
+			case "TOGASK" -> mc.execute(() -> TvRoom.onAsk(p[2]));
 			case "SHARED" -> mc.execute(() -> Share.onShared(p));
 			case "SHAREID" -> mc.execute(() -> SharePack.onId(p));
 			case "SHAREANS" -> mc.execute(() -> Share.onAnswer(p));

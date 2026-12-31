@@ -82,7 +82,7 @@ public final class Plus {
 	}
 
 	/** Was andere JenoXx-Spieler zeigen (aus JXEXTRA). */
-	public record Extra(boolean plus, Roles.Role role, Style style, String musicTitle, String musicArtist, String skinUrl, boolean slim) {}
+	public record Extra(boolean plus, Roles.Role role, Style style, String musicTitle, String musicArtist, String skinUrl, boolean slim, int[] badge) {}
 
 	private static volatile boolean plus, owner, shop, discordReady;
 	/** role = der Stern, den alle sehen; realRole = die vergebene Rolle. */
@@ -293,6 +293,7 @@ public final class Plus {
 			if (o.has("style")) {
 				style = parseStyle(o.getAsJsonObject("style"));
 			}
+			Creators.onPerks(o);
 			Cosmetics.dropUnowned();
 		} catch (RuntimeException e) {
 			JenoXxClient.LOGGER.warn("Bad PERKS from friend server", e);
@@ -316,7 +317,7 @@ public final class Plus {
 					ku = str(e.getAsJsonObject("k"), "u");
 					slim = e.getAsJsonObject("k").has("slim") && e.getAsJsonObject("k").get("slim").getAsBoolean();
 				}
-				EXTRA.put(en.getKey().toLowerCase(Locale.ROOT), new Extra(e.has("p"), Roles.of(str(e, "r")), st, mt, ma, ku, slim));
+				EXTRA.put(en.getKey().toLowerCase(Locale.ROOT), new Extra(e.has("p"), Roles.of(str(e, "r")), st, mt, ma, ku, slim, Creators.badge(e)));
 				SkinSync.remote(en.getKey(), ku, slim);
 			}
 			// wer nicht mehr dabei ist, verliert seine Zusatzinfos (nur Spieler, nach denen gefragt wurde, sind im JSON)

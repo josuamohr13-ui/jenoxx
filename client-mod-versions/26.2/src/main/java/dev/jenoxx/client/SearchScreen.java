@@ -1,5 +1,6 @@
 package dev.jenoxx.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -36,6 +37,23 @@ public class SearchScreen extends Screen {
 	public SearchScreen(Screen parent) {
 		super(Component.literal("Search"));
 		this.parent = parent;
+	}
+
+	private static boolean held;
+
+	private static boolean down(Minecraft mc, int key) {
+		return com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow(), key);
+	}
+
+	/** Strg + K: Suche von ueberall (im Spiel und in unseren Menues, nicht waehrend man im Chat oder auf einem Schild schreibt). */
+	public static void tick(Minecraft mc) {
+		boolean k = Settings.CL_CTRL_K.bool() && (mc.gui.screen() == null ? mc.level != null : mc.gui.screen() instanceof ModMenuScreen || mc.gui.screen() instanceof ModSettingsScreen
+				|| mc.gui.screen() instanceof HudEditorScreen || mc.gui.screen() instanceof CosmeticsScreen || mc.gui.screen() instanceof FriendsScreen) && down(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_K)
+				&& (down(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) || down(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL));
+		if (k && !held) {
+			mc.gui.setScreen(new SearchScreen(mc.gui.screen()));
+		}
+		held = k;
 	}
 
 	static void open() {

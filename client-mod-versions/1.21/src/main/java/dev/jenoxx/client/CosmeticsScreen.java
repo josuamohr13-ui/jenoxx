@@ -795,7 +795,7 @@ public final class CosmeticsScreen extends Screen {
 			if (Cosmetics.hasStyles(it)) {
 				int over = hov ? styleAt(r, cy, mx, my) : -1;
 				overStyle |= over >= 0;
-				styleSwitch(g, r, cy, Cosmetics.isBlock(it.id()) ? 1 : 0, over);
+				styleSwitch(g, r, cy, Cosmetics.style(it.id()), over);
 			}
 		}
 		g.disableScissor();
@@ -805,34 +805,38 @@ public final class CosmeticsScreen extends Screen {
 		}
 		foot(g, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has."
 				: overStyle ? "Look of " + hoverItem.name() + " - other JenoXx players see it like this too."
-				: "Pick the look of every cosmetic on its tile: Real or Minecraft.", overStyle ? Ui.TEXT : Ui.MUTE);
+				: "Pick the look of every cosmetic on its tile: Real, Minecraft or Pixel.", overStyle ? Ui.TEXT : Ui.MUTE);
 	}
 
-	private static final String[] STYLES = {"Real", "Minecraft"};
+	private static final String[] STYLES = {"Real", "Minecraft", "Pixel"};
+	/** Wo die drei Teile des Schalters enden (Anteil der Breite). */
+	private static final float[] STYLE_END = {0.27f, 0.71f, 1};
 
-	/** Ab hier beginnt "Minecraft" im Schalter der Kachel. */
-	private static int styleEdge(int[] r) {
-		return r[0] + 6 + Math.round((r[2] - 12) * 0.38f);
+	/** Rechter Rand eines Teils im Schalter der Kachel. */
+	private static int styleEdge(int[] r, int i) {
+		return r[0] + 6 + (i < 0 ? 2 : i == 2 ? r[2] - 14 : Math.round((r[2] - 12) * STYLE_END[i]));
 	}
 
-	/** Look-Schalter unten in einer Kachel: 0 = Real, 1 = Minecraft, -1 = Maus woanders. */
+	/** Look-Schalter unten in einer Kachel: 0 = Real, 1 = Minecraft, 2 = Pixel, -1 = Maus woanders. */
 	private static int styleAt(int[] r, int cy, double mx, double my) {
-		return !Ui.in(mx, my, r[0] + 5, cy + r[3] - 21, r[2] - 10, 17) ? -1 : mx < styleEdge(r) ? 0 : 1;
+		return !Ui.in(mx, my, r[0] + 5, cy + r[3] - 21, r[2] - 10, 17) ? -1 : mx < styleEdge(r, 0) ? 0 : mx < styleEdge(r, 1) ? 1 : 2;
 	}
 
 	private void styleSwitch(GuiGraphics g, int[] r, int cy, int now, int over) {
-		int x = r[0] + 6, y = cy + r[3] - 20, w = r[2] - 12, e = styleEdge(r);
+		int x = r[0] + 6, y = cy + r[3] - 20, w = r[2] - 12;
 		Ui.fill(g, x, y, w, 15, 7, Ui.FIELD);
 		Ui.ring(g, x, y, w, 15, 7, Ui.LINE);
-		for (int i = 0; i < 2; i++) {
-			int sx = i == 0 ? x + 2 : e, sw = i == 0 ? e - x - 2 : x + w - 2 - e;
+		for (int i = 0; i < 3; i++) {
+			int sx = styleEdge(r, i - 1), sw = styleEdge(r, i) - sx;
 			if (i == now) {
 				Ui.fill(g, sx, y + 2, sw, 11, 5, Ui.BLUE);
 			} else if (i == over) {
 				Ui.fill(g, sx, y + 2, sw, 11, 5, Ui.TILE_HOVER);
 			}
 			String s = STYLES[i];
-			Ui.textScaled(g, font, s, Ui.REG, sx + sw / 2f - Ui.width(font, s) * 0.36f, y + 4.5f, i == now ? Ui.ON_ACCENT : i == over ? Ui.TEXT : Ui.DIM, 0.72f);
+			float k = Math.min(0.72f, (sw - 3f) / Ui.width(font, "Minecraft") * (i == 1 ? 1 : 9));
+			k = Math.min(k, Math.min(0.72f, (styleEdge(r, 1) - styleEdge(r, 0) - 3f) / Ui.width(font, "Minecraft")));
+			Ui.textScaled(g, font, s, Ui.REG, sx + sw / 2f - Ui.width(font, s) * k / 2, y + 7.5f - 4.2f * k, i == now ? Ui.ON_ACCENT : i == over ? Ui.TEXT : Ui.DIM, k);
 		}
 	}
 
@@ -1059,7 +1063,7 @@ public final class CosmeticsScreen extends Screen {
 		if (styleControl()) {
 			int m = Ui.segmentAt(font, previewX() + previewW() / 2 - styleW() / 2, figureBottom() + 21, styleW(), 18, STYLES, mx, my);
 			if (m >= 0) {
-				Cosmetics.setAllBlock(m == 1);
+				Cosmetics.setAllStyle(m);
 				MenuFrame.click();
 				return true;
 			}
@@ -1150,7 +1154,7 @@ public final class CosmeticsScreen extends Screen {
 					}
 					int look = styleAt(r, r[1] - scroll, mx, my);
 					if (Cosmetics.hasStyles(it) && (button == 1 || look >= 0)) {
-						Cosmetics.setBlock(it.id(), look >= 0 ? look == 1 : !Cosmetics.isBlock(it.id()));
+						Cosmetics.setStyle(it.id(), look >= 0 ? look : (Cosmetics.style(it.id()) + 1) % 3);
 						MenuFrame.click();
 						return true;
 					}

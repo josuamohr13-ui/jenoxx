@@ -64,6 +64,7 @@ public final class HudOverlay {
 
 	/** Eigener FPS-Zaehler (zaehlt gerenderte HUD-Frames pro Sekunde). */
 	private static void countFrame() {
+		FpsCheck.frame();
 		frames++;
 		long now = System.nanoTime();
 		if (now - windowStart >= 1_000_000_000L) {
@@ -134,6 +135,18 @@ public final class HudOverlay {
 			labels(g, tickCounter);
 		}
 		FriendToasts.render(g);
+	}
+
+	static void tv(GuiGraphicsExtractor g, Minecraft mc) {
+		boolean hud = Ui.hud;
+		Ui.hud = true;
+		try {
+			if (!hiddenNow(mc)) {
+				Tv.hud(g, mc);
+			}
+		} finally {
+			Ui.hud = hud;
+		}
 	}
 
 	/** Nur dieses eine HUD zeichnen (Vorschau in den Einstellungen). */
@@ -273,11 +286,17 @@ public final class HudOverlay {
 		if (Settings.KEYSTROKES.enabled) {
 			Keystrokes.render(g, mc);
 		}
+		if (Settings.TV.enabled && !HudPicture.painting()) {
+			Tv.hud(g, mc);
+		}
 		if (Settings.TEXT_BOX.enabled) {
 			BoxHud.render(g, mc);
 		}
 		if (Settings.ITEM_COUNTER.enabled) {
 			ItemCounterHud.render(g, mc);
+		}
+		if (Settings.AFK.enabled) {
+			AfkTimer.render(g, mc);
 		}
 		if (Settings.DAY_COUNTER.enabled) {
 			DayCounterHud.render(g, mc);

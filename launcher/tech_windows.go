@@ -24,6 +24,10 @@ func regText(root syscall.Handle, path, name string) string {
 	return strings.TrimSpace(syscall.UTF16ToString(buf[:]))
 }
 
+func cpuName() string {
+	return regText(syscall.HKEY_LOCAL_MACHINE, `HARDWARE\DESCRIPTION\System\CentralProcessor\0`, "ProcessorNameString")
+}
+
 func osName() string {
 	if b, _ := strconv.Atoi(regText(syscall.HKEY_LOCAL_MACHINE, `SOFTWARE\Microsoft\Windows NT\CurrentVersion`, "CurrentBuildNumber")); b >= 22000 {
 		return "Windows 11"

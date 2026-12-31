@@ -182,7 +182,7 @@ func updateURL() string {
 	if u == "" {
 		return ""
 	}
-	return strings.ReplaceAll(u, "{channel}", settings.get().channel())
+	return strings.ReplaceAll(serverURL(u, false), "{channel}", settings.get().channel())
 }
 
 // verifyManifest prueft die Signatur (falls der Build einen Schluessel hat) und liest das Manifest.
@@ -247,14 +247,12 @@ func loadManifest(force bool) (*updateManifest, error) {
 	if err != nil || pu.Scheme != "https" {
 		return nil, errors.New("Update-Adresse muss mit https:// beginnen")
 	}
-	raw, err := httpGet(u + cacheBust())
-	var sig []byte
-	if err == nil && updatePubKey() != nil {
-		sig, err = httpGet(u + ".sig" + cacheBust())
-	}
-	var m *updateManifest
-	if err == nil {
-		m, err = verifyManifest(raw, sig, updatePubKey())
+	m, raw, sig, err := fetchManifest(u)
+	if settings.get().TestBuilds {
+		// die neuere gewinnt: Test-Version, bis das richtige Update da ist
+		if tm, tr, ts, terr := fetchManifest(serverURL(u, true)); terr == nil && (err != nil || compareVersions(tm.Launcher.Version, m.Launcher.Version) > 0) {
+			m, raw, sig, err = tm, tr, ts, nil
+		}
 	}
 	if err != nil {
 		upd.Lock()
@@ -280,6 +278,20 @@ func loadManifest(force bool) (*updateManifest, error) {
 	upd.m, upd.at, upd.err, upd.signed = m, time.Now(), "", true
 	upd.Unlock()
 	return m, nil
+}
+
+// fetchManifest laedt update.json samt Signatur und prueft sie.
+func fetchManifest(u string) (m *updateManifest, raw, sig []byte, err error) {
+	if raw, err = httpGet(u + cacheBust()); err != nil {
+		return nil, nil, nil, err
+	}
+	if updatePubKey() != nil {
+		if sig, err = httpGet(u + ".sig" + cacheBust()); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	m, err = verifyManifest(raw, sig, updatePubKey())
+	return m, raw, sig, err
 }
 
 // cacheBust umgeht Zwischenspeicher (GitHub liefert sonst bis zu 5 Minuten alte Dateien).
@@ -467,7 +479,7 @@ func updateOwnModIn(p Profile) (string, error) {
 		if d, _ := filepath.Glob(filepath.Join(dir, "jenoxx-client*.jar.disabled")); len(d) > 0 {
 			return "", nil // vom Spieler deaktiviert
 		}
-	} else if compareVersions(r.Version, ver) <= 0 {
+	} else if !replaceVersion(r.Version, ver) {
 		return "", nil
 	}
 	name, data, err := fetchModRelease(r)
@@ -503,7 +515,7 @@ func writeOwnMod(modsDir, name string, data []byte) error {
 // launcherUpdateAvailable: neuere Launcher-Version im Manifest.
 func launcherUpdateAvailable(m *updateManifest) bool {
 	return m != nil && m.Launcher.URL != "" && reSHA256.MatchString(m.Launcher.SHA256) &&
-		compareVersions(m.Launcher.Version, launcherVersion()) > 0
+		replaceVersion(m.Launcher.Version, launcherVersion())
 }
 
 // applyLauncherUpdate laedt die neue .exe, tauscht sie gegen die laufende und startet neu.
@@ -600,11 +612,12 @@ type updateStatus struct {
 	Mods       map[string]string `json:"mods"` // MC-Version -> Mod-Version
 	Working    bool              `json:"working"`
 	BuiltInMC  string            `json:"builtInMC"`
+	Test       bool              `json:"test,omitempty"` // laeuft gerade eine Test-Version?
 }
 
 func buildUpdateStatus(m *updateManifest) updateStatus {
 	st := updateStatus{Version: launcherVersion(), Channel: settings.get().channel(), Configured: updateURL() != "",
-		News: []newsItem{}, Servers: []serverItem{}, Mods: map[string]string{}, BuiltInMC: mcVersion}
+		News: []newsItem{}, Servers: []serverItem{}, Mods: map[string]string{}, BuiltInMC: mcVersion, Test: isTestVersion(launcherVersion())}
 	upd.Lock()
 	st.Error, st.Working, st.Signed = upd.err, upd.working, upd.signed
 	upd.Unlock()

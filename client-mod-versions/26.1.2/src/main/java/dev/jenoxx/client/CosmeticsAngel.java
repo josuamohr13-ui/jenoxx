@@ -39,7 +39,7 @@ final class CosmeticsAngel {
 	private static final Map<String, Soft> FIXED = new HashMap<>();
 
 	private static Soft fixed(String key, Supplier<Soft> build) {
-		return FIXED.computeIfAbsent(Cosmetics.blocky ? key + "#b" : key, k -> build.get());
+		return FIXED.computeIfAbsent(Cosmetics.tag(key), k -> build.get());
 	}
 
 	// ---------- Fluegel ----------

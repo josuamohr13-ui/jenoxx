@@ -149,4 +149,14 @@ public final class Gfx {
 	public static int lightAt(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.core.BlockPos pos) {
 		return net.minecraft.client.renderer.LevelRenderer.getLightCoords(level, pos);
 	}
+
+	/** Ausschnitt eines Bildes: Ecke u/v, das ganze Bild waere tw x th gross. */
+	public static void blitPart(GuiGraphicsExtractor g, Identifier tex, int x, int y, int w, int h, float u, float v, int tw, int th) {
+		g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, w, h, tw, th);
+	}
+
+	/** Leuchtendes Bild in der Welt (Bildschirm von Watch Together). */
+	public static net.minecraft.client.renderer.rendertype.RenderType pictureType(net.minecraft.resources.Identifier tex) {
+		return net.minecraft.client.renderer.rendertype.RenderTypes.text(tex);
+	}
 }

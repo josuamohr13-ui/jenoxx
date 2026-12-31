@@ -158,6 +158,7 @@ func cfProxyBase() string {
 	if s := strings.TrimSpace(settings.get().UpdateURL); s != "" {
 		u = s
 	}
+	u = serverURL(u, false) // der Test-Server hat keinen CurseForge-Schluessel
 	i := strings.Index(u, "{channel}")
 	if i <= 0 || !strings.HasPrefix(u, "https://") {
 		return ""

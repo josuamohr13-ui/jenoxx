@@ -229,6 +229,37 @@ func bugID(player, report string) string {
 	return hex.EncodeToString(h[:8])
 }
 
+// bugOptions: nur diese Zeilen aus options.txt.
+var bugOptions = regexp.MustCompile(`^(renderDistance|simulationDistance|maxFps|enableVsync|graphicsMode|graphicsPreset|fullscreen|guiScale|particles|renderClouds|ao|mipmapLevels|entityDistanceScaling|biomeBlendRadius|lang):`)
+
+// extraInfo: was der Spieler im Client unter "Also send" freiwillig angeschaltet hat (ReportExtra.java). Ohne Haken nichts.
+func extraInfo(gameDir string, info map[string]string) {
+	b, err := os.ReadFile(filepath.Join(gameDir, "config", "jenoxxclient.properties"))
+	if err != nil {
+		return
+	}
+	on := map[string]bool{}
+	for _, l := range strings.Split(string(b), "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(l), "="); ok && strings.HasPrefix(k, "client.report_") {
+			on[strings.TrimPrefix(k, "client.report_")] = v == "1" || v == "true"
+		}
+	}
+	if on["pc"] {
+		info["CPU"], info["GPU"] = cpuName(), gpuName()
+		info["Windows"] = osName()
+	}
+	if on["game"] {
+		var got []string
+		opts, _ := os.ReadFile(filepath.Join(gameDir, "options.txt"))
+		for _, l := range strings.Split(string(opts), "\n") {
+			if l = strings.TrimSpace(l); bugOptions.MatchString(l) {
+				got = append(got, strings.Replace(strings.ReplaceAll(l, "\"", ""), ":", " ", 1))
+			}
+		}
+		info["Game settings"] = strings.Join(got, ", ")
+	}
+}
+
 // buildBug sammelt alles fuer einen Bericht. crash: der letzte Absturz des Profils, sonst eine Meldung mit eigenem Text.
 func buildBug(mcDir string, p Profile, player, text string, crash, withLog, withMods bool) (msg map[string]any, d bugData) {
 	gameDir := profileGameDir(mcDir, p)
@@ -250,6 +281,7 @@ func buildBug(mcDir string, p Profile, player, text string, crash, withLog, with
 	if t := totalRAMMB(); t > 0 {
 		d.Info["RAM"] += fmt.Sprintf(" / %d MB", t)
 	}
+	extraInfo(gameDir, d.Info)
 	mods := listMods(filepath.Join(gameDir, "mods"))
 	fillModMeta(filepath.Join(gameDir, "mods"), mods)
 	mod := "launcher " + launcherVersion()

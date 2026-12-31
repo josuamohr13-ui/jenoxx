@@ -119,6 +119,8 @@ public class ModSettingsScreen extends Screen {
 		return f.cx + f.cw - previewW();
 	}
 
+	private int fpsY;
+
 	/** Kleiner Knopf (Auge) im Kopf: Vorschau zeigen oder verstecken. */
 	private int eyeX() {
 		return f.cx + f.cw - 8 - (module.pageOnly || module == Settings.WAYPOINTS ? 18 : 108);
@@ -132,8 +134,12 @@ public class ModSettingsScreen extends Screen {
 		if (!previewOn) {
 			return;
 		}
-		int x = previewX(), w = previewW(), h = Math.min(w * 3 / 4, listH - 22);
-		Ui.iosTile(g, x, listY + 1, w, h + 24, 18, 0f, 0.3f);
+		int row = FpsCheck.can(module) ? 24 : 0, x = previewX(), w = previewW(), h = Math.min(w * 3 / 4, listH - 22 - row);
+		Ui.iosTile(g, x, listY + 1, w, h + 24 + row, 18, 0f, 0.3f);
+		if (row > 0) {
+			fpsY = listY + h + 23;
+			FpsCheck.draw(g, font, module, x + 6, fpsY, w - 12, Ui.in(mx, my, x + 6, fpsY, w - 12, 20));
+		}
 		// Maus ueber einer Auswahl: gleich zeigen, wie sie aussehen wuerde
 		Setting s = hoverSetting;
 		int keep = s == null ? 0 : s.get();
@@ -192,6 +198,7 @@ public class ModSettingsScreen extends Screen {
 
 	public ModSettingsScreen(Screen parent, ClientModule module) {
 		super(Component.literal(module.name));
+		FpsCheck.opened();
 		lastModule = module;
 		this.parent = parent;
 		this.module = module;
@@ -544,9 +551,9 @@ public class ModSettingsScreen extends Screen {
 		f.title(g, font, Ui.fit(font, module.name, f.cw - 200), sub, hx + 60, subColor);
 		if (module != Settings.WAYPOINTS && !module.pageOnly) {
 			boolean th = !popup && headerToggleHover(mouseX, mouseY);
-			Ui.right(g, font, module.enabled ? "Enabled" : "Disabled", f.cx + f.cw - 40, f.cy + 7,
-					module.enabled ? Ui.GREEN_HI : Ui.MUTE);
-			Ui.toggle(g, f.cx + f.cw - 34, f.cy + 4, 26, 14, module.enabled, th);
+			Ui.right(g, font, FpsCheck.on(module) ? "Enabled" : "Disabled", f.cx + f.cw - 40, f.cy + 7,
+					FpsCheck.on(module) ? Ui.GREEN_HI : Ui.MUTE);
+			Ui.toggle(g, f.cx + f.cw - 34, f.cy + 4, 26, 14, FpsCheck.on(module), th);
 		}
 	}
 
@@ -678,7 +685,7 @@ public class ModSettingsScreen extends Screen {
 		boolean hover = inList(mouseX, mouseY) && in(mouseX, mouseY, c[0], c[1], c[2], c[3]);
 
 		if (r.special == SPECIAL_ENABLED) {
-			Ui.toggle(g, c[0], c[1], c[2], c[3], module.enabled, hover);
+			Ui.toggle(g, c[0], c[1], c[2], c[3], FpsCheck.on(module), hover);
 			return;
 		}
 		if (r.special == SPECIAL_KEY) {
@@ -1127,6 +1134,11 @@ public class ModSettingsScreen extends Screen {
 			module.toggle();
 			Settings.save();
 			clickSound();
+			return true;
+		}
+		if (button == 0 && hasPreview() && previewOn && FpsCheck.can(module) && in(mouseX, mouseY, previewX() + 6, fpsY, previewW() - 12, 20)) {
+			clickSound();
+			FpsCheck.again(module);
 			return true;
 		}
 		if (button == 0 && hasPreview() && in(mouseX, mouseY, eyeX(), f.cy + 2, 18, 18)) {

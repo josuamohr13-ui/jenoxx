@@ -76,6 +76,10 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Plus.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(AccountSwitch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(McStory::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(Tv::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(AfkTimer::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(SearchScreen::tick);
+		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Tv.close());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> { // kommt vom Netzwerk-Thread, Texturen gehoeren dem Render-Thread
 			SkinSync.clearOthers();
 			CommunityCapes.clearOthers();
@@ -290,6 +294,7 @@ public class JenoXxClient implements ClientModInitializer {
 		Features.updateFullbright(mc, Settings.FULLBRIGHT.enabled);
 		Features.tickZoom(mc, Settings.ZOOM.enabled && Settings.ZOOM.active);
 		Features.tickFreelook(mc, Settings.FREELOOK.enabled && Settings.FREELOOK.active && mc.screen == null);
+		ReportExtra.tick(mc);
 		TimerHud.tick(mc);
 		Waypoints.tick(mc);
 		Features.tickTime();

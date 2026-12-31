@@ -234,6 +234,31 @@ public final class Settings {
 	public static final HudSettings MUSIC_HUD = HudSettings.attach(
 			MUSIC, HudSettings.BOTTOM_LEFT, 4, 22, true).own();
 
+	// ===================== HUD: Watch Together =====================
+	public static final ClientModule TV = new ClientModule(
+			"watch_together", "Watch Together", "YouTube, Twitch, Spotify and more inside the game: on your screen or as a big screen in the world, alone or together with friends.",
+			false, ClientModule.none())
+			.withStatus(Tv::moduleStatus);
+	public static final Setting TV_OPEN = TV.button("Pick a video, stream or song", "Open...", TvScreen::open);
+	public static final Setting TV_KEY = TV.keyBind("open_key", "Hotkey: open", TvScreen::open);
+	public static final Setting TV_PAUSE = TV.keyBind("pause_key", "Hotkey: play / pause", Tv::pause);
+	public static final Setting TV_WHERE = TV.choice("where", "Where", 0, "On the screen (HUD)", "In the world");
+	public static final Setting TV_WIDTH = TV.slider("width", "Width on the screen", 100, 480, 10, 200, Setting.PX).visibleIf(() -> TV_WHERE.get() == 0);
+	public static final Setting TV_TITLE = TV.toggle("title", "Title and progress below", true).visibleIf(() -> TV_WHERE.get() == 0);
+	public static final Setting TV_SIZE = TV.slider("size", "Width in the world", 1, 16, 1, 5, v -> v == 1 ? "1 block" : v + " blocks").visibleIf(() -> TV_WHERE.get() == 1);
+	public static final Setting TV_ONLY = TV.toggle("only_video", "Show only the video, not the whole page", true);
+	public static final Setting TV_H_SOUND = TV.header("Sound");
+	public static final Setting TV_VOLUME = TV.slider("volume", "Volume", 0, 100, 5, 60, Setting.PCT);
+	public static final Setting TV_DISTANCE = TV.toggle("distance", "Quieter when I walk away", true).visibleIf(() -> TV_WHERE.get() == 1);
+	public static final Setting TV_H_PICTURE = TV.header("Picture");
+	public static final Setting TV_QUALITY = TV.choice("quality", "Sharpness", 1, "Low (most FPS)", "Normal", "High");
+	public static final Setting TV_FPS = TV.choice("smooth", "Movement", 0, "30 pictures / s", "60 pictures / s");
+	public static final Setting TV_H_FRIENDS = TV.header("Friends");
+	public static final Setting TV_INVITES = TV.toggle("invites", "Others can invite me to watch together", true);
+	public static final Setting TV_FORGET = TV.button("Sign out of all sites", "Sign out", Tv::signOut);
+	public static final HudSettings TV_HUD = HudSettings.attach(
+			TV, HudSettings.TOP_RIGHT, 8, 60, true);
+
 	// ===================== HUD: Text & Picture =====================
 	public static final ClientModule TEXT_BOX = new ClientModule(
 			"text_box", "Text & Picture", "A box on your screen with your own text, a picture, a GIF or a text file.",
@@ -415,6 +440,13 @@ public final class Settings {
 			ITEM_COUNTER, HudSettings.BOTTOM_RIGHT, 4, 4, true).own();
 
 	// ===================== HUD: Day Counter =====================
+	public static final ClientModule AFK = new ClientModule(
+			"afk_timer", "AFK Timer", "Shows how long you have not moved.", false, ClientModule.none());
+	public static final Setting AFK_AFTER = AFK.slider("after", "Start after", 10, 600, 10, 60, v -> v < 60 ? v + " s" : v % 60 == 0 ? v / 60 + " min" : v / 60 + ":" + String.format(java.util.Locale.ROOT, "%02d", v % 60) + " min");
+	public static final Setting AFK_BACK = AFK.toggle("back", "Tell me how long I was away when I am back", true);
+	public static final HudSettings AFK_HUD = HudSettings.attach(
+			AFK, HudSettings.TOP_CENTER, 0, 24, true);
+
 	public static final ClientModule DAY_COUNTER = new ClientModule(
 			"day_counter", "Day Counter", "Shows how many days you have spent in this world.",
 			false, ClientModule.none());
@@ -486,6 +518,7 @@ public final class Settings {
 	public static final Setting LP_SCENE = LIVE_PREVIEW.choice("scene", "Background", 0, SceneArt.names()).pictures();
 	public static final Setting LP_RANDOM = LIVE_PREVIEW.toggle("random", "Another background for every mod", false);
 	public static final Setting LP_MOVE = LIVE_PREVIEW.toggle("move", "Snow, petals, sparks and stars", true);
+	public static final Setting LP_FPS = LIVE_PREVIEW.toggle("fps", "Show how many FPS a mod costs or gives", true);
 	public static final Setting LP_BRIGHT = LIVE_PREVIEW.slider("bright", "Brightness", 40, 140, 5, 100, Setting.PCT);
 
 	// ===================== Custom Sky =====================
@@ -1227,6 +1260,12 @@ public final class Settings {
 	public static final Setting CL_SERVERS = CLIENT.toggle("server_button", "Multiplayer button in the pause menu (switch servers right from the game)", true);
 	public static final Setting CL_BUG = CLIENT.button("Something is broken?", "Report a bug", BugScreen::open);
 	public static final Setting CL_CRASH = CLIENT.choice("crash_reports", "Send errors with log and mod list to the JenoXx team", 0, "Ask me", "Always", "Never");
+	public static final Setting CL_H_REPORT = CLIENT.header("Also send to the JenoXx team with a bug report (all off until you turn it on)");
+	public static final Setting REP_PC = CLIENT.toggle("report_pc", "Computer parts: processor, graphics card, memory, screen", false);
+	public static final Setting REP_GAME = CLIENT.toggle("report_game", "Game settings: render distance, graphics, VSync ...", false);
+	public static final Setting REP_JENOXX = CLIENT.toggle("report_jenoxx", "Which JenoXx mods are on", false);
+	public static final Setting REP_FPS = CLIENT.toggle("report_fps", "My FPS while playing", false);
+	public static final Setting CL_H_MORE = CLIENT.header("More");
 	public static final Setting CL_LAST_MOD = CLIENT.toggle("shift_shortcut", "Left Shift + menu key opens the last mod", true);
 	public static final Setting CL_PROFILE_KEY = CLIENT.keyBind("profile_key", "Key to switch to the next profile", Profiles::next);
 	public static final Setting CL_PROFILE = CLIENT.data("profile", "Default");
@@ -1234,6 +1273,9 @@ public final class Settings {
 	public static final Setting CL_NAME_ICON = CLIENT.toggle("name_icon", "JenoXx icon on nametags", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
 	public static final Setting CL_OWN_STAR = CLIENT.toggle("own_star", "See my own name and star in 3rd person (roles and JenoXx+)", true)
+			.visibleIf(() -> CL_SHOW_ICON.bool());
+	public static final Setting CL_CTRL_K = CLIENT.toggle("ctrl_k", "Ctrl + K opens the quick search", true);
+	public static final Setting CL_CREATOR_ICON = CLIENT.toggle("creator_icon", "Creator icons next to names", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
 	public static final Setting CL_TAB_ICON = CLIENT.toggle("tab_icon", "JenoXx icon and name style in the tab list", true)
 			.visibleIf(() -> CL_SHOW_ICON.bool());
@@ -1248,10 +1290,10 @@ public final class Settings {
 	public static final Setting CO_BENCH_KEY = CLIENT.keyBind("bench_key", "Key to sit down on a bench", Bench::key)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_G));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
-	public static final Setting CO_STYLE = CLIENT.choice("cosmetic_style", "Look of my cosmetics", 0, "Realistic", "Minecraft style");
-	/** Einzeln gewaehlt: "id=b" (Minecraft-Stil) oder "id=r" (realistisch), mit Komma getrennt. */
+	public static final Setting CO_STYLE = CLIENT.choice("cosmetic_style", "Look of my cosmetics", 0, "Realistic", "Minecraft style", "Pixel style");
+	/** Einzeln gewaehlt: "id=b" (Minecraft-Stil), "id=p" (Pixel) oder "id=r" (realistisch), mit Komma getrennt. */
 	public static final Setting CO_STYLE_OWN = CLIENT.data("cosmetic_style_own", "");
-	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Minecraft style").visibleIf(() -> CO_OTHERS.bool());
+	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Minecraft style", "Pixel style").visibleIf(() -> CO_OTHERS.bool());
 	public static final Setting CO_LIVE_TILES = CLIENT.toggle("live_tiles", "Moving cosmetics in the menu", true);
 	public static final Setting CO_WING = CLIENT.slider("wing_swing", "How far wings swing", 40, 160, 10, 100, Setting.PCT);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
@@ -1572,6 +1614,8 @@ public final class Settings {
 	public static final Setting FB_H_VIEW = FPS_BOOST.header("Do not draw what I cannot see");
 	public static final Setting FB_BEHIND = FPS_BOOST.toggle("behind", "Skip animals, monsters and items behind me", true);
 	public static final Setting FB_WALLS = FPS_BOOST.toggle("walls", "Skip animals, monsters and items behind walls", true);
+	public static final Setting FB_TERRAIN = FPS_BOOST.toggle("terrain", "Search visible chunks less often (with Sodium)", true);
+	public static final Setting FB_PRIO = FPS_BOOST.toggle("priority", "Drawing goes first when the processor is busy (fewer stutters)", true);
 	public static final Setting FB_AMBIENT = FPS_BOOST.choice("ambient", "Particles of torches, leaves and water drops", 0, "All", "Half", "Few");
 	public static final Setting FB_H_FAR = FPS_BOOST.header("Do not draw things that are far away");
 	public static final Setting FB_FAR_ITEMS = FPS_BOOST.slider("far_items", "Dropped items", 0, 128, 8, 48, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
@@ -1899,7 +1943,7 @@ public final class Settings {
 			if (!include.test(m)) {
 				continue;
 			}
-			props.setProperty(m.id, String.valueOf(m.enabled));
+			props.setProperty(m.id, String.valueOf(FpsCheck.on(m)));
 			props.setProperty(m.id + ".key", m.key.getName());
 			for (Setting s : m.persistent()) {
 				String v = switch (s.type) {

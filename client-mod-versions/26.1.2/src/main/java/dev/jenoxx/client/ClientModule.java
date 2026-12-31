@@ -182,6 +182,7 @@ public final class ClientModule {
 	}
 
 	public void toggle() {
+		FpsCheck.cancel();
 		enabled = !enabled;
 	}
 

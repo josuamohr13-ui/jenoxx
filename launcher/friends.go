@@ -46,7 +46,7 @@ var certCache = struct {
 
 // friendHost: Server der Freunde (gleicher wie die Update-Adresse, sonst der JenoXx-Standard).
 func friendHost() string {
-	if u, err := url.Parse(updateURL()); err == nil && u.Host != "" {
+	if u, err := url.Parse(serverURL(updateURL(), onTestServer())); err == nil && u.Host != "" {
 		return u.Host
 	}
 	return defaultFriendHost

@@ -14,7 +14,8 @@ import java.util.List;
  * Farben werden in einem eigenen Farbwaehler (Feld, Farbton, Vorlagen, Hex) ausgesucht.
  */
 public class PlusScreen extends Screen {
-	private static final String[] TABS = {"JenoXx+", "Name", "Music", "Roles", "Gifts"};
+	private static final String[] TABS = {"JenoXx+", "Name", "Music", "Roles", "Gifts", "Creator"};
+	private static final int CREATOR = 5;
 	private static final String[] PERKS = {
 			"Unlimited friends (instead of 100)",
 			"75 groups (instead of 10)",
@@ -59,7 +60,27 @@ public class PlusScreen extends Screen {
 	}
 
 	private String[] tabs() {
-		return Plus.owner() ? TABS : Plus.hasStars() ? new String[]{TABS[0], TABS[1], TABS[2], "Star"} : new String[]{TABS[0], TABS[1], TABS[2]};
+		int[] ids = tabIds();
+		String[] t = new String[ids.length];
+		for (int i = 0; i < t.length; i++) {
+			t[i] = ids[i] == 3 && !Plus.owner() ? "Star" : TABS[ids[i]];
+		}
+		return t;
+	}
+
+	/** Welche Seiten es fuer diesen Spieler gibt. */
+	private static int[] tabIds() {
+		return Plus.owner() ? new int[]{0, 1, 2, 3, 4, CREATOR} : Plus.hasStars() ? new int[]{0, 1, 2, 3, CREATOR} : new int[]{0, 1, 2, CREATOR};
+	}
+
+	private static int tabAt() {
+		int[] ids = tabIds();
+		for (int i = 0; i < ids.length; i++) {
+			if (ids[i] == tab) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	private static Plus.Style draft() {
@@ -85,7 +106,7 @@ public class PlusScreen extends Screen {
 			initPicker();
 			return;
 		}
-		if (tab >= tabs().length) {
+		if (tabAt() < 0) {
 			tab = 0;
 		}
 		int cx = px + PAD, cw = pw - 2 * PAD;
@@ -98,6 +119,8 @@ public class PlusScreen extends Screen {
 			initRoles(cx, cw, top);
 		} else if (tab == 4) {
 			initOwner(cx, cw, top);
+		} else if (tab == CREATOR) {
+			initCreator(cx, cw, top);
 		}
 	}
 
@@ -220,6 +243,37 @@ public class PlusScreen extends Screen {
 			draft = Plus.Style.NONE;
 			rebuildWidgets();
 		}));
+	}
+
+	private void initCreator(int cx, int cw, int top) {
+		CreatorPage.layout(cx, top, cw, py + ph - 6);
+		field(CreatorPage.codeBox(), "creator code", CreatorPage.code, v -> CreatorPage.code = v);
+		int[] r = CreatorPage.codeButton();
+		GlassButton use = new GlassButton(r[0], r[1], r[2], r[3], "Use code", 1, b -> {
+			CreatorPage.use();
+			rebuildWidgets();
+		});
+		use.active = FriendClient.connected();
+		addRenderableWidget(use);
+		if (Plus.owner()) {
+			field(CreatorPage.adminBox(0), "player name", CreatorPage.player, v -> CreatorPage.player = v);
+			field(CreatorPage.adminBox(1), "new code", CreatorPage.newCode, v -> CreatorPage.newCode = v);
+			r = CreatorPage.adminButton();
+			addRenderableWidget(new GlassButton(r[0], r[1], r[2], r[3], "Make creator", 1, b -> CreatorPage.make()));
+		}
+		creatorState = String.valueOf(Creators.own != null) + Plus.owner();
+	}
+
+	/** Womit die Creator-Seite aufgebaut wurde; aendert sich das, wird sie neu aufgebaut. */
+	private String creatorState = "";
+
+	private void field(int[] r, String hint, String value, java.util.function.Consumer<String> to) {
+		FlatEditBox box = new FlatEditBox(font, r[0], r[1], r[2], r[3], Component.literal(hint));
+		box.setMaxLength(16);
+		box.setHint(Component.literal(hint));
+		box.setValue(value);
+		box.setResponder(v -> to.accept(v.replaceAll("[^A-Za-z0-9_]", "")));
+		addRenderableWidget(box);
 	}
 
 	private void initOwner(int cx, int cw, int top) {
@@ -372,13 +426,16 @@ public class PlusScreen extends Screen {
 		String[] t = tabs();
 		int tw = Ui.segmentedWidth(font, t);
 		int seg = Ui.segmentAt(font, px + PAD, py + 48, tw, 20, t, mx, my);
-		if (seg >= 0 && seg != tab) {
-			tab = seg;
+		if (seg >= 0 && tabIds()[seg] != tab) {
+			tab = tabIds()[seg];
 			if (tab == 3 && Plus.owner()) {
 				Plus.admin("ROLES");
 			}
 			if (tab == 4) {
 				GiftPage.open();
+			}
+			if (tab == CREATOR) {
+				CreatorPage.open();
 			}
 			rebuildWidgets();
 			return true;
@@ -397,6 +454,11 @@ public class PlusScreen extends Screen {
 			}
 		}
 		if (tab == 3 && button == 0 && Plus.owner() && rolesClick(mx, my, cx, pw - 2 * PAD, top)) {
+			return true;
+		}
+		if (tab == CREATOR && button == 0 && CreatorPage.click(font, mx, my)) {
+			MenuFrame.click();
+			rebuildWidgets();
 			return true;
 		}
 		if (tab == 4 && button == 0 && GiftPage.click(font, mx, my)) {
@@ -496,7 +558,7 @@ public class PlusScreen extends Screen {
 		}
 		frame.title(g, font, "JenoXx+", state, frame.cx, Plus.active() ? Ui.pick(0xFFFFD27A, 0xFF9A6A00) : Ui.DIM);
 		String[] t = tabs();
-		Ui.segmented(g, font, px + PAD, py + 48, Ui.segmentedWidth(font, t), 20, t, tab, mouseX, mouseY);
+		Ui.segmented(g, font, px + PAD, py + 48, Ui.segmentedWidth(font, t), 20, t, tabAt(), mouseX, mouseY);
 		int cx = px + PAD, cw = pw - 2 * PAD, top = py + TOP;
 		if (tab == 0) {
 			renderPlans(g, cx, cw, top);
@@ -508,6 +570,11 @@ public class PlusScreen extends Screen {
 			renderStars(g, cx, cw, top, mouseX, mouseY);
 		} else if (tab == 3) {
 			renderRoles(g, cx, cw, top, mouseX, mouseY);
+		} else if (tab == CREATOR) {
+			if (picker == 0 && !creatorState.equals(String.valueOf(Creators.own != null) + Plus.owner())) {
+				minecraft.execute(this::rebuildWidgets);
+			}
+			CreatorPage.render(g, font, mouseX, mouseY);
 		} else {
 			GiftPage.render(g, font, mouseX, mouseY);
 		}
@@ -861,6 +928,10 @@ public class PlusScreen extends Screen {
 	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
 		if (picker == 0 && tab == 3) {
 			roleScroll = Math.max(0, roleScroll - (int) Math.signum(dy));
+			return true;
+		}
+		if (picker == 0 && tab == CREATOR) {
+			CreatorPage.wheel(dy);
 			return true;
 		}
 		if (picker == 0 && tab == 4) {

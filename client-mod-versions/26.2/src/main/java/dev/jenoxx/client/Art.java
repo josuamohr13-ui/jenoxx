@@ -148,11 +148,55 @@ final class Art {
 	}
 
 	static Identifier cape(String id) {
-		return get("cape/" + id, CAPE_W, CAPE_H, true, (t, w, h, a, b) -> CapeArt.paint(id, t, w, h, a, b));
+		Painter p = (t, w, h, a, b) -> CapeArt.paint(id, t, w, h, a, b);
+		return Cosmetics.pixel ? coarse("cape/" + id, CAPE_W, CAPE_H, 3, p) : get("cape/" + id, CAPE_W, CAPE_H, true, p);
 	}
 
 	static Identifier wing(String id) {
 		WingShapes.Sprite s = WingShapes.fine(id);
-		return s == null ? null : get("wing/" + id, s.w, s.h, true, (t, w, h, a, b) -> WingShapes.paintFrame(s, t, a, b));
+		if (s == null) {
+			return null;
+		}
+		Painter p = (t, w, h, a, b) -> WingShapes.paintFrame(s, t, a, b);
+		return Cosmetics.pixel ? coarse("wing/" + id, s.w, s.h, Math.max(2, Math.round(0.45f / s.cell)), p) : get("wing/" + id, s.w, s.h, true, p);
+	}
+
+	/** Dasselbe Bild aus groesseren Pixeln mit klaren Kanten und wenigen Farbstufen, wie von Hand gemalt. */
+	private static Identifier coarse(String key, int fw, int fh, int step, Painter painter) {
+		return get(key + "#p", Math.max(1, Math.round(fw / (float) step)), Math.max(1, Math.round(fh / (float) step)), true, (t, w, h, a, b) -> {
+			int[] fa = new int[fw * fh], fb = new int[fw * fh];
+			painter.paint(t, fw, fh, fa, fb);
+			for (int y = 0; y < h; y++) {
+				for (int x = 0; x < w; x++) {
+					int x0 = x * fw / w, x1 = Math.max(x0 + 1, (x + 1) * fw / w), y0 = y * fh / h, y1 = Math.max(y0 + 1, (y + 1) * fh / h);
+					a[y * w + x] = mean(fa, fw, x0, y0, x1, y1, true);
+					b[y * w + x] = mean(fb, fw, x0, y0, x1, y1, false);
+				}
+			}
+		});
+	}
+
+	private static int mean(int[] px, int w, int x0, int y0, int x1, int y1, boolean hard) {
+		int sa = 0, sr = 0, sg = 0, sb = 0, n = (x1 - x0) * (y1 - y0);
+		for (int y = y0; y < y1; y++) {
+			for (int x = x0; x < x1; x++) {
+				int c = px[y * w + x], al = c >>> 24;
+				sa += al;
+				sr += (c >> 16 & 255) * al;
+				sg += (c >> 8 & 255) * al;
+				sb += (c & 255) * al;
+			}
+		}
+		int al = sa / n;
+		if (sa == 0 || hard && al < 100) {
+			return 0;
+		}
+		// weiche Flaechen (Glas, Membran) bleiben durchsichtig, Raender werden hart
+		al = hard ? al > 200 ? 255 : al : Math.min(255, al / 24 * 24);
+		return al << 24 | step(sr / sa) << 16 | step(sg / sa) << 8 | step(sb / sa);
+	}
+
+	private static int step(int v) {
+		return Math.min(255, (v + 7) / 15 * 15);
 	}
 }

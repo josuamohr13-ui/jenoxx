@@ -115,13 +115,14 @@ public final class PreviewExport {
 	}
 
 	/** Alle Ecken eines einzelnen Teils ueber eine ganze Bewegung (x, y, z in Bloecken); leer = Textur fehlt noch. */
-	static float[] shape(int entityId, Cosmetics.Item it, boolean block) {
+	static float[] shape(int entityId, Cosmetics.Item it, int style) {
 		ModelPart head = part(0, 0, 0), body = part(0, 0, 0), rightArm = part(-5, 2, 0), leftArm = part(5, 2, 0);
 		ModelPart rightLeg = part(-1.9f, 12, 0), leftLeg = part(1.9f, 12, 0);
 		Capture cap = new Capture();
-		boolean was = exporting, blocky = Cosmetics.blocky;
+		boolean was = exporting;
+		int before = Cosmetics.look();
 		exporting = true;
-		Cosmetics.blocky = block;
+		Cosmetics.look(style);
 		try {
 			for (int f = 0; f < 8; f++) {
 				Motion.exportTime = 40 + f * 7.5f;
@@ -132,7 +133,7 @@ public final class PreviewExport {
 			return new float[0];
 		} finally {
 			exporting = was;
-			Cosmetics.blocky = blocky;
+			Cosmetics.look(before);
 			Motion.endExport();
 		}
 		float[] a = cap.toArray(), out = new float[a.length / 13 * 12];
