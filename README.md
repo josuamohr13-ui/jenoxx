@@ -18,3 +18,7 @@ JenoXx Client is a free Minecraft: Java Edition client for Windows with mods, co
 | `website` | Website und Shop |
 
 Nicht offiziell mit Mojang oder Microsoft verbunden. „Minecraft“ ist eine Marke von Mojang AB.
+
+## Lizenz
+
+All Rights Reserved. Spielen, Videos machen und weitersagen ist erlaubt, Code oder Designs kopieren nicht. Details stehen in der Datei [LICENSE](LICENSE).

@@ -5,7 +5,7 @@
 	"name": "JenoXx Client",
 	"description": "Leichter Client-Mod mit HUDs, Zoom, Fullbright und vielen Visual-Modulen.",
 	"authors": ["JenoXx"],
-	"license": "MIT",
+	"license": "All-Rights-Reserved",
 	"environment": "client",
 	"entrypoints": {
 		"client": ["dev.jenoxx.client.JenoXxClient"]
