@@ -549,14 +549,16 @@ final class Soft {
 		int count = n;
 		int turn = Cosmetics.mirrored(pose) ? 3 : 0; // gespiegelte Seite: Ecken andersherum
 		float[] up = Cosmetics.glowUp();
+		boolean lift = Cosmetics.pixel && up != null; // Pixel-Stil: Seiten etwas heller, damit die Farben leuchten
 		Cosmetics.Geometry geo = (p, vc) -> {
 			float[] shine = Cosmetics.local(p, up);
+			float lx = lift && shine != null ? shine[0] * 0.5f : 0, ly = lift && shine != null ? shine[1] * 0.5f : 0, lz = lift && shine != null ? shine[2] * 0.5f : 0;
 			Emit to = new Emit(vc, p);
 			for (int k = 0; k < count; k++) {
 				int i = k ^ turn, o = i * 6;
 				boolean glow = cc[i * 2 + 1] != 0, up1 = glow && shine != null;
 				to.put(vv[o] / 16f, vv[o + 1] / 16f, vv[o + 2] / 16f, cc[i * 2], tt == null ? 0.5f : tt[i * 2], tt == null ? 0.5f : tt[i * 2 + 1], OverlayTexture.NO_OVERLAY, glow ? Cosmetics.FULL_BRIGHT : light,
-						up1 ? shine[0] : vv[o + 3], up1 ? shine[1] : vv[o + 4], up1 ? shine[2] : vv[o + 5]);
+						up1 ? shine[0] : vv[o + 3] + lx, up1 ? shine[1] : vv[o + 4] + ly, up1 ? shine[2] : vv[o + 5] + lz);
 			}
 		};
 		if (tex == null) {

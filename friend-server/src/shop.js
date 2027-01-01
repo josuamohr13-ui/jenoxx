@@ -10,6 +10,7 @@
  */
 import { donate } from "./weblogin.js";
 import { discordRoute, codePage } from "./discord.js";
+import { kofiHook } from "./kofi.js";
 import { createOrder, finishOrder, paypalHook, paypalSet, paypalState } from "./paypal.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -537,6 +538,7 @@ export async function shopRoute(request, env, url, path) {
 			discount: PLUS_DISCOUNT,
 			shop: payReady(env) && !(pay && ["key", "setup", "due", "review", "blocked"].includes(pay.account)), // sonst "wird gerade eingerichtet"
 			pay,
+			kofi: help.kofi || "", // Guthaben ueber Ko-fi, src/kofi.js
 			donate: help.url || "", // freiwillige Spende, hat nichts mit Kaeufen zu tun
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 			names: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.name])),
@@ -555,6 +557,7 @@ export async function shopRoute(request, env, url, path) {
 		const info = await hub(env, "/shopinfo?name=" + encodeURIComponent(name));
 		return Response.json(info || { plus: false, items: [], free: [] });
 	}
+	if (path === "/pay/kofi") return request.method === "POST" ? kofiHook(request, env) : new Response("JenoXx: this address is for Ko-fi.");
 	if (path === "/pay/webhook" && request.method === "POST") return webhook(request, env);
 	if (path === "/pay/paypal") return paypalReturn(env, url);
 	if (path === "/pay/paypal/hook" && request.method === "POST") return paypalSet(env) ? paypalHook(request, env, minPrice, hub) : new Response("not configured", { status: 503 });

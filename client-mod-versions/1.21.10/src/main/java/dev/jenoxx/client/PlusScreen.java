@@ -142,7 +142,7 @@ public class PlusScreen extends Screen {
 				b -> minecraft.setScreen(new BuyScreen(this, "plus_month", "JenoXx+ for 1 month", "All benefits for 31 days").gift(giftName)));
 		GlassButton year = new GlassButton(cx + half + 18, by, half - 20, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
 				b -> minecraft.setScreen(new BuyScreen(this, "plus_year", "JenoXx+ for 1 year", "All benefits for 366 days").gift(giftName)));
-		month.active = year.active = (Plus.shopReady() || Plus.credit() >= Plus.price("plus_month")) && FriendClient.connected();
+		month.active = year.active = (Plus.topUp() || Plus.credit() >= Plus.price("plus_month")) && FriendClient.connected();
 		addRenderableWidget(month);
 		addRenderableWidget(year);
 		int cw2 = Math.min(108, cw - 66 - 136 - 80); // Guthaben, links neben Discord
@@ -675,7 +675,7 @@ public class PlusScreen extends Screen {
 		int y0 = top + h + 8;
 		Ui.text(g, font, "Gift it to", cx + 4, y0 + 6, Ui.DIM);
 		Ui.textScaled(g, font, Ui.fit(font, Plus.shopReady() ? "You pay safely in the browser. It unlocks within seconds after paying."
-				: "Buying opens soon - payments are being set up.", (int) (cw / 0.8f)), Ui.REG, cx + 4, y0 + 27, Plus.shopReady() ? Ui.MUTE : 0xFFFFB84D, 0.8f);
+				: Plus.viaKofi() ? "You pay with your credit. It unlocks right away." : "Buying opens soon - payments are being set up.", (int) (cw / 0.8f)), Ui.REG, cx + 4, y0 + 27, Plus.topUp() ? Ui.MUTE : 0xFFFFB84D, 0.8f);
 		int colW = (cw - 6) / 2, start = y0 + 42;
 		int step = Math.min(38, (py + ph - 8 - start) / ((PERKS.length + 1) / 2));
 		for (int i = 0; i < PERKS.length; i++) {

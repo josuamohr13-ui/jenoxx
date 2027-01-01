@@ -140,6 +140,9 @@ public class HudEditorScreen extends Screen {
 			focus = dragging != null ? dragging : resizing;
 			return;
 		}
+		if (focus != null && bounds(focus) && corner(focus.hud, mx, my)) {
+			return;
+		}
 		ClientModule h = hit(mx, my);
 		if (h != null) {
 			if (focus == null || !bounds(focus) || chipAt(focus, mx, my) == 0) {
@@ -154,6 +157,18 @@ public class HudEditorScreen extends Screen {
 
 	private static boolean nearBox(HudSettings h, double mx, double my) {
 		return mx >= h.bx - 10 && mx < h.bx + h.bw + 10 && my >= h.by - 10 && my < h.by + h.bh + 10;
+	}
+
+	/** Ecke unten rechts: gross genug, um sie ohne genaues Zielen zu treffen. */
+	private static boolean corner(HudSettings h, double mx, double my) {
+		int in = Math.min(14, Math.min(h.bw, h.bh) / 3);
+		return mx >= h.bx + h.bw - in && mx < h.bx + h.bw + 12 && my >= h.by + h.bh - in && my < h.by + h.bh + 12;
+	}
+
+	private void startSize(ClientModule m) {
+		resizing = m;
+		resizeW0 = Math.max(1f, m.hud.bw / m.hud.bs);
+		resizeH0 = Math.max(1f, m.hud.bh / m.hud.bs);
 	}
 
 	private ClientModule chipOwner(double mx, double my) {
@@ -217,12 +232,17 @@ public class HudEditorScreen extends Screen {
 			Ui.textScaled(g, font, name, Ui.REG, lx + 6, ly + 3.5f, Ui.TEXT, 0.8f);
 
 			int hv = chipHover == focus ? chipAt(focus, mouseX, mouseY) : 0;
+			if (hv == 0 && dragging == null && corner(h, mouseX, mouseY)) {
+				hv = 3;
+			}
+			int ex = h.bx + h.bw + 4, ey = h.by + h.bh + 4, ec = hv == 3 || resizing == focus ? 0xFFFFFFFF : 0xB0FFFFFF; // Griff an der Ecke
+			g.fill(ex - 14, ey - 3, ex, ey, ec);
+			g.fill(ex - 3, ey - 14, ex, ey - 3, ec);
 			if (resizing == focus) {
 				hv = 3;
 			}
 			chip(g, "gear", gearX(h), gearY(h), hv == 1, Ui.BLUE);
 			chip(g, "close", crossX(h), crossY(h), hv == 2, Ui.RED);
-			chip(g, "resize", dotX(h), dotY(h), hv == 3, Ui.BLUE);
 			if (hv != 0) {
 				tip = hv == 1 ? "Settings" : hv == 2 ? "Hide" : "Resize  " + h.scale.get() + "%";
 			}
@@ -269,10 +289,12 @@ public class HudEditorScreen extends Screen {
 					owner.enabled = false;
 					Settings.save();
 				} else {
-					resizing = owner;
-					resizeW0 = Math.max(1f, h.bw / h.bs);
-					resizeH0 = Math.max(1f, h.bh / h.bs);
+					startSize(owner);
 				}
+				return true;
+			}
+			if (focus != null && bounds(focus) && corner(focus.hud, mouseX, mouseY)) {
+				startSize(focus);
 				return true;
 			}
 		}

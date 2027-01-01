@@ -19,6 +19,8 @@ import java.util.function.Supplier;
  * Stoffe ({@link Cloth}) des Spielers. Achsen wie im Modell: x = links, y = unten, z = hinten, in Pixeln (1/16 Block).
  */
 final class Motion {
+	/** Haltung der Pixel-Modelle dieses Spielers. */
+	final java.util.Map<String, RigDraw.Mesh> poses = new java.util.HashMap<>();
 	private static final Map<Integer, Motion> ALL = new ConcurrentHashMap<>();
 	private static final int GUI = 1 << 30;
 

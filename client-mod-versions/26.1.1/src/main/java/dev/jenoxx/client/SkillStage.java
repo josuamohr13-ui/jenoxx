@@ -10,7 +10,7 @@ final class SkillStage {
 	private static final Map<String, TexturePack.Tex> TEX = new ConcurrentHashMap<>();
 	private static final TexturePack.Tex WHITE = new TexturePack.Tex("white", 64, 64, fill(0xFFFFFFFF));
 	private static final String[] BLOCKS = {"block/grass_block_top", "block/grass_block_side", "block/stone", "block/oak_planks", "block/white_wool", "block/red_wool", "block/obsidian", "block/water_still", "block/smooth_stone", "block/dirt", "block/glass", "block/grass_block_side_overlay", "block/diamond_block", "block/oak_log", "block/oak_leaves"};
-	private static final String[] ITEMS = {"diamond_sword", "diamond_axe", "mace", "iron_spear", "trident", "totem_of_undying", "wind_charge", "water_bucket", "bucket", "bow", "arrow", "white_wool"};
+	private static final String[] ITEMS = {"diamond_sword", "diamond_axe", "mace", "iron_spear", "trident", "totem_of_undying", "wind_charge", "water_bucket", "bucket", "bow", "arrow", "white_wool", "fishing_rod", "fishing_rod_cast", "end_crystal", "ender_pearl"};
 
 	private static final TexturePack.Tex SHADE = shade();
 
@@ -360,6 +360,14 @@ final class SkillStage {
 		TexturePack.Tex t = TEX.get("item/" + id);
 		if (t != null && r != null) {
 			r.item(new Matrix4f(cam).translate((float) x, (float) y, (float) z).rotateY(rad(spin)).scale(size).translate(-0.5f, -0.5f, -0.5f), t, 0.3f);
+		}
+	}
+
+	/** Duenne Linie aus kleinen Wuerfeln, zum Beispiel die Angelschnur. */
+	void line(double x0, double y0, double z0, double x1, double y1, double z1, double sag, int color) {
+		for (int i = 0; i <= 22; i++) {
+			double k = i / 22.0;
+			dot(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - sag * 4 * k * (1 - k), z0 + (z1 - z0) * k, 0.035, color);
 		}
 	}
 

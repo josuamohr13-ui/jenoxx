@@ -69,6 +69,8 @@ h2.grp{font-size:24px;margin:34px 0 14px}h2.grp:first-child{margin-top:0}
 
 .plusbox{margin-top:110px;padding:44px;display:grid;grid-template-columns:1fr 1.15fr;gap:40px;scroll-margin-top:100px}
 .help{margin-top:22px;padding:34px 44px;display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:center;scroll-margin-top:100px}.help[hidden]{display:none}.help h2{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.035em}.help p{margin-top:10px}.help .go{display:grid;gap:14px;justify-items:stretch}.help .go .btn{text-align:center;justify-content:center}.help form{display:grid;gap:8px}.help form[hidden],.help a[hidden]{display:none}.help label,.help small{font-size:13px;color:var(--dim)}
+.credit .own{grid-column:1/-1;display:grid;gap:12px;padding-top:24px;border-top:1px solid var(--line,rgba(127,127,127,.25))}.credit .own[hidden]{display:none}.own form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.own form .txt{flex:1 1 180px;min-width:0}.own small,.own .st{color:var(--ink-2)}.own .st.ok{color:#1f9d57;font-weight:600}.own .kopen span,.own .kopen small{flex:1 1 100%}
+.ksteps{margin:18px 0 14px;padding-left:22px;display:grid;gap:14px}.ksteps .txt{width:100%;margin-top:6px}.kcopy{display:flex;gap:8px;align-items:center;margin-top:6px}.kcopy code{flex:1;min-width:0;padding:10px 14px;border-radius:12px;background:var(--fill,rgba(127,127,127,.14));font-family:inherit;font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
 .credit{margin-top:22px;padding:34px 44px;display:grid;grid-template-columns:1fr 1.15fr;gap:40px;align-items:center;scroll-margin-top:100px}.credit h2{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.035em}.credit p{margin-top:10px;color:var(--ink-2)}.sums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sums button{padding:20px 8px;border-radius:var(--r-lg);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);font-size:clamp(19px,1.8vw,24px);font-weight:700;letter-spacing:-.03em;transition:background .2s,box-shadow .2s}.sums button:hover{background:var(--fill-2);box-shadow:inset 0 0 0 1.8px var(--gold)}.coin{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:linear-gradient(#ffdf8a,#f0a93a);color:#7a4a08;font-size:.8em;font-weight:800;margin-right:.45em;vertical-align:.06em;letter-spacing:0}
 .plusbox h2{font-size:clamp(32px,4vw,52px);letter-spacing:-.045em}.plusbox ul{list-style:none;padding:0;margin-top:22px;display:grid;gap:11px}.plusbox li{display:flex;gap:11px;align-items:center}.plusbox li .i{color:var(--gold)}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-self:center}
@@ -139,9 +141,10 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
   <div class="card credit" id="guthaben">
     <div><h2><span class="coin">€</span>Guthaben</h2><p>Einmal aufladen und dann direkt im Spiel oder hier einkaufen: Cosmetics, Emotes, Sets und JenoXx+.</p><p class="small" id="credNow"></p></div>
     <div class="sums"><button data-buy="credit:500">5 €</button><button data-buy="credit:1000">10 €</button><button data-buy="credit:2000">20 €</button><button data-buy="credit:5000">50 €</button></div>
+    <div class="own" id="kOwn" hidden></div>
   </div>
   <div class="card help" id="spende" hidden>
-    <div><h2>JenoXx unterstützen</h2><p>Der Client ist gratis und bleibt es. Wenn du möchtest, kannst du freiwillig etwas spenden, so viel du willst.</p><p class="small">Eine Spende ist ein Geschenk: Du bekommst dafür keine Cosmetics, kein JenoXx+ und kein Guthaben. Wenn du etwas kaufen möchtest, <a href="#guthaben">lade Guthaben auf</a>. Unter 18? Frag vorher deine Eltern.</p></div>
+    <div><h2>JenoXx unterstützen</h2><p>Der Client ist gratis und bleibt es. Wenn du möchtest, kannst du freiwillig etwas spenden, so viel du willst.</p><p class="small">Über diesen Knopf ist es ein reines Geschenk, du bekommst dafür kein Guthaben. Wenn du etwas kaufen möchtest, <a href="#guthaben">lade Guthaben auf</a>. Unter 18? Frag vorher deine Eltern.</p></div>
     <div class="go"><a class="btn solid" id="helpGo" target="_blank" rel="noopener noreferrer">Mit PayPal spenden</a>
       <form id="helpForm" hidden><label for="helpLink">Nur du siehst das: dein PayPal-Link</label><input class="txt" id="helpLink" placeholder="paypal.me/deinname" autocomplete="off" spellcheck="false"><button class="btn clear">Speichern</button><small id="helpMsg">Leer lassen und speichern blendet den Knopf für alle aus.</small></form></div>
   </div>
@@ -158,6 +161,18 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
     <div class="sum"><span>Preis</span><span class="price" id="bPrice"></span></div><div class="pays" data-pays></div><div class="small" id="bNote"></div>
   </div>
   <div class="acts"><button class="btn clear" id="bCancel">Abbrechen</button><button class="btn clear" id="bPay" hidden>Anders bezahlen</button><button class="btn solid" id="bGo">Zur Bezahlung</button></div>
+</div></dialog>
+
+<dialog id="kofi"><div class="box">
+  <h3>Guthaben aufladen</h3>
+  <div class="small">Du bezahlst auf Ko-fi, zum Beispiel mit PayPal. Dein Guthaben kommt danach von selbst.</div>
+  <ol class="ksteps">
+    <li><label for="kName">Für welchen Spieler?</label><input class="txt" id="kName" maxlength="16" spellcheck="false" autocomplete="off" placeholder="Minecraft-Name"></li>
+    <li><span>Kopier diesen Text:</span><div class="kcopy"><code id="kText"></code><button class="btn clear sm" id="kCopy" type="button">Kopieren</button></div></li>
+    <li><span>Gib auf Ko-fi <b id="kSum"></b> ein und füg den Text bei der <b>Nachricht</b> ein. Nur so wissen wir, wer du bist.</span></li>
+  </ol>
+  <div class="small" id="kNote">Unter 18? Frag vorher deine Eltern.</div>
+  <div class="acts"><button class="btn clear" id="kClose" type="button">Abbrechen</button><button class="btn solid" id="kGo" type="button">Kopieren und zu Ko-fi</button></div>
 </div></dialog>
 
 <script src="viewer.js"></script>
@@ -280,6 +295,7 @@ $("helpForm").onsubmit = async (e) => {
 };
 function showAccount() {
   showHelp(); showCredit();
+  if (JXL.ses && ME && ME.owner) { if (!kAdm) kAdmin({ op: "list" }); } else if (kAdm) { kAdm = null; drawOwn(); }
   const on = !!JXL.ses && !!ME, box = $("accBox"); box.hidden = !on; $("nameForm").hidden = $("who").hidden = on; if (!on) return;
   box.textContent = ""; const d = document.createElement("div"), n = (ME.items || []).length, until = ME.plusUntil > Date.now() ? " bis " + new Date(ME.plusUntil).toLocaleDateString("de") : "";
   d.innerHTML = "<b>" + esc(ME.name) + "</b><small>" + (ME.plus ? '<span class="plus">JenoXx+' + until + "</span>" + (ME.discount ? " · " + ME.discount + " % Rabatt" : "") : !n ? "Noch nichts gekauft" : n === 1 ? "1 gekauftes Teil" : n + " gekaufte Teile") + "</small>";
@@ -300,6 +316,56 @@ const credit = () => JXL.ses && ME ? ME.credit || 0 : 0;
 const cost = (key) => { const d = ME && ME.discount && !/^(plus_|credit:)/.test(key) ? ME.discount : 0; return Math.round((SHOP.prices[key] || 0) * (100 - d) / 100); };
 const withCredit = (key) => !key.startsWith("credit:") && !!JXL.ses && !!ME && credit() >= cost(key);
 const showCredit = () => { $("credNow").textContent = JXL.ses && ME ? "Du hast gerade " + euro(credit()) + "." : "Melde dich an, um dein Guthaben zu sehen und zu benutzen."; };
+/* ---------- Aufladen ueber Ko-fi: der Name in der Nachricht sagt dem Server, wer bezahlt hat ---------- */
+let kWait = 0;
+const kLine = () => "Minecraft: " + $("kName").value.trim();
+const kShow = () => { const ok = okName($("kName").value.trim()); $("kText").textContent = ok ? kLine() : "Minecraft: …"; $("kGo").disabled = $("kCopy").disabled = !ok; };
+function openKofi(cents) {
+  $("kName").value = ME ? ME.name : $("name").value.trim(); $("kSum").textContent = cents ? euro(cents) : "deinen Betrag"; $("kNote").textContent = "Unter 18? Frag vorher deine Eltern."; $("kClose").textContent = "Abbrechen"; kShow(); $("kofi").showModal();
+}
+async function kCopy() {
+  try { await navigator.clipboard.writeText(kLine()); $("kCopy").textContent = "Kopiert"; } catch (e) { const s = getSelection(); s.removeAllRanges(); const g = document.createRange(); g.selectNodeContents($("kText")); s.addRange(g); }
+}
+$("kName").oninput = () => { $("kCopy").textContent = "Kopieren"; kShow(); };
+$("kCopy").onclick = kCopy;
+$("kClose").onclick = () => $("kofi").close();
+$("kofi").onclick = (e) => { if (e.target === $("kofi")) $("kofi").close(); };
+$("kofi").onclose = () => clearInterval(kWait);
+$("kGo").onclick = () => {
+  kCopy(); open("https://ko-fi.com/" + SHOP.kofi, "_blank", "noopener"); $("kClose").textContent = "Schließen";
+  $("kNote").textContent = "Ko-fi ist offen und dein Text ist kopiert. Nach dem Bezahlen ist das Guthaben meist in ein paar Sekunden da.";
+  if (!JXL.ses || !ME || $("kName").value.trim().toLowerCase() !== ME.name.toLowerCase()) return;
+  const before = credit(), end = Date.now() + 15 * 60000; clearInterval(kWait);
+  kWait = setInterval(async () => { if (Date.now() > end) return clearInterval(kWait); if (document.hidden) return; await loadMe().catch(() => 0); if (credit() > before) { clearInterval(kWait); $("kNote").textContent = "Danke! " + euro(credit() - before) + " sind da. Du hast jetzt " + euro(credit()) + "."; } }, 6000);
+};
+/* Nur der Besitzer: Ko-fi verbinden und Zahlungen ohne klaren Namen zuordnen */
+let kAdm = null;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+async function kAdmin(b, msg) {
+  try { kAdm = await web("kofi", b); SHOP.kofi = kAdm.token && kAdm.seen ? kAdm.page : ""; drawOwn(b.op === "save" ? "Gespeichert." : b.op === "give" ? "Zugeordnet, das Guthaben ist da." : ""); }
+  catch (e) { if (msg) msg.textContent = e.message || "Das hat nicht geklappt."; }
+}
+function drawOwn(text) {
+  const box = $("kOwn"), a = kAdm; box.hidden = !a; if (!a) return; box.textContent = "";
+  box.append(el("b", "", "Nur du siehst das: automatisches Guthaben über Ko-fi"));
+  const state = !a.page || !a.token ? "Noch nicht verbunden." : !a.seen ? "Fast fertig: Klick auf Ko-fi bei „Webhooks“ auf „Send Single Tip Test“ und lade diese Seite neu." : "Verbunden. Letzte Meldung: " + new Date(a.seen).toLocaleString("de");
+  box.append(el("span", "st" + (a.seen && a.page ? " ok" : ""), state));
+  const f = el("form"), page = el("input", "txt"), tok = el("input", "txt"), go = el("button", "btn clear", "Speichern"), msg = el("small", "", text || "");
+  page.placeholder = "ko-fi.com/deinname"; page.value = a.page; page.setAttribute("aria-label", "Ko-fi-Seite"); tok.placeholder = a.token ? "Verification Token ist gespeichert" : "Verification Token"; tok.type = "password"; tok.autocomplete = "off"; tok.setAttribute("aria-label", "Verification Token");
+  f.onsubmit = (e) => { e.preventDefault(); kAdmin({ op: "save", page: page.value.trim(), token: tok.value.trim() }, msg); };
+  f.append(page, tok, go); box.append(f);
+  const h = el("div", "kcopy"), c = el("button", "btn clear sm", "Kopieren"); c.type = "button"; c.onclick = async () => { try { await navigator.clipboard.writeText(a.hook); c.textContent = "Kopiert"; } catch (e) {} };
+  h.append(el("code", "", a.hook), c); box.append(el("small", "", "Diese Adresse kommt auf Ko-fi unter „Webhooks“ in das Feld „Webhook URL“:"), h, msg);
+  if (a.open.length) box.append(el("b", "", "Wem gehört das? (" + a.open.length + ")"));
+  for (const p of a.open) {
+    const w = el("form", "kopen"), eur = p.cur === "EUR", n = el("input", "txt"), v = el("input", "txt"), give = el("button", "btn solid sm", "Gutschreiben"), drop = el("button", "btn clear sm", "Ignorieren"), m = el("small");
+    w.append(el("span", "", (eur ? euro(p.cents) : (p.cents / 100).toFixed(2) + " " + p.cur) + " von " + (p.sender || "unbekannt") + ", " + new Date(p.time).toLocaleDateString("de") + (p.msg ? ": „" + p.msg + "“" : "")));
+    n.placeholder = "Minecraft-Name"; n.maxLength = 16; v.placeholder = "Betrag in €"; w.append(n); if (!eur) w.append(v); drop.type = "button"; drop.onclick = () => kAdmin({ op: "drop", ref: p.ref }, m);
+    w.onsubmit = (e) => { e.preventDefault(); kAdmin({ op: "give", ref: p.ref, name: n.value.trim(), euro: v.value.trim() }, m); }; w.append(give, drop, m); box.append(w);
+  }
+  if (a.last.length) box.append(el("small", "", "Zuletzt: " + a.last.map((x) => x.name + " " + euro(x.cents)).join(" · ")));
+}
+const viaKofi = () => !SHOP.shop && !!SHOP.kofi;
 /* ---------- Kaufen ---------- */
 let buyKey = "";
 /* Nur zeigen, womit man wirklich bezahlen kann */
@@ -312,6 +378,7 @@ function showPays() {
 }
 function openBuy(key, has) {
   buyKey = key;
+  if (viaKofi() && key.startsWith("credit:")) return openKofi(+key.slice(7));
   const cred = key.startsWith("credit:"), id = key.slice(key.indexOf(":") + 1), emo = key.startsWith("emote:"), it = (emo ? CAT.emotes : CAT.items).find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id), plus = key.startsWith("plus_");
   $("bTitle").textContent = key === "plus_month" ? "JenoXx+ für 1 Monat" : key === "plus_year" ? "JenoXx+ für 1 Jahr" : cred ? euro(+id) + " Guthaben" : it && !key.startsWith("set:") ? it.name : s ? s.name : SHOP.names[key] || key;
   $("bDesc").textContent = plus ? "Alle Vorteile, sofort nach dem Bezahlen." : cred ? "Zum Einkaufen im Spiel und hier. Es läuft nicht ab, wird aber nicht ausgezahlt." : it && !key.startsWith("set:") ? it.desc : s ? s.desc : "";
@@ -320,15 +387,15 @@ function openBuy(key, has) {
   $("bForm").hidden = $("bGo").hidden = !!has; $("bCancel").textContent = has ? "Schließen" : "Abbrechen";
   $("bWho").hidden = !!JXL.ses;
   $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = ""; $("bPrice").innerHTML = priceHtml(key);
-  const own = withCredit(key); $("bPay").hidden = !own || !!has || !SHOP.shop; $("bGo").textContent = own ? "Mit Guthaben kaufen" : "Zur Bezahlung";
-  $("bNote").textContent = own ? "Du hast " + euro(credit()) + " Guthaben. Danach sind es noch " + euro(credit() - cost(key)) + "." : SHOP.shop ? "Du bezahlst sicher über " + payBy() + ". " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") + " Unter 18? Frag vorher deine Eltern." : "Der Shop wird gerade eingerichtet. Bald geht es los.";
-  $("bGo").disabled = !SHOP.shop && !own; showPays();
+  const own = withCredit(key); $("bPay").hidden = !own || !!has || !SHOP.shop; $("bGo").textContent = own ? "Mit Guthaben kaufen" : viaKofi() ? "Guthaben aufladen" : "Zur Bezahlung";
+  $("bNote").textContent = own ? "Du hast " + euro(credit()) + " Guthaben. Danach sind es noch " + euro(credit() - cost(key)) + "." : SHOP.shop ? "Du bezahlst sicher über " + payBy() + ". " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") + " Unter 18? Frag vorher deine Eltern." : viaKofi() ? (JXL.ses && ME ? "Du hast " + euro(credit()) + " Guthaben. Lade erst etwas auf, dann kannst du es hier oder im Spiel kaufen." : "Bezahlt wird mit Guthaben. Lade welches auf und melde dich dann an, oder kauf es direkt im Spiel.") : "Der Shop wird gerade eingerichtet. Bald geht es los.";
+  $("bGo").disabled = !SHOP.shop && !own && !viaKofi(); showPays();
   $("buy").showModal();
 }
 $("bCancel").onclick = () => $("buy").close();
 $("buy").onclick = (e) => { if (e.target === $("buy")) $("buy").close(); };
 $("bPay").onclick = () => pay(false);
-$("bGo").onclick = () => pay(withCredit(buyKey));
+$("bGo").onclick = () => { if (viaKofi() && !withCredit(buyKey)) { $("buy").close(); openKofi(Math.max(0, cost(buyKey) - credit())); } else pay(withCredit(buyKey)); };
 async function pay(own) {
   const n = $("bName").value.trim(), f = $("bFor").value.trim();
   if (!okName(n)) { $("bName").focus(); $("bNote").textContent = "Bitte gib deinen Minecraft-Namen ein."; return; }

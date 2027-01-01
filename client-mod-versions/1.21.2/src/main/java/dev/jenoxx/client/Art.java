@@ -97,6 +97,28 @@ final class Art {
 		return p.id;
 	}
 
+	/** Kleines festes Bild (Pixel-Modelle): gleich gemalt und hochgeladen, damit nie etwas fehlt. */
+	static ResourceLocation still(String key, Rig rig) {
+		Pic p = PICS.get(key);
+		if (p == null) {
+			p = new Pic(rig.tw, rig.th, false, (t, w, h, a, b) -> {
+				System.arraycopy(rig.base, 0, a, 0, a.length);
+				System.arraycopy(rig.light, 0, b, 0, b.length);
+			});
+			PICS.put(key, p);
+		}
+		p.used = System.currentTimeMillis();
+		if (shop) {
+			shopKey = key;
+			return ResourceLocation.fromNamespaceAndPath(JenoXxClient.MOD_ID, "shop");
+		}
+		if (p.id == null) {
+			p.painter.paint(0, p.w, p.h, p.base, p.light);
+			upload(p);
+		}
+		return p.id;
+	}
+
 	/** Fuer den Shop: ein Bild sofort malen (Breite 2 x w). */
 	static int[] paintNow(String key, float time, int[] size) {
 		Pic p = PICS.get(key);

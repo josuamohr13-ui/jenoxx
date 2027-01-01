@@ -20,6 +20,9 @@ final class SkillScreen extends PanelScreen {
 	private long last;
 	private boolean paused;
 	private int vx, vy, vw, vh, mouse;
+	/** Mitspielen; null = nur zuschauen. */
+	private SkillRun run;
+	private long ended;
 
 	SkillScreen(Screen parent) {
 		super(parent, "Skill Trainer", 600, 345);
@@ -37,6 +40,7 @@ final class SkillScreen extends PanelScreen {
 	}
 
 	private void pick(Skills.Lesson l) {
+		run = null;
 		lesson = l;
 		chosen = l.id();
 		t = 0;
@@ -45,14 +49,67 @@ final class SkillScreen extends PanelScreen {
 
 	@Override
 	protected void build() {
-		button(px + pw - 14 - 92, py + ph - 30, 92, "Practice now", 1, () -> {
+		if (playing()) {
+			return; // die Maus gehoert gerade der Uebung
+		}
+		button(px + pw - 14 - 92 - 88, py + ph - 30, 84, "Play along", 1, this::play);
+		button(px + pw - 14 - 92, py + ph - 30, 92, "Practice in game", 0, () -> {
 			Settings.SKILLS.enabled = true;
 			SkillPractice.start(lesson);
 			minecraft.setScreen(null);
 		}).active = minecraft.player != null;
 		if (SkillPractice.now() != null) {
-			button(px + pw - 14 - 92 - 88, py + ph - 30, 84, "Stop practice", 0, () -> {
+			button(px + pw - 14 - 92 - 88 - 84, py + ph - 30, 80, "Stop practice", 0, () -> {
 				SkillPractice.stop();
+				rebuild();
+			});
+		}
+	}
+
+	private boolean playing() {
+		return run != null && !run.done;
+	}
+
+	/** Mitspielen: 3, 2, 1 und dann selbst druecken. */
+	private void play() {
+		run = new SkillRun(lesson, SPEEDS[speed]);
+		paused = false;
+		rebuild();
+		setFocused(null); // sonst drueckt die Leertaste den Knopf
+	}
+
+	@Override
+	public void onClose() {
+		if (run != null) { // Esc beendet erst das Mitspielen
+			run = null;
+			t = 0;
+			rebuild();
+			return;
+		}
+		super.onClose();
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+		if (playing()) {
+			run.wheel = true;
+			return true;
+		}
+		return super.mouseScrolled(mx, my, dx, dy);
+	}
+
+	@Override
+	protected void hit(int x, int y, int w, int h, Runnable r) {
+		if (!playing()) {
+			super.hit(x, y, w, h, r);
+		}
+	}
+
+	@Override
+	protected void listHit(int x, int y, int w, int h, Runnable r) {
+		if (!playing()) {
+			super.listHit(x, y, w, h, () -> {
+				r.run();
 				rebuild();
 			});
 		}
@@ -61,7 +118,18 @@ final class SkillScreen extends PanelScreen {
 	@Override
 	protected void draw(GuiGraphics g, int mx, int my) {
 		long now = System.nanoTime();
-		if (last != 0 && !paused) {
+		if (run != null) {
+			if (!run.done && last != 0) {
+				run.poll(minecraft, Math.min(0.1, (now - last) / 1e9));
+				if (run.done) {
+					ended = System.currentTimeMillis();
+					int m = SkillRun.medal(run.percent);
+					minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(m == 3 ? net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP : net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 1f, 0.4f));
+					rebuild();
+				}
+			}
+			t = Math.max(0, Math.min(lesson.length(), run.t));
+		} else if (last != 0 && !paused) {
 			t += Math.min(0.1, (now - last) / 1e9) * SPEEDS[speed];
 			if (t > lesson.length() + 0.5) { // kurz stehen bleiben, dann von vorn
 				t = 0;
@@ -123,6 +191,11 @@ final class SkillScreen extends PanelScreen {
 		int lw = Math.round(Ui.width(font, lv) * 0.8f) + 12, lx = vx + Ui.width(font, l.title(), Ui.BOLD) + 8, lc = l.level() == 1 ? OK : l.level() == 2 ? 0xFFFF9F0A : RED;
 		Ui.fill(g, lx, py + 12, lw, 12, 6, Look.alpha(lc, 0x38));
 		Ui.textScaled(g, font, lv, Ui.REG, lx + 6, py + 15, lc, 0.8f);
+		int best = SkillRun.best(l);
+		if (best > 0) {
+			String s = "Best: " + best + " %";
+			Ui.textScaled(g, font, s, Ui.REG, vx + vw - Ui.width(font, s) * 0.85f, py + 15, best >= 92 ? SkillPractice.COLORS[2] : Ui.DIM, 0.85f);
+		}
 		vy = para(g, l.what(), vx, py + 28, vw, Ui.DIM) + 4;
 		List<Integer> used = new ArrayList<>();
 		for (Skills.Hold h : l.keys()) {
@@ -136,18 +209,26 @@ final class SkillScreen extends PanelScreen {
 		boolean own = eyes;
 		Ui.fill(g, vx, vy, vw, vh, 12, 0xFF7FB4EE);
 		video.draw(g, vx, vy, vw, vh, 640, (w, h) -> SkillStage.paint(l, at, w, h, 12f * w / vw, own));
-		hit(vx, vy, vw, vh, () -> paused = !paused);
+		hit(vx, vy, vw, vh, () -> {
+			if (run == null) {
+				paused = !paused;
+			}
+		});
 		// Blick, Tempo
-		pill(g, vx + 6, vy + 6, own ? "View: your eyes" : "View: from the side", false, () -> eyes = !eyes);
+		if (run == null) pill(g, vx + 6, vy + 6, own ? "View: your eyes" : "View: from the side", false, () -> eyes = !eyes);
 		int bx = vx + vw - 6;
-		for (int i = SPEEDS.length - 1; i >= 0; i--) {
+		for (int i = SPEEDS.length - 1; i >= 0 && run == null; i--) {
 			String s = SPEEDS[i] == 1 ? "1x" : SPEEDS[i] == 0.5 ? "0.5x" : "0.25x";
 			int n = i;
 			bx -= Math.round(Ui.width(font, s) * 0.85f) + 12;
 			pill(g, bx, vy + 6, s, speed == i, () -> speed = n);
 			bx -= 3;
 		}
-		caps(g, used);
+		if (run != null) {
+			road(g, used);
+		} else {
+			caps(g, used);
+		}
 		if (paused) {
 			Ui.fill(g, vx + vw / 2 - 15, vy + vh / 2 - 15, 30, 30, 15, 0xA0101014);
 			Ui.icon(g, "play", vx + vw / 2 - 6, vy + vh / 2 - 7, 14, 0xFFFFFFFF);
@@ -156,7 +237,7 @@ final class SkillScreen extends PanelScreen {
 		lanes(g, used, vx, y, left);
 		steps(g, vx + left + 14, y, vw - left - 14);
 		// Medaillen
-		int x = vx, my2 = py + ph - 26, room = vw - 96 - (SkillPractice.now() != null ? 88 : 0), have = SkillPractice.medal(l);
+		int x = vx, my2 = py + ph - 26, room = vw - 184 - (SkillPractice.now() != null ? 84 : 0), have = SkillPractice.medal(l);
 		for (int m = 1; m <= 3; m++) {
 			String s = SkillPractice.goalText(l, m);
 			int w = 15 + Math.round(Ui.width(font, s) * 0.85f) + 10;
@@ -166,6 +247,100 @@ final class SkillScreen extends PanelScreen {
 			SkillPractice.medal(g, x, my2, 12, m, have >= m);
 			Ui.textScaled(g, font, s, Ui.REG, x + 15, my2 + 2.8f, have >= m ? Ui.TEXT : Ui.MUTE, 0.85f);
 			x += w;
+		}
+	}
+
+	/** Mitspielen: die Tasten kommen von rechts; an der Linie muss man druecken. */
+	private void road(GuiGraphics g, List<Integer> used) {
+		List<Integer> rows = new ArrayList<>(used);
+		rows.remove((Integer) Skills.SPRINT);
+		int line = rows.size() > 4 ? 13 : 15, tall = rows.size() * line + 6, x = vx + 6, y = vy + vh - tall - 6, w = vw - 12, name = 58, zero = x + name + 26;
+		if (run.done) {
+			result(g);
+			return;
+		}
+		Ui.fill(g, x, y, w, tall, 9, 0xC0101014);
+		double px = (w - name - 30) / (2.6 * run.speed); // Punkte je Sekunde der Uebung
+		for (int i = 0; i < rows.size(); i++) {
+			int k = rows.get(i), ry = y + 3 + i * line, h = line - 4;
+			boolean down = run.held(k);
+			String s = Ui.fit(font, name(k), (int) ((name - 10) / 0.8f));
+			Ui.textScaled(g, font, s, down ? Ui.BOLD : Ui.REG, x + 7, ry + (line - 7) / 2f, down ? 0xFFFFFFFF : 0xFFB0B0BA, 0.8f);
+			Ui.fill(g, x + name, ry + line / 2, w - name - 6, 1, 0, 0x28FFFFFF);
+		}
+		g.enableScissor(x + name, y, x + w - 4, y + tall);
+		for (SkillRun.Note n : run.notes) {
+			int ry = y + 3 + rows.indexOf(n.key) * line + 2, h = line - 4;
+			int a = zero + (int) Math.round((n.at - run.t) * px), b = zero + (int) Math.round((n.to - run.t) * px), c = n.grade < 0 ? 0xF0FFFFFF : SkillRun.COLORS[n.grade];
+			if (b > x + name - 20 && a < x + w) {
+				Ui.fill(g, a - h / 2, ry, Math.max(h, b - a), h, h / 2, Look.alpha(c, n.grade < 0 ? 0x66 : 0x70)); // so lange halten
+				Ui.fill(g, a - h / 2, ry, h, h, h / 2, c); // genau hier druecken
+			}
+		}
+		g.disableScissor();
+		Ui.fill(g, zero - 1, y + 2, 2, tall - 4, 1, 0xFFFFFFFF);
+		for (int i = 0; i < rows.size(); i++) {
+			if (run.held(rows.get(i))) {
+				int h = line - 2;
+				Ui.box(g, zero - h / 2, y + 4 + i * line, h, h, h / 2, 0x50FFFFFF, 0xFFFFFFFF);
+			}
+		}
+		// Rueckmeldung und Countdown
+		long ago = System.currentTimeMillis() - run.said;
+		if (run.t < 0) {
+			String s = run.t > -0.35 * run.speed ? "Go!" : String.valueOf((int) Math.ceil(-run.t / run.speed * 1.5));
+			big(g, s, 0xFFFFFFFF, 2.6f, vy + (vh - tall) / 2 - 12);
+			Ui.textScaled(g, font, "Press each key when it reaches the line", Ui.REG, vx + 10, y - 11, 0xFFFFFFFF, 0.8f);
+		} else if (ago < 650 && !run.say.isEmpty()) {
+			big(g, run.say, Look.alpha(SkillRun.COLORS[run.mood], (int) Math.min(255, (650 - ago) * 1.2)), 1.25f, vy + 28 - (int) (ago / 120));
+		}
+		String esc = "Esc: stop";
+		Ui.textScaled(g, font, esc, Ui.REG, vx + vw - 10 - Ui.width(font, esc) * 0.8f, y - 11, 0xD0FFFFFF, 0.8f);
+	}
+
+	private void big(GuiGraphics g, String s, int color, float size, int y) {
+		float x = vx + (vw - Ui.width(font, s, Ui.BOLD) * size) / 2;
+		int back = Math.round(Ui.width(font, s, Ui.BOLD) * size) + 16;
+		Ui.fill(g, vx + (vw - back) / 2, y - 5, back, Math.round(8 * size) + 9, 8, Look.alpha(0xFF101014, (color >>> 24) * 3 / 5));
+		Ui.textScaled(g, font, s, Ui.BOLD, x, y, color, size);
+	}
+
+	/** Ergebnis nach dem Mitspielen. */
+	private void result(GuiGraphics g) {
+		int w = 210, h = 96, x = vx + (vw - w) / 2, y = vy + (vh - h) / 2 + 6, m = SkillRun.medal(run.percent);
+		Ui.fill(g, x, y, w, h, 14, 0xE8141418);
+		String p = run.percent + " %";
+		float k = (float) Math.min(1, (System.currentTimeMillis() - ended) / 500.0);
+		if (m > 0) {
+			SkillPractice.medal(g, x + 16, y + 14, 24, m, true);
+		} else {
+			Ui.fill(g, x + 16, y + 14, 24, 24, 12, 0x30FFFFFF);
+		}
+		Ui.textScaled(g, font, p, Ui.BOLD, x + 50, y + 13, m > 0 ? SkillPractice.COLORS[m - 1] : 0xFFFFFFFF, 1.7f);
+		String title = run.percent > run.before && run.before > 0 ? "New best!" : m == 3 ? "Gold!" : m == 2 ? "Very good" : m == 1 ? "Good start" : "Try it again";
+		Ui.textScaled(g, font, title, Ui.REG, x + 50, y + 30, 0xFFC8C8D0, 0.9f);
+		// jede Taste ein Punkt
+		int n = run.notes.size(), step = Math.min(15, (w - 32) / Math.max(1, n)), dx = x + 16;
+		for (int i = 0; i < n * k; i++) {
+			SkillRun.Note note = run.notes.get(i);
+			Ui.fill(g, dx + i * step, y + 47, Math.max(4, step - 3), 5, 2, SkillRun.COLORS[Math.max(0, note.grade)]);
+		}
+		Ui.textScaled(g, font, Ui.fit(font, run.advice(), (int) ((w - 32) / 0.85f)), Ui.REG, x + 16, y + 58, 0xFFFFFFFF, 0.85f);
+		if (System.currentTimeMillis() - ended > 350) { // nicht aus Versehen weiterklicken
+			pill(g, x + 16, y + 74, "Again", true, this::play);
+			int next = speed + 1;
+			if (next < SPEEDS.length && run.percent >= 60) {
+				pill(g, x + 62, y + 74, "Faster", false, () -> {
+					speed = next;
+					play();
+				});
+			}
+			int cw = Math.round(Ui.width(font, "Done") * 0.85f) + 12;
+			pill(g, x + w - 16 - cw, y + 74, "Done", false, () -> {
+				run = null;
+				t = 0;
+				rebuild();
+			});
 		}
 	}
 
@@ -252,7 +427,7 @@ final class SkillScreen extends PanelScreen {
 		return Math.max(19, Math.round(Ui.width(font, name(k)) * 0.9f) + 12);
 	}
 
-	private static String name(int k) {
+	static String name(int k) {
 		var o = Minecraft.getInstance().options;
 		return switch (k) {
 			case Skills.W -> SkillPractice.key(o.keyUp);
@@ -272,6 +447,10 @@ final class SkillScreen extends PanelScreen {
 			case Skills.SLOT + 5 -> "Totem";
 			case Skills.SLOT + 6 -> "Wind charge";
 			case Skills.SLOT + 7 -> "Water bucket";
+			case Skills.SLOT + 9 -> "Fishing rod";
+			case Skills.SLOT + 10 -> "Crystal";
+			case Skills.SLOT + 11 -> "Obsidian";
+			case Skills.SLOT + 12 -> "Ender pearl";
 			default -> "Blocks";
 		};
 	}

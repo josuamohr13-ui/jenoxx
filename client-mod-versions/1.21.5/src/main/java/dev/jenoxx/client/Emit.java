@@ -36,6 +36,27 @@ final class Emit {
 		n22 = n.m22();
 	}
 
+	private float fx, fy, fz;
+
+	/** Normale fuer die naechsten Ecken: bei einer ebenen Flaeche reicht einmal rechnen. */
+	void face(float nx, float ny, float nz) {
+		fx = n00 * nx + n10 * ny + n20 * nz;
+		fy = n01 * nx + n11 * ny + n21 * nz;
+		fz = n02 * nx + n12 * ny + n22 * nz;
+		float l = fx * fx + fy * fy + fz * fz;
+		if (l > 1e-8f && Math.abs(l - 1) > 1e-3f) {
+			l = 1 / (float) Math.sqrt(l);
+			fx *= l;
+			fy *= l;
+			fz *= l;
+		}
+	}
+
+	void at(float x, float y, float z, int argb, float u, float v, int overlay, int light) {
+		to.addVertex(a00 * x + a10 * y + a20 * z + a30, a01 * x + a11 * y + a21 * z + a31, a02 * x + a12 * y + a22 * z + a32,
+				argb, u, v, overlay, light, fx, fy, fz);
+	}
+
 	void put(float x, float y, float z, int argb, float u, float v, int overlay, int light, float nx, float ny, float nz) {
 		float ax = n00 * nx + n10 * ny + n20 * nz, ay = n01 * nx + n11 * ny + n21 * nz, az = n02 * nx + n12 * ny + n22 * nz;
 		float l = ax * ax + ay * ay + az * az;

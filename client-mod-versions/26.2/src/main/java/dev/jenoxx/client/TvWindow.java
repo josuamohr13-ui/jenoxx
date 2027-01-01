@@ -26,13 +26,15 @@ final class TvWindow {
 
 	static final int NONE = 0, PAGE = 1, MOVE = 2, CLOSE = 3, MENU = 4, SIZE = 16;
 	private static final int L = 1, R = 2, T = 4, B = 8;
-	static final int MIN = 1, MAX = 24;
+	static final int MIN = 1, MAX = 40;
 
 	static Place place;
 	/** Breite waehrend des Ziehens, sonst -1 (dann gilt die Einstellung). */
 	private static float live = -1;
 	private static Drag drag;
 	private static double far;
+	/** Abstand vom Auge: Leiste und Griffe wachsen mit, damit man sie auch von weitem leicht trifft. */
+	private static float away = 4;
 	/** Was gerade unter dem Zeiger ist (fuer Leiste, Rand und Mauszeiger). */
 	private static int hover;
 
@@ -51,11 +53,11 @@ final class TvWindow {
 	}
 
 	private static float bar() {
-		return Math.max(0.17f, Math.min(0.7f, size() * 0.075f));
+		return Math.min(size() * 0.24f, Math.max(0.24f, Math.max(size() * 0.1f, away * 0.075f)));
 	}
 
 	private static float reach() {
-		return Math.max(0.07f, size() * 0.02f);
+		return Math.min(size() * 0.16f, Math.max(0.15f, Math.max(size() * 0.045f, away * 0.04f)));
 	}
 
 	static boolean here(Minecraft mc) {
@@ -104,11 +106,11 @@ final class TvWindow {
 		if (Math.abs(x) > w + e + r || y < -e - r || y > top + r) {
 			return NONE;
 		}
-		int z = (x < -w ? L : x > w ? R : 0) | (y < 0 ? B : y > top - bar() * 0.12 ? T : 0);
+		int z = (x < -w ? L : x > w ? R : 0) | (y < 0 ? B : y > top - bar() * 0.06 ? T : 0);
 		if (z == 0) {
 			return y <= h + e ? MOVE : x > w - bar() ? CLOSE : x > w - bar() * 2 ? MENU : MOVE;
 		}
-		double c = Math.max(r * 2, size() * 0.05); // an den Ecken nicht so genau zielen muessen
+		double c = Math.max(r * 2.2, size() * 0.14); // an den Ecken nicht so genau zielen muessen
 		if ((z & (L | R)) == 0) {
 			z |= x < -w + c ? L : x > w - c ? R : 0;
 		}
@@ -186,6 +188,7 @@ final class TvWindow {
 			d = null;
 		}
 		if (d == null) {
+			away = (float) Math.max(1, Math.min(30, distance(cam)));
 			hover = editor || page ? zone(local(mc, at[0], at[1])) : mc.gui.screen() == null && Tv.aimed() ? zone(local(mc, 0.5, 0.5)) : NONE;
 			if (editor && hover == PAGE) {
 				hover = MOVE;
@@ -253,7 +256,7 @@ final class TvWindow {
 		float w = size() / 2, h = high(), e = edge(), b = bar(), y = h + e, top = y + b, m = y + b / 2;
 		quad(o, -w - e, y, w + e, top, -0.06f, 0.02f, 0xFF26262C);
 		boolean hot = z == MOVE;
-		float gw = Math.min(w * 0.3f, b * 2.2f), gh = b * 0.07f;
+		float gw = Math.min(w * 0.34f, b * 2.2f), gh = b * (hot ? 0.13f : 0.1f);
 		quad(o, -gw, m - gh, gw, m + gh, 0.02f, 0.032f, hot ? 0xFFFFFFFF : 0xFF85858F);
 		// Schliessen
 		if (z == CLOSE) {
@@ -271,6 +274,19 @@ final class TvWindow {
 			float px = w - b * 1.5f + i * b * 0.2f, r = b * 0.05f;
 			quad(o, px - r, m - r, px + r, m + r, 0.02f, 0.034f, z == MENU ? 0xFFFFFFFF : 0xFFC8C8D0);
 		}
+		// Griffe zum Groesserziehen: dicke Winkel an den Ecken, ein Balken in der Mitte jeder Seite
+		float gr = Math.max(e * 1.1f, reach() * 0.42f), gl = Math.min(size() * 0.2f, Math.max(reach() * 2.2f, size() * 0.09f)), x = w + e;
+		for (int i = 0; i < 4; i++) {
+			int sx = i % 2 == 0 ? -1 : 1, sy = i < 2 ? -1 : 1, me = (sx < 0 ? L : R) | (sy < 0 ? B : T);
+			int col = (z & SIZE) != 0 && (z & 15) == me ? 0xFFFFFFFF : 0xFFA6A6B0;
+			float cy = sy < 0 ? -e : top, ox = x + gr;
+			flat(o, sx * ox, cy + sy * gr, sx * (ox - gl), cy, col);
+			flat(o, sx * ox, cy + sy * gr, sx * x, cy + sy * (gr - gl), col);
+		}
+		float mid = (top - e) / 2, half = gl * 0.7f;
+		flat(o, -x - gr, mid - half, -x - gr * 0.25f, mid + half, z == (SIZE | L) ? 0xFFFFFFFF : 0xFFA6A6B0);
+		flat(o, x + gr * 0.25f, mid - half, x + gr, mid + half, z == (SIZE | R) ? 0xFFFFFFFF : 0xFFA6A6B0);
+		flat(o, -half, -e - gr, half, -e - gr * 0.25f, z == (SIZE | B) ? 0xFFFFFFFF : 0xFFA6A6B0);
 		if ((z & SIZE) != 0) {
 			float g = e * 0.8f;
 			if ((z & L) != 0) {
@@ -290,6 +306,10 @@ final class TvWindow {
 
 	private static void quad(Emit o, float x0, float y0, float x1, float y1, float z0, float z1, int c) {
 		Tv.box(o, x0, y0, z0, x1, y1, z1, c, 0xF000F0);
+	}
+
+	private static void flat(Emit o, float x0, float y0, float x1, float y1, int c) {
+		quad(o, Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), -0.02f, 0.045f, c);
 	}
 
 	/** Schraeger Strich von a nach b, t = halbe Dicke. */

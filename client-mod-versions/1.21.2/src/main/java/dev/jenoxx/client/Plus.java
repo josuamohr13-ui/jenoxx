@@ -103,6 +103,7 @@ public final class Plus {
 
 	/** Was nach dem naechsten TOKEN geoeffnet werden soll. */
 	private static volatile String pendingBuy = "", pendingFor = "";
+	private static volatile String kofi = "";
 
 	private Plus() {}
 
@@ -153,6 +154,26 @@ public final class Plus {
 
 	public static long until() {
 		return until;
+	}
+
+	/** Kann man gerade Guthaben aufladen (Bezahlseite oder Ko-fi)? */
+	static boolean topUp() {
+		return shop || !kofi.isEmpty();
+	}
+
+	/** Bezahlt wird nur mit Guthaben, aufgeladen ueber Ko-fi. */
+	static boolean viaKofi() {
+		return !shop && !kofi.isEmpty();
+	}
+
+	/** Der Text fuer die Nachricht auf Ko-fi: daran erkennt der Server den Spieler. */
+	static String kofiNote() {
+		return "Minecraft: " + Minecraft.getInstance().getUser().getName();
+	}
+
+	static void openKofi() {
+		Minecraft.getInstance().keyboardHandler.setClipboard(kofiNote());
+		net.minecraft.Util.getPlatform().openUri(java.net.URI.create("https://ko-fi.com/" + kofi));
 	}
 
 	public static boolean shopReady() {
@@ -289,6 +310,7 @@ public final class Plus {
 			discount = o.has("discount") ? o.get("discount").getAsInt() : 0;
 			credit = o.has("credit") ? o.get("credit").getAsInt() : 0;
 			shop = o.has("shop") && o.get("shop").getAsBoolean();
+			kofi = o.has("kofi") && o.get("kofi").getAsString().matches("[A-Za-z0-9_]{2,40}") ? o.get("kofi").getAsString() : "";
 			discordReady = o.has("discordReady") && o.get("discordReady").getAsBoolean();
 			discord = o.has("discord") ? o.get("discord").getAsString() : "";
 			discordApp = o.has("discordApp") ? o.get("discordApp").getAsString() : "";

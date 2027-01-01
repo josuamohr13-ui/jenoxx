@@ -22,6 +22,7 @@ export { StoryHub } from "./stories.js";
 import { DiscordBot, DISCORD_TABLES } from "./discord.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT, payReady } from "./shop.js";
 import { MAX_CREDIT, WALLET_TABLES, Wallet } from "./wallet.js";
+import { KOFI_TABLES, Kofi } from "./kofi.js";
 import { WEB_TABLES, WebAsk, donateLink, sha, webHub, webRoute } from "./weblogin.js";
 import { DEV_TABLES, DevDesk, devRoute } from "./dev.js";
 import { CREATOR_TABLES, Creators } from "./creators.js";
@@ -239,7 +240,7 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES + GAMES_TABLES + WALLET_TABLES);
+		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES + GAMES_TABLES + WALLET_TABLES + KOFI_TABLES);
 		this.desk = new DevDesk(this);
 		this.creators = new Creators(this);
 		this.together = new Together(this, b64, unb64, randomHex);
@@ -247,6 +248,7 @@ export class FriendHub {
 		this.bot = new DiscordBot(this);
 		this.webAsk = new WebAsk(this);
 		this.wallet = new Wallet(this);
+		this.kofi = new Kofi(this);
 	}
 
 	// ---------- Hilfen fuer Verbindungen (ueberleben das Ruhen des Objekts ueber die Attachments) ----------
@@ -462,7 +464,13 @@ export class FriendHub {
 				this.sql.exec("DELETE FROM sitelinks WHERE k = 'donate'");
 				if (link) this.sql.exec("INSERT INTO sitelinks (k, v) VALUES ('donate', ?)", link);
 			}
-			return Response.json({ url: (this.one("SELECT v FROM sitelinks WHERE k = 'donate'") || {}).v || "" });
+			return Response.json({ url: (this.one("SELECT v FROM sitelinks WHERE k = 'donate'") || {}).v || "", kofi: this.kofi.page() });
+		}
+		if (url.pathname === "/kofi") { // Guthaben ueber Ko-fi (src/kofi.js): Meldung von Ko-fi oder die Seite des Besitzers
+			const b = await request.json();
+			if (b.hook) return Response.json({ status: await this.kofi.hook(b.hook) });
+			const who = webHub(this.sql, "me", b, (uid) => ({ uid }));
+			return Response.json(who.uid && who.uid === this.ownerId() ? await this.kofi.admin(b) : { error: "owner" });
 		}
 		if (url.pathname.startsWith("/web/") && request.method === "POST") {
 			// Anmeldung im Website-Shop (src/weblogin.js)
@@ -1175,6 +1183,7 @@ export class FriendHub {
 			discount: this.hasPlus(uid) && uid !== this.ownerId() ? PLUS_DISCOUNT : 0,
 			discord: r.discord_name || (r.discord ? "linked" : ""),
 			shop: payReady(this.env),
+			kofi: this.kofi.page(),
 			discordReady: this.bot.ready(),
 			discordApp: this.discordApp(),
 			discordOff: !!this.bot.get("off:" + uid),
@@ -1185,6 +1194,15 @@ export class FriendHub {
 	/** Oeffentliche Nummer der JenoXx-App bei Discord; der Test-Server hat keinen eigenen Bot und bekommt sie beim Aufspielen. */
 	discordApp() {
 		return this.bot.get("app") || String(this.env.DISCORD_APP_ID || "");
+	}
+
+	perksToAll() {
+		const all = new Set();
+		for (const w of this.ctx.getWebSockets("conn")) {
+			const i = this.info(w);
+			if (i && i.uid) all.add(i.uid);
+		}
+		all.forEach((uid) => this.sendPerks(uid));
 	}
 
 	sendPerks(uid) {

@@ -30,6 +30,8 @@ final class SkillPractice {
 	private static int hurt;
 	private static double fromX, fromY, fromZ;
 	private static boolean air;
+	/** Wie lange jeder Schritt gebraucht hat (ms); bleibt bis zum naechsten Versuch stehen. */
+	private static long[] took = new long[0], shown = new long[0];
 
 	private SkillPractice() {}
 
@@ -43,6 +45,8 @@ final class SkillPractice {
 		lastMs = flash = 0;
 		say = "";
 		times.clear();
+		took = new long[l.practice().length];
+		shown = new long[0];
 		medal = medal(l);
 	}
 
@@ -201,14 +205,14 @@ final class SkillPractice {
 
 	private static String kind(ItemStack s) {
 		String h = name(s);
-		return h.endsWith("_axe") ? "AXE" : h.endsWith("sword") ? "SWORD" : h.equals("mace") ? "MACE" : h.endsWith("spear") ? "SPEAR" : h.startsWith("totem") ? "TOTEM" : h.equals("water_bucket") ? "WATER"
+		return h.endsWith("_axe") ? "AXE" : h.endsWith("sword") ? "SWORD" : h.equals("mace") ? "MACE" : h.endsWith("spear") ? "SPEAR" : h.startsWith("totem") ? "TOTEM" : h.equals("fishing_rod") ? "ROD" : h.equals("end_crystal") ? "CRYSTAL" : h.equals("obsidian") ? "OBSIDIAN" : h.equals("ender_pearl") ? "PEARL" : h.equals("water_bucket") ? "WATER"
 				: s.getItem() instanceof net.minecraft.world.item.BlockItem ? "BLOCKS" : "";
 	}
 
 	/** Was fuer die Uebung noch in der Hotbar fehlt, sonst leer. */
 	static String missing(Skills.Lesson l, Player p) {
 		Set<String> need = new LinkedHashSet<>(Arrays.asList(l.practice()));
-		need.retainAll(List.of("AXE", "SWORD", "MACE", "SPEAR", "TOTEM", "WATER", "BLOCKS"));
+		need.retainAll(List.of("AXE", "SWORD", "MACE", "SPEAR", "TOTEM", "WATER", "BLOCKS", "ROD", "CRYSTAL", "OBSIDIAN", "PEARL"));
 		if (need.isEmpty() || p == null) {
 			return "";
 		}
@@ -247,6 +251,8 @@ final class SkillPractice {
 			if (at > 0 && e.equals(p[0]) && t - last > 30) { // von vorn angefangen
 				at = 1;
 				first = last = t;
+				took = new long[p.length];
+				shown = new long[0];
 			} else if (at > 0 && !e.equals(p[at - 1]) && has(e)) {
 				miss("Wrong order. Next was: " + label(p[at]));
 			}
@@ -257,15 +263,24 @@ final class SkillPractice {
 		}
 		if (at == 0) {
 			first = t;
+			took = new long[p.length];
+			shown = new long[0];
+		} else {
+			took[at] = t - last;
 		}
 		last = t;
 		if (++at < p.length) {
 			return;
 		}
 		at = 0;
+		shown = took;
 		long ms = t - first;
 		if (lesson.fast() > 0 && ms > lesson.fast()) {
-			miss("Right, but slow: " + ms + " ms. Goal: under " + lesson.fast() + ".");
+			int slow = 1;
+			for (int i = 2; i < p.length; i++) {
+				slow = took[i] > took[slow] ? i : slow;
+			}
+			miss(p.length > 2 ? "Right, but slow: " + ms + " ms. Slowest: " + label(p[slow]) + "." : "Right, but slow: " + ms + " ms. Goal: under " + lesson.fast() + ".");
 			lastMs = ms;
 			return;
 		}
@@ -322,6 +337,10 @@ final class SkillPractice {
 			case "OFFHAND" -> "Swap hands";
 			case "WEAPON" -> "Weapon";
 			case "WATER" -> "Water bucket";
+			case "ROD" -> "Fishing rod";
+			case "CRYSTAL" -> "Crystal";
+			case "OBSIDIAN" -> "Obsidian";
+			case "PEARL" -> "Ender pearl";
 			default -> "Blocks";
 		};
 	}
@@ -340,7 +359,7 @@ final class SkillPractice {
 		}
 		Font f = mc.font;
 		String[] p = lesson.practice();
-		int w = 10, tall = 62;
+		int w = 10, tall = lesson.fast() > 0 && p.length > 2 ? 70 : 62, more = tall - 62;
 		for (String e : p) {
 			w += Ui.width(f, label(e)) + 20;
 		}
@@ -365,6 +384,11 @@ final class SkillPractice {
 			boolean on = just || i < at;
 			Ui.fill(g, cx, 20, cw, 14, 7, on ? just && mood == 0 ? 0xFFFF9F0A : PanelScreen.OK : i == at ? 0x70FFFFFF : 0x28FFFFFF);
 			Ui.text(g, f, s, cx + 7, 23, on ? 0xFF0B0B0F : 0xFFFFFFFF);
+			if (more > 0 && i > 0 && i < shown.length && shown[i] > 0) { // so lange hat dieser Schritt gedauert
+				String ms = "+" + shown[i] + " ms";
+				long fair = lesson.fast() / (p.length - 1);
+				Ui.textScaled(g, f, ms, Ui.REG, cx + (cw - Ui.width(f, ms) * 0.7f) / 2, 36.5f, shown[i] <= fair * 3 / 4 ? 0xFF8CF5A8 : shown[i] <= fair * 5 / 4 ? 0xFFD3D8E0 : 0xFFFFB340, 0.7f);
+			}
 			cx += cw + 6;
 		}
 		// Zeit: Gold, Silber, Bronze, zu langsam
@@ -374,13 +398,13 @@ final class SkillPractice {
 			int x = 9;
 			for (int m = 3; m >= 0; m--) {
 				int to = 9 + Math.round(bw * (m == 0 ? 1 : goal(lesson, m) / end));
-				Ui.fill(g, x, 39, to - x - 1, 4, 2, m == 0 ? 0x38FFFFFF : COLORS[m - 1]);
+				Ui.fill(g, x, 39 + more, to - x - 1, 4, 2, m == 0 ? 0x38FFFFFF : COLORS[m - 1]);
 				x = to;
 			}
 			if (lastMs > 0) {
 				int mark = 9 + Math.round(bw * Math.min(1, lastMs / end));
-				Ui.fill(g, mark - 2, 36, 4, 10, 2, 0xFF101014);
-				Ui.fill(g, mark - 1, 37, 2, 8, 1, 0xFFFFFFFF);
+				Ui.fill(g, mark - 2, 36 + more, 4, 10, 2, 0xFF101014);
+				Ui.fill(g, mark - 1, 37 + more, 2, 8, 1, 0xFFFFFFFF);
 			}
 		} else {
 			Ui.fill(g, 9, 39, bw, 4, 2, 0x38FFFFFF);
@@ -391,7 +415,7 @@ final class SkillPractice {
 		boolean talk = t - flash < 2600 && flash > 0;
 		String miss = talk || show ? "" : missing(lesson, mc.player);
 		String s = talk ? say : !miss.isEmpty() ? miss : medal == 3 ? "Gold! You have mastered this." : lesson.fast() == 0 ? MEDALS[want - 1] + ": " + goalText(lesson, want) : MEDALS[want - 1] + ": 5 in a row under " + goalText(lesson, want);
-		Ui.textScaled(g, f, Ui.fit(f, s, (int) (bw / 0.85f)), Ui.REG, 9, 49, talk ? mood == 0 ? 0xFFFFB340 : mood == 2 ? COLORS[medal - 1] : PanelScreen.OK : miss.isEmpty() ? 0xFFB0B0BA : 0xFFFFB340, 0.85f);
+		Ui.textScaled(g, f, Ui.fit(f, s, (int) (bw / 0.85f)), Ui.REG, 9, 49 + more, talk ? mood == 0 ? 0xFFFFB340 : mood == 2 ? COLORS[medal - 1] : 0xFF8CF5A8 : miss.isEmpty() ? 0xFFB0B0BA : 0xFFFFB340, 0.85f);
 		HudRenderer.end(g);
 	}
 

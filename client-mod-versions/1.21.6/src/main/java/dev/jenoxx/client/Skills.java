@@ -270,6 +270,70 @@ final class Skills {
 						s.body(a);
 						s.body(b);
 					}, null, 900, "A+", "D+", "A+", "D+"),
+			new Lesson("rod", 0, 2, "Rod combo", "Hit the other player with the fishing rod first. They are pushed for a moment, and your sword hit comes right after it.", 3.4,
+					keys(SLOT + 9, 0.4, 0.55, USE, 0.9, 1.05, SLOT + 1, 1.35, 1.5, W, 1.2, 2.2, HIT, 2.0, 2.15),
+					List.of(at(0, "Keep a distance of about five blocks."), at(0.4, "Switch to the fishing rod."), at(0.9, "Right click: the hook pushes the other player."), at(1.35, "Back to the sword at once and run in."), at(2.0, "Hit while they are still off balance.")),
+					(s, t) -> {
+						double x = -3.4 + 3.0 * line(t, 1.2, 2.1), bx = 1.6 + 0.35 * go(t, 1.25, 1.5) + 0.9 * go(t, 2.1, 2.6);
+						duel(s, x, 0, bx);
+						Body a = me(x, 0, t < 0.45 ? "diamond_sword" : t < 1.4 ? t > 0.95 && SkillStage.has("fishing_rod_cast") ? "fishing_rod_cast" : "fishing_rod" : "diamond_sword"), b = foe(bx, hop(t, 2.1, 0.5, 0.4), "diamond_sword");
+						run(a, x, t > 1.2 && t < 2.1 ? 1 : 0);
+						hit(a, t, 0.86);
+						hit(a, t, 1.96);
+						b.hurt = Math.max(red(t, 1.25) * 0.7f, red(t, 2.1));
+						s.body(a);
+						s.body(b);
+						double k = line(t, 0.95, 1.25);
+						if (k > 0 && t < 1.4) {
+							double hx = x + 0.7 + (bx - 0.3 - x - 0.7) * k, hy = 1.9 - 0.7 * k + 0.5 * Math.sin(k * Math.PI);
+							s.line(x + 0.7, 1.75, 0.25, hx, hy, 0.15, 0.15 * k, 0xFF202024);
+							s.dot(hx, hy, 0.15, 0.14, 0xFFE0483C);
+						}
+					}, null, 600, "ROD", "USE", "SWORD", "HIT"),
+			new Lesson("crystal", 0, 3, "End crystal", "The fastest big damage: obsidian, crystal on top, hit it. Step back a little, the explosion also hurts you.", 3.8,
+					keys(SLOT + 11, 0.4, 0.52, USE, 0.75, 0.87, SLOT + 10, 1.1, 1.22, USE, 1.45, 1.57, HIT, 1.8, 1.92, S, 1.6, 2.5),
+					List.of(at(0, "Look at the ground next to the other player."), at(0.4, "Obsidian: place it."), at(1.1, "Switch to the crystal and right click on the obsidian."), at(1.8, "Hit the crystal at once: it explodes."), at(2.1, "Keep your distance and have a totem in your other hand.")),
+					(s, t) -> {
+						double x = -2.9 - 0.9 * go(t, 1.6, 2.3), bx = 1.5 + 2.2 * go(t, 1.9, 2.5);
+						duel(s, x, 0, 1.9);
+						Body a = me(x, 0, t < 0.45 ? "diamond_sword" : t < 1.15 ? t > 0.8 ? null : "obsidian" : "end_crystal"), b = foe(bx, hop(t, 1.9, 0.7, 1.5), "diamond_sword");
+						a.off = "totem_of_undying";
+						a.pitch = t < 2.2 ? 24 : 0;
+						hit(a, t, 0.72);
+						hit(a, t, 1.42);
+						hit(a, t, 1.78);
+						run(a, x, t > 1.6 && t < 2.3 ? 0.6 : 0);
+						b.hurt = t < 1.9 ? 0 : (float) Math.max(0, 1 - (t - 1.9) / 1.1);
+						if (t > 0.8) {
+							s.block(-0.5, 0, -0.5, "obsidian");
+						}
+						s.body(a);
+						s.body(b);
+						if (t > 1.48 && t < 1.88) {
+							s.item("end_crystal", 0, 1.75 + 0.1 * Math.sin(t * 9), 0, 1.3f, (float) t * 260);
+						}
+						double k = line(t, 1.88, 2.8);
+						s.burst(0, 1.5, 0, k, 0xFFFFFFFF);
+						s.burst(0.1, 1.4, 0.2, line(t, 1.92, 2.7), 0xFFFFB45A);
+						for (int i = 0; i < 22 && k > 0 && k < 1; i++) {
+							double w = i * 2.399, d = 0.4 + 2.3 * Math.sqrt(k);
+							s.dot(Math.cos(w) * d, 1.5 + Math.sin(i * 1.7) * d * 0.7, Math.sin(w) * d * 0.6, 0.42 * (1 - k), i % 3 == 0 ? 0xFFE8E8EC : i % 3 == 1 ? 0xFFB9B9C2 : 0xFFFF9A4A);
+						}
+					}, null, 900, "OBSIDIAN", "USE", "CRYSTAL", "USE", "HIT"),
+			new Lesson("shieldhit", 0, 2, "Shield and hit", "Hold your shield up while they swing and hit right after it. They cannot knock you back.", 3.4,
+					keys(USE, 0.7, 1.45, HIT, 1.6, 1.75, USE, 2.1, 2.9),
+					List.of(at(0, "Stand close and watch the other player's arm."), at(0.7, "Right click: shield up before the hit."), at(1.2, "Their hit bounces off."), at(1.5, "Shield down and hit back at once."), at(2.1, "Shield up again.")),
+					(s, t) -> {
+						duel(s, -0.9, 0, 1.1);
+						Body a = me(-0.9, 0, "diamond_sword"), b = foe(1.1 + 0.7 * go(t, 1.72, 2.1), hop(t, 1.72, 0.45, 0.35), "diamond_sword");
+						a.shield = t > 0.75 && t < 1.5 || t > 2.15 && t < 2.95;
+						hit(b, t, 1.08);
+						hit(a, t, 1.57);
+						b.hurt = red(t, 1.72);
+						s.body(a);
+						s.body(b);
+						s.burst(-0.2, 1.2, 0.3, line(t, 1.2, 1.6), 0xFFB9BDC6);
+					}, null, 1200, "USE", "HIT", "USE"),
 
 			new Lesson("four", 1, 1, "4-block jump", "The widest normal jump: four blocks of air. You need a run-up and have to jump at the very last moment.", 3,
 					keys(W, 0, 2.3, SPRINT, 0, 0.3, JUMP, 1.12, 1.3),
@@ -362,6 +426,53 @@ final class Skills {
 						s.body(a);
 						s.burst(0, 0.5, 0, line(t, 1.76, 2.3), 0xFF7FA8FF);
 					}, null, 1200, "WATER", "FALLUSE", "USE"),
+			new Lesson("pearl", 1, 2, "Ender pearl escape", "Falling off or losing? A pearl brings you away at once. Aim a little above the spot where you want to land.", 3.6,
+					keys(SLOT + 12, 0.55, 0.7, USE, 0.95, 1.1, SLOT + 1, 1.35, 1.5),
+					List.of(at(0, "You are off the edge. Do not panic."), at(0.55, "Press the number of your pearls."), at(0.95, "Look up at the island and throw."), at(1.35, "Back to your weapon while the pearl flies."), at(2.0, "You are on top again. It costs you two and a half hearts.")),
+					(s, t) -> {
+						s.view(1.6, 3.0, 8.6, 0.6, 0.3, 0);
+						for (int i = -5; i < 0; i++) {
+							s.block(i, -1, -0.5, "stone");
+							s.block(i, -2, -0.5, "dirt");
+							s.block(i, -3, -0.5, "dirt");
+						}
+						boolean back = t > 2.05;
+						double fall = Math.max(0, t - 0.1), x = back ? -2.2 : 0.9 + 0.5 * line(t, 0, 1.2), y = back ? 0 : 1.1 - 0.55 * fall * fall * 1.3;
+						Body a = me(x, y, t < 0.6 ? "diamond_sword" : t < 0.98 ? "ender_pearl" : t < 1.4 ? null : "diamond_sword");
+						a.yaw = back ? -90 : 90;
+						a.pitch = back ? 0 : (float) (-38 * go(t, 0.6, 0.9));
+						a.hurt = red(t, 2.05);
+						hit(a, t, 0.92);
+						s.body(a);
+						double k = line(t, 0.98, 2.0);
+						if (k > 0 && k < 1) {
+							double ox = 1.3, oy = 1.7;
+							s.item("ender_pearl", ox + (-2.2 - ox) * k, oy + (0.1 - oy) * k + 6.4 * k * (1 - k), 0.1, 0.5f, (float) t * 400);
+						}
+						s.burst(-2.2, 0.9, 0, line(t, 2.05, 2.8), 0xFFB04CFF);
+						s.burst(1.4, -1.2, 0, line(t, 2.05, 2.6), 0xFF7A3CE0);
+					}, null, 600, "PEARL", "USE", "WEAPON"),
+			new Lesson("bunny", 1, 1, "Bunny hop", "The fastest way to run: sprint and jump again the moment you land. Short hops over flat ground keep your speed.", 3.2,
+					keys(W, 0, 3.2, SPRINT, 0, 0.3, JUMP, 0.5, 0.65, JUMP, 1.15, 1.3, JUMP, 1.8, 1.95, JUMP, 2.45, 2.6),
+					List.of(at(0, "Sprint straight ahead."), at(0.5, "Jump."), at(1.15, "Jump again in the moment you touch the ground. Keep W pressed the whole time.")),
+					(s, t) -> {
+						double x = -5 + 3.1 * t;
+						s.view(x - 0.4, 2.4, 5.8, x + 0.4, 0.9, 0);
+						s.ground(-10, 12, -5, 4);
+						double y = 0;
+						for (int i = 0; i < 4; i++) {
+							y = Math.max(y, hop(t, 0.5 + i * 0.65, 0.63, 1.2));
+						}
+						Body a = me(x, y, null);
+						run(a, x, 1);
+						s.body(a);
+						for (int i = 0; i < 3; i++) {
+							double k = line(t, 1.13 + i * 0.65, 1.5 + i * 0.65);
+							for (int j = 0; j < 5 && k > 0 && k < 1; j++) {
+								s.dot(-5 + 3.1 * (1.13 + i * 0.65) - k * 0.5 + j * 0.12, 0.06 + k * 0.2, -0.25 + j * 0.12, 0.11 * (1 - k), 0xFFD8D2C4);
+							}
+						}
+					}, null, 2000, "SPRINTJUMP", "JUMP", "JUMP", "JUMP"),
 
 			new Lesson("speed", 2, 1, "Speed bridge", "Bridging without falling: sneak only for the moment in which you stand at the edge.", 4,
 					keys(S, 0, 4, SNEAK, 0.25, 0.75, USE, 0.5, 0.62, SNEAK, 1.25, 1.75, USE, 1.5, 1.62, SNEAK, 2.25, 2.75, USE, 2.5, 2.62, SNEAK, 3.25, 3.75, USE, 3.5, 3.62),
@@ -402,6 +513,26 @@ final class Skills {
 						a.rArm = k > 0.42 && k < 0.66 ? -80 : -45;
 						s.body(a);
 					}, null, 500, "JUMP", "USE", "JUMP", "USE"),
+			new Lesson("stairs", 2, 2, "Build upwards", "Get up to a higher player: jump forward and place a block below you each time, like stairs.", 3.8,
+					keys(S, 0, 3.8, JUMP, 0.35, 0.5, USE, 0.72, 0.84, JUMP, 1.3, 1.45, USE, 1.67, 1.79, JUMP, 2.25, 2.4, USE, 2.62, 2.74),
+					List.of(at(0, "Look back and down at the edge of your block and walk backwards."), at(0.35, "Jump ..."), at(0.72, "... and place the next block at the highest point."), at(1.3, "Repeat it. You get up one block with every jump.")),
+					(s, t) -> {
+						int n = (int) Math.max(0, Math.min(3, Math.floor((t - 0.3) / 0.95) + (t < 0.3 ? 0 : 0)));
+						double k = t < 0.3 ? 0 : (t - 0.3) - n * 0.95, x = -2 + Math.min(3, n + line(k, 0.05, 0.6)), y = Math.min(3, n) + (n < 3 ? Math.max(hop(k, 0.05, 0.66, 1.3), k > 0.5 ? 1 : 0) : 0);
+						s.view(-1.6 + t * 0.35, 2.9 + t * 0.35, 6.6, -0.4 + t * 0.2, 1.1 + t * 0.45, 0);
+						s.ground(-7, 8, -5, 3);
+						for (int i = 0; i < 3; i++) {
+							if (t > 0.3 + i * 0.95 + 0.45) {
+								s.block(-1.5 + i, i, -0.5, "white_wool");
+							}
+						}
+						Body a = new Body(x, y, 0, 90);
+						a.item = "white_wool";
+						a.pitch = 64;
+						a.rArm = k > 0.38 && k < 0.64 && n < 3 ? -78 : -42;
+						run(a, x, 0.4);
+						s.body(a);
+					}, null, 1700, "JUMP", "USE", "JUMP", "USE"),
 			new Lesson("wall", 2, 1, "Quick cover", "Someone shoots at you? Three fast blocks in front of you stop the arrows.", 3.4,
 					keys(SLOT + 8, 0.5, 0.65, USE, 0.9, 1.0, USE, 1.2, 1.3, USE, 1.5, 1.6),
 					List.of(at(0, "You see someone with a bow."), at(0.5, "Switch to your blocks."), at(0.9, "Place one block on the ground right in front of you."), at(1.2, "Move the crosshair up and place two more on top.")),

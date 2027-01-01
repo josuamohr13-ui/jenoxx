@@ -1214,11 +1214,14 @@ public final class Cosmetics {
 			case WINGS -> wings(entityId, id, pose, sink, t, walk, hasCape, light);
 			case CAPE -> cape(id, pose, sink, t, light);
 			case NECK -> {
-				if (!CosmeticsXmas.neck(id, motion, pose, sink, t, light) && !CosmeticsNova.neck(id, motion, pose, sink, t, light)) {
+				if (!rigWear(id, pose, sink, t, light) && !CosmeticsXmas.neck(id, motion, pose, sink, t, light) && !CosmeticsNova.neck(id, motion, pose, sink, t, light)) {
 					CosmeticsGlass.neck(id, motion, root, body, pose, sink, t, light);
 				}
 			}
 			case BACK -> {
+				if (rigWear(id, pose, sink, t, light)) {
+					return;
+				}
 				if (id.equals("kitsune_tails")) {
 					CosmeticsGlass.tails(motion, root, body, pose, sink, t, light);
 				} else if (!CosmeticsNova.back(id, motion, root, body, pose, sink, t, light)) {
@@ -1438,6 +1441,9 @@ public final class Cosmetics {
 	 * schwingen nach, Haut schlaegt langsam und kraeftig, Schmetterlinge flattern schnell, Kristall/Metall schweben.
 	 */
 	private static void wings(int entityId, String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
+		if (pixel && Art.textured() && rigWings(entityId, id, pose, sink, t, hasCape, light)) {
+			return;
+		}
 		WingShapes.Sprite made = pixel ? PixelWings.sprite(id, motion) : null;
 		if (made != null) {
 			// als Pixelbild, schwingt wie die anderen
@@ -1529,6 +1535,32 @@ public final class Cosmetics {
 			pose.popPose();
 		}
 		look(style);
+	}
+
+	/** Pixel-Stil: Modell mit Knochen ({@link RigWings}), jede Feder bewegt sich einzeln. */
+	private static boolean rigWings(int entityId, String id, PoseStack pose, Sink sink, float t, boolean hasCape, int light) {
+		RigWings.Wing w = RigWings.get(id);
+		if (w == null) {
+			return false;
+		}
+		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho") || id.equals("sun_wings"), fairy = id.equals("fairy_wings");
+		boolean membrane = id.equals("dragon") || id.equals("bat") || id.equals("soul_wings") || id.equals("fire_wings") || id.equals("ice_wings");
+		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, id.equals("crystal") || id.equals("mecha"), fairy);
+		float fold = st.fold(), lag = (float) Math.cos(st.phase - 0.5f) * (1 - 0.7f * st.glide), fan = 0.06f + 0.94f * (1 - fold) + 0.1f * st.spread;
+		Runnable act = () -> w.pose(new RigWings.Pose(fold, fan, lag, st.amp, t));
+		float open = st.back(), lift = st.up(), z = st.depth(hasCape), hinge = st.hinge(hasCape);
+		for (int s = -1; s <= 1; s += 2) {
+			pose.pushPose();
+			pose.translate(s * hinge * PX, 2.0f * PX, z * PX);
+			pose.mulPose(Axis.YP.rotationDegrees(-s * (open - s * st.turn)));
+			pose.mulPose(Axis.ZP.rotationDegrees(-s * lift));
+			pose.mulPose(Axis.XP.rotationDegrees(butterfly ? 6 + st.sweep * 0.3f : 2));
+			pose.scale(s, 1, 1);
+			RigDraw.draw("wing/" + id, w.rig, act, pose, sink, light, 0.9f);
+			wingFx(id, pose, sink, t);
+			pose.popPose();
+		}
+		return true;
 	}
 
 	/** Fluegel als gebogene Flaeche mit feiner Textur: mehrere Lagen geben ihm Dicke, darueber die leuchtenden Teile. */
@@ -1864,7 +1896,20 @@ public final class Cosmetics {
 
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
+	/** Pixel-Stil: Modell mit Knochen ({@link RigWear}), falls es eins gibt. */
+	private static boolean rigWear(String id, PoseStack pose, Sink sink, float t, int light) {
+		RigWear.Wear w = pixel && Art.textured() ? RigWear.get(id) : null;
+		if (w == null) {
+			return false;
+		}
+		RigDraw.draw("wear/" + id, w.rig, () -> w.pose(new RigWear.Act(t, motion.tipX, motion.tipZ, motion.headX, motion.headZ)), pose, sink, light, 0.5f);
+		return true;
+	}
+
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (rigWear(id, pose, sink, t, light)) {
+			return;
+		}
 		if (CosmeticsWild.hat(id, motion, pose, sink, t, light) || CosmeticsMyth.hat(id, motion, pose, sink, t, light)) {
 			return;
 		}
@@ -1993,6 +2038,13 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
+		if (pixel && Art.textured() && RigWear.get(id) != null) { // der linke Schuh ist gespiegelt
+			pose.pushPose();
+			pose.scale(side, 1, 1);
+			rigWear(id, pose, sink, t, light);
+			pose.popPose();
+			return;
+		}
 		if (CosmeticsAngel.shoe(id, pose, sink, t, light, side) || CosmeticsWild.shoe(id, pose, sink, t, light, side) || CosmeticsMyth.shoe(id, pose, sink, t, light, side)) {
 			return;
 		}
@@ -2012,6 +2064,9 @@ public final class Cosmetics {
 	// ---- Stirnbaender ----
 
 	private static void headband(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (rigWear(id, pose, sink, t, light)) {
+			return;
+		}
 		if (CosmeticsAngel.headband(id, motion, pose, sink, t)) {
 			return;
 		}
@@ -2049,6 +2104,9 @@ public final class Cosmetics {
 	// ---- Armbaender (rechter Arm) ----
 
 	private static void armband(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (rigWear(id, pose, sink, t, light)) {
+			return;
+		}
 		if (blocky) {
 			BlockCosmetics.armband(id, pose, sink, t, light);
 			return;

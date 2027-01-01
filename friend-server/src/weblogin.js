@@ -125,6 +125,11 @@ export async function webRoute(request, env, url, path) {
 			const r = await donate(env, { session: await sha(m[1]), link: String(body.link || "") });
 			return r.error ? json({ error: r.error === "owner" ? "Das kann nur der Besitzer" : "Bitte einen Link von paypal.me oder paypal.com einfuegen" }, r.error === "owner" ? 403 : 400) : json(r);
 		}
+		case "POST /web/kofi": { // nur der Besitzer, src/kofi.js
+			const r = await env.HUB.get(env.HUB.idFromName("global")).fetch("https://hub/kofi", { method: "POST", body: JSON.stringify({ ...body, hook: undefined, session: await sha(m[1]) }) }).then((x) => x.json());
+			const why = { owner: "Das kann nur der Besitzer", page: "Das ist kein Ko-fi-Name", token: "Der Schlüssel sieht nicht richtig aus. Kopier den ganzen Verification Token.", gone: "Diese Zahlung ist schon erledigt", name: "Diesen Spieler kennt JenoXx nicht", euro: "Bitte einen Betrag in Euro angeben" };
+			return r.error ? json({ error: why[r.error] }, r.error === "owner" ? 403 : 400) : json({ ...r, hook: url.origin + "/pay/kofi" });
+		}
 		case "POST /web/logout":
 			await hub(env, "logout", { session: await sha(m[1]) });
 			return json({ ok: true });
