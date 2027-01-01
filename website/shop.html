@@ -69,6 +69,7 @@ h2.grp{font-size:24px;margin:34px 0 14px}h2.grp:first-child{margin-top:0}
 
 .plusbox{margin-top:110px;padding:44px;display:grid;grid-template-columns:1fr 1.15fr;gap:40px;scroll-margin-top:100px}
 .help{margin-top:22px;padding:34px 44px;display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:center;scroll-margin-top:100px}.help[hidden]{display:none}.help h2{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.035em}.help p{margin-top:10px}.help .go{display:grid;gap:14px;justify-items:stretch}.help .go .btn{text-align:center;justify-content:center}.help form{display:grid;gap:8px}.help form[hidden],.help a[hidden]{display:none}.help label,.help small{font-size:13px;color:var(--dim)}
+.credit{margin-top:22px;padding:34px 44px;display:grid;grid-template-columns:1fr 1.15fr;gap:40px;align-items:center;scroll-margin-top:100px}.credit h2{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.035em}.credit p{margin-top:10px;color:var(--ink-2)}.sums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.sums button{padding:20px 8px;border-radius:var(--r-lg);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line);font-size:clamp(19px,1.8vw,24px);font-weight:700;letter-spacing:-.03em;transition:background .2s,box-shadow .2s}.sums button:hover{background:var(--fill-2);box-shadow:inset 0 0 0 1.8px var(--gold)}.coin{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border-radius:50%;background:linear-gradient(#ffdf8a,#f0a93a);color:#7a4a08;font-size:.8em;font-weight:800;margin-right:.45em;vertical-align:.06em;letter-spacing:0}
 .plusbox h2{font-size:clamp(32px,4vw,52px);letter-spacing:-.045em}.plusbox ul{list-style:none;padding:0;margin-top:22px;display:grid;gap:11px}.plusbox li{display:flex;gap:11px;align-items:center}.plusbox li .i{color:var(--gold)}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-self:center}
 .plan{padding:26px;border-radius:var(--r-lg);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}.plan.best{background:var(--fill-2);box-shadow:inset 0 0 0 1.8px var(--gold)}
@@ -85,10 +86,11 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
 @media(max-width:1180px){.shop{grid-template-columns:minmax(0,1fr) 340px;gap:20px}.cats{grid-column:1/-1;position:static;display:flex;overflow-x:auto;gap:4px;margin:0 -24px;padding:0 24px}.cats small{display:none}}
 @media(max-width:820px){
   .shop{grid-template-columns:minmax(0,1fr)}.stagebox{position:static;order:-1}.stage{height:400px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr))}.grid.sets{grid-template-columns:1fr}.plusbox,.help{grid-template-columns:1fr;padding:26px}.name{margin-left:0}.it .row{flex-wrap:wrap}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr))}.grid.sets{grid-template-columns:1fr}.plusbox,.help,.credit{grid-template-columns:1fr;padding:26px}.name{margin-left:0}.it .row{flex-wrap:wrap}
 }
-@media(max-width:480px){.plans{grid-template-columns:1fr}.nav .btn.solid{display:none}}
+@media(max-width:480px){.sums{grid-template-columns:1fr 1fr}.plans{grid-template-columns:1fr}.nav .btn.solid{display:none}}
 .find .sx{position:absolute;right:11px;top:50%;translate:0 -50%;width:22px;height:22px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--fill-2);color:var(--ink)}.find .sx:hover{background:var(--ink);color:var(--bg)}.find .sx .i{position:static;transform:none;width:12px;height:12px;stroke-width:3;color:inherit}.find input{padding-right:40px}.find input:placeholder-shown~.sx{display:none}
+.acts{flex-wrap:wrap}.acts #bPay:not([hidden])~#bGo{flex:1 1 100%;order:-1}
 </style>
 </head>
 <body>
@@ -134,8 +136,12 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
       <div class="plan best"><b>1 Jahr</b><div class="p" id="pYear">44,99 €</div><small id="pSave">37 % günstiger</small><button class="btn solid" data-buy="plus_year">Holen</button></div>
     </div>
   </div>
+  <div class="card credit" id="guthaben">
+    <div><h2><span class="coin">€</span>Guthaben</h2><p>Einmal aufladen und dann direkt im Spiel oder hier einkaufen: Cosmetics, Emotes, Sets und JenoXx+.</p><p class="small" id="credNow"></p></div>
+    <div class="sums"><button data-buy="credit:500">5 €</button><button data-buy="credit:1000">10 €</button><button data-buy="credit:2000">20 €</button><button data-buy="credit:5000">50 €</button></div>
+  </div>
   <div class="card help" id="spende" hidden>
-    <div><h2>JenoXx unterstützen</h2><p>Der Client ist gratis und bleibt es. Wenn du möchtest, kannst du freiwillig etwas spenden, so viel du willst.</p><p class="small">Eine Spende ist ein Geschenk: Du bekommst dafür keine Cosmetics, kein JenoXx+ und nichts anderes. Unter 18? Frag vorher deine Eltern.</p></div>
+    <div><h2>JenoXx unterstützen</h2><p>Der Client ist gratis und bleibt es. Wenn du möchtest, kannst du freiwillig etwas spenden, so viel du willst.</p><p class="small">Eine Spende ist ein Geschenk: Du bekommst dafür keine Cosmetics, kein JenoXx+ und kein Guthaben. Wenn du etwas kaufen möchtest, <a href="#guthaben">lade Guthaben auf</a>. Unter 18? Frag vorher deine Eltern.</p></div>
     <div class="go"><a class="btn solid" id="helpGo" target="_blank" rel="noopener noreferrer">Mit PayPal spenden</a>
       <form id="helpForm" hidden><label for="helpLink">Nur du siehst das: dein PayPal-Link</label><input class="txt" id="helpLink" placeholder="paypal.me/deinname" autocomplete="off" spellcheck="false"><button class="btn clear">Speichern</button><small id="helpMsg">Leer lassen und speichern blendet den Knopf für alle aus.</small></form></div>
   </div>
@@ -151,7 +157,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
     <label for="bFor">Verschenken an (optional)</label><input class="txt" id="bFor" maxlength="16" placeholder="Name eines Freundes" spellcheck="false" autocomplete="off">
     <div class="sum"><span>Preis</span><span class="price" id="bPrice"></span></div><div class="pays" data-pays></div><div class="small" id="bNote"></div>
   </div>
-  <div class="acts"><button class="btn clear" id="bCancel">Abbrechen</button><button class="btn solid" id="bGo">Zur Bezahlung</button></div>
+  <div class="acts"><button class="btn clear" id="bCancel">Abbrechen</button><button class="btn clear" id="bPay" hidden>Anders bezahlen</button><button class="btn solid" id="bGo">Zur Bezahlung</button></div>
 </div></dialog>
 
 <script src="viewer.js"></script>
@@ -169,7 +175,7 @@ const thumb = (id) => '<img src="cosmetics/thumbs/' + encodeURIComponent(id) + '
 
 function priceHtml(key) {
   const base = SHOP.prices[key]; if (base == null) return "";
-  const d = ME && ME.discount && !key.startsWith("plus_") ? ME.discount : 0;
+  const d = ME && ME.discount && !/^(plus_|credit:)/.test(key) ? ME.discount : 0;
   return d ? "<s>" + euro(base) + "</s>" + euro(Math.round(base * (100 - d) / 100)) : euro(base);
 }
 function owned(id) { return !!ME && ((ME.items || []).includes(id) || (ME.free || []).includes(id)); }
@@ -273,10 +279,11 @@ $("helpForm").onsubmit = async (e) => {
   showHelp();
 };
 function showAccount() {
-  showHelp();
+  showHelp(); showCredit();
   const on = !!JXL.ses && !!ME, box = $("accBox"); box.hidden = !on; $("nameForm").hidden = $("who").hidden = on; if (!on) return;
   box.textContent = ""; const d = document.createElement("div"), n = (ME.items || []).length, until = ME.plusUntil > Date.now() ? " bis " + new Date(ME.plusUntil).toLocaleDateString("de") : "";
   d.innerHTML = "<b>" + esc(ME.name) + "</b><small>" + (ME.plus ? '<span class="plus">JenoXx+' + until + "</span>" + (ME.discount ? " · " + ME.discount + " % Rabatt" : "") : !n ? "Noch nichts gekauft" : n === 1 ? "1 gekauftes Teil" : n + " gekaufte Teile") + "</small>";
+  if (ME.credit) { const s = document.createElement("small"); s.textContent = "Guthaben: " + euro(ME.credit); d.append(s); }
   if (ME.discordReady && ME.plus) { const s = document.createElement("small"); s.textContent = ME.discord ? "Discord-Rolle für " + ME.discord : "Die Discord-Rolle kommt von selbst, wenn du mit offenem Discord spielst."; d.append(s); }
   const out = document.createElement("button"); out.className = "btn clear sm"; out.textContent = "Abmelden"; out.onclick = JXL.signOut; box.append(face(), d, out);
 }
@@ -288,6 +295,11 @@ JXL.on(async (me) => {
 $("whoLogin").onclick = (e) => { e.preventDefault(); JXL.open(); };
 $("nameForm").onsubmit = (e) => { e.preventDefault(); loadName(); };
 
+/* ---------- Guthaben ---------- */
+const credit = () => JXL.ses && ME ? ME.credit || 0 : 0;
+const cost = (key) => { const d = ME && ME.discount && !/^(plus_|credit:)/.test(key) ? ME.discount : 0; return Math.round((SHOP.prices[key] || 0) * (100 - d) / 100); };
+const withCredit = (key) => !key.startsWith("credit:") && !!JXL.ses && !!ME && credit() >= cost(key);
+const showCredit = () => { $("credNow").textContent = JXL.ses && ME ? "Du hast gerade " + euro(credit()) + "." : "Melde dich an, um dein Guthaben zu sehen und zu benutzen."; };
 /* ---------- Kaufen ---------- */
 let buyKey = "";
 /* Nur zeigen, womit man wirklich bezahlen kann */
@@ -300,31 +312,39 @@ function showPays() {
 }
 function openBuy(key, has) {
   buyKey = key;
-  const id = key.slice(key.indexOf(":") + 1), emo = key.startsWith("emote:"), it = (emo ? CAT.emotes : CAT.items).find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id), plus = key.startsWith("plus_");
-  $("bTitle").textContent = key === "plus_month" ? "JenoXx+ für 1 Monat" : key === "plus_year" ? "JenoXx+ für 1 Jahr" : it && !key.startsWith("set:") ? it.name : s ? s.name : SHOP.names[key] || key;
-  $("bDesc").textContent = plus ? "Alle Vorteile, sofort nach dem Bezahlen." : it && !key.startsWith("set:") ? it.desc : s ? s.desc : "";
+  const cred = key.startsWith("credit:"), id = key.slice(key.indexOf(":") + 1), emo = key.startsWith("emote:"), it = (emo ? CAT.emotes : CAT.items).find((x) => x.id === id), s = CAT.sets.find((x) => x.id === id), plus = key.startsWith("plus_");
+  $("bTitle").textContent = key === "plus_month" ? "JenoXx+ für 1 Monat" : key === "plus_year" ? "JenoXx+ für 1 Jahr" : cred ? euro(+id) + " Guthaben" : it && !key.startsWith("set:") ? it.name : s ? s.name : SHOP.names[key] || key;
+  $("bDesc").textContent = plus ? "Alle Vorteile, sofort nach dem Bezahlen." : cred ? "Zum Einkaufen im Spiel und hier. Es läuft nicht ab, wird aber nicht ausgezahlt." : it && !key.startsWith("set:") ? it.desc : s ? s.desc : "";
   const P = $("bPic"); P.textContent = "";
   if (emo) { const d = document.createElement("div"); d.className = "pv play"; jxStrip(d, it); P.append(d); } else if (it && key.startsWith("item:")) P.innerHTML = thumb(id).replace("<img", '<img class="pv"');
   $("bForm").hidden = $("bGo").hidden = !!has; $("bCancel").textContent = has ? "Schließen" : "Abbrechen";
   $("bWho").hidden = !!JXL.ses;
   $("bName").value = ME ? ME.name : $("name").value.trim(); $("bFor").value = ""; $("bPrice").innerHTML = priceHtml(key);
-  $("bNote").textContent = SHOP.shop ? "Du bezahlst sicher über " + payBy() + ". " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") + " Unter 18? Frag vorher deine Eltern." : "Der Shop wird gerade eingerichtet. Bald geht es los.";
-  $("bGo").disabled = !SHOP.shop; showPays();
+  const own = withCredit(key); $("bPay").hidden = !own || !!has || !SHOP.shop; $("bGo").textContent = own ? "Mit Guthaben kaufen" : "Zur Bezahlung";
+  $("bNote").textContent = own ? "Du hast " + euro(credit()) + " Guthaben. Danach sind es noch " + euro(credit() - cost(key)) + "." : SHOP.shop ? "Du bezahlst sicher über " + payBy() + ". " + (JXL.ses && ME ? "Freigeschaltet wird es für " + ME.name + "." : "Es wird im Spiel freigeschaltet, sobald du online bist.") + " Unter 18? Frag vorher deine Eltern." : "Der Shop wird gerade eingerichtet. Bald geht es los.";
+  $("bGo").disabled = !SHOP.shop && !own; showPays();
   $("buy").showModal();
 }
 $("bCancel").onclick = () => $("buy").close();
 $("buy").onclick = (e) => { if (e.target === $("buy")) $("buy").close(); };
-$("bGo").onclick = async () => {
+$("bPay").onclick = () => pay(false);
+$("bGo").onclick = () => pay(withCredit(buyKey));
+async function pay(own) {
   const n = $("bName").value.trim(), f = $("bFor").value.trim();
   if (!okName(n)) { $("bName").focus(); $("bNote").textContent = "Bitte gib deinen Minecraft-Namen ein."; return; }
   if (f && !okName(f)) { $("bFor").focus(); $("bNote").textContent = "Der Name zum Verschenken stimmt nicht."; return; }
+  if (own) {
+    $("bGo").disabled = $("bPay").disabled = true;
+    try { const r = await web("buy", { item: buyKey, for: f }); await loadMe(); $("bForm").hidden = $("bGo").hidden = $("bPay").hidden = true; $("bCancel").textContent = "Schließen"; $("bDesc").textContent = (f ? "Verschenkt an " + f + "." : "Gekauft! Im Spiel ist es sofort da.") + " Du hast noch " + euro(r.credit) + " Guthaben."; } catch (e) { $("bNote").textContent = e.status === 401 ? "Deine Anmeldung ist abgelaufen. Melde dich neu an." : /never used/.test(e.message) ? f + " hat JenoXx noch nie benutzt." : /already/.test(e.message) ? (f || "Du") + (f ? " hat das schon." : " hast das schon.") : "Das hat nicht geklappt. Es wurde nichts abgezogen."; }
+    $("bGo").disabled = $("bPay").disabled = false; return;
+  }
   if (JXL.ses) {
     $("bGo").disabled = true;
     try { location.href = (await web("checkout", { item: buyKey, for: f })).url; } catch (e) { if (e.status === 401) { JXL.keep(""); ME = null; showAccount(); $("bWho").hidden = false; } $("bNote").textContent = e.status === 401 ? "Deine Anmeldung ist abgelaufen. Gib deinen Namen ein oder melde dich neu an." : "Die Bezahlung lässt sich gerade nicht starten. Es wurde nichts abgebucht."; }
     $("bGo").disabled = false; return;
   }
   location.href = "pay/checkout?item=" + encodeURIComponent(buyKey) + "&name=" + encodeURIComponent(n) + (f ? "&for=" + encodeURIComponent(f) : "");
-};
+}
 document.querySelectorAll("[data-buy]").forEach((b) => b.onclick = () => openBuy(b.dataset.buy));
 let wait = 0; $("find").oninput = () => { clearTimeout(wait); wait = setTimeout(renderList, 120); };
 $("findX").onclick = () => { $("find").value = ""; renderList(); $("find").focus(); };

@@ -174,7 +174,7 @@ final class Art {
 
 	/** Dasselbe Bild aus grossen Pixeln ({@link PixelArt}). */
 	private static Identifier coarse(String key, int fw, int fh, int pw, int ph, boolean cut, Painter painter) {
-		float[] range = {Float.NaN, 0};
+		float[] range = !cut && CosmeticsMyth.mine(key.substring(5)) ? new float[]{Float.NaN, 0, 1} : new float[]{Float.NaN, 0};
 		return get(key + "#p", pw, ph, true, (t, w, h, a, b) -> {
 			int[] fa = new int[fw * fh], fb = new int[fw * fh];
 			painter.paint(t, fw, fh, fa, fb);

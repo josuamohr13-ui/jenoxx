@@ -115,18 +115,61 @@ final class TvBrowser implements WebSocket.Listener {
 		return null;
 	}
 
-	/** Startet unsichtbar; true, sobald Bilder kommen koennen. */
+	/** Startet unsichtbar; true, sobald Bilder kommen koennen. Klappt es nicht gleich, gibt es noch einen zweiten Versuch. */
 	CompletableFuture<Boolean> start(String url, int sharp) {
 		return CompletableFuture.supplyAsync(() -> {
-			try {
-				launch(url, sharp);
-				return true;
-			} catch (Exception e) {
-				JenoXxClient.LOGGER.warn("Browser fuer Watch Together startet nicht: {}", e.toString());
-				close();
-				return false;
+			for (int i = 0; i < 2 && !closed; i++) {
+				try {
+					launch(url, sharp);
+					return true;
+				} catch (Exception e) {
+					JenoXxClient.LOGGER.warn("Browser fuer Watch Together startet nicht ({}): {}", i + 1, e.toString());
+					Process p = process;
+					if (p != null) {
+						kill(p);
+					}
+					socket = null;
+				}
 			}
+			close();
+			return false;
 		}, WORK);
+	}
+
+	/** Ohne die Kompatibilitaets-Angabe, die Windows manchmal vom Launcher weitergibt: damit wuerde Edge sich selbst neu starten. */
+	private static ProcessBuilder builder(List<String> cmd) {
+		ProcessBuilder b = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+		b.environment().remove("__COMPAT_LAYER");
+		return b;
+	}
+
+	/** Laeuft in unserem Ordner noch ein alter Browser (Spiel abgestuerzt)? Er blockiert jeden neuen. Ueber seine eigene Schnittstelle hoeflich beenden. */
+	private static void quit(Path port) {
+		try {
+			List<String> l = Files.exists(port) ? Files.readAllLines(port) : List.of();
+			if (l.size() < 2) {
+				return;
+			}
+			URI at = URI.create("ws://127.0.0.1:" + Integer.parseInt(l.get(0).trim()) + l.get(1).trim());
+			CompletableFuture<Void> gone = new CompletableFuture<>();
+			WebSocket s = HTTP.newWebSocketBuilder().buildAsync(at, new WebSocket.Listener() {
+				@Override
+				public CompletionStage<?> onClose(WebSocket w, int code, String why) {
+					gone.complete(null);
+					return null;
+				}
+
+				@Override
+				public void onError(WebSocket w, Throwable e) {
+					gone.complete(null);
+				}
+			}).get(2, TimeUnit.SECONDS);
+			s.sendText("{\"id\":1,\"method\":\"Browser.close\"}", true).get(2, TimeUnit.SECONDS);
+			gone.get(5, TimeUnit.SECONDS);
+			Thread.sleep(400); // der Ordner ist erst kurz danach wieder frei
+		} catch (Exception e) {
+			// es laeuft keiner mehr
+		}
 	}
 
 	private void launch(String url, int sharp) throws Exception {
@@ -136,11 +179,15 @@ final class TvBrowser implements WebSocket.Listener {
 		}
 		Files.createDirectories(profile);
 		old(dir);
+		quit(port);
 		Files.deleteIfExists(port);
 		List<String> cmd = args(exe, profile);
+		if (exe.endsWith("msedge.exe")) {
+			cmd.add("--edge-skip-compat-layer-relaunch"); // sonst startet er sich selbst neu, und wir kennen den echten Prozess nicht
+		}
 		cmd.addAll(List.of("--headless=new", "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--autoplay-policy=no-user-gesture-required",
 				"--hide-scrollbars", "--window-size=" + Tv.PAGE_W + "," + Tv.PAGE_H, "--force-device-scale-factor=2.5", "about:blank"));
-		Process p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+		Process p = builder(cmd).start();
 		process = p;
 		Files.writeString(dir.resolve("running"), p.pid() + " " + p.info().startInstant().map(i -> i.toEpochMilli()).orElse(0L));
 		String at = "";
@@ -224,7 +271,11 @@ final class TvBrowser implements WebSocket.Listener {
 					Files.createDirectories(dir().resolve("profile"));
 					List<String> cmd = args(exe, dir().resolve("profile"));
 					cmd.addAll(List.of("--new-window", url));
-					new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor();
+					quit(dir().resolve("profile").resolve("DevToolsActivePort")); // sonst landet das Fenster im unsichtbaren Browser
+					if (exe.endsWith("msedge.exe")) {
+						cmd.add(1, "--edge-skip-compat-layer-relaunch");
+					}
+					builder(cmd).start().waitFor();
 				}
 			} catch (Exception e) {
 				JenoXxClient.LOGGER.warn("Anmelde-Fenster: {}", e.toString());
@@ -260,8 +311,17 @@ final class TvBrowser implements WebSocket.Listener {
 		call("Page.navigate", "url", url);
 	}
 
-	void back() {
-		eval("history.back()");
+	/** Eine Seite zurueck; ist es schon die erste, dann none (vorher kam hier eine leere Seite). */
+	void back(Runnable none) {
+		call("Page.getNavigationHistory").thenAccept(o -> {
+			int i = o.has("currentIndex") ? o.get("currentIndex").getAsInt() : 0;
+			JsonObject e = i > 0 ? o.getAsJsonArray("entries").get(i - 1).getAsJsonObject() : null;
+			if (e == null || !text(e, "url").startsWith("http")) {
+				none.run();
+			} else {
+				call("Page.navigateToHistoryEntry", "entryId", e.get("id").getAsInt());
+			}
+		});
 	}
 
 	void reload() {

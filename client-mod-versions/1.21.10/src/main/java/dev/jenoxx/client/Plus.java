@@ -44,6 +44,7 @@ public final class Plus {
 	public static final Set<String> PAID = Set.of("fairy_wings", "slime_pet", "bubble_aura", "frost_crown", "frost_cape",
 			"frost_aura", "frost_boots", "comet_cape", "ember_dragon", "celestial_wings", "celestial_cape", "celestial_halo",
 			"celestial_aura", "moon_pet",
+			"fire_wings", "fire_cape", "fire_horns", "fire_claws", "fire_serpent", "fire_whelp", "ice_wings", "ice_cape", "ice_horns", "ice_claws", "ice_serpent", "ice_whelp", "sun_wings", "sun_cape", "sun_tiara", "sun_boots", "sun_dust", "sun_moth",
 			"soul_wings", "soul_cape", "soul_skull", "soul_boots", "soul_wisps", "soul_imp", "forest_wings", "forest_cape", "antler_crown", "moss_boots", "forest_glade", "forest_frog",
 			"seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb", "fallen_wings", "fallen_cape", "broken_halo", "fallen_boots", "ash_fall", "night_raven",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
@@ -58,6 +59,7 @@ public final class Plus {
 	/** Besondere Cosmetics (6 EUR statt 2 EUR). */
 	public static final Set<String> PREMIUM = Set.of("comet_cape", "ember_dragon", "celestial_wings", "celestial_cape",
 			"celestial_halo", "celestial_aura", "moon_pet",
+			"fire_wings", "fire_cape", "fire_serpent", "fire_whelp", "ice_wings", "ice_cape", "ice_serpent", "ice_whelp", "sun_wings", "sun_cape", "sun_dust", "sun_moth",
 			"soul_wings", "soul_cape", "soul_wisps", "soul_imp", "forest_wings", "forest_cape", "forest_glade", "forest_frog",
 			"seraph_wings", "heaven_cape", "feather_fall", "cloud_lamb", "fallen_wings", "fallen_cape", "ash_fall", "night_raven",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
@@ -96,7 +98,7 @@ public final class Plus {
 	private static volatile String discord = "", discordApp = "";
 	/** In Discord mit /unlink getrennt: nicht von selbst wieder verbinden. */
 	private static volatile boolean discordOff;
-	private static volatile int maxFriends = 100, maxGroups = 10, discount;
+	private static volatile int maxFriends = 100, maxGroups = 10, discount, credit;
 	private static final Map<String, Extra> EXTRA = new ConcurrentHashMap<>();
 
 	/** Was nach dem naechsten TOKEN geoeffnet werden soll. */
@@ -192,10 +194,15 @@ public final class Plus {
 	/** Was ich fuer ein Cosmetic/Set wirklich zahle (mit JenoXx+-Rabatt, nicht auf JenoXx+ selbst). */
 	public static int myPrice(String key) {
 		int p = price(key);
-		if (discount <= 0 || key.startsWith("plus_")) {
+		if (discount <= 0 || key.startsWith("plus_") || key.startsWith("credit:")) {
 			return p;
 		}
 		return Math.round(p * (100 - discount) / 100f);
+	}
+
+	/** Guthaben in Cent. */
+	public static int credit() {
+		return credit;
 	}
 
 	public static Style myStyle() {
@@ -226,8 +233,9 @@ public final class Plus {
 		return switch (key) {
 			case "plus_month" -> 599;
 			case "plus_year" -> 4499;
+			case "credit:500", "credit:1000", "credit:2000", "credit:5000" -> Integer.parseInt(key.substring(7));
 			case "set:frost", "set:duck" -> 450;
-			case "set:soul", "set:forest", "set:angel", "set:dark_angel", "set:celestial", "set:mono", "set:christmas", "set:space", "set:storm" -> 950;
+			case "set:soul", "set:forest", "set:fire_dragon", "set:ice_dragon", "set:sunwing", "set:angel", "set:dark_angel", "set:celestial", "set:mono", "set:christmas", "set:space", "set:storm" -> 950;
 			default -> key.startsWith("emote:") ? 299 : key.startsWith("item:") && PREMIUM.contains(key.substring(5)) ? 600 : 200;
 		};
 	}
@@ -279,6 +287,7 @@ public final class Plus {
 			maxFriends = o.has("maxFriends") ? o.get("maxFriends").getAsInt() : 100;
 			maxGroups = o.has("maxGroups") ? o.get("maxGroups").getAsInt() : 10;
 			discount = o.has("discount") ? o.get("discount").getAsInt() : 0;
+			credit = o.has("credit") ? o.get("credit").getAsInt() : 0;
 			shop = o.has("shop") && o.get("shop").getAsBoolean();
 			discordReady = o.has("discordReady") && o.get("discordReady").getAsBoolean();
 			discord = o.has("discord") ? o.get("discord").getAsString() : "";
@@ -409,6 +418,11 @@ public final class Plus {
 		pendingBuy = key;
 		pendingFor = forName == null ? "" : forName.trim();
 		FriendClient.send("TOKEN", "buy");
+	}
+
+	/** Mit Guthaben kaufen (oder fuer forName verschenken); der Server zieht ab und meldet sich. */
+	static void payCredit(String key, String forName) {
+		FriendClient.send("PAYCREDIT", key, forName == null || forName.isBlank() ? "-" : forName.trim());
 	}
 
 	/** Rolle holen oder das Discord-Konto wechseln: fragt die Discord-App; ist sie nicht offen, geht es im Browser mit einem Code. */

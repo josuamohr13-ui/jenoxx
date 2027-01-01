@@ -44,13 +44,14 @@ final class PixelArt {
 
 	/**
 	 * fa/fb = feines Bild und seine leuchtenden Teile (fw x fh), a/b = Ergebnis (w x h). cut = Form mit Rand (Fluegel),
-	 * sonst ein volles Bild (Umhang). range merkt sich Hell/Dunkel des ersten Bildes, damit spaeter nichts flackert.
+	 * sonst ein volles Bild (Umhang). range merkt sich Hell/Dunkel des ersten Bildes, damit spaeter nichts flackert;
+	 * mit drittem Wert bleiben auch auf einem Umhang dunkle Linien stehen (klares Motiv).
 	 */
 	static void shrink(int[] fa, int[] fb, int fw, int fh, int[] a, int[] b, int w, int h, boolean cut, float[] range) {
 		for (int y = 0; y < h; y++) {
 			for (int x = 0; x < w; x++) {
 				int x0 = x * fw / w, x1 = Math.max(x0 + 1, (x + 1) * fw / w), y0 = y * fh / h, y1 = Math.max(y0 + 1, (y + 1) * fh / h);
-				a[y * w + x] = pick(fa, fw, x0, y0, x1, y1, cut ? 0.4f : 0.5f, true, cut);
+				a[y * w + x] = pick(fa, fw, x0, y0, x1, y1, cut ? 0.4f : 0.5f, true, cut || range.length > 2);
 				int l = pick(fb, fw, x0, y0, x1, y1, 0.34f, false, false);
 				b[y * w + x] = l;
 				if (cut && l >>> 24 > 150) {

@@ -128,6 +128,10 @@ export async function webRoute(request, env, url, path) {
 		case "POST /web/logout":
 			await hub(env, "logout", { session: await sha(m[1]) });
 			return json({ ok: true });
+		case "POST /web/buy": { // mit Guthaben, src/wallet.js
+			const r = await hub(env, "buy", { session: await sha(m[1]), item: String(body.item || ""), for: String(body.for || "").trim() });
+			return r.ok ? json(r) : json({ error: r.error === "login" ? "Nicht angemeldet" : r.error }, r.error === "login" ? 401 : 400);
+		}
 		case "POST /web/checkout": {
 			const r = await startCheckout(env, url.origin, String(body.item || ""), { uid: me.name.toLowerCase(), plus: me.discount > 0 }, String(body.for || "").trim());
 			return r.url ? json({ url: r.url }) : json({ error: r.text, title: r.title }, r.status);

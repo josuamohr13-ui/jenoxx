@@ -71,7 +71,7 @@ final class WingShapes {
 		return px((alpha << 24) | Math.round(clamp01(p) * 255), layer, glow, kind);
 	}
 
-	private static Sprite paint(float u0, float v0, float u1, float v1, float cell, Painter p) {
+	static Sprite paint(float u0, float v0, float u1, float v1, float cell, Painter p) {
 		cell = cellSize > 0 ? cellSize : cell;
 		int w = Math.round((u1 - u0) / cell), h = Math.round((v1 - v0) / cell);
 		int[] a = new int[w * h];
@@ -129,6 +129,9 @@ final class WingShapes {
 		BOUNDS.put("crystal", new float[]{-1, -16, 19, 13, 18});
 		BOUNDS.put("soul_wings", new float[]{-1.5f, -19, 24, 17, 22.5f});
 		BOUNDS.put("forest_wings", new float[]{-2, -19, 24.5f, 19, 23});
+		BOUNDS.put("fire_wings", new float[]{-1.5f, -25, 20, 17, 18});
+		BOUNDS.put("ice_wings", new float[]{-1.5f, -25, 20, 17, 18});
+		BOUNDS.put("sun_wings", new float[]{-1, -21, 19.5f, 15, 18});
 		BOUNDS.put("mecha", new float[]{-1, -16, 19, 13, 18.5f});
 	}
 
@@ -220,6 +223,9 @@ final class WingShapes {
 			case "fairy_wings" -> fairy();
 			case "soul_wings" -> soul();
 			case "forest_wings" -> leaves();
+			case "fire_wings" -> WingsMyth.dragon(false);
+			case "ice_wings" -> WingsMyth.dragon(true);
+			case "sun_wings" -> WingsMyth.sun();
 			default -> null;
 		};
 	}
@@ -295,10 +301,10 @@ final class WingShapes {
 		return rnd(h) < share && sq(u - (cu + 0.35f + 0.3f * rnd(h + 1)) * size) + sq(v - (cv + 0.35f + 0.3f * rnd(h + 2)) * size) < r * r * (0.5f + 0.5f * rnd(h + 3));
 	}
 
-	private static float segT;
+	static float segT;
 
 	/** Abstand Punkt-Strecke; segT = Lage entlang der Strecke 0..1. */
-	private static float seg(float px, float py, float ax, float ay, float bx, float by) {
+	static float seg(float px, float py, float ax, float ay, float bx, float by) {
 		float dx = bx - ax, dy = by - ay;
 		float l2 = dx * dx + dy * dy;
 		float t = l2 == 0 ? 0 : clamp01(((px - ax) * dx + (py - ay) * dy) / l2);
@@ -307,7 +313,7 @@ final class WingShapes {
 		return (float) Math.sqrt(qx * qx + qy * qy);
 	}
 
-	private static boolean inPoly(float x, float y, float[] p) {
+	static boolean inPoly(float x, float y, float[] p) {
 		boolean in = false;
 		for (int i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
 			float xi = p[i], yi = p[i + 1], xj = p[j], yj = p[j + 1];
@@ -318,15 +324,15 @@ final class WingShapes {
 		return in;
 	}
 
-	private static float bz(float a, float b, float c, float s) {
+	static float bz(float a, float b, float c, float s) {
 		float r = 1 - s;
 		return r * r * a + 2 * r * s * b + s * s * c;
 	}
 
-	private static float curveS;
+	static float curveS;
 
 	/** Abstand zu einer quadratischen Bezier-Kurve {x0,y0,x1,y1,x2,y2}; curveS = Lage 0..1. */
-	private static float curve(float[] c, float u, float v) {
+	static float curve(float[] c, float u, float v) {
 		float best = 1e9f;
 		int n = 24;
 		float px = c[0], py = c[1];
@@ -1027,6 +1033,9 @@ final class WingShapes {
 		float p = (base & 0xFF) / 255f;
 		int alpha = base >>> 24;
 		switch (kind) {
+			case WingsMyth.K_DRAKE, WingsMyth.K_RIME, WingsMyth.K_SUN -> {
+				return WingsMyth.animate(kind, base, u, v, t);
+			}
 			case K_SHIMMER -> {
 				float sh = 0.5f + 0.5f * (float) Math.sin(t * 0.12f - u * 0.35f + v * 0.2f);
 				glow = sh > 0.86f;

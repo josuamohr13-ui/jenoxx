@@ -18,6 +18,11 @@ const DAY = 24 * 60 * 60 * 1000;
 export const CATALOG = {
 	plus_month: { name: "JenoXx+ (1 month)", price: 599, days: 31 },
 	plus_year: { name: "JenoXx+ (1 year)", price: 4499, days: 366 },
+	// Guthaben aufladen (src/wallet.js): genau so viel, wie man bezahlt
+	"credit:500": { name: "5 € JenoXx credit", price: 500, credit: 500 },
+	"credit:1000": { name: "10 € JenoXx credit", price: 1000, credit: 1000 },
+	"credit:2000": { name: "20 € JenoXx credit", price: 2000, credit: 2000 },
+	"credit:5000": { name: "50 € JenoXx credit", price: 5000, credit: 5000 },
 	// einzelne Cosmetics: normal 2 EUR, besondere 6 EUR
 	"item:fairy_wings": { name: "Fairy Wings", price: 200 },
 	"item:slime_pet": { name: "Slime Buddy", price: 200 },
@@ -39,6 +44,24 @@ export const CATALOG = {
 	"item:winged_sandals": { name: "Winged Sandals", price: 200 },
 	"item:feather_fall": { name: "Feather Fall", price: 600 },
 	"item:cloud_lamb": { name: "Cloud Lamb", price: 600 },
+	"item:fire_wings": { name: "Fire Dragon Wings", price: 600 },
+	"item:fire_cape": { name: "Fire Dragon Cape", price: 600 },
+	"item:fire_horns": { name: "Fire Dragon Horns", price: 200 },
+	"item:fire_claws": { name: "Fire Dragon Claws", price: 200 },
+	"item:fire_serpent": { name: "Fire Serpent", price: 600 },
+	"item:fire_whelp": { name: "Fire Whelp", price: 600 },
+	"item:ice_wings": { name: "Ice Dragon Wings", price: 600 },
+	"item:ice_cape": { name: "Ice Dragon Cape", price: 600 },
+	"item:ice_horns": { name: "Ice Dragon Horns", price: 200 },
+	"item:ice_claws": { name: "Ice Dragon Claws", price: 200 },
+	"item:ice_serpent": { name: "Ice Serpent", price: 600 },
+	"item:ice_whelp": { name: "Ice Whelp", price: 600 },
+	"item:sun_wings": { name: "Sunwing Wings", price: 600 },
+	"item:sun_cape": { name: "Sunwing Cape", price: 600 },
+	"item:sun_tiara": { name: "Sunwing Tiara", price: 200 },
+	"item:sun_boots": { name: "Sunwing Boots", price: 200 },
+	"item:sun_dust": { name: "Golden Dust", price: 600 },
+	"item:sun_moth": { name: "Fluffy Moth", price: 600 },
 	"item:soul_wings": { name: "Soul Wings", price: 600 },
 	"item:soul_cape": { name: "Soul Cape", price: 600 },
 	"item:soul_skull": { name: "Soul Skull", price: 200 },
@@ -124,6 +147,9 @@ export const CATALOG = {
 	"emote:painter": { name: "Painter (Emote)", price: 299 },
 	// Sets: normal 4,50 EUR, besondere 9,50 EUR
 	"set:angel": { name: "Angel Set", price: 950, items: ["seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb"] },
+	"set:fire_dragon": { name: "Fire Dragon Set", price: 950, items: ["fire_wings", "fire_cape", "fire_horns", "fire_claws", "fire_serpent", "fire_whelp"] },
+	"set:ice_dragon": { name: "Ice Dragon Set", price: 950, items: ["ice_wings", "ice_cape", "ice_horns", "ice_claws", "ice_serpent", "ice_whelp"] },
+	"set:sunwing": { name: "Sunwing Set", price: 950, items: ["sun_wings", "sun_cape", "sun_tiara", "sun_boots", "sun_dust", "sun_moth"] },
 	"set:soul": { name: "Soul Set", price: 950, items: ["soul_wings", "soul_cape", "soul_skull", "soul_boots", "soul_wisps", "soul_imp"] },
 	"set:forest": { name: "Forest Set", price: 950, items: ["forest_wings", "forest_cape", "antler_crown", "moss_boots", "forest_glade", "forest_frog"] },
 	"set:dark_angel": { name: "Dark Angel Set", price: 950, items: ["fallen_wings", "fallen_cape", "broken_halo", "fallen_boots", "ash_fall", "night_raven"] },
@@ -166,7 +192,7 @@ export const PLUS_DISCOUNT = 15;
 export function priceFor(key, plus) {
 	const c = CATALOG[key];
 	if (!c) return 0;
-	if (!plus || c.days) return c.price;
+	if (!plus || c.days || c.credit) return c.price;
 	return Math.round((c.price * (100 - PLUS_DISCOUNT)) / 100);
 }
 

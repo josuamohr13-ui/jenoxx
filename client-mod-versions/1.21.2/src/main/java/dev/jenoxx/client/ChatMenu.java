@@ -34,7 +34,7 @@ public final class ChatMenu {
 
 	/** Rechtsklick: Menue fuer die Nachricht unter der Maus oeffnen. true = Menue wurde geoeffnet. */
 	public static boolean tryOpen(double x, double y) {
-		if (!Settings.CHAT.enabled || !Settings.CHAT_UTILS.bool()) {
+		if (!Settings.CHAT_UTILS.bool()) { // geht auch, wenn das Chat-Mod selbst aus ist
 			return false;
 		}
 		Minecraft mc = Minecraft.getInstance();
@@ -96,6 +96,8 @@ public final class ChatMenu {
 				}));
 			}
 			entries.add(new Entry("JenoXx message", () -> mc.setScreen(new ChatScreen("/jxmsg " + sender + " "))));
+		}
+		if (sender != null && mc.player != null && !sender.equalsIgnoreCase(mc.player.getName().getString())) {
 			share(mc, sender);
 		}
 		if (Settings.CHAT_UTILS_COPY.bool()) {
@@ -130,8 +132,8 @@ public final class ChatMenu {
 			}
 			// Ob er Nachrichten annimmt (nur Freunde / alle), entscheidet der Freunde-Server
 			entries.add(new Entry("JenoXx message", () -> mc.setScreen(new ChatScreen("/jxmsg " + name + " "))));
-			share(mc, name);
 		}
+		share(mc, name);
 		entries.add(new Entry("Message " + shorten(name), () -> {
 			String cmd = Settings.CHAT_UTILS_CMD.getText().trim();
 			if (cmd.isEmpty()) {
@@ -152,12 +154,25 @@ public final class ChatMenu {
 	/** Hotkeys oder das ganze Pack an diesen Spieler schicken: eigene Seite bei den Freunden. */
 	private static void share(Minecraft mc, String to) {
 		if (!TvRoom.who().contains(to)) {
-			entries.add(new Entry("Watch together ...", () -> TvScreen.with(to)));
+			entries.add(new Entry("Watch together ...", online(() -> TvScreen.with(to))));
 		}
 		if (Settings.GAMES.enabled) {
-			entries.add(new Entry("Games ...", () -> mc.setScreen(new GamePickScreen(null, to))));
+			entries.add(new Entry("Games ...", online(() -> mc.setScreen(new GamePickScreen(null, to)))));
 		}
-		entries.add(new Entry("Share ...", () -> mc.setScreen(FriendsScreen.share(null, to))));
+		entries.add(new Entry("Share ...", online(() -> mc.setScreen(FriendsScreen.share(null, to)))));
+	}
+
+	/** Diese Eintraege brauchen den JenoXx-Server: ohne Verbindung sagen sie, woran es liegt, statt einfach zu fehlen. */
+	private static Runnable online(Runnable r) {
+		return () -> {
+			if (!Settings.FR_ON.bool()) {
+				FriendClient.notify(Component.literal("Turn on Friends in the JenoXx settings first."), false);
+			} else if (!FriendClient.connected()) {
+				FriendClient.notify(Component.literal("Not connected to the JenoXx server yet. Try again in a moment."), false);
+			} else {
+				r.run();
+			}
+		};
 	}
 
 	private static String shorten(String s) {

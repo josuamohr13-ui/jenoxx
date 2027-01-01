@@ -24,13 +24,15 @@ import java.util.Set;
  * von Geschenken: der Server hebt sie auf, bis das Spiel sie gezeigt hat.
  */
 final class GiftPage {
-	static final String[] KINDS = {"JenoXx+", "Sets", "Cosmetics", "Emotes"};
+	static final String[] KINDS = {"JenoXx+", "Sets", "Cosmetics", "Emotes", "Credit"};
+	/** Guthaben zum Verschenken in Cent. */
+	private static final int[] CREDIT = {100, 200, 300, 500, 600, 1000, 1500, 2000, 3000, 5000};
 	/** Zeiten fuer JenoXx+: Titel, Untertitel, Tage. */
 	private static final Object[][] TIMES = {{"1 day", "to try it", 1d}, {"7 days", "one week", 7d}, {"31 days", "one month", 31d}, {"6 months", "half a year", 183d},
 			{"1 year", "366 days", 366d}, {"Forever", "never ends", -1d}};
 
 	/** Was der Server ueber einen Spieler weiss. */
-	record Info(String name, boolean known, boolean online, boolean plus, long until, Set<String> items, Roles.Role role, String discord, int waiting) {}
+	record Info(String name, boolean known, boolean online, boolean plus, long until, Set<String> items, Roles.Role role, String discord, int waiting, int credit) {}
 
 	private record Tile(String key, String name, String send, int price) {}
 
@@ -65,7 +67,7 @@ final class GiftPage {
 				items.add(e.getAsString());
 			}
 			info = new Info(o.get("n").getAsString(), o.get("known").getAsBoolean(), o.get("on").getAsBoolean(), o.get("plus").getAsBoolean(), o.get("until").getAsLong(), items,
-					Roles.of(o.get("role").getAsString()), o.get("discord").getAsString(), o.get("waiting").getAsInt());
+					Roles.of(o.get("role").getAsString()), o.get("discord").getAsString(), o.get("waiting").getAsInt(), o.has("credit") ? o.get("credit").getAsInt() : 0);
 		} catch (RuntimeException e) {
 			JenoXxClient.LOGGER.warn("Bad PLAYER from friend server", e);
 		}
@@ -118,6 +120,8 @@ final class GiftPage {
 			}
 		} else if (key.startsWith("item:")) {
 			CosmeticThumbs.draw(g, id, x, y, size);
+		} else if (key.startsWith("credit:")) {
+			coin(g, x + size / 8, y + size / 8, size * 3 / 4);
 		} else {
 			int s = Math.round(size * 0.7f), o = (size - s) / 2;
 			if (key.startsWith("emote:")) {
@@ -126,6 +130,16 @@ final class GiftPage {
 				ModIcons.draw(g, "logo", x + o, y + o, s, 0xFFFFFFFF);
 			}
 		}
+	}
+
+	/** Goldmuenze mit Euro-Zeichen: Guthaben. */
+	static void coin(GuiGraphicsExtractor g, int x, int y, int size) {
+		Font font = Minecraft.getInstance().font;
+		Ui.fill(g, x, y, size, size, size / 2, 0xFFE0992A);
+		int in = Math.max(1, size / 12);
+		Ui.fill(g, x + in, y + in, size - 2 * in, size - 2 * in, (size - 2 * in) / 2, 0xFFFFCB57);
+		float k = size / 13f;
+		Ui.textScaled(g, font, "\u20AC", Ui.BOLD, x + size / 2f - Ui.width(font, "\u20AC", Ui.BOLD) * k / 2, y + size / 2f - 4 * k, 0xFF7A4A08, k);
 	}
 
 	/** Teile eines Sets, die auffaelligsten zuerst. */
@@ -164,13 +178,16 @@ final class GiftPage {
 					out.add(new Tile("emote:" + e.id(), e.name(), "emote_" + e.id(), Plus.price("emote:" + e.id())));
 				}
 			}
+			for (int c : CREDIT) {
+				out.add(new Tile("credit:" + c, Plus.euro(c), String.valueOf(c), c));
+			}
 			tiles = out;
 		}
 		return tiles;
 	}
 
 	private static List<Tile> shown() {
-		String q = search.trim().toLowerCase(Locale.ROOT), want = kind == 1 ? "set:" : kind == 2 ? "item:" : "emote:";
+		String q = search.trim().toLowerCase(Locale.ROOT), want = kind == 1 ? "set:" : kind == 2 ? "item:" : kind == 4 ? "credit:" : "emote:";
 		List<Tile> out = new ArrayList<>();
 		for (Tile t : all()) {
 			// mit Suche alles auf einmal, sonst nur die gewaehlte Art
@@ -403,7 +420,7 @@ final class GiftPage {
 				String label = Ui.fit(font, t.name(), Math.round((r[2] - 10) / 0.88f));
 				Ui.textScaled(g, font, label, Ui.BOLD, mid - Ui.width(font, label, Ui.BOLD) * 0.44f, r[1] + 55, Ui.TEXT, 0.88f);
 				boolean has = who != null && in(who.items(), t), free = in(Plus.freeItems(), t);
-				String sub = has ? "Has it" : free ? "Free for all" : Plus.euro(t.price());
+				String sub = has ? "Has it" : free ? "Free for all" : t.key().startsWith("credit:") ? "Credit" : Plus.euro(t.price());
 				Ui.textScaled(g, font, sub, Ui.REG, mid - Ui.width(font, sub) * 0.4f, r[1] + 67, has || free ? Ui.GREEN : Ui.MUTE, 0.8f);
 				if (on) {
 					check(g, r);
@@ -475,6 +492,9 @@ final class GiftPage {
 			}
 			parts.add(!i.plus() ? "no JenoXx+" : i.until() < 0 ? "JenoXx+ forever" : "JenoXx+ until " + new java.text.SimpleDateFormat("dd.MM.yyyy").format(new java.util.Date(i.until())));
 			parts.add(i.items().size() + (i.items().size() == 1 ? " item" : " items"));
+			if (i.credit() != 0) {
+				parts.add(Plus.euro(i.credit()) + " credit");
+			}
 			if (i.role() != null) {
 				parts.add(i.role().name());
 			}
@@ -508,8 +528,9 @@ final class GiftPage {
 		boolean plusOff = time && current() != null && current().plus();
 		boolean can = valid() && FriendClient.connected() && (time ? plusOff : n > 0);
 		pill(g, font, button(1), sure.equals("take") ? "Really?" : time ? "Remove JenoXx+" : "Take away", 0, can ? Ui.RED : Ui.MUTE, mx, my, can);
+		boolean money = chosen.stream().anyMatch(k -> k.startsWith("credit:"));
 		boolean free = !time && n > 0 && freeAll();
-		pill(g, font, button(2), sure.equals("free") ? "Really for everyone?" : free ? "Make it paid" : "Free for all", 0, !time && n > 0 ? Ui.TEXT : Ui.MUTE, mx, my, !time && n > 0);
+		pill(g, font, button(2), sure.equals("free") ? "Really for everyone?" : free ? "Make it paid" : "Free for all", 0, !time && !money && n > 0 ? Ui.TEXT : Ui.MUTE, mx, my, !time && !money && n > 0);
 	}
 
 	private static void pill(GuiGraphicsExtractor g, Font font, int[] r, String s, int fill, int text, int mx, int my, boolean active) {
@@ -532,7 +553,7 @@ final class GiftPage {
 		}
 		for (Tile t : all()) {
 			if (t.key().equals(key)) {
-				return t.name();
+				return key.startsWith("credit:") ? t.name() + " credit" : t.name();
 			}
 		}
 		return key;
@@ -644,13 +665,13 @@ final class GiftPage {
 				}
 			}
 			for (Tile t : picked()) {
-				Plus.admin("ITEM", name, t.send());
+				Plus.admin(t.key().startsWith("credit:") ? "CREDIT" : "ITEM", name, t.send());
 			}
 			say("Sent: " + what);
 			chosen.clear();
 			return;
 		}
-		if (i == 2 && time) {
+		if (i == 2 && (time || chosen.stream().anyMatch(k -> k.startsWith("credit:")))) {
 			return;
 		}
 		String ask = i == 1 ? "take" : "free";
@@ -667,7 +688,9 @@ final class GiftPage {
 			return;
 		}
 		for (Tile t : picked()) {
-			if (i == 1) {
+			if (i == 1 && t.key().startsWith("credit:")) {
+				Plus.admin("CREDIT", name, "-" + t.send());
+			} else if (i == 1) {
 				Plus.admin("UNITEM", name, t.send());
 			} else {
 				Plus.admin(paid ? "UNFREE" : "FREE", t.send());

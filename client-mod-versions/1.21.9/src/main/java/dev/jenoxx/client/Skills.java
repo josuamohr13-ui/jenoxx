@@ -121,6 +121,42 @@ final class Skills {
 						s.body(a);
 						s.body(b);
 					}, null, 300, "HIT", "W-", "W+"),
+			new Lesson("stap", 0, 2, "S-tap", "Step back for a moment after each hit. You can still reach the other player, but they can hardly reach you.", 4,
+					keys(W, 0, 1.15, HIT, 1.1, 1.25, S, 1.3, 1.6, W, 1.75, 2.75, HIT, 2.6, 2.75, S, 2.85, 3.15, W, 3.3, 4),
+					List.of(at(0, "Sprint towards the other player."), at(1.1, "Hit as soon as they are close enough."), at(1.3, "Tap S very shortly: you step back."), at(1.75, "Press W again and get the next hit.")),
+					(s, t) -> {
+						double x = -4 + 3.2 * line(t, 0, 1.15) - 0.7 * go(t, 1.28, 1.7) + 2.0 * line(t, 1.75, 2.65) - 0.7 * go(t, 2.83, 3.25) + 0.9 * line(t, 3.3, 4), bx = 1.2 + 0.9 * go(t, 1.18, 1.7) + 0.9 * go(t, 2.68, 3.2);
+						duel(s, x, 0, bx);
+						Body a = me(x, 0, "diamond_sword"), b = foe(bx, hop(t, 1.18, 0.45, 0.35) + hop(t, 2.68, 0.45, 0.35), "diamond_sword");
+						run(a, x, t > 1.68 && t < 1.75 ? 0.1 : 0.8);
+						hit(a, t, 1.05);
+						hit(a, t, 2.55);
+						hit(b, t, 1.55);
+						b.hurt = Math.max(red(t, 1.18), red(t, 2.68));
+						s.body(a);
+						s.body(b);
+					}, null, 450, "HIT", "S+", "W+"),
+			new Lesson("jumpreset", 0, 2, "Jump reset", "Jump at the very moment you get hit. You are knocked back much less and can hit back at once.", 3.6,
+					keys(W, 0, 3.6, JUMP, 1.2, 1.35, HIT, 1.85, 2.0),
+					List.of(at(0, "Keep walking towards the other player."), at(1.15, "They hit you: jump at exactly this moment."), at(1.8, "You stay close and hit back.")),
+					(s, t) -> {
+						double x = -3 + 2.2 * line(t, 0, 1.15) - 0.35 * go(t, 1.18, 1.5) + 0.75 * line(t, 1.55, 2.0), bx = 1.1 + 0.9 * go(t, 1.95, 2.5);
+						duel(s, x, 0, bx);
+						Body a = me(x, hop(t, 1.18, 0.6, 1.0), "diamond_sword"), b = foe(bx, hop(t, 1.95, 0.5, 0.4), "diamond_sword");
+						run(a, x, t < 2 ? 0.7 : 0.15);
+						hit(b, t, 1.03);
+						hit(a, t, 1.8);
+						a.hurt = red(t, 1.16);
+						b.hurt = red(t, 1.95);
+						s.body(a);
+						s.body(b);
+						for (int i = 0; i < 6; i++) {
+							double k = line(t, 1.2, 1.7);
+							if (k > 0 && k < 1) {
+								s.dot(x - 0.3 - k * 0.6 + i % 3 * 0.2, 0.08 + k * 0.15, -0.3 + i * 0.12, 0.1 * (1 - k), 0xFFD8D2C4);
+							}
+						}
+					}, null, 200, "HURT", "JUMP"),
 			new Lesson("shield", 0, 1, "Break a shield", "A hit with an axe switches the other player's shield off for 5 seconds.", 3.4,
 					keys(W, 0, 0.9, SLOT + 2, 0.9, 1.05, HIT, 1.3, 1.45, SLOT + 1, 1.75, 1.9, HIT, 2.3, 2.45),
 					List.of(at(0, "Wait until the other player holds up the shield."), at(0.9, "Switch to your axe."), at(1.3, "Hit the shield: it is down now."), at(1.75, "Back to the sword and attack.")),
@@ -250,7 +286,24 @@ final class Skills {
 						Body a = me(x, hop(t, 1.15, 0.8, 1.25), null);
 						run(a, x, t > 2.3 ? 0.1 : 1);
 						s.body(a);
-					}, null, 0, "SPRINTJUMP"),
+					}, null, 0, "SPRINTJUMP", "FAR"),
+			new Lesson("strafe45", 1, 2, "45 degree jump", "Turn 45 degrees in the jump and hold a side key too. You fly a little further than with W alone.", 3.2,
+					keys(W, 0, 2.3, SPRINT, 0, 0.3, JUMP, 1.12, 1.3, A, 1.16, 2.1),
+					List.of(at(0, "Sprint straight towards the edge."), at(1.1, "Jump at the edge ..."), at(1.16, "... press A at the same time and turn 45 degrees to the right."), at(1.7, "Hold W and A until you land.")),
+					(s, t) -> {
+						double x = t < 1.15 ? -4.6 + 3.9 * t / 1.15 : t < 1.95 ? -0.7 + 4.9 * (t - 1.15) / 0.8 : 4.2 + 0.5 * go(t, 1.95, 2.4), turn = go(t, 1.12, 1.32) - go(t, 2.2, 2.6);
+						s.view(0.2, 5.4, 7.6, 1.5, 0.6, 0);
+						for (int i = -5; i < 0; i++) {
+							s.block(i, -1, -0.5, "stone");
+						}
+						for (int i = 4; i < 7; i++) {
+							s.block(i, -1, -0.5, "smooth_stone");
+						}
+						Body a = me(x, hop(t, 1.15, 0.8, 1.25), null);
+						a.yaw = (float) (-90 + 45 * turn);
+						run(a, x, t > 2.3 ? 0.1 : 1);
+						s.body(a);
+					}, null, 160, "SPRINTJUMP", "A+"),
 			new Lesson("neo", 1, 3, "Neo jump", "Jump around a wall without touching it: out to the side, past it, and back in.", 3.4,
 					keys(W, 0, 2.2, SPRINT, 0, 0.3, JUMP, 0.85, 1.0, A, 0.85, 1.3, D, 1.35, 1.9),
 					List.of(at(0, "Stand at the corner of the wall and sprint along it."), at(0.85, "Jump and steer outwards right away."), at(1.35, "In the middle of the jump: turn back in and steer behind the wall."), at(1.9, "Land behind it.")),
@@ -349,6 +402,30 @@ final class Skills {
 						a.rArm = k > 0.42 && k < 0.66 ? -80 : -45;
 						s.body(a);
 					}, null, 500, "JUMP", "USE", "JUMP", "USE"),
+			new Lesson("wall", 2, 1, "Quick cover", "Someone shoots at you? Three fast blocks in front of you stop the arrows.", 3.4,
+					keys(SLOT + 8, 0.5, 0.65, USE, 0.9, 1.0, USE, 1.2, 1.3, USE, 1.5, 1.6),
+					List.of(at(0, "You see someone with a bow."), at(0.5, "Switch to your blocks."), at(0.9, "Place one block on the ground right in front of you."), at(1.2, "Move the crosshair up and place two more on top.")),
+					(s, t) -> {
+						duel(s, -2.6, 0, 3.4);
+						Body a = me(-2.6, 0, t < 0.55 ? "diamond_sword" : "white_wool"), b = foe(3.4, 0, "bow");
+						a.pitch = (float) (48 * go(t, 0.5, 0.85) - 30 * go(t, 1.05, 1.5) - 18 * go(t, 1.9, 2.3));
+						b.rArm = b.lArm = -88;
+						for (int i = 0; i < 3; i++) {
+							if (t > 0.95 + i * 0.3) {
+								s.block(-1.6, i, -0.5, "white_wool");
+							}
+							if (t > 0.88 + i * 0.3 && t < 1.06 + i * 0.3) {
+								a.rArm = -78;
+							}
+						}
+						s.body(a);
+						s.body(b);
+						double k = line(t, 2.1, 2.5);
+						if (k > 0) {
+							s.item("arrow", 3 - 3.55 * k, 1.45 - 0.1 * k, 0, 0.8f, 0);
+						}
+						s.burst(-0.5, 1.35, 0.2, line(t, 2.48, 2.9), 0xFFE8E8EC);
+					}, null, 700, "USE", "USE", "USE"),
 			new Lesson("clutch", 2, 3, "Block clutch", "You were hit off the edge? Turn around in the air and place blocks at the wall you fell from.", 3.4,
 					keys(SLOT + 8, 0.75, 0.88, USE, 1.05, 1.15, S, 0.9, 2.2, USE, 1.25, 1.35),
 					List.of(at(0, "You get hit and fly off the edge."), at(0.7, "Turn to the wall right away and switch to your blocks."), at(1.05, "Click quickly at the side of the last block."), at(1.4, "Land on it and walk back up.")),

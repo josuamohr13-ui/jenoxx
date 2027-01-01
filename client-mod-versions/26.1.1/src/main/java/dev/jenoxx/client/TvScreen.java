@@ -190,7 +190,10 @@ public class TvScreen extends Screen {
 		});
 		round(g, "arrow_left", px + 34, py + 10, false, mx, my, () -> {
 			if (Tv.browser() != null && TvRoom.steer()) {
-				Tv.browser().back();
+				Tv.browser().back(() -> minecraft.execute(() -> {
+					home = true;
+					again();
+				}));
 			}
 		});
 		int r = px + pw - 10;

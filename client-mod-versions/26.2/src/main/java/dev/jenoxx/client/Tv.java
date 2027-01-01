@@ -142,6 +142,8 @@ public final class Tv {
 			return;
 		}
 		status = "";
+		blank = 0;
+		first = url;
 		if (browser != null) {
 			browser.go(url);
 			return;
@@ -172,7 +174,7 @@ public final class Tv {
 		b.start(url, wide).thenAccept(ok -> Minecraft.getInstance().execute(() -> {
 			starting = false;
 			if (!ok && browser == b) {
-				status = "The browser did not start";
+				status = "The browser did not start. Close open sign-in windows, then pick a site again.";
 				forget();
 			}
 		}));
@@ -203,7 +205,9 @@ public final class Tv {
 
 	/** Letzte Seite, die keine Anmeldung war: dahin geht es danach zurueck. */
 	private static volatile String last = "";
-	private static int asked;
+	private static int asked, blank;
+	/** Zuletzt gewuenschte Seite: bleibt das Bild leer, wird sie noch einmal geoeffnet. */
+	private static String first = "";
 	private static final String YOUTUBE_LOGIN = "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26next%3D%252F";
 
 	private static boolean login(Now n) {
@@ -363,6 +367,10 @@ public final class Tv {
 			JsonObject o = JsonParser.parseString(s).getAsJsonObject();
 			now = new Now(o.get("u").getAsString(), o.get("t").getAsString(), o.get("m").getAsBoolean(), o.get("p").getAsDouble(), o.get("d").getAsDouble(), o.get("o").getAsBoolean(), o.get("w").getAsBoolean());
 			nowAt = System.currentTimeMillis();
+			blank = now.url.startsWith("about:") ? blank + 1 : 0;
+			if (blank == 6 && !first.isEmpty() && browser != null) { // leere Seite statt der gewuenschten
+				browser.go(first);
+			}
 			watchLogin();
 			if (System.currentTimeMillis() > asking) {
 				full = o.has("f") && o.get("f").getAsBoolean();

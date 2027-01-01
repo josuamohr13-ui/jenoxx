@@ -58,4 +58,48 @@ orders[o.id].state = "yes"; orders[o.id].pay = { currency_code: "EUR", value: "0
 orders[o.id].cap.status = "REFUNDED"; const plusCap = Object.values(caps).find((x) => x.custom_id.endsWith("plus_month")); plusCap.status = "REFUNDED"; await hook("PAYMENT.CAPTURE.REFUNDED", { links: [{ href: "https://x/v2/payments/captures/" + plusCap.id }] }); ok(!(await info(A)).plus, "JenoXx+ zurueckgezahlt: Zeit weg");
 r = await back("..%2F..%2Fx"); ok(r.s === 400, "komische Nummer"); r = await back("GIBTSNICHT1"); ok(r.s === 400, "unbekannte Bestellung");
 r = await hook("QUATSCH", {}); ok(r.status === 200, "fremde Meldung egal");
+
+// ---------- Guthaben (src/wallet.js)
+const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
+class Player {
+	constructor(name) { this.name = name; this.inbox = []; }
+	async connect() {
+		this.ws = new WebSocket(BASE + "/friends"); this.ws.onmessage = (e) => { const p = String(e.data).split("\t"); this.inbox.push(p); if (p[0] === "CHALLENGE") this.send("AUTH_OFFLINE"); };
+		await new Promise((y, j) => { this.ws.onopen = y; this.ws.onerror = j; }); this.send("HELLO", this.name, "00000000-0000-0000-0000-000000000000", "2"); await this.wait((p) => p[0] === "WELCOME");
+	}
+	send(...p) { this.ws.send(p.join("\t")); }
+	async wait(pred, ms = 3000) { const t = Date.now(); while (Date.now() - t < ms) { const i = this.inbox.findIndex(pred); if (i >= 0) return this.inbox.splice(i, 1)[0]; await sleep(20); } return null; }
+	async perks() { this.inbox = this.inbox.filter((p) => p[0] !== "PERKS"); this.send("PERKS"); return JSON.parse((await this.wait((x) => x[0] === "PERKS"))[1]); }
+	async pay(k, to = "-") { this.inbox = this.inbox.filter((p) => p[0] !== "NOTICE" && p[0] !== "ERROR"); this.send("PAYCREDIT", k, to); return (await this.wait((p) => p[0] === "NOTICE" || p[0] === "ERROR"))[0]; }
+}
+const C = new Player("PayC" + rnd), D = new Player("PayD" + rnd), O = new Player("PlusOwner"); await C.connect(); await D.connect(); await O.connect();
+const price = c.prices[item], item2 = Object.keys(c.prices).find((k) => k.startsWith("item:") && k !== item && c.prices[k] === 200);
+ok((await C.perks()).credit === 0 && (await C.pay(item)) === "ERROR" && !(await C.perks()).items.includes(key), "ohne Guthaben geht nichts");
+o = await buy("credit:1000", C.name); orders[o.id].state = "yes"; await back(o.id); await back(o.id); await hook("PAYMENT.CAPTURE.COMPLETED", { id: orders[o.id].cap.id });
+ok((await C.perks()).credit === 1000, "10 Euro bezahlt: genau einmal 10 Euro Guthaben", (await C.perks()).credit);
+const top = orders[o.id].cap;
+C.send("PAYCREDIT", item, "-"); C.send("PAYCREDIT", item, "-"); await sleep(400);
+let pc = await C.perks(); ok(pc.credit === 1000 - price && pc.items.includes(key), "gekauft, zwei schnelle Klicks kosten nur einmal", pc.credit);
+ok((await C.pay(item)) === "ERROR" && (await C.perks()).credit === 1000 - price, "was man hat, kann man nicht noch einmal kaufen");
+ok((await C.pay("credit:1000")) === "ERROR" && (await C.pay("constructor")) === "ERROR", "Guthaben mit Guthaben oder Quatsch: nein");
+ok((await C.pay(item2, "NieDa" + rnd)) === "ERROR", "Geschenk an Unbekannte: nein");
+ok((await C.pay(item2, D.name)) === "NOTICE" && (await D.perks()).items.includes(item2.slice(5)) && !(await C.perks()).items.includes(item2.slice(5)) && !!(await D.wait((p) => p[0] === "GIFT")), "verschenkt mit Guthaben");
+ok((await C.perks()).credit === 1000 - price - 200 && (await D.perks()).credit === 0, "nur der Kaeufer zahlt");
+C.send("ADMIN", "CREDIT", C.name, "5000"); ok(!!(await C.wait((p) => p[0] === "ERROR")) && (await C.perks()).credit < 1000, "nur der Besitzer verschenkt Guthaben");
+O.send("ADMIN", "CREDIT", D.name, "500"); await O.wait((p) => p[0] === "NOTICE"); ok((await D.perks()).credit === 500, "Besitzer schenkt 5 Euro");
+O.send("ADMIN", "CREDIT", D.name, "-9999"); await O.wait((p) => p[0] === "NOTICE"); ok((await D.perks()).credit === 0, "wegnehmen geht nur bis 0");
+for (const bad of ["0", "1.5", "abc", "99999999"]) O.send("ADMIN", "CREDIT", D.name, bad); await sleep(200); ok((await D.perks()).credit === 0, "falsche Betraege");
+O.send("ADMIN", "CREDIT", D.name, "599"); await sleep(200); ok((await D.pay("plus_month")) === "NOTICE" && (await D.perks()).plus && (await D.perks()).credit === 0, "JenoXx+ mit Guthaben");
+// Website: nur angemeldet
+const tick = await (await fetch(HTTP + "/web/ticket", { method: "POST", body: "{}", headers: { "x-jx-challenge": "cloud:" + Date.now() + ":" + crypto.randomUUID().replace(/-/g, "").slice(0, 24), "x-jx-offline": "e".repeat(32), "x-jx-offline-name": D.name } })).json();
+const ses = (await (await fetch(HTTP + "/web/use", { method: "POST", body: JSON.stringify({ ticket: tick.ticket }) })).json()).session;
+const webc = async (m, p, body, s = ses) => { const x = await fetch(HTTP + p, { method: m, headers: { authorization: "Bearer " + s }, body: body && JSON.stringify(body) }); return { status: x.status, ...(await x.json()) }; };
+O.send("ADMIN", "CREDIT", D.name, "1000"); await sleep(200);
+let w = await webc("GET", "/web/me"); ok(w.credit === 1000, "Website zeigt Guthaben", w);
+w = await webc("POST", "/web/buy", { item: item2 }); ok(w.status === 400 && /already/.test(w.error), "Website: schon da", w);
+w = await webc("POST", "/web/buy", { item }); ok(w.ok && w.credit === 1000 - Math.round(price * 0.85) && (await D.perks()).items.includes(key), "Website: gekauft mit Rabatt", w);
+w = await webc("POST", "/web/buy", { item }, "a".repeat(64)); ok(w.status === 401, "ohne Anmeldung nicht", w);
+ok((await info(D.name)).credit === undefined, "fremdes Guthaben sieht niemand");
+top.status = "REFUNDED"; await hook("PAYMENT.CAPTURE.REFUNDED", { links: [{ href: "https://x/v2/payments/captures/" + top.id }] }); pc = await C.perks();
+ok(pc.credit === -price - 200 && (await C.pay(item2)) === "ERROR", "Geld zurueck: Guthaben weg, im Minus kein Kauf", pc.credit);
 console.log(failed ? failed + " Fehler" : "Alles ok"); process.exit(failed ? 1 : 0);

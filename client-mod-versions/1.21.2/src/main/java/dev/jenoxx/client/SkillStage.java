@@ -9,11 +9,19 @@ import java.util.concurrent.ConcurrentHashMap;
 final class SkillStage {
 	private static final Map<String, TexturePack.Tex> TEX = new ConcurrentHashMap<>();
 	private static final TexturePack.Tex WHITE = new TexturePack.Tex("white", 64, 64, fill(0xFFFFFFFF));
-	private static final String[] BLOCKS = {"block/grass_block_top", "block/grass_block_side", "block/stone", "block/oak_planks", "block/white_wool", "block/red_wool", "block/obsidian", "block/water_still", "block/smooth_stone", "block/dirt", "block/glass", "block/grass_block_side_overlay", "block/diamond_block"};
+	private static final String[] BLOCKS = {"block/grass_block_top", "block/grass_block_side", "block/stone", "block/oak_planks", "block/white_wool", "block/red_wool", "block/obsidian", "block/water_still", "block/smooth_stone", "block/dirt", "block/glass", "block/grass_block_side_overlay", "block/diamond_block", "block/oak_log", "block/oak_leaves"};
 	private static final String[] ITEMS = {"diamond_sword", "diamond_axe", "mace", "iron_spear", "trident", "totem_of_undying", "wind_charge", "water_bucket", "bucket", "bow", "arrow", "white_wool"};
+
+	private static final TexturePack.Tex SHADE = shade();
 
 	private final Raster r;
 	private Matrix4f cam = new Matrix4f();
+	/** Blick aus den eigenen Augen: erst wird die Szene nur angesehen (r = null), dann von dort gemalt. */
+	private boolean eyes, grounded;
+	private Body self, other;
+	private final java.util.List<double[]> tops = new java.util.ArrayList<>();
+	private static volatile boolean slim;
+	private static SkinTools.Skin mine;
 
 	/** Eine Figur. Winkel in Grad; rArm / lArm: NaN = haengt normal. */
 	static final class Body {
@@ -41,6 +49,26 @@ final class SkillStage {
 		return a;
 	}
 
+	/** Weicher runder Schatten. */
+	private static TexturePack.Tex shade() {
+		int[] a = new int[64 * 64];
+		for (int i = 0; i < a.length; i++) {
+			double d = Math.hypot(i % 64 - 31.5, i / 64 - 31.5) / 32;
+			a[i] = (int) (115 * Math.max(0, Math.min(1, (1 - d) * 1.9))) << 24;
+		}
+		return new TexturePack.Tex("shade", 64, 64, a);
+	}
+
+	/** Die eigene Figur traegt den eigenen Skin, sobald er geladen ist. */
+	static void mine() {
+		SkinTools.Skin s = ItemFigure.skin();
+		if (s != null && s != mine && s.width() == 64 && s.height() == 64) {
+			mine = s;
+			slim = s.slim();
+			TEX.put("me", new TexturePack.Tex("me", 64, 64, s.argb()));
+		}
+	}
+
 	/** Bilder holen (im Spiel-Faden). */
 	static void prepare() {
 		TEX.clear();
@@ -51,6 +79,9 @@ final class SkillStage {
 			load("item/" + i, "item/" + i);
 		}
 		load("me", "entity/player/wide/steve");
+		mine = null;
+		slim = false;
+		mine();
 		load("other", "entity/player/wide/zuri");
 	}
 
@@ -76,7 +107,8 @@ final class SkillStage {
 			loaded = now;
 		}
 		if (id.equals("skill_trainer")) {
-			Skills.Lesson l = Skills.byId(new String[] {"crit", "speed", "four", "windmace"}[(int) (now / 4600 % 4)]);
+			Skills.Lesson l = Skills.byId(new String[] {"crit", "speed", "stunslam", "windmace"}[(int) (now / 4600 % 4)]);
+			mine();
 			double t = Math.min(l.length(), now % 4600 / 1000.0);
 			LIVE.draw(g, x, y, w, h, 480, (pw, ph) -> paint(l, t, pw, ph, 14f * pw / w));
 			return l.title();
@@ -134,8 +166,25 @@ final class SkillStage {
 	}
 
 	static int[] paint(Skills.Lesson l, double t, int w, int h, float rad) {
-		Raster r = new Raster(w * 2, h * 2).clear(38);
-		l.scene().draw(new SkillStage(r), t);
+		return paint(l, t, w, h, rad, false);
+	}
+
+	/** eyes: so, wie man es selbst im Spiel sieht. */
+	static int[] paint(Skills.Lesson l, double t, int w, int h, float rad, boolean eyes) {
+		Raster r = new Raster(w * 2, h * 2).clear(eyes ? 62 : 38);
+		SkillStage s = new SkillStage(r);
+		if (eyes) {
+			SkillStage look = new SkillStage(null);
+			l.scene().draw(look, t);
+			s.eye(look, l.cat() == 0);
+		}
+		l.scene().draw(s, t);
+		if (!s.grounded) {
+			s.land(-22, 24, -24, eyes ? 20 : 6, -9);
+		}
+		for (int i = 0; i < 5; i++) {
+			s.cloud(-26 + i * 13 + (i * 7 % 5), 13 + i % 3 * 2, -38 + i % 2 * 7, 7 + i % 3 * 2);
+		}
 		return finish(r.half(), w, h, rad);
 	}
 
@@ -160,35 +209,117 @@ final class SkillStage {
 
 	/** Kamera: von wo, wohin. */
 	void view(double x, double y, double z, double tx, double ty, double tz) {
+		if (eyes) {
+			return;
+		}
 		cam = new Matrix4f().lookAt((float) x, (float) y, (float) z, (float) tx, (float) ty, (float) tz, 0, 1, 0);
+	}
+
+	/** Kamera in den Kopf der eigenen Figur; im Kampf schaut sie den anderen an. */
+	private void eye(SkillStage seen, boolean aim) {
+		Body b = seen.self;
+		if (b == null) {
+			return;
+		}
+		double x = b.x, y = b.y + (b.sneak ? 1.35 : 1.62) + Math.abs(Math.sin(b.walk / 2)) * 0.05 * b.step, z = b.z, yaw = Math.toRadians(b.yaw), pitch = Math.toRadians(Math.max(b.pitch, 12));
+		double dx = -Math.sin(yaw) * Math.cos(pitch), dy = -Math.sin(pitch), dz = Math.cos(yaw) * Math.cos(pitch);
+		if (aim && seen.other != null) {
+			dx = seen.other.x - x;
+			dy = seen.other.y + 1.2 - y;
+			dz = seen.other.z - z;
+			double flat = Math.hypot(dx, dz);
+			if (flat < 1.1) { // fast darueber: nicht durch den Kopf schauen
+				dx = dx / Math.max(0.01, flat) * 1.1;
+				dz = dz / Math.max(0.01, flat) * 1.1;
+			}
+		}
+		if (Math.hypot(dx, dz) < 0.02) {
+			dx = -Math.sin(yaw) * 0.02;
+			dz = Math.cos(yaw) * 0.02;
+		}
+		view(x, y, z, x + dx, y + dy, z + dz);
+		eyes = true;
 	}
 
 	// ---------- Welt ----------
 
 	void ground(int x0, int x1, int z0, int z1) {
+		grounded = true;
+		land(x0 - 12, x1 + 12, z0 - 14, eyes ? z1 + 12 : z1, 0);
+	}
+
+	/** Wiese mit Baeumen am Rand. */
+	private void land(int x0, int x1, int z0, int z1, int y) {
 		for (int x = x0; x < x1; x++) {
 			for (int z = z0; z < z1; z++) {
-				top(x, 0, z, "block/grass_block_top", (x + z & 1) == 0 ? 0xFF8CC06A : 0xFF84B862);
+				top(x, y, z, "block/grass_block_top", (x + z & 1) == 0 ? 0xFF8CC06A : 0xFF84B862);
 				if (z == z1 - 1) {
-					side(x, -1, z + 1, x + 1, z + 1, "block/grass_block_side", -1);
+					side(x, y - 1, z + 1, x + 1, z + 1, "block/grass_block_side", -1);
 				}
+			}
+		}
+		int[][] trees = {{-15, -12, 5}, {-9, -15, 6}, {-3, -18, 5}, {3, -14, 4}, {8, -17, 6}, {14, -12, 5}, {19, -16, 6}, {-20, -17, 6}, {17, -3, 5}, {20, 5, 5}, {-17, -2, 5}, {-19, 6, 5}, {-6, 13, 5}, {6, 14, 5}};
+		for (int[] t : trees) {
+			if (t[1] + 2 < z1 && t[1] - 2 >= z0 && t[0] - 2 >= x0 && t[0] + 2 < x1) {
+				tree(t[0], y, t[1], t[2]);
 			}
 		}
 	}
 
+	private void tree(int x, int y, int z, int high) {
+		for (int i = 0; i < high - 2; i++) {
+			column(x, y + i, z, 1, "block/oak_log", -1);
+		}
+		column(x - 1, y + high - 3, z - 1, 3, "block/oak_leaves", 0xFF6FA84C);
+		column(x - 1, y + high - 2, z - 1, 3, "block/oak_leaves", 0xFF78B354);
+		for (int i = 0; i < 9; i++) {
+			top(x - 1 + i % 3, y + high - 1, z - 1 + i / 3, "block/oak_leaves", 0xFF7FBB5A);
+		}
+		column(x, y + high - 1, z, 1, "block/oak_leaves", 0xFF7FBB5A);
+		top(x, y + high, z, "block/oak_leaves", 0xFF86C260);
+	}
+
+	/** Die vier Seiten einer Lage, n Bloecke breit. */
+	private void column(int x, int y, int z, int n, String tex, int tint) {
+		for (int i = 0; i < n; i++) {
+			side(x + i, y, z + n, x + i + 1, z + n, tex, tint);
+			side(x + i + 1, y, z, x + i, z, tex, tint);
+			side(x, y, z + i, x, z + i + 1, tex, tint);
+			side(x + n, y, z + i + 1, x + n, z + i, tex, tint);
+		}
+	}
+
+	private void cloud(double x, double y, double z, int n) {
+		Matrix4f m = new Matrix4f(cam).translate((float) x, (float) y, (float) z);
+		r.box(m, WHITE, 0, 0, 0, 0, 0, n * 16, 14, 48, 0, false, 64, 0xFFF4F8FF);
+		r.box(m, WHITE, 0, 0, n * 4, 10, 8, n * 8, 12, 32, 0, false, 64, 0xFFFFFFFF);
+	}
+
 	private void top(double x, double y, double z, String tex, int tint) {
+		if (r == null) {
+			return;
+		}
+		if (!tex.endsWith("leaves") && Math.abs(x) < 9 && Math.abs(z) < 7) {
+			tops.add(new double[] {x, y, z});
+		}
 		TexturePack.Tex t = TEX.getOrDefault(tex, WHITE);
 		float n = t.w(), a = (float) x, b = (float) y, c = (float) z;
 		r.quad(cam, new float[] {a, b, c, a, b, c + 1, a + 1, b, c + 1, a + 1, b, c}, new float[] {0, 0, 0, n, n, n, n, 0}, t, tint, true, 0);
 	}
 
 	private void side(double x0, double y, double z0, double x1, double z1, String tex, int tint) {
+		if (r == null) {
+			return;
+		}
 		TexturePack.Tex t = TEX.getOrDefault(tex, WHITE);
 		float n = t.w();
 		r.quad(cam, new float[] {(float) x0, (float) y + 1, (float) z0, (float) x0, (float) y, (float) z0, (float) x1, (float) y, (float) z1, (float) x1, (float) y + 1, (float) z1}, new float[] {0, 0, 0, n, n, n, n, 0}, t, tint, true, 0);
 	}
 
 	void block(double x, double y, double z, String tex) {
+		if (r == null) {
+			return;
+		}
 		String s = "block/" + tex;
 		top(x, y + 1, z, s, -1);
 		side(x, y, z + 1, x + 1, z + 1, s, -1);
@@ -206,6 +337,9 @@ final class SkillStage {
 
 	/** Kleiner Wuerfel (Funken, Staub). */
 	void dot(double x, double y, double z, double size, int color) {
+		if (r == null) {
+			return;
+		}
 		Matrix4f m = new Matrix4f(cam).translate((float) x, (float) y, (float) z);
 		float s = (float) size * 16;
 		r.box(m, WHITE, 0, 0, -s / 2, -s / 2, -s / 2, s, s, s, 0, false, 64, color);
@@ -224,7 +358,7 @@ final class SkillStage {
 
 	void item(String id, double x, double y, double z, float size, float spin) {
 		TexturePack.Tex t = TEX.get("item/" + id);
-		if (t != null) {
+		if (t != null && r != null) {
 			r.item(new Matrix4f(cam).translate((float) x, (float) y, (float) z).rotateY(rad(spin)).scale(size).translate(-0.5f, -0.5f, -0.5f), t, 0.3f);
 		}
 	}
@@ -235,7 +369,60 @@ final class SkillStage {
 		return (float) Math.toRadians(deg);
 	}
 
+	/** Schatten auf dem hoechsten Block unter der Figur. */
+	private void shadow(Body b) {
+		double y = Double.NEGATIVE_INFINITY;
+		for (double[] t : tops) {
+			if (b.x >= t[0] && b.x < t[0] + 1 && b.z >= t[2] && b.z < t[2] + 1 && t[1] <= b.y + 0.2 && t[1] > y) {
+				y = t[1];
+			}
+		}
+		if (b.y - y > 8) {
+			return;
+		}
+		float s = (float) (0.62 - 0.045 * (b.y - y)), a = (float) b.x, c = (float) b.z, h = (float) y + 0.012f;
+		int dark = (int) (255 * Math.max(0.3, 1 - (b.y - y) * 0.16)) << 24 | 0xFFFFFF;
+		r.quad(cam, new float[] {a - s, h, c - s, a - s, h, c + s, a + s, h, c + s, a + s, h, c - s}, new float[] {0, 0, 0, 64, 64, 64, 64, 0}, SHADE, dark, false, 0);
+	}
+
+	/** Gegenstand in der eigenen Hand, unten rechts im Bild. */
+	private void hand(Body b) {
+		TexturePack.Tex t = b.item == null ? null : TEX.get("item/" + b.item), skin = TEX.getOrDefault("me", WHITE);
+		float k = Float.isNaN(b.rArm) ? 0 : Math.max(0, Math.min(1, (-18 - b.rArm) / 95)), bob = (float) Math.sin(b.walk) * b.step * 0.02f;
+		TexturePack.Tex cube = b.item == null ? null : TEX.get("block/" + b.item);
+		Matrix4f m = new Matrix4f().translate(0.52f - 0.3f * k + bob, -0.5f + 0.16f * k - Math.abs(bob), -0.95f - 0.14f * k);
+		if (cube != null) {
+			mini(m.translate(0.06f, -0.02f, 0).rotateX(rad(-30 * k)).rotateY(rad(40)).scale(0.38f), cube);
+			return;
+		}
+		if (t == null) {
+			r.box(new Matrix4f(m).rotateX(rad(-62 - 20 * k)).rotateZ(rad(14)).scale(0.8f), skin, 40, 16, -2, -2, -2, slim ? 3 : 4, 12, 4, 0, false, 64, -1);
+			return;
+		}
+		boolean tool = b.item.matches(".*(sword|axe|mace|spear|trident).*");
+		if (tool) {
+			m.rotateY(rad(-72 + 14 * k)).rotateX(rad(-70 * k)).rotateZ(rad(b.thrust ? 120 : 22)).scale(b.item.endsWith("spear") ? 1f : 0.72f);
+		} else {
+			m.rotateX(rad(-30 * k)).rotateY(rad(-24)).scale(0.42f);
+		}
+		r.item(m.translate(-0.5f, -0.35f, -0.5f), t, 0.25f);
+	}
+
 	void body(Body b) {
+		if (b.look == 0) {
+			self = b;
+		} else {
+			other = b;
+		}
+		if (r == null) {
+			return;
+		}
+		if (eyes && b.look == 0) {
+			hand(b);
+			return;
+		}
+		shadow(b);
+		boolean thin = b.look == 0 && slim;
 		TexturePack.Tex skin = TEX.get(b.look == 0 ? "me" : "other");
 		if (skin == null) {
 			skin = TEX.getOrDefault("me", WHITE);
@@ -248,16 +435,22 @@ final class SkillStage {
 		// Beine bleiben hinten, wenn man sich duckt
 		float back = b.sneak ? 4 / 16f : 0;
 		r.box(new Matrix4f(m).translate(-1.9f / 16, 12 / 16f, back).rotateX(rad(leg)), skin, 0, 16, -2, 0, -2, 4, 12, 4, 0, false, 64, tint);
+		r.box(new Matrix4f(m).translate(-1.9f / 16, 12 / 16f, back).rotateX(rad(leg)), skin, 0, 32, -2, 0, -2, 4, 12, 4, 0.25f, false, 64, tint);
+		r.box(new Matrix4f(m).translate(1.9f / 16, 12 / 16f, back).rotateX(rad(-leg)), skin, 0, 48, -2, 0, -2, 4, 12, 4, 0.25f, false, 64, tint);
 		r.box(new Matrix4f(m).translate(1.9f / 16, 12 / 16f, back).rotateX(rad(-leg)), skin, 16, 48, -2, 0, -2, 4, 12, 4, 0, false, 64, tint);
 		Matrix4f chest = new Matrix4f(up).rotateX(rad(lean)).rotateY(rad(b.twist));
 		r.box(chest, skin, 16, 16, -4, 0, -2, 8, 12, 4, 0, false, 64, tint);
+		r.box(chest, skin, 16, 32, -4, 0, -2, 8, 12, 4, 0.25f, false, 64, tint);
 		Matrix4f head = new Matrix4f(up).rotateX(rad(b.pitch));
 		r.box(head, skin, 0, 0, -4, -8, -4, 8, 8, 8, 0, false, 64, tint);
 		r.box(head, skin, 32, 0, -4, -8, -4, 8, 8, 8, 0.5f, false, 64, tint);
 		float ra = Float.isNaN(b.rArm) ? -leg * 0.8f - (b.item != null ? 18 : 0) : b.rArm, la = Float.isNaN(b.lArm) ? b.shield ? -62 : leg * 0.8f - (b.off != null ? 18 : 0) : b.lArm;
 		Matrix4f right = new Matrix4f(chest).translate(-5 / 16f, 2 / 16f, 0).rotateX(rad(ra)), left = new Matrix4f(chest).translate(5 / 16f, 2 / 16f, 0).rotateY(rad(b.shield ? 26 : 0)).rotateX(rad(la));
-		r.box(right, skin, 40, 16, -3, -2, -2, 4, 12, 4, 0, false, 64, tint);
-		r.box(left, skin, 32, 48, -1, -2, -2, 4, 12, 4, 0, false, 64, tint);
+		int arm = thin ? 3 : 4;
+		for (int i = 0; i < 2; i++) { // Arm und Aermel
+			r.box(right, skin, 40, i == 0 ? 16 : 32, 1 - arm, -2, -2, arm, 12, 4, i * 0.25f, false, 64, tint);
+			r.box(left, skin, i == 0 ? 32 : 48, 48, -1, -2, -2, arm, 12, 4, i * 0.25f, false, 64, tint);
+		}
 		if (b.item != null) {
 			held(right, b.item, 1, b.thrust);
 		}
@@ -275,7 +468,22 @@ final class SkillStage {
 		r.quad(new Matrix4f(m).translate(0, 0, -0.14f), new float[] {-0.31f, -0.56f, 0, -0.31f, 0.56f, 0, 0.31f, 0.56f, 0, 0.31f, -0.56f, 0}, new float[] {0, 0, 0, wood.w(), wood.w(), wood.w(), wood.w(), 0}, wood, -1, true, 0);
 	}
 
+	/** Kleiner Block, Mitte im Ursprung, Kante 1. */
+	private void mini(Matrix4f m, TexturePack.Tex t) {
+		float n = t.w(), h = 0.5f;
+		float[] uv = {0, 0, 0, n, n, n, n, 0};
+		for (int i = 0; i < 6; i++) {
+			Matrix4f f = i < 4 ? new Matrix4f(m).rotateY(rad(i * 90)) : new Matrix4f(m).rotateX(rad(i == 4 ? -90 : 90));
+			r.quad(f, new float[] {-h, h, h, -h, -h, h, h, -h, h, h, h, h}, uv, t, -1, true, 0);
+		}
+	}
+
 	private void held(Matrix4f arm, String id, int side, boolean thrust) {
+		TexturePack.Tex cube = TEX.get("block/" + id);
+		if (cube != null) {
+			mini(new Matrix4f(arm).translate(side * -1 / 16f, 11 / 16f, -3.5f / 16).rotateX(rad(20)).rotateY(rad(45)).scale(0.36f), cube);
+			return;
+		}
 		TexturePack.Tex t = TEX.get("item/" + id);
 		if (t == null) {
 			return;

@@ -21,6 +21,11 @@ public class BuyScreen extends Screen {
 		this.desc = desc;
 	}
 
+	BuyScreen gift(String to) {
+		gift = to == null ? "" : to;
+		return this;
+	}
+
 	@Override
 	protected void init() {
 		pw = Math.min(width - 20, 320);
@@ -33,14 +38,30 @@ public class BuyScreen extends Screen {
 		box.setValue(gift);
 		box.setResponder(v -> gift = v.replaceAll("[^A-Za-z0-9_]", ""));
 		addRenderableWidget(box);
-		GlassButton buy = new GlassButton(px + pw - 16 - 120, py + ph - 30, 120, 20,
-				"Buy for " + Plus.euro(Plus.myPrice(key)), 1, b -> {
-			Plus.buy(key, gift);
+		boolean enough = Plus.credit() >= Plus.myPrice(key);
+		int right = px + pw - 16, by = py + ph - 30;
+		GlassButton buy = new GlassButton(right - 118, by, 118, 20, enough ? "Pay with credit" : "Buy for " + Plus.euro(Plus.myPrice(key)), 1, b -> {
+			if (enough) {
+				Plus.payCredit(key, gift);
+			} else {
+				Plus.buy(key, gift);
+			}
 			onClose();
 		});
-		buy.active = Plus.shopReady() && FriendClient.connected();
+		buy.active = (enough || Plus.shopReady()) && FriendClient.connected();
 		addRenderableWidget(buy);
-		addRenderableWidget(new GlassButton(px + pw - 16 - 120 - 86, py + ph - 30, 80, 20, "Cancel", 0, b -> onClose()));
+		// zweiter Weg: direkt im Browser bezahlen, oder erst Guthaben aufladen
+		GlassButton other = new GlassButton(right - 118 - 92, by, 86, 20, enough ? "In browser" : "Add credit", 0, b -> {
+			if (enough) {
+				Plus.buy(key, gift);
+				onClose();
+			} else {
+				minecraft.setScreen(new CreditScreen(this));
+			}
+		});
+		other.active = Plus.shopReady() && FriendClient.connected();
+		addRenderableWidget(other);
+		addRenderableWidget(new GlassButton(px + 16, by, 72, 20, "Cancel", 0, b -> onClose()));
 	}
 
 	@Override
@@ -50,12 +71,12 @@ public class BuyScreen extends Screen {
 		Ui.icon(g, "star", px + 16, py + 14, 12, Ui.pick(0xFFFFC24D, 0xFFB47A00));
 		Ui.text(g, font, Ui.fit(font, name, pw - 60), Ui.BOLD, px + 34, py + 15, Ui.TEXT);
 		Ui.text(g, font, Ui.fit(font, desc, pw - 32), px + 16, py + 32, Ui.DIM);
-		Ui.text(g, font, Plus.euro(Plus.myPrice(key)) + (key.startsWith("set:") ? " - the whole set" : " - yours forever")
-				+ (Plus.discount() > 0 ? "  (-" + Plus.discount() + "% JenoXx+)" : ""), Ui.BOLD,
+		Ui.text(g, font, Plus.euro(Plus.myPrice(key)) + (key.startsWith("set:") ? " - the whole set" : key.startsWith("plus_") ? "" : " - yours forever")
+				+ (Plus.discount() > 0 && !key.startsWith("plus_") ? "  (-" + Plus.discount() + "% JenoXx+)" : ""), Ui.BOLD,
 				px + 16, py + 50, Ui.pick(0xFFFFC24D, 0xFFB47A00));
 		String note = !FriendClient.connected() ? "Connect to the JenoXx friends server first."
-				: !Plus.shopReady() ? "Buying opens soon - payments are being set up." : "Opens the payment page in your browser.";
-		Ui.text(g, font, Ui.fit(font, note, pw - 32), px + 16, py + 66, Plus.shopReady() ? Ui.MUTE : Ui.pick(0xFFFFB84D, 0xFFA86400));
+				: "Your credit: " + Plus.euro(Plus.credit()) + (Plus.credit() >= Plus.myPrice(key) ? " - enough for this" : !Plus.shopReady() ? ". Payments are still being set up." : ". Or pay in your browser.");
+		Ui.text(g, font, Ui.fit(font, note, pw - 32), px + 16, py + 66, Plus.shopReady() || Plus.credit() >= Plus.myPrice(key) ? Ui.MUTE : Ui.pick(0xFFFFB84D, 0xFFA86400));
 	}
 
 	@Override

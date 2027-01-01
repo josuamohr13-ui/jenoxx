@@ -7,7 +7,7 @@ import java.util.Set;
  * (von hinten gesehen, oben links = 0, 0) in beliebig vielen Pixeln; Kanten sind geglaettet.
  */
 final class CapeArt {
-	static final Set<String> IDS = Set.of("soul_cape", "forest_cape", "sakura", "butterfly_cape", "void_cape", "frost_cape", "comet_cape", "celestial_cape", "galaxy",
+	static final Set<String> IDS = Set.of("fire_cape", "ice_cape", "sun_cape", "soul_cape", "forest_cape", "sakura", "butterfly_cape", "void_cape", "frost_cape", "comet_cape", "celestial_cape", "galaxy",
 			"flame", "lava", "rainbow", "ocean", "sunset", "matrix", "checker", "jenoxx");
 
 	private final float t, aa;
@@ -180,6 +180,9 @@ final class CapeArt {
 
 	private void pixel(String id, float x, float y) {
 		switch (id) {
+			case "fire_cape" -> dragonEye(x, y, false);
+			case "ice_cape" -> dragonEye(x, y, true);
+			case "sun_cape" -> sunwing(x, y);
 			case "soul_cape" -> soul(x, y);
 			case "forest_cape" -> forest(x, y);
 			case "sakura" -> sakura(x, y);
@@ -368,6 +371,89 @@ final class CapeArt {
 			float life = fract(t * (0.006f + rnd(i) * 0.006f) + rnd(i + 20)), sx = 2 + rnd(i + 40) * 16 + sin(life * 8 + i), q = hyp(x - sx, y - 30 + life * 29);
 			light(0xFF9AF2FF, (1 - life) * c01(1.5f - q / 0.18f));
 			halo(0xFF35D6EE, q, 1, 0.35f * (1 - life));
+		}
+	}
+
+	/** Drachenschuppen, zwischen denen es glueht, und ein grosses Auge, das sich umsieht und blinzelt. */
+	private void dragonEye(float x, float y, boolean ice) {
+		float ex = x - 10, ey = y - 12.5f, wide = 6.6f, blink = t % 150 < 9 ? Math.abs(t % 150 - 4.5f) / 4.5f : 1;
+		// Schuppen stehen um das Auge herum und werden nach aussen groesser
+		float row = y / 2.5f, best = -1, shade = 0, k = 0;
+		for (int i = 1; i >= -1; i--) { // obere Reihe liegt ueber der unteren
+			float rr = (float) Math.floor(row) - i, ox = x / 3f + (rr % 2 == 0 ? 0 : 0.5f), cx = (float) Math.floor(ox), dx = (ox - cx - 0.5f) * 3, dy = y - rr * 2.5f;
+			float low = 2.5f * 1.5f - dx * dx * 0.62f; // unten zugespitzt
+			if (dy >= 0 && dy < low) {
+				best = low - dy;
+				shade = dy / 3.75f;
+				k = rnd((int) (cx * 31 + rr * 57));
+				break;
+			}
+		}
+		float wave = 0.5f + 0.5f * sin(t * 0.06 - y * 0.35 + x * 0.1), hot = fbm(x * 0.2f + 3, y * 0.2f - t * 0.02f);
+		ramp(0.1f + shade * 0.62f + k * 0.18f, ice ? new int[]{0xFF0C1430, 0xFF1B3670, 0xFF2F6EB0, 0xFF6FC2E6} : new int[]{0xFF140A10, 0xFF2B111B, 0xFF56202A, 0xFF8E3A30});
+		float seam = step(0.5f, 0.06f, best) * c01(hot * 1.6f - 0.35f + 0.35f * wave);
+		over(0xFF000000, 0.35f * step(0.9f, 0.3f, best));
+		light(ice ? 0xFF58C8F2 : 0xFFFF6A18, seam * 0.9f);
+		light(ice ? 0xFFD8FAFF : 0xFFFFC04A, step(0.2f, 0.02f, best) * seam * 0.7f);
+		// Augenlider: dicke Wuelste ueber und unter dem Auge
+		float half = 3.1f * (1 - (ex / wide) * (ex / wide)), lid = Math.abs(ex) < wide + 1.6f ? Math.abs(ey) - Math.max(0, half) : 9;
+		over(ice ? 0xFF0A1230 : 0xFF12080D, in(lid - 1.7f) * step(wide + 1.6f, wide - 0.4f, Math.abs(ex)));
+		over(ice ? 0xFF3C78B8 : 0xFF6A2A2C, in(Math.abs(lid - 1.05f) - 0.34f) * step(wide + 1f, wide - 1f, Math.abs(ex)) * (ey < 0 ? 1 : 0.55f));
+		float open = Math.max(0, half) * (0.06f + 0.94f * blink), ball = Math.abs(ey) - open;
+		if (Math.abs(ex) < wide && ball < aa) {
+			float look = 1.3f * sin(t * 0.021) * sin(t * 0.007 + 1), qx = ex - look, d = hyp(qx, ey * 0.92f), ang = (float) Math.atan2(ey, qx), fib = noise(ang * 9 + 30, d * 0.7f);
+			float a = in(ball), or = r, og = g, ob = b;
+			ramp(1 - d / 4.6f + (fib - 0.5f) * 0.5f, ice ? new int[]{0xFF0E2C66, 0xFF2A86CE, 0xFF7ADCF6, 0xFFF0FFFF} : new int[]{0xFF5C1008, 0xFFD23A0C, 0xFFFF9A22, 0xFFFFE88A});
+			over(0xFF000000, 0.55f * step(1.1f, 0, -ball)); // Schatten vom Lid
+			float slit = (0.34f + 0.3f * (0.5f + 0.5f * sin(t * 0.035))) * c01(1.15f - Math.abs(ey) / 3.1f);
+			float glowing = 0.75f;
+			over(0xFF08060A, in(Math.abs(qx) - slit));
+			glowing *= 1 - in(Math.abs(qx) - slit);
+			over(0xFFFFFFFF, 0.9f * in(ellD(ex + 1.5f - look * 0.4f, ey + 1.2f, 0.62f, 0.42f)));
+			r = or + (r - or) * a;
+			g = og + (g - og) * a;
+			b = ob + (b - ob) * a;
+			glow = Math.max(glow, glowing * a);
+		}
+		halo(ice ? 0xFF3EA6DE : 0xFFE84A10, hyp(ex * 0.72f, ey), 8.5f, 0.2f * blink);
+		for (int i = 0; i < 12; i++) { // Funken steigen, Schnee faellt
+			float life = fract(t * (0.006f + rnd(i) * 0.006f) + rnd(i + 20)), sx = 1.5f + rnd(i + 40) * 17 + sin(life * 8 + i), q = hyp(x - sx, y - (ice ? life * 34 - 1 : 33 - life * 34));
+			light(ice ? 0xFFF4FFFF : 0xFFFFC45A, (ice ? 0.9f : 1 - life) * c01(1.5f - q / (ice ? 0.22f : 0.17f)));
+			halo(ice ? 0xFF8FDCFF : 0xFFFF6A1A, q, 0.9f, 0.35f * (1 - life));
+		}
+	}
+
+	/** Sonne ueber warmem Abendhimmel, davor ein grosser Sunwing mit Goldrahmen. */
+	private void sunwing(float x, float y) {
+		float ax = Math.abs(x - 10), cy = y - 15.5f, d = hyp(x - 10, cy);
+		ramp(y / 32, 0xFF7A3552, 0xFFC7565A, 0xFFF0935C, 0xFFFFC985, 0xFFF0935C, 0xFF9A4252);
+		float ray = 0.5f + 0.5f * sin(Math.atan2(cy, x - 10) * 12 + t * 0.012);
+		light(0xFFFFD89A, 0.2f * step(0.35f, 0.75f, ray) * step(15, 6, d));
+		over(0xFFFFEFC4, 0.85f * in(d - 7.4f));
+		over(0xFFFFD27C, in(Math.abs(d - 7.9f) - 0.16f));
+		float beat = 0.86f + 0.1f * sin(t * 0.06), u = ax / (0.43f * beat) - 0.6f, v = cy / 0.46f + 1.5f;
+		over(0xFF8E3E3A, 0.35f * (WingShapes.glow | WingsMyth.sunAt(u - 0.9f, v - 1.1f) != 0 ? 1 : 0));
+		long w = u > -0.9f ? WingsMyth.sunAt(u, v) : 0;
+		if (w != 0) {
+			int k = (int) (w >>> 32) >>> 3, c = k == WingsMyth.K_SUN ? WingsMyth.animate(k, (int) w, u, v, t) : (int) w;
+			set(c);
+			glow = k == WingsMyth.K_SUN ? 0.75f : 0.18f;
+		}
+		WingShapes.glow = false;
+		over(0xFF5A2E2A, in(ellD(ax, cy - 0.3f, 0.52f, 3.1f)));
+		over(0xFF5A2E2A, in(hyp(ax, cy + 3.1f) - 0.68f));
+		over(0xFF5A2E2A, in(line(ax, cy, 0.2f, -3.5f, 1.9f, -6.3f) - 0.13f));
+		over(0xFFFFC35A, in(hyp(ax - 1.95f, cy + 6.4f) - 0.36f));
+		float side = Math.min(Math.min(x, 20 - x), Math.min(y, 32 - y)); // Rahmen mit Ecken
+		over(0xFF7A3040, in(side - 1.25f));
+		over(0xFFFFCF7E, in(Math.abs(side - 0.8f) - 0.13f));
+		float cx2 = Math.min(x, 20 - x) - 2.2f, cy2 = Math.min(y, 32 - y) - 2.2f;
+		over(0xFFFFE2A4, in(Math.abs(cx2) + Math.abs(cy2) - 0.85f));
+		over(0xFFC4532A, in(Math.abs(cx2) + Math.abs(cy2) - 0.42f));
+		for (int i = 0; i < 12; i++) { // Bluetenstaub
+			float fx = 2 + 16 * rnd(i + 60) + sin(t * 0.015 + i * 2), fy = 3 + 26 * fract(rnd(i + 80) - t * 0.0012f), q = hyp(x - fx, y - fy), on = 0.5f + 0.5f * sin(t * (0.05 + 0.04 * rnd(i)) + i);
+			light(0xFFFFF2C0, on * c01(1.4f - q / 0.18f));
+			halo(0xFFFFD070, q, 1.1f, 0.4f * on);
 		}
 	}
 

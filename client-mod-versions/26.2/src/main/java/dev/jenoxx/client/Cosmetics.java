@@ -44,6 +44,24 @@ public final class Cosmetics {
 			new Item("winged_sandals", Slot.SHOES, "Winged Sandals", "Golden straps and little flapping wings"),
 			new Item("feather_fall", Slot.AURA, "Feather Fall", "White feathers drift down through the light"),
 			new Item("cloud_lamb", Slot.PET, "Cloud Lamb", "Fluffy as a cloud, with halo and wings"),
+			new Item("fire_wings", Slot.WINGS, "Fire Dragon Wings", "Torn black wings, embers glow inside"),
+			new Item("fire_cape", Slot.CAPE, "Fire Dragon Cape", "Glowing scales and an eye that looks around"),
+			new Item("fire_horns", Slot.HAT, "Fire Dragon Horns", "Big horns, spikes and a fire gem"),
+			new Item("fire_claws", Slot.SHOES, "Fire Dragon Claws", "Scales, claws and little flames"),
+			new Item("fire_serpent", Slot.AURA, "Fire Serpent", "A long fire dragon circles around you"),
+			new Item("fire_whelp", Slot.PET, "Fire Whelp", "Baby dragon with a burning tail, breathes fire"),
+			new Item("ice_wings", Slot.WINGS, "Ice Dragon Wings", "Wings of sharp, shining ice"),
+			new Item("ice_cape", Slot.CAPE, "Ice Dragon Cape", "Frozen scales and a cold blue eye"),
+			new Item("ice_horns", Slot.HAT, "Ice Dragon Horns", "Frozen horns and growing crystals"),
+			new Item("ice_claws", Slot.SHOES, "Ice Dragon Claws", "Scales, claws and frost on the ground"),
+			new Item("ice_serpent", Slot.AURA, "Ice Serpent", "A long ice dragon circles around you"),
+			new Item("ice_whelp", Slot.PET, "Ice Whelp", "Baby dragon with an ice star, breathes snow"),
+			new Item("sun_wings", Slot.WINGS, "Sunwing Wings", "Cream butterfly wings with honey cells"),
+			new Item("sun_cape", Slot.CAPE, "Sunwing Cape", "A butterfly in front of the evening sun"),
+			new Item("sun_tiara", Slot.HAT, "Sunwing Tiara", "Golden rays, feelers and small wings"),
+			new Item("sun_boots", Slot.SHOES, "Sunwing Boots", "Petals, gold and a little wing"),
+			new Item("sun_dust", Slot.AURA, "Golden Dust", "Golden ribbons and dancing butterflies"),
+			new Item("sun_moth", Slot.PET, "Fluffy Moth", "Soft, curious and a bit sleepy"),
 			new Item("soul_wings", Slot.WINGS, "Soul Wings", "Bare bones, blue soul fire burns in between"),
 			new Item("soul_cape", Slot.CAPE, "Soul Cape", "A horned skull over rising soul fire"),
 			new Item("soul_skull", Slot.HAT, "Soul Skull", "Horned skull, its eyes never go out"),
@@ -211,6 +229,15 @@ public final class Cosmetics {
 	public record Set(String id, String name, String desc, int color, Map<Slot, String> pieces) {}
 
 	public static final List<Set> SETS = List.of(
+			new Set("fire_dragon", "Fire Dragon Set", "Glowing torn wings, dragon eye cape, horns, claws, a fire serpent and a whelp", 0xFFFF7A1E,
+					Map.of(Slot.WINGS, "fire_wings", Slot.CAPE, "fire_cape", Slot.HAT, "fire_horns", Slot.SHOES, "fire_claws",
+							Slot.AURA, "fire_serpent", Slot.PET, "fire_whelp")),
+			new Set("ice_dragon", "Ice Dragon Set", "Wings of ice, dragon eye cape, horns, claws, an ice serpent and a whelp", 0xFF5CCDF4,
+					Map.of(Slot.WINGS, "ice_wings", Slot.CAPE, "ice_cape", Slot.HAT, "ice_horns", Slot.SHOES, "ice_claws",
+							Slot.AURA, "ice_serpent", Slot.PET, "ice_whelp")),
+			new Set("sunwing", "Sunwing Set", "Butterfly wings, sunset cape, tiara, boots, golden dust and a fluffy moth", 0xFFFFB84A,
+					Map.of(Slot.WINGS, "sun_wings", Slot.CAPE, "sun_cape", Slot.HAT, "sun_tiara", Slot.SHOES, "sun_boots",
+							Slot.AURA, "sun_dust", Slot.PET, "sun_moth")),
 			new Set("angel", "Angel Set", "Six white wings, cape, halo, winged sandals, falling feathers and a cloud lamb", 0xFFFFE3A0,
 					Map.of(Slot.WINGS, "seraph_wings", Slot.CAPE, "heaven_cape", Slot.HEADBAND, "seraph_halo", Slot.SHOES, "winged_sandals",
 							Slot.AURA, "feather_fall", Slot.PET, "cloud_lamb")),
@@ -592,6 +619,23 @@ public final class Cosmetics {
 		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v == 2 ? "=p" : "=r"));
 		Settings.CO_STYLE_OWN.setText(sb.toString());
 		Settings.save();
+	}
+
+	/** Mehrere auf einmal umstellen (ein ganzes Set). */
+	static void setStyles(java.util.Collection<String> ids, int style) {
+		for (String id : ids) {
+			setStyle(id, style);
+		}
+	}
+
+	/** 0 = alle realistisch, 2 = alle Pixel, -1 = gemischt. */
+	static int styleOfAll(java.util.Collection<String> ids) {
+		int is = -2;
+		for (String id : ids) {
+			int s = style(id);
+			is = is == -2 || is == s ? s : -1;
+		}
+		return is == -2 ? 0 : is;
 	}
 
 	/** 0 = alles realistisch, 2 = alles Pixel, -1 = gemischt. */
@@ -1413,8 +1457,8 @@ public final class Cosmetics {
 		if (sp == null) {
 			return;
 		}
-		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
-		boolean membrane = id.equals("dragon") || id.equals("bat") || id.equals("soul_wings");
+		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho") || id.equals("sun_wings");
+		boolean membrane = id.equals("dragon") || id.equals("bat") || id.equals("soul_wings") || id.equals("fire_wings") || id.equals("ice_wings");
 		boolean hover = id.equals("crystal") || id.equals("mecha");
 		boolean fairy = id.equals("fairy_wings");
 		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, hover, fairy);
@@ -1426,6 +1470,8 @@ public final class Cosmetics {
 		float scale = made != null ? 1 : switch (id) {
 			case "bat" -> 0.72f;
 			case "forest_wings", "soul_wings" -> 0.86f;
+			case "fire_wings", "ice_wings" -> 0.94f;
+			case "sun_wings" -> 0.92f;
 			case "blue_morpho" -> 1.12f;
 			case "celestial_wings" -> 0.84f;
 			case "fairy_wings" -> 0.9f;
@@ -1438,6 +1484,8 @@ public final class Cosmetics {
 			case "butterfly" -> 1.6f;
 			case "angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings", "forest_wings" -> 4.5f;
 			case "soul_wings" -> 3.2f;
+			case "fire_wings", "ice_wings" -> 4f;
+			case "sun_wings" -> 2f;
 			case "fairy_wings" -> 1.2f;
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
@@ -1507,8 +1555,14 @@ public final class Cosmetics {
 			}
 		}
 		int lay = thick < 0.2f || Soft.detail < 0.7f ? 2 : near ? 4 : 3; // duenne Fluegel brauchen keine Zwischenlagen
+		float[] front = s.clone(); // dieselbe Flaeche von vorn: auch dort kommt das Licht von oben
+		for (int o = 0; o < front.length; o += 6) {
+			front[o + 3] = -front[o + 3];
+			front[o + 5] = -front[o + 5];
+		}
 		for (int k = 0; k < lay; k++) {
-			wingLayer(m, s, gx, gy, thick * (k / (lay - 1f) - 0.5f) * 1.5f, 0);
+			float off = thick * (k / (lay - 1f) - 0.5f) * 1.5f;
+			wingLayer(m, off < 0 ? front : s, gx, gy, Math.abs(off), 0);
 		}
 		wingLayer(m, s, gx, gy, -thick * 0.75f - 0.08f, 1);
 		wingLayer(m, s, gx, gy, thick * 0.75f + 0.08f, 1);
@@ -1619,6 +1673,18 @@ public final class Cosmetics {
 				case "soul_wings" -> {
 					float x = 5 + rnd(i * 5) * 16;
 					fx.dot(x + wave(t * 0.1f + i, 1f), 8 - life * 22, 0.5f, 0.24f, alpha(mix(0xFFD8FFFF, 0xFF35D6EE, life), 1 - life), true);
+				}
+				case "fire_wings" -> {
+					float x = 3 + rnd(i * 5) * 15;
+					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 26, 0.6f, 0.24f, alpha(mix(0xFFFFE89A, 0xFFFF6A1A, life), 1 - life), true);
+				}
+				case "ice_wings" -> {
+					float x = 3 + rnd(i * 5) * 15;
+					fx.dot(x + wave(t * 0.07f + i, 1f) * 1.4f, -12 + life * 26, 0.7f, 0.22f, alpha(mix(0xFFFFFFFF, 0xFF7AD8F4, life), 1 - life), true);
+				}
+				case "sun_wings" -> {
+					float x = 4 + rnd(i * 9) * 13, k = 0.5f + 0.5f * wave(t * 0.15f + i * 2, 1f);
+					fx.dot(x + wave(t * 0.05f + i, 1f) * 1.5f, -8 + life * 18, 1f, 0.18f, alpha(0xFFFFE08A, k * (1 - life)), true);
 				}
 				case "forest_wings" -> {
 					if (i < 5) {
@@ -1777,6 +1843,9 @@ public final class Cosmetics {
 	static int capeInner(String id) {
 		return switch (id) {
 			case "soul_cape" -> 0xFF0A0D14;
+			case "fire_cape" -> 0xFF1E0B10;
+			case "ice_cape" -> 0xFF0E1E46;
+			case "sun_cape" -> 0xFF7A3040;
 			case "forest_cape" -> 0xFF17331F;
 			case "heaven_cape" -> 0xFFE8E2D4;
 			case "fallen_cape" -> 0xFF17131B;
@@ -1796,7 +1865,7 @@ public final class Cosmetics {
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (CosmeticsWild.hat(id, motion, pose, sink, t, light)) {
+		if (CosmeticsWild.hat(id, motion, pose, sink, t, light) || CosmeticsMyth.hat(id, motion, pose, sink, t, light)) {
 			return;
 		}
 		if (blocky) {
@@ -1924,7 +1993,7 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
-		if (CosmeticsAngel.shoe(id, pose, sink, t, light, side) || CosmeticsWild.shoe(id, pose, sink, t, light, side)) {
+		if (CosmeticsAngel.shoe(id, pose, sink, t, light, side) || CosmeticsWild.shoe(id, pose, sink, t, light, side) || CosmeticsMyth.shoe(id, pose, sink, t, light, side)) {
 			return;
 		}
 		if (blocky) {
@@ -1994,7 +2063,7 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
-		if (CosmeticsAngel.aura(id, motion, pose, sink, t) || CosmeticsWild.aura(id, motion, pose, sink, t)) {
+		if (CosmeticsAngel.aura(id, motion, pose, sink, t) || CosmeticsWild.aura(id, motion, pose, sink, t) || CosmeticsMyth.aura(id, motion, pose, sink, t)) {
 			return;
 		}
 		if (blocky) {
@@ -2106,7 +2175,7 @@ public final class Cosmetics {
 	}
 
 	static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (CosmeticsAngel.pet(id, motion, pose, sink, t, light) || CosmeticsWild.pet(id, motion, pose, sink, t, light)) {
+		if (CosmeticsAngel.pet(id, motion, pose, sink, t, light) || CosmeticsWild.pet(id, motion, pose, sink, t, light) || CosmeticsMyth.pet(id, motion, pose, sink, t, light)) {
 			return;
 		}
 		if (blocky) {

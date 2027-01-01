@@ -139,13 +139,15 @@ public class PlusScreen extends Screen {
 		int half = (cw - 8) / 2;
 		int by = top + planH() - 30;
 		GlassButton month = new GlassButton(cx + 10, by, half - 20, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
-				b -> Plus.buy("plus_month", giftName));
+				b -> minecraft.setScreen(new BuyScreen(this, "plus_month", "JenoXx+ for 1 month", "All benefits for 31 days").gift(giftName)));
 		GlassButton year = new GlassButton(cx + half + 18, by, half - 20, 20, giftName.isBlank() ? "Buy" : "Gift", 1,
-				b -> Plus.buy("plus_year", giftName));
-		month.active = year.active = Plus.shopReady() && FriendClient.connected();
+				b -> minecraft.setScreen(new BuyScreen(this, "plus_year", "JenoXx+ for 1 year", "All benefits for 366 days").gift(giftName)));
+		month.active = year.active = (Plus.shopReady() || Plus.credit() >= Plus.price("plus_month")) && FriendClient.connected();
 		addRenderableWidget(month);
 		addRenderableWidget(year);
-		FlatEditBox gift = new FlatEditBox(font, cx + 66, by + 38, 160, 20, Component.literal("Gift"));
+		int cw2 = Math.min(108, cw - 66 - 136 - 80); // Guthaben, links neben Discord
+		addRenderableWidget(new GlassButton(cx + cw - 136 - cw2, by + 38, cw2, 20, "Credit: " + Plus.euro(Plus.credit()), 0, b -> minecraft.setScreen(new CreditScreen(this))));
+		FlatEditBox gift = new FlatEditBox(font, cx + 66, by + 38, Math.min(160, cw - 66 - 136 - cw2 - 8), 20, Component.literal("Gift"));
 		gift.setMaxLength(16);
 		gift.setHint(Component.literal("friend's name (optional)"));
 		gift.setValue(giftName);

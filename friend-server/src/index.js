@@ -21,6 +21,7 @@ export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { DiscordBot, DISCORD_TABLES } from "./discord.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT, payReady } from "./shop.js";
+import { MAX_CREDIT, WALLET_TABLES, Wallet } from "./wallet.js";
 import { WEB_TABLES, WebAsk, donateLink, sha, webHub, webRoute } from "./weblogin.js";
 import { DEV_TABLES, DevDesk, devRoute } from "./dev.js";
 import { CREATOR_TABLES, Creators } from "./creators.js";
@@ -238,13 +239,14 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES + GAMES_TABLES);
+		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES + GAMES_TABLES + WALLET_TABLES);
 		this.desk = new DevDesk(this);
 		this.creators = new Creators(this);
 		this.together = new Together(this, b64, unb64, randomHex);
 		this.games = new Games(this, b64, randomHex);
 		this.bot = new DiscordBot(this);
 		this.webAsk = new WebAsk(this);
+		this.wallet = new Wallet(this);
 	}
 
 	// ---------- Hilfen fuer Verbindungen (ueberleben das Ruhen des Objekts ueber die Attachments) ----------
@@ -464,10 +466,14 @@ export class FriendHub {
 		}
 		if (url.pathname.startsWith("/web/") && request.method === "POST") {
 			// Anmeldung im Website-Shop (src/weblogin.js)
+			if (url.pathname === "/web/buy") { // mit Guthaben bezahlen
+				const b = await request.json(), who = webHub(this.sql, "me", b, () => ({}));
+				return Response.json(who.name ? await this.wallet.buy(lc(who.name), b.item, b.for) : { error: "login" });
+			}
 			const plusUntil = (uid) => (this.perkRow(uid) || {}).plus_until || 0;
 			const op = url.pathname.slice(5), b = await request.json();
 			if (op === "start" && b.name && !this.webAsk.may(lc(b.name), b.ip)) return Response.json({ many: true });
-			const who = webHub(this.sql, op === "discord" ? "me" : op, b, (uid) => ({ ...this.shopInfo(uid), owner: uid === this.ownerId(), plusUntil: plusUntil(uid), discord: (this.perkRow(uid) || {}).discord_name || "", discordReady: this.bot.ready() }));
+			const who = webHub(this.sql, op === "discord" ? "me" : op, b, (uid) => ({ ...this.shopInfo(uid), owner: uid === this.ownerId(), credit: this.wallet.get(uid), plusUntil: plusUntil(uid), discord: (this.perkRow(uid) || {}).discord_name || "", discordReady: this.bot.ready() }));
 			if (op === "start" && who.ok && b.name) this.webAsk.start(b.id, b.code, lc(b.name));
 			if (op !== "discord") return Response.json(who);
 			return Response.json(who.name && this.bot.ready() ? { ...this.bot.newCode(lc(who.name)), name: who.name } : {});
@@ -485,9 +491,9 @@ export class FriendHub {
 			await this.grant(lc(b.uid), b.item);
 			if (plusDays(b.item) && this.bot.ready() && !(this.perkRow(lc(b.uid)) || {}).discord) this.notice(lc(b.uid), "Keep Discord open: you get the JenoXx+ role on our Discord by itself.");
 			if (b.buyer && lc(b.buyer) !== lc(b.uid)) {
-				this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + " is unlocked.");
+				this.notice(lc(b.buyer), "Your gift for " + this.display(lc(b.uid)) + ((CATALOG[b.item] || {}).credit ? " has arrived." : " is unlocked."));
 				this.addGift(lc(b.uid), b.item, (CATALOG[b.item] || {}).name || b.item, this.display(lc(b.buyer)));
-			} else this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + " is now unlocked.");
+			} else this.notice(lc(b.uid), "Thank you! " + ((CATALOG[b.item] || {}).name || b.item) + ((CATALOG[b.item] || {}).credit ? " is on your account now." : " is now unlocked."));
 			return Response.json({ ok: true });
 		}
 		if (url.pathname === "/refund" && request.method === "POST") {
@@ -635,6 +641,10 @@ export class FriendHub {
 				}
 			case "BUGLOG": // Log und Mods zu einem Bericht, in Stuecken
 				return this.desk.bugLog(me, p);
+			case "PAYCREDIT": { // mit Guthaben kaufen: Name des Teils, Empfaenger oder "-"
+				const r = await this.wallet.buy(me, String(p[1] || ""), p[2] && p[2] !== "-" ? p[2] : "");
+				return r.ok ? this.notice(me, "Thank you! " + r.name + (p[2] && p[2] !== "-" ? " was sent to " + p[2] + "." : " is now unlocked.")) : this.error(ws, r.error);
+			}
 			case "STAR": {
 				// welchen eigenen Stern alle sehen: auto, role, plus oder white
 				const pick = ["role", "plus", "white"].includes(p[1]) ? p[1] : "";
@@ -1106,7 +1116,7 @@ export class FriendHub {
 	/** Fuer die Verschenken-Seite des Besitzers: was ein Spieler schon hat. */
 	sendPlayer(ws, name) {
 		const uid = lc(name), u = this.user(uid), pj = this.perksJson(uid);
-		this.send(ws, "PLAYER", b64(JSON.stringify({ n: u ? u.name : name, known: !!u, on: this.online(uid), plus: pj.plus, until: pj.until, items: pj.items, role: this.roleOf(uid),
+		this.send(ws, "PLAYER", b64(JSON.stringify({ n: u ? u.name : name, known: !!u, on: this.online(uid), plus: pj.plus, until: pj.until, items: pj.items, role: this.roleOf(uid), credit: pj.credit,
 			discord: pj.discord, waiting: this.one("SELECT COUNT(*) AS c FROM gifts WHERE uid = ?", uid).c })));
 	}
 
@@ -1154,6 +1164,7 @@ export class FriendHub {
 			until: owner ? -1 : r.plus_until || 0,
 			items: [...this.ownedItems(uid)],
 			free: [...this.freeItems()],
+			credit: this.wallet.get(uid),
 			owner,
 			role: this.starOf(uid),
 			ownRole: this.realRole(uid),
@@ -1195,6 +1206,8 @@ export class FriendHub {
 			add.forEach((i) => set.add(i));
 			this.sql.exec("UPDATE perks SET items = ? WHERE uid = ?", [...set].join(","), uid);
 		}
+		const c = CATALOG[key];
+		if (c && c.credit) this.wallet.add(uid, c.credit);
 		await this.syncRole(uid);
 		this.sendPerks(uid);
 		this.syncAround(uid);
@@ -1205,9 +1218,11 @@ export class FriendHub {
 		const p = this.one("SELECT uid, item, cents FROM payments WHERE ref = ?", String(ref));
 		if (!p || p.cents === 0) return;
 		this.sql.exec("UPDATE payments SET cents = 0 WHERE ref = ?", ref);
+		const credit = (CATALOG[p.item] || {}).credit;
+		if (credit) this.wallet.add(p.uid, -credit);
 		const r = this.ensurePerks(p.uid), d = plusDays(p.item);
 		if (d && r.plus_until > 0) this.sql.exec("UPDATE perks SET plus_until = ? WHERE uid = ?", Math.max(0, r.plus_until - d * DAY), p.uid);
-		const keep = new Set(this.all("SELECT item FROM payments WHERE uid = ? AND (cents IS NULL OR cents > 0)", p.uid).flatMap((x) => itemsOf(x.item)));
+		const keep = new Set(this.all("SELECT item FROM payments WHERE uid = ? AND (cents IS NULL OR cents > 0)", p.uid).flatMap((x) => itemsOf(x.item)).concat(this.wallet.items(p.uid)));
 		const gone = new Set(itemsOf(p.item).filter((i) => !keep.has(i)));
 		if (gone.size) this.sql.exec("UPDATE perks SET items = ? WHERE uid = ?", [...this.ownedItems(p.uid)].filter((i) => !gone.has(i)).join(","), p.uid);
 		await this.syncRole(p.uid);
@@ -1310,6 +1325,19 @@ export class FriendHub {
 			this.addGift(target, "plus", "JenoXx+ " + span, "JenoXx");
 			this.sendPlayer(ws, p[2]);
 			return done("JenoXx+ given to " + p[2] + " (" + span + ").");
+		}
+		if (op === "CREDIT") { // Guthaben verschenken, mit Minus wieder wegnehmen
+			const cents = Number(p[3]);
+			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
+			if (!Number.isInteger(cents) || !cents || Math.abs(cents) > MAX_CREDIT) return this.error(ws, "Enter a valid amount.");
+			const sum = Math.max(cents, -Math.max(0, this.wallet.get(target))), text = (Math.abs(sum) / 100).toFixed(2).replace(".", ",") + " € credit";
+			if (!sum) return this.error(ws, p[2] + " has no credit.");
+			this.ensurePerks(target);
+			this.wallet.add(target, sum);
+			if (sum > 0) this.addGift(target, "credit:" + sum, text, "JenoXx");
+			this.sendPerks(target);
+			this.sendPlayer(ws, p[2]);
+			return done(text + (sum > 0 ? " given to " : " taken from ") + p[2] + ".");
 		}
 		if (op === "ITEM" || op === "UNITEM") {
 			if (!NAME_RE.test(p[2] || "")) return this.error(ws, "Enter a valid player name.");
