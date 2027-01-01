@@ -257,7 +257,7 @@ final class CosmeticsXmas {
 	// ---------- Zuckerstange ----------
 
 	/** Realistisch und Minecraft-Stil. */
-	private static final Soft[] cane = new Soft[2];
+	private static final Soft[] cane = new Soft[3];
 
 	/** In der leeren Hand getragen; haelt der Spieler etwas, steckt sie aussen am Arm. */
 	static boolean armband(String id, int entityId, PoseStack pose, Cosmetics.Sink sink, int light) {
@@ -325,7 +325,7 @@ final class CosmeticsXmas {
 	// ---------- Stiefel ----------
 
 	/** Realistisch und Minecraft-Stil. */
-	private static final Soft[] boot = new Soft[2];
+	private static final Soft[] boot = new Soft[3];
 
 	static boolean shoe(String id, PoseStack pose, Cosmetics.Sink sink, int light) {
 		if (!id.equals("santa_boots")) {
@@ -354,7 +354,7 @@ final class CosmeticsXmas {
 	// ---------- Gloeckchen ----------
 
 	/** Realistisch und Minecraft-Stil. */
-	private static final Soft[] bow = new Soft[2];
+	private static final Soft[] bow = new Soft[3];
 
 	static boolean neck(String id, Motion mo, PoseStack pose, Cosmetics.Sink sink, float t, int light) {
 		if (!id.equals("jingle_bell")) {

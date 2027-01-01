@@ -22,7 +22,7 @@ import org.joml.Matrix4f;
 
 /** Das Bild fuer {@link HudPicture} (je Minecraft-Version anders). */
 public final class HudCanvas {
-	static final boolean WORKS = true;
+	static final boolean WORKS = true, DIRECT = false;
 	private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(JenoXxClient.MOD_ID, "hud_picture");
 	/** Das Bild hat seine Deckkraft schon eingerechnet. */
 	private static final RenderPipeline PICTURE = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
@@ -78,6 +78,19 @@ public final class HudCanvas {
 
 	/** Teile, die Minecraft erst nach dem HUD zeichnet (ab 1.21.9). */
 	static void rest(net.minecraft.client.gui.Gui gui) {}
+
+	/** Den kurzen Weg am grossen HUD-Werkzeug vorbei gibt es nur in 1.21.11. */
+	static void edge(int dark) {}
+
+	static boolean cross(GuiGraphics g, Runnable collect) {
+		return false;
+	}
+
+	static boolean empty(GuiGraphics g) {
+		return false;
+	}
+
+	static void direct() {}
 
 	static void leave() {
 		open = false;

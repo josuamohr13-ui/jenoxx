@@ -334,7 +334,7 @@ p kbd,li kbd{background:var(--fill-2)}
 <section id="look" class="wrap">
   <div class="sh"><h2>Dein Look, echt oder in Blöcken.</h2><p>Flügel klappen weit nach außen und wieder zusammen, Umhänge wehen im Wind. Und du bestimmst, wie das aussieht.</p></div>
   <div class="bento">
-    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Flügeln und Umhang im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Minecraft-Look" loading="lazy"><div><h3><span id="cCount">145</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder kantig wie Minecraft? Unter jedem Teil sitzt ein Schalter dafür.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Minecraft</button></div></div></div>
+    <div class="tile photo card w4 deep" id="style"><img src="img/style-real.webp" alt="Spieler mit Blätterflügeln und Geweih im echten Look" loading="lazy"><img class="b" src="img/style-block.webp" alt="Derselbe Spieler im Pixel-Look" loading="lazy"><div><h3><span id="cCount">145</span> Cosmetics, zwei Looks.</h3><p>Lieber glatt und echt oder aus groben Pixeln? Unter jedem Teil sitzt ein Schalter dafür.</p><div class="seg" id="styleSeg"><button class="on">Real</button><button>Pixel</button></div></div></div>
     <div class="tile card"><h3>Dein Begleiter, dein Platz.</h3><p>Lass ihn laufen, fliegen oder auf deiner Schulter sitzen.</p><div class="petshow" id="pet"><img src="cosmetics/thumbs/corgi.png" alt="Corgi" loading="lazy"></div><div class="seg" id="petSeg"><button data-v="" class="on">Laufen</button><button data-v="fly">Fliegen</button><button data-v="sit">Schulter</button></div></div>
     <div class="tile card w3"><h3>Umhänge von Spielern für Spieler.</h3><p>Lade im Launcher deinen eigenen Umhang hoch oder trag einen aus der Community. Du siehst, wie viele ihn benutzen.</p><div class="demo capes"><img src="cosmetics/thumbs/aurora_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/sakura.png" alt="" loading="lazy"><img src="cosmetics/thumbs/celestial_cape.png" alt="" loading="lazy"><img src="cosmetics/thumbs/glass_cape.png" alt="" loading="lazy"></div></div>
     <div class="tile card w3"><h3>Emotes mit allem Drum und Dran.</h3><p>Gitarre, Lagerfeuer, Lichtschwert oder ein Amboss, der auf dich fällt. Viele kosten nichts.</p><div class="demo capes" id="emoDemo"></div></div>
@@ -596,7 +596,7 @@ function drawItems() {
   }
   mark();
 }
-const LOOKS = { Nordlicht: ["aurora_wings", "rocket_boots", "star_chain"], Winter: ["santa_hat", "santa_cape", "fir_wings", "reindeer"], Engel: ["seraph_wings", "seraph_halo", "heaven_cape", "cloud_lamb"], "Dark Angel": ["fallen_wings", "broken_halo", "fallen_cape", "night_raven"] };
+const LOOKS = { Wald: ["forest_wings", "antler_crown", "forest_cape", "forest_frog"], Seelen: ["soul_wings", "soul_skull", "soul_cape", "soul_imp"], Nordlicht: ["aurora_wings", "rocket_boots", "star_chain"], Engel: ["seraph_wings", "seraph_halo", "heaven_cape", "cloud_lamb"] };
 function heroStage() {
   const st = JX3D.stage($("heroCv"), { zoom: 112, base: 158, sway: 30 }); if (!st) return; JX3D.steve(st);
   const put = (k) => { all("#heroSeg button").forEach((b) => b.classList.toggle("on", b.textContent === k)); st.clear(); for (const id of LOOKS[k]) { const it = CAT.items.find((x) => x.id === id); if (it) st.wear(it.slot, id, it.slot === "HAT").catch(() => {}); } };

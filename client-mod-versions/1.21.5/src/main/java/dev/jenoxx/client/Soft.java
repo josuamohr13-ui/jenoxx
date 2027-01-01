@@ -100,7 +100,7 @@ final class Soft {
 		}
 		int col = a / 4 << 24 | r / 4 << 16 | g / 4 << 8 | b / 4;
 		if (paint && c[first * 2 + 1] == 0) { // das Bild ist nie ganz weiss: Farbe etwas anheben
-			col = a / 4 << 24 | Math.min(255, r * 28 / 100) << 16 | Math.min(255, g * 28 / 100) << 8 | Math.min(255, b * 28 / 100);
+			col = a / 4 << 24 | Math.min(255, r * 29 / 100) << 16 | Math.min(255, g * 29 / 100) << 8 | Math.min(255, b * 29 / 100);
 		}
 		float l = Math.max(1e-4f, (float) Math.sqrt(nx * nx + ny * ny + nz * nz));
 		for (int i = 0; i < 4; i++) {
@@ -111,7 +111,7 @@ final class Soft {
 		}
 	}
 
-	/** Passendes Stueck aus pixels.png: zwei Pixel je Modell-Pixel, oben im Bild zeigt nach oben. */
+	/** Passendes Stueck aus pixels.png: ein Pixel je Modell-Pixel (wie beim Skin), oben im Bild zeigt nach oben. */
 	private void tile(int first) {
 		int o = first * 6;
 		if (c[first * 2 + 1] != 0) { // leuchtet: ohne Muster
@@ -126,6 +126,14 @@ final class Soft {
 		float la = (float) Math.sqrt(ax * ax + ay * ay + az * az), lb = (float) Math.sqrt(bx * bx + by * by + bz * bz);
 		boolean upA = Math.abs(ay) * lb > Math.abs(by) * la;
 		int w = size(upA ? lb : la), h = size(upA ? la : lb);
+		if (w == 1 && h == 1) { // einzelner Pixel: eine von 64 Koernungen
+			int k = first / 4 * 37 & 63;
+			for (int i = 0; i < 4; i++) {
+				t[(first + i) * 2] = 301.5f / PW;
+				t[(first + i) * 2 + 1] = (k + 0.5f) / PH;
+			}
+			return;
+		}
 		boolean turn = upA ? ay < 0 : by < 0;
 		float u0 = w * (w - 1) / 2 + (edge && w > 2 && h > 2 ? 0 : PW / 2), v0 = h * (h - 1) / 2;
 		for (int i = 0; i < 4; i++) {
@@ -137,7 +145,7 @@ final class Soft {
 	}
 
 	private static int size(float len) {
-		return Math.max(1, Math.min(TILE, Math.round(len * 2)));
+		return Math.max(1, Math.min(TILE, Math.round(len)));
 	}
 
 	/** Minecraft-Stil: statt einer Kugel ein Quader aus Bildpunkten, jeder mit der Farbe, die dort auf der Kugel waere. */
@@ -164,7 +172,7 @@ final class Soft {
 		float[] p = new float[3];
 		int[] cells = new int[3];
 		for (int i = 0; i < 3; i++) {
-			cells[i] = Math.max(1, Math.min(paint ? 11 : 8, Math.round((hi[i] - lo[i]) * (Math.abs(rx) > 1.2f ? 1 : 1.6f) * (paint ? 1.5f : 1))));
+			cells[i] = Math.max(1, Math.min(paint ? 11 : 8, Math.round((hi[i] - lo[i]) * (Math.abs(rx) > 1.2f ? 1 : 1.6f) * 1)));
 		}
 		for (int ax = 0; ax < 3; ax++) {
 			int b = (ax + 1) % 3, d = (ax + 2) % 3;
@@ -183,7 +191,7 @@ final class Soft {
 						}
 						if (paint && !glow && cells[b] > 2 && cells[d] > 2) { // heller Rand oben, dunkler unten
 							int row = ax == 1 ? -1 : b == 1 ? i : j, rows = b == 1 ? cells[b] : cells[d];
-							argb = row == 0 ? shade(argb, 1.12f) : row == rows - 1 ? shade(argb, 0.8f) : argb;
+							argb = PixelArt.tone(argb, row == 0 ? 0.9f : row == rows - 1 ? -1.8f : row > rows * 0.62f && (i + j & 1) == 0 ? -0.9f : 0);
 						}
 						for (int q = 0; q < 4; q++) {
 							p[b] = lo[b] + (i + (q == 1 || q == 2 ? 1 : 0)) * sb;

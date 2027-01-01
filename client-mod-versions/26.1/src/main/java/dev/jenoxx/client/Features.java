@@ -165,6 +165,9 @@ public final class Features {
 
 	/** true, solange Minecraft gerade die Lichttabelle berechnet (LightTextureMixin). */
 	public static boolean inLightUpdate = false;
+	/** Helligkeit wurde geaendert: die Lichttabelle im naechsten Bild neu rechnen. */
+	public static boolean lightChanged = false;
+	private static int lastStrength;
 
 	/**
 	 * Fullbright: Minecraft bekommt bei der Lichtberechnung einen sehr hohen Helligkeitswert (Gamma)
@@ -198,7 +201,10 @@ public final class Features {
 	/** Entfernt den Nachtsicht-Effekt aelterer Versionen (Fullbright lief frueher darueber). */
 	public static void updateFullbright(Minecraft mc, boolean enabled) {
 		float want = enabled && mc.player != null && mc.level != null && brightHere(mc) ? 1f : 0f;
+		float before = brightCur * Settings.FB_STRENGTH.get();
 		brightCur = Settings.FB_FADE.bool() && mc.player != null ? Mth.clamp(want, brightCur - 0.1f, brightCur + 0.1f) : want;
+		lightChanged |= before != brightCur * Settings.FB_STRENGTH.get() || lastStrength != Settings.FB_STRENGTH.get();
+		lastStrength = Settings.FB_STRENGTH.get();
 		if (mc.player == null) {
 			nightVisionApplied = false;
 			return;

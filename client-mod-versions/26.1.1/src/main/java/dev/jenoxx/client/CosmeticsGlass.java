@@ -252,7 +252,7 @@ final class CosmeticsGlass {
 	/** Formen, die sich nie aendern, werden nur einmal gebaut. */
 	private static final java.util.Map<String, Soft> COLLARS = new java.util.HashMap<>();
 	/** Realistisch und Minecraft-Stil. */
-	private static final Soft[] maskSoft = new Soft[2];
+	private static final Soft[] maskSoft = new Soft[3];
 
 	private static Soft collar(boolean red, int c0, int c1) {
 		Soft m = new Soft(0);

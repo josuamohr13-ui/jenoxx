@@ -8,6 +8,7 @@
  *   CF_API_KEY                                      -> CurseForge fuer alle Launcher-Nutzer
  * Besitzer (darf JenoXx+ und Cosmetics vergeben): OWNER (Standard JenoXx_).
  */
+import { donate } from "./weblogin.js";
 import { discordRoute, codePage } from "./discord.js";
 import { createOrder, finishOrder, paypalHook, paypalSet, paypalState } from "./paypal.js";
 
@@ -38,6 +39,18 @@ export const CATALOG = {
 	"item:winged_sandals": { name: "Winged Sandals", price: 200 },
 	"item:feather_fall": { name: "Feather Fall", price: 600 },
 	"item:cloud_lamb": { name: "Cloud Lamb", price: 600 },
+	"item:soul_wings": { name: "Soul Wings", price: 600 },
+	"item:soul_cape": { name: "Soul Cape", price: 600 },
+	"item:soul_skull": { name: "Soul Skull", price: 200 },
+	"item:soul_boots": { name: "Soul Boots", price: 200 },
+	"item:soul_wisps": { name: "Lost Souls", price: 600 },
+	"item:soul_imp": { name: "Lantern Imp", price: 600 },
+	"item:forest_wings": { name: "Forest Wings", price: 600 },
+	"item:forest_cape": { name: "Forest Cape", price: 600 },
+	"item:antler_crown": { name: "Antler Crown", price: 200 },
+	"item:moss_boots": { name: "Moss Boots", price: 200 },
+	"item:forest_glade": { name: "Firefly Glade", price: 600 },
+	"item:forest_frog": { name: "Leaf Frog", price: 600 },
 	"item:fallen_wings": { name: "Fallen Wings", price: 600 },
 	"item:fallen_cape": { name: "Fallen Cape", price: 600 },
 	"item:broken_halo": { name: "Broken Halo", price: 200 },
@@ -111,6 +124,8 @@ export const CATALOG = {
 	"emote:painter": { name: "Painter (Emote)", price: 299 },
 	// Sets: normal 4,50 EUR, besondere 9,50 EUR
 	"set:angel": { name: "Angel Set", price: 950, items: ["seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb"] },
+	"set:soul": { name: "Soul Set", price: 950, items: ["soul_wings", "soul_cape", "soul_skull", "soul_boots", "soul_wisps", "soul_imp"] },
+	"set:forest": { name: "Forest Set", price: 950, items: ["forest_wings", "forest_cape", "antler_crown", "moss_boots", "forest_glade", "forest_frog"] },
 	"set:dark_angel": { name: "Dark Angel Set", price: 950, items: ["fallen_wings", "fallen_cape", "broken_halo", "fallen_boots", "ash_fall", "night_raven"] },
 	"set:space": { name: "Space Set", price: 950, items: ["aurora_wings", "aurora_cape", "astro_helmet", "rocket_boots", "solar_system", "planet_pet"] },
 	"set:storm": { name: "Storm Set", price: 950, items: ["raven_wings", "chrome_cape", "rain_cloud", "storm_aura"] },
@@ -491,11 +506,12 @@ export async function playerSkin(name) {
 export async function shopRoute(request, env, url, path) {
 	if (path === "/pay/checkout") return checkout(request, env, url);
 	if (path === "/shop/catalog") {
-		const pay = await payMethods(env, url.origin);
+		const pay = await payMethods(env, url.origin), help = await donate(env).catch(() => ({}));
 		return Response.json({
 			discount: PLUS_DISCOUNT,
 			shop: payReady(env) && !(pay && ["key", "setup", "due", "review", "blocked"].includes(pay.account)), // sonst "wird gerade eingerichtet"
 			pay,
+			donate: help.url || "", // freiwillige Spende, hat nichts mit Kaeufen zu tun
 			prices: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.price])),
 			names: Object.fromEntries(Object.entries(CATALOG).map(([k, v]) => [k, v.name])),
 			sets: Object.fromEntries(Object.entries(CATALOG).filter(([k, v]) => v.items).map(([k, v]) => [k, v.items])),

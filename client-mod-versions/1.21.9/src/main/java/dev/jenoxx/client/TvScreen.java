@@ -16,14 +16,14 @@ public class TvScreen extends Screen {
 	private record Site(String name, String url, int color, String icon) {}
 
 	private static final List<Site> SITES = List.of(
-			new Site("YouTube", "https://www.youtube.com/", 0xFFE5322D, "play"),
-			new Site("YouTube Music", "https://music.youtube.com/", 0xFFC4262E, "play"),
-			new Site("Twitch", "https://www.twitch.tv/", 0xFF8C52F5, "camera"),
-			new Site("Spotify", "https://open.spotify.com/", 0xFF24B357, "wifi"),
-			new Site("SoundCloud", "https://soundcloud.com/", 0xFFF0701E, "chart"),
-			new Site("Kick", "https://kick.com/", 0xFF45C022, "camera"),
-			new Site("TikTok", "https://www.tiktok.com/", 0xFF22B8C4, "star"),
-			new Site("Vimeo", "https://vimeo.com/watch", 0xFF2C9BD6, "monitor"));
+			new Site("YouTube", "https://www.youtube.com/", 0xFFFF0033, "youtube"),
+			new Site("YouTube Music", "https://music.youtube.com/", 0xFFFF0033, "ytmusic"),
+			new Site("Twitch", "https://www.twitch.tv/", 0xFF9146FF, "twitch"),
+			new Site("Spotify", "https://open.spotify.com/", 0xFF1ED760, "spotify"),
+			new Site("SoundCloud", "https://soundcloud.com/", 0xFFFF6A13, "soundcloud"),
+			new Site("Kick", "https://kick.com/", 0xFF53FC18, "kick"),
+			new Site("TikTok", "https://www.tiktok.com/", 0xFF25F4EE, "tiktok"),
+			new Site("Vimeo", "https://vimeo.com/watch", 0xFF1AB7EA, "vimeo"));
 	private static final Map<Integer, String> KEYS = Map.ofEntries(Map.entry(GLFW.GLFW_KEY_ENTER, "Enter:13"), Map.entry(GLFW.GLFW_KEY_KP_ENTER, "Enter:13"), Map.entry(GLFW.GLFW_KEY_BACKSPACE, "Backspace:8"),
 			Map.entry(GLFW.GLFW_KEY_DELETE, "Delete:46"), Map.entry(GLFW.GLFW_KEY_TAB, "Tab:9"), Map.entry(GLFW.GLFW_KEY_LEFT, "ArrowLeft:37"), Map.entry(GLFW.GLFW_KEY_UP, "ArrowUp:38"),
 			Map.entry(GLFW.GLFW_KEY_RIGHT, "ArrowRight:39"), Map.entry(GLFW.GLFW_KEY_DOWN, "ArrowDown:40"), Map.entry(GLFW.GLFW_KEY_HOME, "Home:36"), Map.entry(GLFW.GLFW_KEY_END, "End:35"),
@@ -266,9 +266,8 @@ public class TvScreen extends Screen {
 			int x = x0 + i % cols * (w + gap), y = y0 + i / cols * (h + gap);
 			boolean hov = may && Ui.in(mx, my, x, y, w, h);
 			Ui.box(g, x, y, w, h, 12, hov ? Ui.TILE_HOVER : Ui.TILE, hov ? s.color : Ui.LINE);
-			int b = Math.min(24, h - 22);
-			Ui.fill(g, x + (w - b) / 2, y + 8, b, b, b / 3, s.color);
-			Ui.icon(g, s.icon, x + (w - b) / 2 + b / 4, y + 8 + b / 4, b / 2, 0xFFFFFFFF);
+			int b = Math.min(36, h - 20);
+			Ui.icon(g, "app_" + s.icon, x + (w - b) / 2, y + (h - 12 - b) / 2, b, may ? 0xFFFFFFFF : 0x80FFFFFF);
 			float k = Math.min(0.85f, (w - 8f) / Ui.width(font, s.name));
 			Ui.textScaled(g, font, s.name, Ui.REG, x + (w - Ui.width(font, s.name) * k) / 2, y + h - 12, may ? Ui.TEXT : Ui.MUTE, k);
 			if (may) {

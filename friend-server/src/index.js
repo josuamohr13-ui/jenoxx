@@ -21,10 +21,11 @@ export { CapeHub } from "./capes.js";
 export { StoryHub } from "./stories.js";
 import { DiscordBot, DISCORD_TABLES } from "./discord.js";
 import { CATALOG, PAID_ITEMS, itemsOf, plusDays, shopRoute, DAY, cleanStyle, styleUsed, PLUS_DISCOUNT, payReady } from "./shop.js";
-import { WEB_TABLES, WebAsk, sha, webHub, webRoute } from "./weblogin.js";
+import { WEB_TABLES, WebAsk, donateLink, sha, webHub, webRoute } from "./weblogin.js";
 import { DEV_TABLES, DevDesk, devRoute } from "./dev.js";
 import { CREATOR_TABLES, Creators } from "./creators.js";
 import { TOGETHER_TABLES, Together } from "./together.js";
+import { GAMES_TABLES, Games } from "./games.js";
 
 const NAME_RE =/^[A-Za-z0-9_]{1,16}$/;
 const CODE_RE = /^[a-f0-9]{24}$/;
@@ -233,13 +234,15 @@ export class FriendHub {
 			CREATE TABLE IF NOT EXISTS roles (uid TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, since INTEGER);
 			CREATE TABLE IF NOT EXISTS stars (uid TEXT PRIMARY KEY, pick TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, kind TEXT NOT NULL, time INTEGER NOT NULL);
+			CREATE TABLE IF NOT EXISTS sitelinks (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS freebies (item TEXT PRIMARY KEY);
 			CREATE TABLE IF NOT EXISTS tokens (token TEXT PRIMARY KEY, uid TEXT NOT NULL, created INTEGER);
 			CREATE TABLE IF NOT EXISTS payments (ref TEXT PRIMARY KEY, uid TEXT NOT NULL, item TEXT NOT NULL, buyer TEXT, time INTEGER);
-		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES);
+		` + WEB_TABLES + DISCORD_TABLES + DEV_TABLES + CREATOR_TABLES + TOGETHER_TABLES + GAMES_TABLES);
 		this.desk = new DevDesk(this);
 		this.creators = new Creators(this);
 		this.together = new Together(this, b64, unb64, randomHex);
+		this.games = new Games(this, b64, randomHex);
 		this.bot = new DiscordBot(this);
 		this.webAsk = new WebAsk(this);
 	}
@@ -448,6 +451,17 @@ export class FriendHub {
 			// Fuer den Website-Shop: hat der Spieler JenoXx+, was besitzt er schon (kein Login - nur oeffentliche Infos)
 			return Response.json(this.shopInfo(lc(url.searchParams.get("name") || "")));
 		}
+		if (url.pathname === "/donate") { // freiwillige Unterstuetzung: Link zu PayPal, den nur der Besitzer eintraegt
+			if (request.method === "POST") {
+				const b = await request.json(), who = webHub(this.sql, "me", b, (uid) => ({ uid }));
+				if (!who.uid || who.uid !== this.ownerId()) return Response.json({ error: "owner" });
+				const link = donateLink(b.link);
+				if (link === null) return Response.json({ error: "link" });
+				this.sql.exec("DELETE FROM sitelinks WHERE k = 'donate'");
+				if (link) this.sql.exec("INSERT INTO sitelinks (k, v) VALUES ('donate', ?)", link);
+			}
+			return Response.json({ url: (this.one("SELECT v FROM sitelinks WHERE k = 'donate'") || {}).v || "" });
+		}
 		if (url.pathname.startsWith("/web/") && request.method === "POST") {
 			// Anmeldung im Website-Shop (src/weblogin.js)
 			const plusUntil = (uid) => (this.perkRow(uid) || {}).plus_until || 0;
@@ -544,7 +558,10 @@ export class FriendHub {
 			this.sql.exec("DELETE FROM relays WHERE uid = ?", info.uid);
 			this.syncAround(info.uid);
 		}
-		if (info.authed && info.game) this.together.gone(info.uid);
+		if (info.authed && info.game) {
+			this.together.gone(info.uid);
+			this.games.gone(info.uid);
+		}
 	}
 
 	async webSocketError(ws) {
@@ -631,6 +648,8 @@ export class FriendHub {
 				return this.creators.wish(ws, me, p[1], p[2]);
 			case "TOG": // zusammen schauen und hoeren
 				return this.together.handle(ws, me, p);
+			case "PLAY": // Mini Games
+				return this.games.handle(ws, me, p);
 			case "SHARE":
 				return this.share(ws, me, p);
 			case "SHAREANS": {

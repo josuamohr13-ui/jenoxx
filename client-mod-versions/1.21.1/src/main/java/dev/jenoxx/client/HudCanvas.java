@@ -16,7 +16,7 @@ import org.joml.Matrix4f;
 
 /** Das Bild fuer {@link HudPicture} (je Minecraft-Version anders). */
 public final class HudCanvas {
-	static final boolean WORKS = true;
+	static final boolean WORKS = true, DIRECT = false;
 	private static TextureTarget target;
 	private static boolean open;
 
@@ -47,6 +47,19 @@ public final class HudCanvas {
 
 	/** Teile, die Minecraft erst nach dem HUD zeichnet (ab 1.21.9). */
 	static void rest(net.minecraft.client.gui.Gui gui) {}
+
+	/** Den kurzen Weg am grossen HUD-Werkzeug vorbei gibt es nur in 1.21.11. */
+	static void edge(int dark) {}
+
+	static boolean cross(GuiGraphics g, Runnable collect) {
+		return false;
+	}
+
+	static boolean empty(GuiGraphics g) {
+		return false;
+	}
+
+	static void direct() {}
 
 	static void leave() {
 		open = false;

@@ -181,7 +181,7 @@ final class TvBrowser implements WebSocket.Listener {
 
 	private static List<String> args(Path exe, Path profile) {
 		return new ArrayList<>(List.of(exe.toString(), "--user-data-dir=" + profile.toAbsolutePath(), "--no-first-run", "--no-default-browser-check", "--disable-sync",
-				"--disable-extensions", "--disable-component-update", "--disable-background-mode", "--disable-features=msEdgeSidebarV2,msHubApps"));
+				"--disable-extensions", "--disable-background-mode", "--disable-features=msEdgeSidebarV2,msHubApps"));
 	}
 
 	/** Ist das Spiel beim letzten Mal abgestuerzt, laeuft unser Browser vielleicht noch: genau diesen beenden, keinen anderen. */

@@ -68,6 +68,7 @@ h2.grp{font-size:24px;margin:34px 0 14px}h2.grp:first-child{margin-top:0}
 .worn .hint{font-size:13.5px;color:var(--ink-3);padding:6px 2px}
 
 .plusbox{margin-top:110px;padding:44px;display:grid;grid-template-columns:1fr 1.15fr;gap:40px;scroll-margin-top:100px}
+.help{margin-top:22px;padding:34px 44px;display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:center;scroll-margin-top:100px}.help[hidden]{display:none}.help h2{font-size:clamp(24px,2.6vw,34px);letter-spacing:-.035em}.help p{margin-top:10px}.help .go{display:grid;gap:14px;justify-items:stretch}.help .go .btn{text-align:center;justify-content:center}.help form{display:grid;gap:8px}.help form[hidden],.help a[hidden]{display:none}.help label,.help small{font-size:13px;color:var(--dim)}
 .plusbox h2{font-size:clamp(32px,4vw,52px);letter-spacing:-.045em}.plusbox ul{list-style:none;padding:0;margin-top:22px;display:grid;gap:11px}.plusbox li{display:flex;gap:11px;align-items:center}.plusbox li .i{color:var(--gold)}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-self:center}
 .plan{padding:26px;border-radius:var(--r-lg);background:var(--fill);box-shadow:inset 0 0 0 1px var(--line)}.plan.best{background:var(--fill-2);box-shadow:inset 0 0 0 1.8px var(--gold)}
@@ -84,7 +85,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
 @media(max-width:1180px){.shop{grid-template-columns:minmax(0,1fr) 340px;gap:20px}.cats{grid-column:1/-1;position:static;display:flex;overflow-x:auto;gap:4px;margin:0 -24px;padding:0 24px}.cats small{display:none}}
 @media(max-width:820px){
   .shop{grid-template-columns:minmax(0,1fr)}.stagebox{position:static;order:-1}.stage{height:400px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr))}.grid.sets{grid-template-columns:1fr}.plusbox{grid-template-columns:1fr;padding:26px}.name{margin-left:0}.it .row{flex-wrap:wrap}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(152px,1fr))}.grid.sets{grid-template-columns:1fr}.plusbox,.help{grid-template-columns:1fr;padding:26px}.name{margin-left:0}.it .row{flex-wrap:wrap}
 }
 @media(max-width:480px){.plans{grid-template-columns:1fr}.nav .btn.solid{display:none}}
 .find .sx{position:absolute;right:11px;top:50%;translate:0 -50%;width:22px;height:22px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--fill-2);color:var(--ink)}.find .sx:hover{background:var(--ink);color:var(--bg)}.find .sx .i{position:static;transform:none;width:12px;height:12px;stroke-width:3;color:inherit}.find input{padding-right:40px}.find input:placeholder-shown~.sx{display:none}
@@ -109,7 +110,7 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
 
 <main class="wide">
   <div class="head">
-    <div><h1>Shop</h1><p>Klick auf ein Teil, um es anzuprobieren. Was gratis ist, wählst du direkt im Spiel aus. Dort gibt es jedes Teil auch im kantigen Minecraft-Look.</p></div>
+    <div><h1>Shop</h1><p>Klick auf ein Teil, um es anzuprobieren. Was gratis ist, wählst du direkt im Spiel aus. Dort gibt es jedes Teil auch im Pixel-Look.</p></div>
     <div class="name"><div class="acc" id="accBox" hidden></div><form id="nameForm"><input class="txt" id="name" maxlength="16" placeholder="Dein Minecraft-Name" aria-label="Dein Minecraft-Name" autocomplete="off" spellcheck="false"><button class="btn clear">Skin laden</button></form><div class="who" id="who">Zum Anprobieren reicht dein Name. <a href="#" id="whoLogin" style="font-weight:600;color:var(--ink)">Anmelden</a> zeigt, was dir gehört.</div></div>
   </div>
 
@@ -132,6 +133,11 @@ dialog[open]{animation:pop .3s cubic-bezier(.2,1,.3,1)}@keyframes pop{from{opaci
       <div class="plan"><b>1 Monat</b><div class="p" id="pMonth">5,99 €</div><small>31 Tage</small><button class="btn clear" data-buy="plus_month">Holen</button></div>
       <div class="plan best"><b>1 Jahr</b><div class="p" id="pYear">44,99 €</div><small id="pSave">37 % günstiger</small><button class="btn solid" data-buy="plus_year">Holen</button></div>
     </div>
+  </div>
+  <div class="card help" id="spende" hidden>
+    <div><h2>JenoXx unterstützen</h2><p>Der Client ist gratis und bleibt es. Wenn du möchtest, kannst du freiwillig etwas spenden, so viel du willst.</p><p class="small">Eine Spende ist ein Geschenk: Du bekommst dafür keine Cosmetics, kein JenoXx+ und nichts anderes. Unter 18? Frag vorher deine Eltern.</p></div>
+    <div class="go"><a class="btn solid" id="helpGo" target="_blank" rel="noopener noreferrer">Mit PayPal spenden</a>
+      <form id="helpForm" hidden><label for="helpLink">Nur du siehst das: dein PayPal-Link</label><input class="txt" id="helpLink" placeholder="paypal.me/deinname" autocomplete="off" spellcheck="false"><button class="btn clear">Speichern</button><small id="helpMsg">Leer lassen und speichern blendet den Knopf für alle aus.</small></form></div>
   </div>
 </main>
 
@@ -255,7 +261,19 @@ async function loadName() {
 }
 /* ---------- Anmeldung (ueber den Launcher) ---------- */
 const web = JXL.web, face = () => JXL.face(ME.name);
+/* Spenden: der Knopf kommt erst, wenn der Besitzer seinen Link eingetragen hat */
+function showHelp() {
+  const own = !!JXL.ses && !!ME && !!ME.owner, url = SHOP.donate || "";
+  $("spende").hidden = !url && !own; $("helpGo").hidden = !url; if (url) $("helpGo").href = url;
+  $("helpForm").hidden = !own; if (own && document.activeElement !== $("helpLink")) $("helpLink").value = url.replace(/^https:\/\/(www\.)?/, "");
+}
+$("helpForm").onsubmit = async (e) => {
+  e.preventDefault(); const msg = $("helpMsg");
+  try { SHOP.donate = (await web("donate", { link: $("helpLink").value.trim() })).url; msg.textContent = SHOP.donate ? "Gespeichert. Der Knopf ist jetzt für alle da." : "Gespeichert. Der Knopf ist ausgeblendet."; } catch (err) { msg.textContent = err.message || "Das hat nicht geklappt."; }
+  showHelp();
+};
 function showAccount() {
+  showHelp();
   const on = !!JXL.ses && !!ME, box = $("accBox"); box.hidden = !on; $("nameForm").hidden = $("who").hidden = on; if (!on) return;
   box.textContent = ""; const d = document.createElement("div"), n = (ME.items || []).length, until = ME.plusUntil > Date.now() ? " bis " + new Date(ME.plusUntil).toLocaleDateString("de") : "";
   d.innerHTML = "<b>" + esc(ME.name) + "</b><small>" + (ME.plus ? '<span class="plus">JenoXx+' + until + "</span>" + (ME.discount ? " · " + ME.discount + " % Rabatt" : "") : !n ? "Noch nichts gekauft" : n === 1 ? "1 gekauftes Teil" : n + " gekaufte Teile") + "</small>";
@@ -326,7 +344,7 @@ const ticket = location.hash; if (ticket.startsWith("#ticket=")) history.replace
     SHOP = s; const m = s.prices.plus_month, y = s.prices.plus_year;
     if (m) $("pMonth").textContent = euro(m); if (y) $("pYear").textContent = euro(y); if (m && y) $("pSave").textContent = Math.round(100 - y * 100 / (m * 12)) + " % günstiger";
   }
-  renderCats(); renderList(); showPays();
+  renderCats(); renderList(); showPays(); showHelp();
   const first = CAT.sets[0]; if (first) wearSet(first); // schoenes Start-Outfit
   mark();
   let saved = ""; try { saved = localStorage.getItem("jxName") || ""; } catch (e) {}

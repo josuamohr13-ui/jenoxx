@@ -4,30 +4,25 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * Menue der Quiet Zones: jede Zone als Karte mit An/Aus, eigenem Namen, Ort und Entfernung. Mob per Auswahl-Liste,
- * Groesse und Lautstaerke per Schnellwahl (plus feines -/+).
- */
-public class SoundMufflerScreen extends Screen {
-	private static final int CARD_H = 74;
-	private static final int TOP = 46;
-	private static final int[] SIZES = {5, 7, 11, 15, 21, 31};
-	private static final int[] VOLUMES = {0, 10, 25, 50, 75};
-
-	private final Screen parent;
-	private final List<SoundMuffler.Zone> zones;
-	private int offset;
-	private int rows = 4;
-	private int px, py, pw, ph;
+/** Sound Muffler: links die Bereiche, rechts was darin stumm oder leiser ist (gerade gehoert, Mobs, Gruppen). */
+public class SoundMufflerScreen extends PanelScreen {
+	private static final int LEFT = 132;
+	private static final String[] TABS = {"Just heard", "Mobs", "More sounds"};
+	private final List<SoundMuffler.Zone> zones = new ArrayList<>(SoundMuffler.zones());
+	private int at, tab, first;
+	private FlatEditBox find;
+	private String query = "";
+	private boolean sliding;
+	private int barX, barW;
 
 	public SoundMufflerScreen(Screen parent) {
-		super(Component.literal("Quiet Zones"));
-		this.parent = parent;
-		this.zones = new ArrayList<>(SoundMuffler.zones());
+		super(parent, "Sound Muffler", 470, 300);
 	}
 
 	public static void open() {
@@ -35,256 +30,267 @@ public class SoundMufflerScreen extends Screen {
 		mc.setScreen(new SoundMufflerScreen(mc.screen));
 	}
 
-	private void changed() {
+	private void save() {
 		SoundMuffler.store(zones);
-		rebuildWidgets();
 	}
 
-	private static String title(SoundMuffler.Zone zn, int idx) {
-		return zn.name == null || zn.name.isBlank() ? "Zone " + (idx + 1) : zn.name;
+	private static String title(SoundMuffler.Zone zn, int i) {
+		return zn.name.isBlank() ? zn.size == 0 ? "Everywhere" : "Area " + (i + 1) : zn.name;
 	}
 
-	@Override
-	protected void init() {
-		pw = Math.min(width - 20, 520);
-		rows = Math.max(1, Math.min(4, (height - 20 - TOP - 44) / CARD_H));
-		ph = TOP + Math.max(1, Math.min(rows, Math.max(1, zones.size()))) * CARD_H + 40;
-		px = (width - pw) / 2;
-		py = Math.max(10, (height - ph) / 2);
-		int max = Math.max(0, zones.size() - rows);
-		offset = Math.max(0, Math.min(offset, max));
-		for (int i = 0; i < rows; i++) {
-			int idx = offset + i;
-			if (idx >= zones.size()) {
-				break;
-			}
-			SoundMuffler.Zone zn = zones.get(idx);
-			int top = py + TOP + i * CARD_H;
-			int x0 = px + 16;
-			int right = px + pw - 16;
-			// Kopfzeile: An/Aus, Name (umbenennen), Hierher, Loeschen
-			addRenderableWidget(new GlassButton(x0, top + 3, 34, 14, zn.on ? "On" : "Off", zn.on ? 1 : 0, b -> {
-				zn.on = !zn.on;
-				changed();
-			}));
-			addRenderableWidget(new GlassButton(right - 18, top + 3, 18, 14, "x", 3, b -> {
-				zones.remove(idx);
-				changed();
-			}));
-			addRenderableWidget(new GlassButton(right - 18 - 4 - 70, top + 3, 70, 14, "Move here", 0, b -> {
-				Minecraft mc = Minecraft.getInstance();
-				if (mc.player != null) {
-					zn.x = mc.player.blockPosition().getX();
-					zn.y = mc.player.blockPosition().getY();
-					zn.z = mc.player.blockPosition().getZ();
-					zn.dim = SoundMuffler.currentDim();
-					changed();
-				}
-			}));
-			addRenderableWidget(new GlassButton(right - 18 - 4 - 70 - 4 - 54, top + 3, 54, 14, "Rename", 0, b ->
-					minecraft.setScreen(new NamePromptScreen(this, "Rename zone", "Name of this quiet zone", title(zn, idx), v -> {
-						zn.name = v.trim();
-						SoundMuffler.store(zones);
-					}))));
-			// Zeile 2: Mob (Auswahl-Liste) und Groesse
-			int y2 = top + 24;
-			int mx = x0 + 34;
-			addRenderableWidget(new GlassButton(mx, y2, 110, 16, SoundMuffler.TARGETS[zn.target].name() + "  ▾", 4, b ->
-					minecraft.setScreen(new TargetPicker(this, zn.target, t -> {
-						zn.target = t;
-						SoundMuffler.store(zones);
-					}))));
-			int sx = mx + 110 + 46;
-			for (int s : SIZES) {
-				int sw = s >= 10 ? 22 : 18;
-				addRenderableWidget(new GlassButton(sx, y2, sw, 16, String.valueOf(s), zn.size == s ? 1 : 0, b -> {
-					zn.size = s;
-					changed();
-				}));
-				sx += sw + 2;
-			}
-			addRenderableWidget(new GlassButton(sx + 4, y2, 16, 16, "-", 0, b -> {
-				zn.size = Math.max(3, zn.size - 1);
-				changed();
-			}));
-			addRenderableWidget(new GlassButton(sx + 22, y2, 16, 16, "+", 0, b -> {
-				zn.size = Math.min(63, zn.size + 1);
-				changed();
-			}));
-			// Zeile 3: Lautstaerke
-			int y3 = top + 44;
-			int vx = x0 + 52;
-			for (int v : VOLUMES) {
-				String l = v == 0 ? "Muted" : v + "%";
-				int vw = v == 0 ? 50 : 30;
-				addRenderableWidget(new GlassButton(vx, y3, vw, 16, l, zn.volume == v ? (v == 0 ? 3 : 1) : 0, b -> {
-					zn.volume = v;
-					changed();
-				}));
-				vx += vw + 2;
-			}
-			addRenderableWidget(new GlassButton(vx + 4, y3, 16, 16, "-", 0, b -> {
-				zn.volume = Math.max(0, zn.volume - 5);
-				changed();
-			}));
-			addRenderableWidget(new GlassButton(vx + 22, y3, 16, 16, "+", 0, b -> {
-				zn.volume = Math.min(100, zn.volume + 5);
-				changed();
-			}));
-		}
-		int by = py + ph - 30;
-		GlassButton add = new GlassButton(px + 16, by, 150, 20, "+ New area where I stand", 2, b -> {
-			Minecraft mc = Minecraft.getInstance();
-			if (mc.player == null) {
-				return;
-			}
-			SoundMuffler.Zone zn = new SoundMuffler.Zone();
-			zn.x = mc.player.blockPosition().getX();
-			zn.y = mc.player.blockPosition().getY();
-			zn.z = mc.player.blockPosition().getZ();
-			zn.dim = SoundMuffler.currentDim();
-			zones.add(zn);
-			offset = Math.max(0, zones.size() - rows);
-			changed();
-		});
-		add.active = Minecraft.getInstance().player != null;
-		addRenderableWidget(add);
-		addRenderableWidget(new GlassButton(px + 172, by, 110, 20,
-				Settings.SM_SHOW.bool() ? "Show areas: On" : "Show areas: Off", 0, b -> {
-			Settings.SM_SHOW.set(Settings.SM_SHOW.bool() ? 0 : 1);
-			Settings.save();
-			rebuildWidgets();
-		}));
-		if (!Settings.SOUND_MUFFLER.enabled) {
-			addRenderableWidget(new GlassButton(px + 288, by, 90, 20, "Turn mod on", 1, b -> {
-				Settings.SOUND_MUFFLER.enabled = true;
-				Settings.save();
-				rebuildWidgets();
-			}));
-		}
-		addRenderableWidget(new GlassButton(px + pw - 16 - 80, by, 80, 20, "Done", 1, b -> onClose()));
-	}
-
-	@Override
-	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		Theme.dim(g, width, height);
-		Theme.panel(g, px, py, pw, ph);
-		Ui.fill(g, px + 16, py + 13, 3, 10, 1, Theme.ACCENT);
-		Ui.text(g, font, "Quiet Zones", Ui.BOLD, px + 24, py + 13, Theme.TEXT);
-		Txt.drawString(g, font, Settings.SOUND_MUFFLER.enabled
-						? "Mobs and sounds you pick are quieter inside each area."
-						: "The mod is off - the areas only work when it is on.",
-				px + 16, py + 28, Settings.SOUND_MUFFLER.enabled ? Theme.TEXT_MUTE : 0xFFFF7070, false);
-		if (zones.size() > rows) {
-			String p = (offset + 1) + "-" + Math.min(zones.size(), offset + rows) + " of " + zones.size() + "  (scroll)";
-			Txt.drawString(g, font, p, px + pw - 16 - font.width(p), py + 14, Theme.TEXT_MUTE, false);
-		}
-		if (zones.isEmpty()) {
-			Txt.drawCenteredString(g, font, "No zones yet. Stand in the middle of your farm and click \"+ New area\".",
-					px + pw / 2, py + TOP + 22, Theme.TEXT_MUTE);
+	private void add(int size) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) {
 			return;
 		}
-		Minecraft mc = Minecraft.getInstance();
-		for (int i = 0; i < rows; i++) {
-			int idx = offset + i;
-			if (idx >= zones.size()) {
-				break;
-			}
-			SoundMuffler.Zone zn = zones.get(idx);
-			int top = py + TOP + i * CARD_H;
-			Ui.box(g, px + 8, top - 3, pw - 16, CARD_H - 6, 8, zn.on ? 0x1CFFFFFF : 0x0CFFFFFF, zn.on ? 0x22FFFFFF : 0x12FFFFFF);
-			int x0 = px + 16;
-			Ui.text(g, font, Ui.fit(font, title(zn, idx), 110), Ui.BOLD, x0 + 40, top + 6, zn.on ? Theme.ACCENT : Theme.TEXT_MUTE);
-			String where = SoundMuffler.dimName(zn.dim) + "  " + zn.x + " " + zn.y + " " + zn.z;
-			if (mc.player != null && zn.dim.equals(SoundMuffler.currentDim())) {
-				double d = Math.sqrt(mc.player.blockPosition().distSqr(new net.minecraft.core.BlockPos(zn.x, zn.y, zn.z)));
-				where += "  · " + Math.round(d) + "m";
-			}
-			int wx = x0 + 156;
-			int wmax = px + pw - 16 - 18 - 4 - 70 - 4 - 54 - 6 - wx;
-			Ui.textScaled(g, font, Ui.fit(font, where, (int) (wmax / 0.8f)), Ui.REG, wx, top + 7, Theme.TEXT_MUTE, 0.8f);
-			Txt.drawString(g, font, "Mob", x0, top + 28, Theme.TEXT_MUTE, false);
-			int sizeX = x0 + 34 + 110 + 10;
-			Txt.drawString(g, font, zn.size + "³", sizeX, top + 28, Theme.TEXT, false);
-			Txt.drawString(g, font, "Volume", x0, top + 48, Theme.TEXT_MUTE, false);
-			int vx = x0 + 52 + 52 + 4 * 32 + 4 + 38 + 8;
-			Txt.drawString(g, font, zn.volume == 0 ? "Muted" : zn.volume + "%", vx, top + 48, zn.volume == 0 ? 0xFFFF8080 : Theme.TEXT, false);
+		SoundMuffler.Zone zn = new SoundMuffler.Zone();
+		here(zn);
+		zn.size = size;
+		zones.add(zn);
+		at = zones.size() - 1;
+		if (!Settings.SOUND_MUFFLER.enabled) {
+			Settings.SOUND_MUFFLER.enabled = true;
 		}
+		save();
+		rebuild();
+	}
+
+	private static void here(SoundMuffler.Zone zn) {
+		var p = Minecraft.getInstance().player.blockPosition();
+		zn.x = p.getX();
+		zn.y = p.getY();
+		zn.z = p.getZ();
+		zn.dim = SoundMuffler.currentDim();
 	}
 
 	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		int max = Math.max(0, zones.size() - rows);
-		int next = Math.max(0, Math.min(max, offset - (int) Math.signum(scrollY)));
-		if (next != offset) {
-			offset = next;
-			rebuildWidgets();
+	protected void build() {
+		at = Math.max(0, Math.min(at, zones.size() - 1));
+		button(px + 14, py + ph - 52, LEFT - 8, "+ Area around me", 1, () -> add(15)).active = minecraft.player != null;
+		button(px + 14, py + ph - 28, LEFT - 8, "+ Everywhere", 0, () -> add(0)).active = minecraft.player != null;
+		if (zones.isEmpty()) {
+			return;
 		}
+		int x = px + LEFT + 18, w = pw - LEFT - 32;
+		find = new FlatEditBox(font, x + w - 104, py + 108, 104, 17, Component.literal("Search")).icon("search");
+		find.setValue(query);
+		find.setResponder(v -> {
+			query = v;
+			scrollTop();
+		});
+		addRenderableWidget(find);
+	}
+
+	/** An = alle Anfaenge dieser Gruppe sind dabei. */
+	private static boolean has(SoundMuffler.Zone zn, String... p) {
+		return zn.sounds.containsAll(List.of(p));
+	}
+
+	private void flip(SoundMuffler.Zone zn, String... p) {
+		if (has(zn, p)) {
+			List.of(p).forEach(zn.sounds::remove);
+		} else {
+			zn.sounds.addAll(List.of(p));
+		}
+		save();
+	}
+
+	@Override
+	protected void draw(GuiGraphics g, int mx, int my) {
+		left(g, mx, my);
+		Ui.fill(g, px + LEFT + 11, py + 38, 1, ph - 52, 0, Ui.LINE);
+		int x = px + LEFT + 18, w = pw - LEFT - 32;
+		if (zones.isEmpty()) {
+			Ui.icon(g, "speaker_off", x + w / 2 - 12, py + ph / 2 - 44, 24, Ui.MUTE);
+			int y = py + ph / 2 - 12;
+			for (String s : new String[] {"Stand in the middle of your farm", "and press \"+ Area around me\".", "Then pick which mobs and sounds", "should be quiet there."}) {
+				Ui.center(g, font, s, x + w / 2, y, Ui.DIM);
+				y += 12;
+			}
+			return;
+		}
+		SoundMuffler.Zone zn = zones.get(at);
+		// Kopf: Name, umbenennen, loeschen
+		Ui.text(g, font, Ui.fit(font, title(zn, at), w - 120), Ui.BOLD, x, py + 41, Ui.TEXT);
+		int r = x + w;
+		r -= 46;
+		chip(g, r, py + 37, "Delete", false, mx, my, () -> {
+			zones.remove(zn);
+			save();
+			rebuild();
+		});
+		r -= 52;
+		chip(g, r, py + 37, "Rename", false, mx, my, () -> minecraft.setScreen(new NamePromptScreen(this, "Rename", "Name of this area", title(zn, at), v -> {
+			zn.name = v.trim();
+			save();
+		})));
+		// Groesse
+		int y = py + 58, cx = x;
+		if (zn.size == 0) {
+			small(g, "Works in the whole world.", x, y + 4, Ui.DIM, w);
+		} else {
+			small(g, "Size", x, y + 4, Ui.DIM, 40);
+			cx = x + 44;
+			cx += chip(g, cx, y, "-", false, mx, my, () -> {
+				zn.size = Math.max(3, zn.size - 2);
+				save();
+			}) + 3;
+			String s = zn.size + " blocks";
+			Ui.textScaled(g, font, s, Ui.BOLD, cx + 2, y + 4.2f, Ui.TEXT, 0.85f);
+			cx += 48;
+			cx += chip(g, cx, y, "+", false, mx, my, () -> {
+				zn.size = Math.min(99, zn.size + 2);
+				save();
+			}) + 8;
+			if (minecraft.player != null) {
+				cx += chip(g, cx, y, "Move here", false, mx, my, () -> {
+					here(zn);
+					save();
+				}) + 4;
+			}
+			chip(g, cx, y, "Show", Settings.SM_SHOW.bool(), mx, my, () -> {
+				Settings.SM_SHOW.set(Settings.SM_SHOW.bool() ? 0 : 1);
+				Settings.save();
+			});
+		}
+		// Lautstaerke: ziehen oder Schnellwahl
+		y += 22;
+		small(g, "Volume", x, y + 4, Ui.DIM, 44);
+		barX = x + 44;
+		barW = Math.max(60, w - 44 - 52);
+		int k = Math.round(barW * zn.volume / 100f);
+		Ui.fill(g, barX, y + 5, barW, 5, 2, Ui.TRACK);
+		Ui.fill(g, barX, y + 5, Math.max(5, k), 5, 2, Ui.BLUE);
+		Ui.fill(g, barX + Math.max(0, Math.min(barW - 9, k - 4)), y + 3, 9, 9, 4, 0xFFFFFFFF);
+		String v = zn.volume == 0 ? "Muted" : zn.volume + "%";
+		Ui.textScaled(g, font, v, Ui.BOLD, x + w - Ui.width(font, v, Ui.BOLD) * 0.85f, y + 4.2f, zn.volume == 0 ? RED : Ui.TEXT, 0.85f);
+		// Auswahl
+		y = py + 109;
+		cx = x;
+		for (int i = 0; i < TABS.length; i++) {
+			int t = i;
+			cx += chip(g, cx, y, TABS[i], tab == i, mx, my, () -> {
+				tab = t;
+				scrollTop();
+			}) + 4;
+		}
+		listY = y + 21;
+		listH = py + ph - 14 - listY;
+		beginList(g);
+		int ly = listY - scroll();
+		int start = ly;
+		String q = query.trim().toLowerCase(Locale.ROOT);
+		int col = (w - 10) / 2;
+		int n = 0;
+		if (tab == 0) {
+			boolean any = false;
+			for (String id : SoundMuffler.recent()) {
+				String name = SoundMuffler.pretty(id);
+				if (!q.isEmpty() && !name.toLowerCase(Locale.ROOT).contains(q) && !id.contains(q)) {
+					continue;
+				}
+				any = true;
+				row(g, zn, x, ly, w - 6, name, null, mx, my, id);
+				ly += 20;
+			}
+			if (!any) {
+				small(g, Settings.SOUND_MUFFLER.enabled ? "Nothing heard yet. Play for a moment and come back." : "Turn the mod on first, then the last sounds show up here.", x, ly + 6, Ui.MUTE, w - 6);
+				ly += 20;
+			}
+		} else if (tab == 1) {
+			for (SoundMuffler.Mob m : SoundMuffler.mobs()) {
+				if (q.isEmpty() || m.name().toLowerCase(Locale.ROOT).contains(q) || m.id().contains(q)) {
+					row(g, zn, x + n % 2 * (col + 4), ly + n / 2 * 20, col, m.name(), m.egg() == null ? null : new ItemStack(m.egg()), mx, my, "entity." + m.id() + ".");
+					n++;
+				}
+			}
+			ly += (n + 1) / 2 * 20;
+		} else {
+			for (SoundMuffler.Target t : SoundMuffler.GROUPS) {
+				if (q.isEmpty() || t.name().toLowerCase(Locale.ROOT).contains(q)) {
+					row(g, zn, x + n % 2 * (col + 4), ly + n / 2 * 20, col, t.name(), null, mx, my, t.prefixes());
+					n++;
+				}
+			}
+			ly += (n + 1) / 2 * 20;
+		}
+		content = ly - start + 4;
+		endList(g);
+	}
+
+	private void row(GuiGraphics g, SoundMuffler.Zone zn, int x, int y, int w, String name, ItemStack icon, int mx, int my, String... p) {
+		if (!shown(y, 20)) {
+			return;
+		}
+		boolean own = has(zn, p), on = own || SoundMuffler.matches(zn.sounds, p[0].isEmpty() ? "?" : p[0]), h = my >= listY && my < listY + listH && Ui.in(mx, my, x, y, w, 18);
+		Ui.fill(g, x, y, w, 18, 6, h ? Ui.TILE_HOVER : Ui.TILE);
+		check(g, x + 5, y + 3, own ? 1 : on ? 2 : 0, h);
+		int tx = x + 21;
+		if (icon != null) {
+			Gfx.item(g, icon, tx, y + 1);
+			tx += 19;
+		}
+		small(g, name, tx, y + 6, on ? Ui.TEXT : Ui.DIM, x + w - tx - 4);
+		listHit(x, y, w, 18, () -> flip(zn, p));
+	}
+
+	private void left(GuiGraphics g, int mx, int my) {
+		int y = py + 38, rows = Math.max(1, (ph - 38 - 60) / 32);
+		first = Math.max(0, Math.min(first, zones.size() - rows));
+		if (at < first) {
+			first = at;
+		} else if (at >= first + rows) {
+			first = at - rows + 1;
+		}
+		for (int i = first; i < Math.min(zones.size(), first + rows); i++, y += 32) {
+			SoundMuffler.Zone zn = zones.get(i);
+			int n = i, x = px + 14, w = LEFT - 8;
+			boolean h = Ui.in(mx, my, x, y, w, 29);
+			Ui.box(g, x, y, w, 29, 9, i == at ? Ui.TILE_HOVER : h ? Ui.TILE_HOVER : Ui.TILE, i == at ? Ui.BLUE : Ui.LINE);
+			Ui.textScaled(g, font, Ui.fit(font, title(zn, i), (int) ((w - 40) / 0.9f)), Ui.BOLD, x + 8, y + 5.5f, zn.on ? Ui.TEXT : Ui.MUTE, 0.9f);
+			String s = zn.sounds.isEmpty() ? "nothing picked" : zn.sounds.size() == 1 ? SoundMuffler.pretty(zn.sounds.iterator().next()) : zn.sounds.size() + " sounds";
+			Ui.textScaled(g, font, Ui.fit(font, s, (int) ((w - 40) / 0.75f)), Ui.REG, x + 8, y + 17.5f, Ui.MUTE, 0.75f);
+			Ui.toggle(g, x + w - 27, y + 9, 20, 11, zn.on, false);
+			hit(x + w - 30, y, 30, 29, () -> {
+				zn.on = !zn.on;
+				save();
+			});
+			hit(x, y, w, 29, () -> {
+				at = n;
+				scrollTop();
+			});
+		}
+	}
+
+	private boolean slide(double mx) {
+		if (zones.isEmpty()) {
+			return false;
+		}
+		zones.get(at).volume = (int) Math.round(Math.max(0, Math.min(1, (mx - barX) / barW)) * 20) * 5;
 		return true;
 	}
 
 	@Override
-	public void onClose() {
-		minecraft.setScreen(parent);
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (button == 0 && !zones.isEmpty() && Ui.in(mouseX, mouseY, barX - 4, py + 80, barW + 8, 16)) {
+			sliding = slide(mouseX);
+			return true;
+		}
+		return super.mouseClicked(mouseX, mouseY, button);
 	}
 
 	@Override
-	public boolean isPauseScreen() {
-		return false;
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+		return sliding ? slide(mouseX) : super.mouseDragged(mouseX, mouseY, button, dx, dy);
 	}
 
-	/** Auswahl-Liste aller Mobs / Geraeusche als Raster; die aktuelle Wahl ist hervorgehoben. */
-	static final class TargetPicker extends Screen {
-		private final Screen parent;
-		private final int current;
-		private final java.util.function.IntConsumer done;
-		private int px, py, pw, ph;
-
-		TargetPicker(Screen parent, int current, java.util.function.IntConsumer done) {
-			super(Component.literal("Pick a mob"));
-			this.parent = parent;
-			this.current = current;
-			this.done = done;
+	@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		if (sliding) {
+			sliding = false;
+			save();
+			return true;
 		}
-
-		@Override
-		protected void init() {
-			int n = SoundMuffler.TARGETS.length;
-			int cols = width >= 460 ? 3 : 2;
-			int bw = 130;
-			int rowsN = (n + cols - 1) / cols;
-			pw = cols * (bw + 6) + 26;
-			ph = 46 + rowsN * 20 + 36;
-			px = (width - pw) / 2;
-			py = Math.max(6, (height - ph) / 2);
-			for (int i = 0; i < n; i++) {
-				int t = i;
-				int x = px + 16 + (i % cols) * (bw + 6);
-				int y = py + 40 + (i / cols) * 20;
-				addRenderableWidget(new GlassButton(x, y, bw, 17, SoundMuffler.TARGETS[i].name(), i == current ? 1 : 0, b -> {
-					done.accept(t);
-					onClose();
-				}));
-			}
-			addRenderableWidget(new GlassButton(px + pw - 16 - 80, py + ph - 28, 80, 20, "Cancel", 0, b -> onClose()));
-		}
-
-		@Override
-		public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-			Theme.dim(g, width, height);
-			Theme.panel(g, px, py, pw, ph);
-			Ui.fill(g, px + 16, py + 13, 3, 10, 1, Theme.ACCENT);
-			Ui.text(g, font, "Which sounds should be quieter?", Ui.BOLD, px + 24, py + 13, Theme.TEXT);
-		}
-
-		@Override
-		public void onClose() {
-			minecraft.setScreen(parent);
-		}
-
-		@Override
-		public boolean isPauseScreen() {
-			return false;
-		}
+		return super.mouseReleased(mouseX, mouseY, button);
 	}
 }

@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 final class Preview {
 	private static final Set<String> OWN = Set.of("custom_sky", "time_changer", "weather_changer", "crosshair", "hitbox", "block_overlay",
 			"nametags", "tier_tagger", "glint", "skin_layers", "player_preview", "low_health", "no_fog", "no_clouds", "fullbright", "live_preview",
-			"smooth_hotbar", "hit_color");
+			"smooth_hotbar", "hit_color", "skill_trainer", "connected_textures");
 	/** HUD, das gerade als Vorschau gezeichnet wird (alle anderen landen ausserhalb des Bildes). */
 	static HudSettings hud;
 	static int bx, by, bw, bh;
@@ -50,6 +50,10 @@ final class Preview {
 		long now = System.currentTimeMillis();
 		int sky = 0x78A7FF, fog = 0xC0D8FF;
 		switch (m.id) {
+			case "skill_trainer", "connected_textures" -> {
+				label(g, font, SkillStage.preview(g, m.id, x, y, w, h), x, y, w);
+				return;
+			}
 			case "custom_sky" -> {
 				customSky(g, font, x, y, w, h, now);
 				return;

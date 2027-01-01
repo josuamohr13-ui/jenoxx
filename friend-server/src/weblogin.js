@@ -47,6 +47,29 @@ async function hub(env, op, body) {
 }
 
 /** Wege des Workers. null = nicht zustaendig. */
+/** Nur echte PayPal-Seiten: paypal.me/name, paypal.com/paypalme/name, /donate/..., /pools/... "" = Knopf ausblenden, null = ungueltig. */
+export function donateLink(text) {
+	const s = String(text || "").trim();
+	if (!s) return "";
+	let u;
+	try {
+		u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+	} catch {
+		return null;
+	}
+	const host = u.hostname.toLowerCase().replace(/^www\./, ""), path = u.pathname.replace(/\/+$/, "");
+	if (u.username || u.password || u.port || s.length > 300) return null;
+	if (host === "paypal.me" && /^\/[A-Za-z0-9]{1,20}$/.test(path)) return "https://paypal.me" + path;
+	if (host === "paypal.com" && /^(\/[a-z]{2})?\/(paypalme\/[A-Za-z0-9]{1,20}|donate|pools\/c\/[A-Za-z0-9]+|ncp\/payment\/[A-Z0-9]+)$/.test(path)) return "https://www.paypal.com" + path + (/donate$/.test(path) ? u.search : "");
+	return null;
+}
+
+/** Spenden-Link lesen (ohne b) oder setzen. */
+export async function donate(env, b) {
+	const hub = env.HUB.get(env.HUB.idFromName("global"));
+	return (await hub.fetch("https://hub/donate", b ? { method: "POST", body: JSON.stringify(b) } : {})).json();
+}
+
 export async function webRoute(request, env, url, path) {
 	if (!path.startsWith("/web/")) return null;
 	const route = request.method + " " + path;
@@ -97,6 +120,10 @@ export async function webRoute(request, env, url, path) {
 		case "POST /web/discord": {
 			const r = await hub(env, "discord", { session: await sha(m[1]) });
 			return r.code ? json(r) : json({ error: "Der Discord-Bot ist noch nicht eingerichtet" }, 503);
+		}
+		case "POST /web/donate": { // nur der Besitzer, siehe /donate im FriendHub
+			const r = await donate(env, { session: await sha(m[1]), link: String(body.link || "") });
+			return r.error ? json({ error: r.error === "owner" ? "Das kann nur der Besitzer" : "Bitte einen Link von paypal.me oder paypal.com einfuegen" }, r.error === "owner" ? 403 : 400) : json(r);
 		}
 		case "POST /web/logout":
 			await hub(env, "logout", { session: await sha(m[1]) });

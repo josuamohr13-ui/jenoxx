@@ -1,0 +1,384 @@
+package dev.jenoxx.client;
+
+import dev.jenoxx.client.SkillStage.Body;
+
+import java.util.List;
+
+/** Die Uebungen vom Skill Trainer: Erklaerung, Tasten mit Zeitpunkt, kleine Szene und was beim Ueben gezaehlt wird. */
+final class Skills {
+	static final String[] CATS = {"PvP", "Movement", "Building"};
+	/** Tasten in der Anzeige. */
+	static final int W = 0, A = 1, S = 2, D = 3, JUMP = 4, SNEAK = 5, SPRINT = 6, HIT = 7, USE = 8, SWAP = 9, SLOT = 10;
+
+	interface Scene {
+		void draw(SkillStage s, double t);
+	}
+
+	record Hold(int key, double from, double to) {}
+
+	record Step(double at, String text) {}
+
+	/** needs: gibt es den Gegenstand in dieser Version? practice: Ablauf aus {@link SkillPractice}; fast: so schnell soll er am Ende sein (ms). */
+	record Lesson(String id, int cat, int level, String title, String what, double length, List<Hold> keys, List<Step> steps, Scene scene, String needs, int fast, String... practice) {}
+
+	private Skills() {}
+
+	// ---------- Bewegung ----------
+
+	/** 0 vor a, 1 nach b, dazwischen weich. */
+	static double go(double t, double a, double b) {
+		double k = Math.max(0, Math.min(1, (t - a) / (b - a)));
+		return k * k * (3 - 2 * k);
+	}
+
+	static double line(double t, double a, double b) {
+		return Math.max(0, Math.min(1, (t - a) / (b - a)));
+	}
+
+	/** Sprungbogen. */
+	static double hop(double t, double a, double d, double h) {
+		double k = (t - a) / d;
+		return k <= 0 || k >= 1 ? 0 : 4 * h * k * (1 - k);
+	}
+
+	/** Armwinkel beim Schlag. */
+	private static void hit(Body b, double t, double at) {
+		double k = (t - at) / 0.32;
+		if (k > 0 && k < 1) {
+			double s = Math.sin(Math.sqrt(k) * Math.PI);
+			b.rArm = (float) (-18 - 95 * s);
+			b.twist = (float) (-22 * s);
+		}
+	}
+
+	private static float red(double t, double at) {
+		return (float) (t < at ? 0 : Math.max(0, 1 - (t - at) / 0.45));
+	}
+
+	private static Body me(double x, double y, String item) {
+		Body b = new Body(x, y, 0, -90);
+		b.item = item;
+		return b;
+	}
+
+	private static Body foe(double x, double y, String item) {
+		Body b = new Body(x, y, 0, 90);
+		b.look = 1;
+		b.item = item;
+		return b;
+	}
+
+	private static void run(Body b, double way, double amount) {
+		b.walk = (float) (way * 4.2);
+		b.step = (float) amount;
+	}
+
+	private static List<Hold> keys(double... k) {
+		Hold[] h = new Hold[k.length / 3];
+		for (int i = 0; i < h.length; i++) {
+			h[i] = new Hold((int) k[i * 3], k[i * 3 + 1], k[i * 3 + 2]);
+		}
+		return List.of(h);
+	}
+
+	private static Step at(double t, String s) {
+		return new Step(t, s);
+	}
+
+	/** Kamera so nah, dass beide gerade gut zu sehen sind. */
+	private static void duel(SkillStage s, double ax, double ay, double bx) {
+		double mid = (ax + bx) / 2, d = Math.max(Math.max(4.9, Math.abs(bx - ax) * 0.95 + 2.9), ay * 1.5 + 3.6), up = 1.05 + Math.max(0, ay - 0.6) * 0.5;
+		s.view(mid - d * 0.12, up + d * 0.24, d, mid, up, 0);
+		s.ground(-10, 11, -6, 4);
+	}
+
+	static final List<Lesson> ALL = List.of(
+			new Lesson("crit", 0, 1, "Critical hits", "A hit while you are falling does 50 % more damage. You see it by the small stars.", 3.2,
+					keys(W, 0, 0.9, JUMP, 0.8, 1.0, HIT, 1.32, 1.47),
+					List.of(at(0, "Walk up to the other player. Do not sprint for the hit, or it is no crit."), at(0.8, "Jump."), at(1.25, "Hit on the way DOWN, when your sword is fully charged.")),
+					(s, t) -> {
+						double x = -3 + 2.3 * go(t, 0, 1.5);
+						duel(s, x, 0, 1.2);
+						Body a = me(x, hop(t, 0.85, 0.75, 1.2), "diamond_sword"), b = foe(1.2 + 0.5 * go(t, 1.45, 1.8), 0, "diamond_sword");
+						run(a, x, t < 0.85 ? 0.8 : 0.25);
+						hit(a, t, 1.3);
+						b.hurt = red(t, 1.42);
+						s.body(a);
+						s.body(b);
+						s.burst(1.2, 1.3, 0.2, line(t, 1.42, 2.1), 0xFFFFE27A);
+					}, null, 420, "JUMP", "FALLHIT"),
+			new Lesson("wtap", 0, 1, "W-tap", "Let go of W for a moment after each hit. Then the next hit is a sprint hit again and knocks the other player back further.", 4,
+					keys(W, 0, 1.2, SPRINT, 0, 0.3, HIT, 1.1, 1.25, W, 1.45, 2.6, SPRINT, 1.45, 1.75, HIT, 2.5, 2.65, W, 2.85, 3.6),
+					List.of(at(0, "Sprint towards the other player."), at(1.1, "Hit."), at(1.2, "Let go of W very shortly."), at(1.45, "Press W again at once: you sprint again."), at(2.5, "Hit again. Repeat this on every hit.")),
+					(s, t) -> {
+						double x = -4 + 3.1 * line(t, 0, 1.15) + 2.0 * line(t, 1.45, 2.55) + 1.2 * line(t, 2.85, 3.6), bx = 0.6 + 1.9 * go(t, 1.18, 1.8) + 1.7 * go(t, 2.58, 3.2);
+						duel(s, x, 0, bx);
+						Body a = me(x, 0, "diamond_sword"), b = foe(bx, hop(t, 1.18, 0.5, 0.4) + hop(t, 2.58, 0.5, 0.4), null);
+						run(a, x, t > 1.2 && t < 1.45 ? 0.2 : 1);
+						hit(a, t, 1.05);
+						hit(a, t, 2.45);
+						b.hurt = Math.max(red(t, 1.18), red(t, 2.58));
+						s.body(a);
+						s.body(b);
+					}, null, 300, "HIT", "W-", "W+"),
+			new Lesson("shield", 0, 1, "Break a shield", "A hit with an axe switches the other player's shield off for 5 seconds.", 3.4,
+					keys(W, 0, 0.9, SLOT + 2, 0.9, 1.05, HIT, 1.3, 1.45, SLOT + 1, 1.75, 1.9, HIT, 2.3, 2.45),
+					List.of(at(0, "Wait until the other player holds up the shield."), at(0.9, "Switch to your axe."), at(1.3, "Hit the shield: it is down now."), at(1.75, "Back to the sword and attack.")),
+					(s, t) -> {
+						double x = -3 + 2.2 * go(t, 0, 1);
+						duel(s, x, 0, 1.3);
+						Body a = me(x, 0, t > 0.95 && t < 1.8 ? "diamond_axe" : "diamond_sword"), b = foe(1.3 + 0.5 * go(t, 2.42, 2.8), 0, "diamond_sword");
+						run(a, x, t < 1 ? 0.8 : 0);
+						hit(a, t, 1.25);
+						hit(a, t, 2.28);
+						b.shield = t < 1.42;
+						b.hurt = red(t, 2.42);
+						s.body(a);
+						s.body(b);
+						s.burst(0.8, 1.2, 0.3, line(t, 1.4, 1.9), 0xFFB58A54);
+					}, null, 500, "AXE", "HIT", "SWORD"),
+			new Lesson("stunslam", 0, 3, "Stun slam", "For the mace: in one single fall you first break the shield with the axe and then smash with the mace at once. The higher you fall, the stronger the smash.", 4,
+					keys(SLOT + 2, 0.7, 0.85, HIT, 1.72, 1.82, SLOT + 3, 1.86, 1.94, HIT, 1.98, 2.1),
+					List.of(at(0, "Fall from above, for example after a wind charge. The shield is up."), at(0.7, "Take the axe in your hand in the air."), at(1.7, "Just above the player: hit with the axe, the shield breaks."), at(1.86, "Press the number of the mace IMMEDIATELY ..."), at(1.98, "... and hit again before you touch the ground.")),
+					(s, t) -> {
+						double y = t < 2.05 ? Math.max(0.9, 7 - 1.45 * t * t) : 0.9 + hop(t, 2.05, 1.1, 1.4) - 0.9 * line(t, 2.7, 3.15);
+						duel(s, -0.5, y, 0.9);
+						Body a = me(-0.5, y, t < 0.75 ? "diamond_sword" : t < 1.88 ? "diamond_axe" : "mace"), b = foe(0.9, 0, null);
+						a.pitch = t < 2.2 ? 38 : 10;
+						hit(a, t, 1.66);
+						hit(a, t, 1.96);
+						b.shield = t < 1.76;
+						b.pitch = t < 2 ? -35 : 0;
+						b.hurt = t < 2.08 ? 0 : (float) Math.max(0, 1 - (t - 2.08) / 1.2);
+						s.body(a);
+						s.body(b);
+						s.burst(0.7, 1.5, 0.3, line(t, 1.74, 2.1), 0xFFB58A54);
+						double k = line(t, 2.08, 2.9);
+						if (k > 0 && k < 1) {
+							for (int i = 0; i < 26; i++) {
+								double w = i * Math.PI / 13;
+								s.dot(0.9 + Math.cos(w) * (0.5 + 2.4 * k), 0.15 + Math.sin(k * Math.PI) * 0.5, Math.sin(w) * (0.5 + 2.4 * k), 0.16 * (1 - k * 0.6), 0xFFC9C2B4);
+							}
+						}
+					}, "mace", 250, "AXE", "HIT", "MACE", "HIT"),
+			new Lesson("spearswap", 0, 2, "Spear swap", "A jab with a Lunge spear throws you forward. Switch back right after it and you arrive with your sword ready.", 3.6,
+					keys(SLOT + 4, 0.8, 0.9, HIT, 1.0, 1.12, SLOT + 1, 1.18, 1.28, W, 1.0, 2.0, HIT, 1.95, 2.1),
+					List.of(at(0, "Keep your distance. Your spear needs the enchantment Lunge."), at(0.8, "Press the number of the spear."), at(1.0, "Jab once: you shoot forward."), at(1.18, "Switch back to the sword at once."), at(1.95, "Hit as soon as you are there. Every lunge costs hunger.")),
+					(s, t) -> {
+						double x = -5 + 4.3 * (1 - Math.pow(1 - line(t, 1.05, 2), 2.2));
+						duel(s, x, 0, 0.9);
+						String spear = SkillStage.has("iron_spear") ? "iron_spear" : "trident";
+						Body a = me(x, hop(t, 1.05, 0.7, 0.35), t > 0.84 && t < 1.22 ? spear : "diamond_sword"), b = foe(0.9 + 0.7 * go(t, 2.05, 2.5), 0, "diamond_sword");
+						run(a, x, t > 1.05 && t < 2 ? 0.9 : 0);
+						if (t > 0.98 && t < 1.2) {
+							a.rArm = -88;
+							a.thrust = true;
+						}
+						hit(a, t, 1.92);
+						b.hurt = red(t, 2.05);
+						s.body(a);
+						s.body(b);
+						for (int i = 0; i < 6 && t > 1.1 && t < 2; i++) {
+							s.dot(x - 0.5 - i * 0.35, 0.9 + (i % 3 - 1) * 0.35, 0.1, 0.07, 0xA0FFFFFF);
+						}
+					}, "iron_spear", 300, "SPEAR", "HIT", "NOSPEAR"),
+			new Lesson("totem", 0, 2, "New totem in time", "With a second totem in your hotbar you are safe again at once after the first one is gone.", 3.2,
+					keys(SLOT + 5, 1.35, 1.5, SWAP, 1.62, 1.77, SLOT + 1, 1.95, 2.1),
+					List.of(at(0, "Put a spare totem into your hotbar, always on the same number."), at(1.0, "Your totem saves you and is used up."), at(1.35, "Press the number of the spare totem."), at(1.62, "Swap it into the other hand."), at(1.95, "Back to your weapon.")),
+					(s, t) -> {
+						duel(s, -0.4, 0, 1.5);
+						Body a = me(-0.4, 0, t > 1.4 && t < 1.68 ? "totem_of_undying" : t >= 1.68 && t < 2 ? null : "diamond_sword"), b = foe(1.5, 0, "diamond_sword");
+						a.off = t < 1 || t > 1.68 ? "totem_of_undying" : null;
+						hit(b, t, 0.85);
+						a.hurt = red(t, 0.98);
+						s.body(a);
+						s.body(b);
+						s.burst(-0.4, 1.3, 0.2, line(t, 1, 1.9), 0xFF7BE36B);
+						s.burst(-0.4, 1.6, 0.1, line(t, 1.05, 1.8), 0xFFFFD84A);
+						if (t > 1 && t < 1.5) {
+							s.item("totem_of_undying", -0.4, 2.5 + (t - 1) * 0.6, 0.2, (float) (0.9 * Math.sin((t - 1) * 2 * Math.PI)), (float) t * 500);
+						}
+					}, null, 600, "TOTEM", "OFFHAND", "WEAPON"),
+			new Lesson("windmace", 0, 3, "Wind charge and mace", "Throw a wind charge at your own feet while you jump. It throws you up and the mace does a lot of damage on the way down.", 4.6,
+					keys(SLOT + 6, 0.3, 0.45, JUMP, 0.8, 0.95, USE, 0.84, 1.0, SLOT + 3, 1.6, 1.75, HIT, 3.0, 3.15),
+					List.of(at(0, "Take the wind charges and look straight down."), at(0.8, "Jump and throw at the same moment."), at(1.6, "Switch to the mace in the air."), at(3.0, "Hit shortly before you land. If you hit, you take no fall damage.")),
+					(s, t) -> {
+						double k = (t - 0.95) / 2.2, y = t < 0.95 ? hop(t, 0.82, 0.3, 0.25) : k < 1 ? Math.max(0, 24 * k * (1 - k) * 0.95) : hop(t, 3.15, 0.7, 0.7);
+						double x = -2.4 + 1.9 * line(t, 1, 3.1);
+						duel(s, x, y, 0.9);
+						Body a = me(x, y, t < 1.68 ? t > 0.9 ? null : "wind_charge" : "mace"), b = foe(0.9, 0, "diamond_sword");
+						a.pitch = t < 1.3 ? 70 : t > 2 && t < 3.2 ? 40 : 0;
+						hit(a, t, 0.8);
+						hit(a, t, 2.98);
+						b.hurt = t < 3.12 ? 0 : (float) Math.max(0, 1 - (t - 3.12) / 1.2);
+						s.body(a);
+						s.body(b);
+						s.burst(-2.4, 0.3, 0, line(t, 0.93, 1.6), 0xFFE9F4FF);
+						s.burst(0.9, 0.5, 0.2, line(t, 3.12, 3.9), 0xFFC9C2B4);
+					}, "wind_charge", 350, "JUMP", "USE", "MACE", "FALLHIT"),
+			new Lesson("strafe", 0, 2, "Strafe around", "Do not run in a straight line. Walk sideways around the other player, so that you are hard to hit.", 4,
+					keys(W, 0, 4, A, 0, 1.9, D, 2, 3.95, HIT, 0.9, 1.05, HIT, 2.9, 3.05),
+					List.of(at(0, "Keep your crosshair on the other player all the time."), at(0.1, "Hold W and A: you run to the left around them."), at(2, "Switch to D without warning and go back.")),
+					(s, t) -> {
+						s.view(0, 4.4, 5.4, 0, 0.7, 0);
+						s.ground(-6, 7, -5, 4);
+						double w = (t < 2 ? go(t, 0, 2) : 1 - go(t, 2, 4)) * 2.6 + 0.3, x = Math.cos(w) * 2.1, z = Math.sin(w) * 1.9;
+						Body a = new Body(x, 0, z, (float) Math.toDegrees(Math.atan2(x, -z))), b = new Body(0, 0, 0, (float) Math.toDegrees(Math.atan2(-x * 0.9 + 0.4, z)));
+						a.item = b.item = "diamond_sword";
+						b.look = 1;
+						run(a, w * 2, 0.9);
+						hit(a, t, 0.88);
+						hit(a, t, 2.88);
+						hit(b, t, 1.5);
+						b.hurt = Math.max(red(t, 1), red(t, 3));
+						s.body(a);
+						s.body(b);
+					}, null, 900, "A+", "D+", "A+", "D+"),
+
+			new Lesson("four", 1, 1, "4-block jump", "The widest normal jump: four blocks of air. You need a run-up and have to jump at the very last moment.", 3,
+					keys(W, 0, 2.3, SPRINT, 0, 0.3, JUMP, 1.12, 1.3),
+					List.of(at(0, "Sprint straight towards the edge, at least two blocks of run-up."), at(1.1, "Jump only when your feet are right at the edge."), at(1.3, "Keep holding W until you land.")),
+					(s, t) -> {
+						double x = t < 1.15 ? -4.6 + 3.9 * t / 1.15 : t < 1.95 ? -0.7 + 4.75 * (t - 1.15) / 0.8 : 4.05 + 0.8 * go(t, 1.95, 2.4);
+						s.view(1.6, 3.4, 8.8, 1.6, 0.7, 0);
+						for (int i = -5; i < 0; i++) {
+							s.block(i, -1, -0.5, "stone");
+						}
+						s.block(4 - 0.02, -1, -0.5, "smooth_stone");
+						s.block(5, -1, -0.5, "smooth_stone");
+						s.block(6, -1, -0.5, "smooth_stone");
+						Body a = me(x, hop(t, 1.15, 0.8, 1.25), null);
+						run(a, x, t > 2.3 ? 0.1 : 1);
+						s.body(a);
+					}, null, 0, "SPRINTJUMP"),
+			new Lesson("neo", 1, 3, "Neo jump", "Jump around a wall without touching it: out to the side, past it, and back in.", 3.4,
+					keys(W, 0, 2.2, SPRINT, 0, 0.3, JUMP, 0.85, 1.0, A, 0.85, 1.3, D, 1.35, 1.9),
+					List.of(at(0, "Stand at the corner of the wall and sprint along it."), at(0.85, "Jump and steer outwards right away."), at(1.35, "In the middle of the jump: turn back in and steer behind the wall."), at(1.9, "Land behind it.")),
+					(s, t) -> {
+						s.view(-1.6, 5.2, 7.2, 0.3, 0.9, 0.2);
+						for (int i = -4; i < 4; i++) {
+							if (i != 0 && i != 1) {
+								s.block(i, -1, -0.5, "stone");
+							}
+						}
+						for (int y = -1; y < 3; y++) {
+							s.block(0, y, -0.5, "oak_planks");
+						}
+						double k = line(t, 0.88, 1.75), x = t < 0.88 ? -3.5 + 2.9 * t / 0.88 : -0.6 + 3.1 * k + 0.4 * go(t, 1.75, 2.2), z = Math.sin(k * Math.PI) * 1.25;
+						Body a = me(x, hop(t, 0.88, 0.87, 1.25), null);
+						a.z = z;
+						a.yaw = (float) (-90 + 34 * (k > 0 && k < 1 ? Math.cos(k * Math.PI) : 0));
+						run(a, x, t > 2.2 ? 0 : 1);
+						s.body(a);
+					}, null, 700, "JUMP", "A+", "D+"),
+			new Lesson("headhit", 1, 2, "Head hitter", "Below a low ceiling you get much faster: keep sprinting and jumping, your head bumps the ceiling and you land sooner.", 3,
+					keys(W, 0, 3, SPRINT, 0, 0.3, JUMP, 0.3, 2.8),
+					List.of(at(0, "Sprint into the tunnel, it is two blocks high."), at(0.3, "Hold the jump key and keep W pressed.")),
+					(s, t) -> {
+						double x = -5 + 3.6 * t;
+						s.view(x - 0.6, 2.2, 5.2, x + 0.4, 1, 0);
+						for (int i = -7; i < 8; i++) {
+							s.block(i, -1, -0.5, "stone");
+							if (i > -4) {
+								s.block(i, 2.05, -0.5, "oak_planks");
+							}
+						}
+						Body a = me(x, t < 0.3 ? 0 : Math.abs(Math.sin((t - 0.3) * 9)) * 0.17, null);
+						run(a, x * 0.8, 1);
+						s.body(a);
+					}, null, 1400, "SPRINTJUMP", "JUMP", "JUMP"),
+			new Lesson("mlg", 1, 2, "Water bucket clutch", "Falling from high up? A water bucket on the ground below you saves you from all fall damage.", 3.6,
+					keys(SLOT + 7, 0.3, 0.45, USE, 1.66, 1.78, USE, 2.3, 2.42),
+					List.of(at(0, "Take the water bucket and look straight down."), at(1.55, "About three blocks above the ground: right click."), at(2.3, "Right click again and take the water back.")),
+					(s, t) -> {
+						double y = Math.max(0, 8 - 2.58 * t * t);
+						duel(s, -0.6, y, 0.6);
+						boolean water = t > 1.7 && t < 2.36;
+						if (water) {
+							s.water(-0.5, 0.35, -0.5);
+							s.water(-1.5, 0.2, -0.5);
+							s.water(0.5, 0.2, -0.5);
+							s.water(-0.5, 0.2, 0.5);
+							s.water(-0.5, 0.2, -1.5);
+						}
+						Body a = me(0, y, water ? "bucket" : "water_bucket");
+						a.pitch = t < 2.5 ? 75 : 0;
+						a.rArm = -55;
+						a.step = y > 0 ? 0.35f : 0;
+						a.walk = (float) t * 9;
+						s.body(a);
+						s.burst(0, 0.5, 0, line(t, 1.76, 2.3), 0xFF7FA8FF);
+					}, null, 1200, "WATER", "FALLUSE", "USE"),
+
+			new Lesson("speed", 2, 1, "Speed bridge", "Bridging without falling: sneak only for the moment in which you stand at the edge.", 4,
+					keys(S, 0, 4, SNEAK, 0.25, 0.75, USE, 0.5, 0.62, SNEAK, 1.25, 1.75, USE, 1.5, 1.62, SNEAK, 2.25, 2.75, USE, 2.5, 2.62, SNEAK, 3.25, 3.75, USE, 3.5, 3.62),
+					List.of(at(0, "Look back and down at the edge of your block and walk backwards."), at(0.25, "Sneak shortly before the edge ..."), at(0.5, "... place the next block ..."), at(0.75, "... and let go of sneak at once. Repeat.")),
+					(s, t) -> {
+						double x = -2.1 + t;
+						s.view(x * 0.7 - 1.4, 2.7, 4.9, x * 0.7 + 0.1, 0.55, 0);
+						for (int i = -6; i < -1; i++) {
+							s.block(i, -1, -0.5, "white_wool");
+						}
+						for (int i = 0; i < 4; i++) {
+							if (t > i + 0.55) {
+								s.block(-1 + i, -1, -0.5, "white_wool");
+							}
+						}
+						Body a = new Body(x + 0.35, 0, 0, 90);
+						a.item = "white_wool";
+						double k = t % 1;
+						a.sneak = k > 0.25 && k < 0.75;
+						a.pitch = 62;
+						a.rArm = k > 0.48 && k < 0.7 ? -75 : -40;
+						run(a, x * 0.6, 0.5);
+						s.body(a);
+					}, null, 700, "SNEAK+", "USE", "SNEAK-"),
+			new Lesson("tower", 2, 1, "Tower up", "The fastest way up: jump and put a block under yourself each time.", 3.6,
+					keys(JUMP, 0.1, 3.4, USE, 0.5, 0.65, USE, 1.35, 1.5, USE, 2.2, 2.35, USE, 3.05, 3.2),
+					List.of(at(0, "Look straight down and hold the jump key."), at(0.45, "Right click at the highest point of each jump.")),
+					(s, t) -> {
+						int n = (int) (t / 0.85);
+						double k = t - n * 0.85, y = n + Math.max(hop(k, 0.08, 0.72, 1.25), k > 0.5 ? 1 : 0);
+						s.view(-0.8, 2.4 + y * 0.8, 5.6, 0, 0.8 + y * 0.8, 0);
+						s.ground(-6, 7, -4, 3);
+						for (int i = 0; i < n + (k > 0.5 ? 1 : 0); i++) {
+							s.block(-0.5, i, -0.5, "white_wool");
+						}
+						Body a = me(0, y, "white_wool");
+						a.pitch = 82;
+						a.rArm = k > 0.42 && k < 0.66 ? -80 : -45;
+						s.body(a);
+					}, null, 500, "JUMP", "USE", "JUMP", "USE"),
+			new Lesson("clutch", 2, 3, "Block clutch", "You were hit off the edge? Turn around in the air and place blocks at the wall you fell from.", 3.4,
+					keys(SLOT + 8, 0.75, 0.88, USE, 1.05, 1.15, S, 0.9, 2.2, USE, 1.25, 1.35),
+					List.of(at(0, "You get hit and fly off the edge."), at(0.7, "Turn to the wall right away and switch to your blocks."), at(1.05, "Click quickly at the side of the last block."), at(1.4, "Land on it and walk back up.")),
+					(s, t) -> {
+						s.view(1.2, 2.4, 8.2, 0.6, 0.1, 0);
+						for (int i = -5; i < 0; i++) {
+							s.block(i, -1, -0.5, "stone");
+							s.block(i, -2, -0.5, "dirt");
+							s.block(i, -3, -0.5, "dirt");
+						}
+						if (t > 1.1) {
+							s.block(0, -3, -0.5, "white_wool");
+						}
+						if (t > 1.3) {
+							s.block(1, -3, -0.5, "white_wool");
+						}
+						double k = line(t, 0.4, 1.5), x = -0.7 + 2.0 * (1 - (1 - k) * (1 - k)) - 0.5 * go(t, 1.9, 2.5), y = t < 0.4 ? 0 : Math.max(-2, 1.3 * k * 1.6 - 5.2 * k * k);
+						Body a = me(x, y, t < 0.8 ? "diamond_sword" : "white_wool"), b = new Body(-2.3, 0, 0, -90);
+						b.look = 1;
+						b.item = "diamond_sword";
+						a.yaw = (float) (90 - 0 * go(t, 0.6, 0.9));
+						a.pitch = (float) (55 * go(t, 0.6, 0.9));
+						a.hurt = red(t, 0.38);
+						a.rArm = t > 1.02 && t < 1.4 ? -78 : Float.NaN;
+						hit(b, t, 0.25);
+						s.body(a);
+						s.body(b);
+					}, null, 0, "BLOCKS", "FALLUSE"));
+
+	static Lesson byId(String id) {
+		return ALL.stream().filter(l -> l.id.equals(id)).findFirst().orElse(null);
+	}
+}

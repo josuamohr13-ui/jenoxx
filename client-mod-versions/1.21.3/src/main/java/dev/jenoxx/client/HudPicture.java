@@ -23,6 +23,12 @@ public final class HudPicture {
 	private static ItemStack held = ItemStack.EMPTY;
 	private static float health;
 	private static int slot;
+	/** Fadenkreuz liegt als Bild bereit; direct: HUD an Minecrafts Werkzeug vorbei zeichnen (abschaltbar zum Vergleichen). */
+	private static boolean crossed;
+	public static boolean direct = HudCanvas.DIRECT;
+	/** Staerke vom dunklen Rand: zuletzt gewuenscht und gerade im Bild. */
+	private static int edge, painted;
+	private static boolean framing;
 
 	/** Vom Gui-Mixin umgesetzt: die Teile, die nicht ins Bild gehoeren. */
 	public interface Parts {
@@ -36,6 +42,20 @@ public final class HudPicture {
 	/** Wird gerade ins Bild gemalt (statt auf den Schirm)? */
 	public static boolean painting() {
 		return painting;
+	}
+
+	/** Minecraft will den dunklen Rand zeichnen. true = nicht noetig (unsichtbar oder schon im HUD-Bild). */
+	public static boolean vignette(int color) {
+		int r = color >> 16 & 255, gr = color >> 8 & 255, b = color & 255;
+		if (!direct) {
+			return false;
+		}
+		boolean grey = r == gr && gr == b;
+		if (framing) {
+			edge = grey ? r : 0;
+			return grey;
+		}
+		return (color & 0xFFFFFF) == 0;
 	}
 
 	static boolean active(Minecraft mc) {
@@ -87,10 +107,16 @@ public final class HudPicture {
 			try {
 				HudCanvas.begin(g, w, h);
 				begun = true;
+				painted = direct ? edge : 0;
+				if (painted > 0) {
+					HudCanvas.edge(painted);
+				}
 				painting = true;
 				original.run();
 				HudCanvas.rest(gui);
 				HudCanvas.finish(g);
+				painting = false;
+				crossed = direct && HudCanvas.cross(g, () -> parts.jenoxx$crosshair(g, delta));
 			} catch (RuntimeException | LinkageError e) {
 				failed = true; // dann eben wie immer in jedem Frame
 				JenoXxClient.LOGGER.error("HUD-Bild wurde wegen eines Fehlers abgeschaltet", e);
@@ -104,8 +130,20 @@ public final class HudPicture {
 				return;
 			}
 		}
-		parts.jenoxx$overlays(g, delta);
+		framing = true;
+		try {
+			parts.jenoxx$overlays(g, delta);
+		} finally {
+			framing = false;
+		}
 		HudOverlay.labels(g, delta);
+		if (direct && crossed && HudCanvas.empty(g)) {
+			HudCanvas.direct();
+			if (Settings.TV.enabled) {
+				HudOverlay.tv(g, mc);
+			}
+			return;
+		}
 		HudCanvas.draw(g);
 		if (Settings.TV.enabled) {
 			HudOverlay.tv(g, mc); // Video: jedes Bild neu

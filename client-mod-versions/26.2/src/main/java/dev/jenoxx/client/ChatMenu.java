@@ -154,6 +154,9 @@ public final class ChatMenu {
 		if (!TvRoom.who().contains(to)) {
 			entries.add(new Entry("Watch together ...", () -> TvScreen.with(to)));
 		}
+		if (Settings.GAMES.enabled) {
+			entries.add(new Entry("Games ...", () -> mc.gui.setScreen(new GamePickScreen(null, to))));
+		}
 		entries.add(new Entry("Share ...", () -> mc.gui.setScreen(FriendsScreen.share(null, to))));
 	}
 

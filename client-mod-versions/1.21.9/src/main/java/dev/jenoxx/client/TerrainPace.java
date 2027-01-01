@@ -53,7 +53,7 @@ public final class TerrainPace {
 			return false;
 		}
 		long now = System.nanoTime();
-		if (now - mapAt < 8_000_000L) {
+		if (now - mapAt < 16_000_000L) {
 			return true;
 		}
 		mapAt = now;

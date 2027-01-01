@@ -787,6 +787,8 @@ public final class FriendClient {
 			case "NOTICE" -> notify(Component.literal(unb64(p[1])), true);
 			case "WEBLOGIN" -> mc.execute(() -> WebLogin.onAsk(p));
 			case "WEBDONE" -> mc.execute(() -> WebLogin.onDone(p.length > 1 ? p[1] : ""));
+			case "GAMEST" -> mc.execute(() -> Games.onState(p[1], p.length > 2 ? p[2] : ""));
+			case "GAMEINV" -> mc.execute(() -> Games.onInvite(p[1], p[2], p[3]));
 			case "TOGROOM" -> mc.execute(() -> TvRoom.onRoom(p[1]));
 			case "TOGINV" -> mc.execute(() -> TvRoom.onInvite(p[1], p[2], p[3]));
 			case "TOGSTATE" -> mc.execute(() -> TvRoom.onState(p[1]));

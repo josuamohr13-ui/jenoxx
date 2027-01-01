@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Fullbright: waehrend der Lichtberechnung liefert die Helligkeits-Option (Gamma) einen sehr hohen Wert.
  * Nur dort - Optionsmenue und options.txt sehen weiter den eingestellten Wert.
  */
-@Mixin(OptionInstance.class)
+@Mixin(value = OptionInstance.class, priority = 500) // vor anderen Helligkeits-Mods
 public abstract class OptionInstanceMixin {
 	@Inject(method = "get", at = @At("HEAD"), cancellable = true, require = 0)
 	private void jenoxx$fullbright(CallbackInfoReturnable<Object> cir) {

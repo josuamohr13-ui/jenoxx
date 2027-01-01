@@ -102,6 +102,7 @@ public final class HudOverlay {
 			MotionBlur.reset();
 		}
 		Pings.frame(mc);
+		SkillPractice.frame(mc);
 	}
 
 	/** Wegpunkte und Schilder, die an der Welt kleben: immer in jedem Frame, sonst zittern sie beim Umschauen. */

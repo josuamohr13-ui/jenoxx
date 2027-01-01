@@ -143,6 +143,24 @@ public final class PreviewExport {
 		return out;
 	}
 
+	/** Vierecke einer Form (Modell-Pixel): 4 x x/y/z, Farbe, leuchtet. Wird mit Licht 0 gezeichnet, nur Leuchtendes ist hell. */
+	static List<float[]> quads(PoseStack pose, Cosmetics.Geometry geo) {
+		Capture cap = new Capture();
+		geo.draw(pose.last(), cap);
+		float[] a = cap.toArray();
+		List<float[]> out = new ArrayList<>();
+		for (int q = 0; q < a.length / 13; q++) {
+			float[] f = new float[14];
+			for (int i = 0; i < 12; i++) {
+				f[i] = a[q * 13 + i] * 16;
+			}
+			f[12] = a[q * 13 + 12];
+			f[13] = cap.glow.get(q) ? 1 : 0;
+			out.add(f);
+		}
+		return out;
+	}
+
 	private static void write(Path dir, String uuid, List<float[]> frames, List<boolean[]> heads) {
 		int size = 10;
 		for (float[] f : frames) {
@@ -179,6 +197,7 @@ public final class PreviewExport {
 	/** Sammelt die Ecken (bereits mit der Matrix verrechnet) und Farben; je 4 Ecken = ein Viereck. */
 	private static final class Capture implements VertexConsumer {
 		private final List<Float> data = new ArrayList<>();
+		private final java.util.BitSet glow = new java.util.BitSet();
 		private int corner;
 		private int quads;
 		private int color = -1;
@@ -230,6 +249,9 @@ public final class PreviewExport {
 
 		@Override
 		public VertexConsumer setUv2(int u, int v) {
+			if (corner == 0 && quads > 0 && u >= 200) {
+				glow.set(quads - 1);
+			}
 			return this;
 		}
 

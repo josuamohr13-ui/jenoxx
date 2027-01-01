@@ -8,8 +8,9 @@ const ok = (label, cond, extra) => { console.log((cond ? "  ok " : "FAIL ") + la
 const challenge = () => "cloud:" + Date.now() + ":" + randomBytes(12).toString("hex");
 const uuid = randomBytes(16).toString("hex"), name = "Web_" + randomBytes(3).toString("hex");
 async function call(method, path, body, o = {}) {
+	const who = o.as || name;
 	const headers = {};
-	if (o.launcher) Object.assign(headers, { "x-jx-challenge": o.challenge || challenge(), "x-jx-offline": uuid, "x-jx-offline-name": name });
+	if (o.launcher) Object.assign(headers, { "x-jx-challenge": o.challenge || challenge(), "x-jx-offline": o.as ? "f".repeat(32) : uuid, "x-jx-offline-name": who });
 	if (o.session) headers.authorization = "Bearer " + o.session;
 	const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
 	return { status: r.status, ...(await r.json().catch(() => ({}))) };
@@ -92,6 +93,15 @@ r = await call("POST", "/web/checkout", { item: "plus_month" }, { session: b.ses
 ok("Bezahlen ohne Anbieter meldet sich sauber", r.status === 503 && r.error, r);
 r = await call("POST", "/web/checkout", { item: "plus_month" });
 ok("Bezahlen nur angemeldet", r.status === 401, r);
+// Spenden-Link: nur der Besitzer, nur echte PayPal-Seiten
+const d = { session: b.session };
+ok("Spende: normaler Spieler darf nichts eintragen", (await call("POST", "/web/donate", { link: "paypal.me/abc" }, d)).status === 403);
+const ot = await call("POST", "/web/ticket", {}, { launcher: true, as: "PlusOwner" }), od = { session: (await call("POST", "/web/use", { ticket: ot.ticket })).session };
+for (const bad of ["https://evil.example/paypal.me/x", "https://paypal.me.evil.example/x", "javascript:alert(1)", "https://x@paypal.me/abc", "https://paypal.com/signin"]) ok("Spende: abgelehnt " + bad, (await call("POST", "/web/donate", { link: bad }, od)).status === 400);
+r = await call("POST", "/web/donate", { link: "www.paypal.me/Abc123/" }, od);
+ok("Spende: Link gespeichert", r.status === 200 && r.url === "https://paypal.me/Abc123", r);
+ok("Spende: steht im Shop", (await call("GET", "/shop/catalog?" + Date.now())).donate === "https://paypal.me/Abc123");
+ok("Spende: leer blendet aus", (await call("POST", "/web/donate", { link: "" }, od)).url === "" && (await call("GET", "/shop/catalog?" + Date.now() + "b")).donate === "");
 r = await call("POST", "/web/logout", {}, { session: b.session });
 ok("abgemeldet", r.ok === true, r);
 r = await call("GET", "/web/me", undefined, { session: b.session });

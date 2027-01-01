@@ -29,6 +29,11 @@ public class JenoXxClient implements ClientModInitializer {
 	public static final String MOD_ID = "jenoxxclient";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+	/** Soll Discord nur JenoXx Client zeigen? */
+	public static boolean ownDiscord() {
+		return Settings.CL_DISCORD.bool() && Settings.CL_DISCORD_ONLY.bool();
+	}
+
 	private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
 			net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID, "main"));
 
@@ -53,7 +58,10 @@ public class JenoXxClient implements ClientModInitializer {
 		UpdateCheck.start();
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
-		ClientTickEvents.END_CLIENT_TICK.register(client -> DiscordAccount.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			DiscordAccount.tick();
+			EssentialQuiet.tick();
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(DiscordStatus::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> Look.update());
 		// Hitboxen, Block-Overlay und Licht-Overlay: ab 1.21.9 ueber LevelRendererMixin (Fabric API ohne WorldRenderEvents)

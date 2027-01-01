@@ -44,6 +44,7 @@ public final class Plus {
 	public static final Set<String> PAID = Set.of("fairy_wings", "slime_pet", "bubble_aura", "frost_crown", "frost_cape",
 			"frost_aura", "frost_boots", "comet_cape", "ember_dragon", "celestial_wings", "celestial_cape", "celestial_halo",
 			"celestial_aura", "moon_pet",
+			"soul_wings", "soul_cape", "soul_skull", "soul_boots", "soul_wisps", "soul_imp", "forest_wings", "forest_cape", "antler_crown", "moss_boots", "forest_glade", "forest_frog",
 			"seraph_wings", "heaven_cape", "seraph_halo", "winged_sandals", "feather_fall", "cloud_lamb", "fallen_wings", "fallen_cape", "broken_halo", "fallen_boots", "ash_fall", "night_raven",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
 			"christmas_lights", "reindeer", "kitsune_mask", "glass_medallion", "glass_sneakers", "paper_crane", "ink_cape",
@@ -57,6 +58,7 @@ public final class Plus {
 	/** Besondere Cosmetics (6 EUR statt 2 EUR). */
 	public static final Set<String> PREMIUM = Set.of("comet_cape", "ember_dragon", "celestial_wings", "celestial_cape",
 			"celestial_halo", "celestial_aura", "moon_pet",
+			"soul_wings", "soul_cape", "soul_wisps", "soul_imp", "forest_wings", "forest_cape", "forest_glade", "forest_frog",
 			"seraph_wings", "heaven_cape", "feather_fall", "cloud_lamb", "fallen_wings", "fallen_cape", "ash_fall", "night_raven",
 			"glass_wings", "glass_cape", "koi", "obsidian_wings", "kitsune_tails", "fir_wings", "santa_cape",
 			"christmas_lights", "reindeer",
@@ -225,7 +227,7 @@ public final class Plus {
 			case "plus_month" -> 599;
 			case "plus_year" -> 4499;
 			case "set:frost", "set:duck" -> 450;
-			case "set:angel", "set:dark_angel", "set:celestial", "set:mono", "set:christmas", "set:space", "set:storm" -> 950;
+			case "set:soul", "set:forest", "set:angel", "set:dark_angel", "set:celestial", "set:mono", "set:christmas", "set:space", "set:storm" -> 950;
 			default -> key.startsWith("emote:") ? 299 : key.startsWith("item:") && PREMIUM.contains(key.substring(5)) ? 600 : 200;
 		};
 	}

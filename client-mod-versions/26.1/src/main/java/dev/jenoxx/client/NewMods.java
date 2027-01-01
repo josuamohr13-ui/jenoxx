@@ -14,9 +14,13 @@ public final class NewMods {
 			Settings.ARMOR_HUD.enabled = true;
 			Settings.AH_SHOW.set(2);
 		}
+		ConnectedModel.init();
 		PartnerMods.init(); // AppleSkin und Shulker Box Tooltip werden ueber unsere Karten gesteuert
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			VoiceHud.tick(mc);
+			SkillPractice.tick(mc);
+			Games.tick();
+			ConnectedTextures.tick(mc);
 			PartnerMods.tick();
 			UkuHud.tick();
 			CommunityCapes.tick(mc);
@@ -25,6 +29,7 @@ public final class NewMods {
 
 	/** Aus dem HUD (HudOverlay), nach den anderen Mods. */
 	public static void render(GuiGraphicsExtractor g, Minecraft mc) {
+		SkillPractice.render(g, mc);
 		if (Settings.LOCATOR.enabled) {
 			LocatorBar.render(g, mc);
 		}

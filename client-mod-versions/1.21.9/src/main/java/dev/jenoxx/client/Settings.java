@@ -317,7 +317,7 @@ public final class Settings {
 	public static final Setting FB_STRENGTH = FULLBRIGHT.slider("strength", "Brightness", 200, 1600, 100, 1200, Setting.PCT);
 
 	public static final Setting FB_WHERE = FULLBRIGHT.choice("where", "Use it", 0, "Always", "Only where it is dark", "Only under the ground");
-	public static final Setting FB_FADE = FULLBRIGHT.toggle("fade", "Fade in and out", true);
+	public static final Setting FB_FADE = FULLBRIGHT.toggle("soft", "Fade in and out", false);
 
 	// ===================== Time Changer =====================
 	public static final ClientModule TIME = new ClientModule(
@@ -604,23 +604,43 @@ public final class Settings {
 			.withStatus(ChestSearch::status);
 	public static final Setting CS_ITEMS = CHEST_SEARCH.text("items", "Items to find", "diamond").maxLength(400).itemPicker(true);
 	public static final Setting CS_ADD = CHEST_SEARCH.button("Item in your hand", "Add / remove", ChestSearch::toggleHeld);
-	public static final Setting CS_EXACT = CHEST_SEARCH.toggle("exact", "Exact names only (diamond = not diamond_sword)", false);
+	public static final Setting CS_EXACT = CHEST_SEARCH.toggle("exact", "Exact names only (diamond = not diamond sword)", false);
 	public static final Setting CS_RANGE = CHEST_SEARCH.slider("range", "Range", 8, 96, 4, 32, v -> v + " blocks");
 	public static final Setting CS_COLOR = CHEST_SEARCH.color("color", "Colour", 0x3DFF6E);
-	public static final Setting CS_SHULKER = CHEST_SEARCH.toggle("in_shulkers", "Also look inside shulker boxes in chests", true);
+	public static final Setting CS_SHULKER = CHEST_SEARCH.toggle("in_shulkers", "Also look inside shulker boxes and bundles in chests", true);
 	public static final Setting CS_H_SERVER = CHEST_SEARCH.header("On servers");
 	public static final Setting CS_INFO = CHEST_SEARCH.header("Servers do not send chest contents: open a chest once and it is remembered.");
 	public static final Setting CS_FORGET = CHEST_SEARCH.button("Remembered chests", "Forget all", ChestSearch::forget);
 
 	// ===================== Quiet Zones =====================
 	public static final ClientModule SOUND_MUFFLER = new ClientModule(
-			"sound_muffler", "Quiet Zones", "Mark areas (e.g. your farm) where chosen mobs are quieter or silent.",
+			"sound_muffler", "Sound Muffler", "Mute chosen mobs and sounds, in an area (e.g. your farm) or everywhere.",
 			false, ClientModule.none())
 			.withStatus(SoundMuffler::status);
-	public static final Setting SM_EDIT = SOUND_MUFFLER.button("Areas", "Edit areas...", SoundMufflerScreen::open);
-	public static final Setting SM_KEY = SOUND_MUFFLER.keyBind("key_menu", "Open the areas menu", SoundMufflerScreen::open);
+	public static final Setting SM_EDIT = SOUND_MUFFLER.button("Areas and sounds", "Open", SoundMufflerScreen::open);
+	public static final Setting SM_KEY = SOUND_MUFFLER.keyBind("key_menu", "Open the Sound Muffler", SoundMufflerScreen::open);
 	public static final Setting SM_SHOW = SOUND_MUFFLER.toggle("show", "Show areas in the world", true);
 	public static final Setting SM_DATA = SOUND_MUFFLER.data("zones", "");
+
+	// ===================== Skill Trainer =====================
+	public static final ClientModule SKILLS = new ClientModule(
+			"skill_trainer", "Skill Trainer", "Learn stun slams, spear swaps, bridging, jumps and more: watch it in slow motion, then practise it in the game.",
+			false, ClientModule.none());
+	public static final Setting SK_OPEN = SKILLS.button("Lessons", "Open", SkillScreen::open);
+	public static final Setting SK_KEY = SKILLS.keyBind("open_key", "Hotkey: open", SkillScreen::open);
+	public static final Setting SK_STOP = SKILLS.keyBind("stop_key", "Hotkey: stop practising", SkillPractice::stop);
+	public static final Setting SK_DONE = SKILLS.data("done", "");
+	public static final HudSettings SK_HUD = HudSettings.attach(
+			SKILLS, HudSettings.TOP_CENTER, 0, 48, true).own();
+
+	// ===================== Mini Games =====================
+	public static final ClientModule GAMES = new ClientModule(
+			"mini_games", "Mini Games", "Chess, Connect Four, Memory and more with other JenoXx players: open the chat, click on a player and pick Games.",
+			true, ClientModule.none());
+	public static final Setting MG_OPEN = GAMES.button("Play against the computer", "Open", GamePickScreen::open);
+	public static final Setting MG_KEY = GAMES.keyBind("open_key", "Hotkey: open", GamePickScreen::open);
+	public static final Setting MG_INVITES = GAMES.toggle("invites", "Others can invite me to play", true);
+	public static final Setting MG_SOUND = GAMES.toggle("sound", "Sounds", true);
 
 	// ===================== Kill Chime =====================
 	public static final ClientModule KILL_SOUND = new ClientModule(
@@ -667,6 +687,14 @@ public final class Settings {
 	public static final Setting TS_COLOR = TOGGLE_SNEAK.color("status_color", "Colour while toggled on", 0xFFFFFF).visibleIf(() -> TS_STATUS.bool());
 	public static final HudSettings TS_HUD = HudSettings.attach(
 			TOGGLE_SNEAK, HudSettings.BOTTOM_LEFT, 4, 44, true);
+
+	// ===================== Connected Textures =====================
+	public static final ClientModule CONNECTED = new ClientModule(
+			"connected_textures", "Connected Textures", "Glass without frames between the blocks and grass down to the ground. Works with every texture pack.",
+			false, ClientModule.none());
+	public static final Setting CT_GLASS = CONNECTED.toggle("glass", "Connect glass and glass panes", true);
+	public static final Setting CT_GRASS = CONNECTED.choice("grass", "Better grass", 1, "Off", "Where it connects", "On every side");
+	public static final Setting CT_METAL = CONNECTED.toggle("metal", "Connect iron, gold, diamond and other ore blocks", false);
 
 	// ===================== Motion Blur =====================
 	public static final ClientModule MOTION_BLUR = new ClientModule(
@@ -1290,10 +1318,10 @@ public final class Settings {
 	public static final Setting CO_BENCH_KEY = CLIENT.keyBind("bench_key", "Key to sit down on a bench", Bench::key)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_G));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
-	public static final Setting CO_STYLE = CLIENT.choice("cosmetic_style", "Look of my cosmetics", 0, "Realistic", "Minecraft style", "Pixel style");
-	/** Einzeln gewaehlt: "id=b" (Minecraft-Stil), "id=p" (Pixel) oder "id=r" (realistisch), mit Komma getrennt. */
+	public static final Setting CO_STYLE = CLIENT.choice("cosmetic_style", "Look of my cosmetics", 0, "Realistic", "Pixel style");
+	/** Einzeln gewaehlt: "id=p" (Pixel) oder "id=r" (realistisch), mit Komma getrennt; "b" war der fruehere Minecraft-Stil und zaehlt als Pixel. */
 	public static final Setting CO_STYLE_OWN = CLIENT.data("cosmetic_style_own", "");
-	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Minecraft style", "Pixel style").visibleIf(() -> CO_OTHERS.bool());
+	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Pixel style").visibleIf(() -> CO_OTHERS.bool());
 	public static final Setting CO_LIVE_TILES = CLIENT.toggle("live_tiles", "Moving cosmetics in the menu", true);
 	public static final Setting CO_WING = CLIENT.slider("wing_swing", "How far wings swing", 40, 160, 10, 100, Setting.PCT);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
@@ -1355,6 +1383,8 @@ public final class Settings {
 	public static final Setting CL_DISCORD = CLIENT.toggle("discord_status", "Show on Discord that I play with JenoXx Client", true);
 	public static final Setting CL_H_DISCORD_OTHER = CLIENT.header("Discord is open in another Windows account").visibleIf(DiscordStatus::foreign);
 	public static final Setting CL_DISCORD_SERVER = CLIENT.toggle("discord_server", "Show the name of the server too", false).visibleIf(() -> CL_DISCORD.bool());
+	public static final Setting CL_DISCORD_ONLY = CLIENT.toggle("discord_only", "Hide the status of the Essential mod, so only JenoXx Client is shown", true).visibleIf(() -> CL_DISCORD.bool());
+	public static final Setting CL_DISCORD_ESSENTIAL = CLIENT.data("discord_essential", "");
 	public static final Setting CL_DISCORD_APP = CLIENT.data("discord_app", "");
 	public static final Setting CL_H_PLUS = CLIENT.header("JenoXx+");
 	public static final Setting PLUS_OPEN = CLIENT.button("JenoXx+ menu", "Open", () -> PlusScreen.open(null));

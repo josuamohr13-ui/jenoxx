@@ -15,7 +15,7 @@ final class WingShapes {
 
 	// Animations-Arten (pro Pixel gespeichert)
 	static final int K_STATIC = 0, K_SHIMMER = 1, K_HUE = 2, K_FIRE = 3, K_SPARKLE = 4, K_PULSE = 5, K_TIP = 6,
-			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10, K_STARRY = 11, K_IRIDESCENT = 12;
+			K_EMBER = 7, K_GOLD = 8, K_BLOSSOM = 9, K_SHEEN = 10, K_STARRY = 11, K_IRIDESCENT = 12, K_SOUL = 13;
 
 	/** Wird von animate() gesetzt: soll das Pixel leuchten? */
 	static boolean glow;
@@ -127,6 +127,8 @@ final class WingShapes {
 		BOUNDS.put("blue_morpho", new float[]{-1, -10, 14.5f, 13, 13.6f});
 		BOUNDS.put("fairy_wings", new float[]{-1, -17, 17.5f, 14, 14});
 		BOUNDS.put("crystal", new float[]{-1, -16, 19, 13, 18});
+		BOUNDS.put("soul_wings", new float[]{-1.5f, -19, 24, 17, 22.5f});
+		BOUNDS.put("forest_wings", new float[]{-2, -19, 24.5f, 19, 23});
 		BOUNDS.put("mecha", new float[]{-1, -16, 19, 13, 18.5f});
 	}
 
@@ -216,6 +218,8 @@ final class WingShapes {
 			case "mecha" -> mecha();
 			case "celestial_wings" -> plume(4);
 			case "fairy_wings" -> fairy();
+			case "soul_wings" -> soul();
+			case "forest_wings" -> leaves();
 			default -> null;
 		};
 	}
@@ -666,6 +670,140 @@ final class WingShapes {
 		});
 	}
 
+	// ---- Knochen mit Seelenfeuer ----
+
+	/** Skelettfluegel: Arm und fuenf Finger aus Knochen, dazwischen brennt blaues Feuer statt Haut. */
+	private static Sprite soul() {
+		float[] elbow = {3.4f, -7.5f}, wrist = {8.6f, -13.2f};
+		float[][] tips = {{20.5f, -15.5f}, {22f, -5.5f}, {18.5f, 4.5f}, {11.8f, 11.5f}, {4.6f, 13.5f}};
+		float[][] knee = {{15f, -16.6f}, {16.6f, -10.4f}, {14.9f, -3.2f}, {10.8f, 2.4f}, {5.6f, 3.4f}};
+		float[] poly = {0, -1, elbow[0], elbow[1], wrist[0], wrist[1], knee[0][0], knee[0][1], tips[0][0], tips[0][1], tips[1][0], tips[1][1], tips[2][0], tips[2][1], tips[3][0], tips[3][1], tips[4][0], tips[4][1], 0, 8};
+		float[][] edge = {tips[0], tips[1], tips[2], tips[3], tips[4], {0, 8}};
+		int lit = 0xFFF1EBD8, bone = 0xFFD6CDB2, dark = 0xFF6E664F;
+		return paint(-1.5f, -19, 24, 17, 0.5f, (u, v) -> {
+			// Dornen auf dem Arm
+			float[][] thorn = {{1.8f, -4.6f, -0.7f, -6.9f}, {5.6f, -10.2f, 3.8f, -13.3f}, {wrist[0], wrist[1], 7.9f, -18.4f}};
+			for (float[] h : thorn) {
+				float d = seg(u, v, h[0], h[1], h[2], h[3]), r = 0.95f * (1 - segT * 0.92f);
+				if (d < r) {
+					return px(segT > 0.8f ? 0xFFBDF6FF : d > r - 0.25f ? dark : mix(bone, lit, segT), 3, segT > 0.8f, K_STATIC);
+				}
+			}
+			// Arm aus zwei Knochen, an den Gelenken dicker
+			for (int k = 0; k < 2; k++) {
+				float[] a = k == 0 ? new float[]{0, 0} : elbow, b = k == 0 ? elbow : wrist;
+				float d = seg(u, v, a[0], a[1], b[0], b[1]), m = 2 * Math.abs(segT - 0.5f), r = 0.72f + 0.75f * m * m * m;
+				if (d < r) {
+					return px(d > r - 0.28f ? dark : d < r * 0.45f ? lit : bone, 3, false, K_STATIC);
+				}
+			}
+			for (int i = 0; i < 5; i++) {
+				for (int k = 0; k < 2; k++) {
+					float[] a = k == 0 ? wrist : knee[i], b = k == 0 ? knee[i] : tips[i];
+					float d = seg(u, v, a[0], a[1], b[0], b[1]), m = 2 * Math.abs(segT - 0.5f), r = k == 0 ? 0.44f + 0.4f * m * m * m : (0.5f + 0.3f * (1 - segT) * (1 - segT)) * (1 - 0.75f * segT);
+					if (d < r) {
+						return px(k == 1 && segT > 0.86f ? 0xFFBDF6FF : d > r - 0.22f ? dark : d < r * 0.4f ? lit : bone, 2, k == 1 && segT > 0.86f, K_STATIC);
+					}
+				}
+			}
+			if (!inPoly(u, v, poly)) {
+				return 0;
+			}
+			// Feuer: am Knochen hell, zum zerfransten Rand hin duenner
+			float rim = 99, near = 99;
+			for (int i = 0; i < 5; i++) {
+				float d = seg(u, v, edge[i][0], edge[i][1], edge[i + 1][0], edge[i + 1][1]), sag = (float) Math.sin(segT * Math.PI) * (i == 0 ? 2.4f : 3.2f);
+				rim = Math.min(rim, d - sag);
+				near = Math.min(near, Math.min(seg(u, v, wrist[0], wrist[1], knee[i][0], knee[i][1]), seg(u, v, knee[i][0], knee[i][1], tips[i][0], tips[i][1])));
+			}
+			rim += (fbm(u * 0.9f + 30, v * 0.9f) - 0.5f) * 3.4f;
+			if (rim < 0) {
+				return 0;
+			}
+			float heat = clamp01(0.95f - near * 0.17f) * clamp01(0.35f + rim * 0.22f);
+			return param(0xF0, heat, 1, false, K_SOUL);
+		});
+	}
+
+	/** Blaues Feuer: 0 = tiefes Blau, 1 = fast weiss. */
+	private static int soulFire(float h) {
+		h = clamp01(h);
+		if (h < 0.35f) {
+			return mix(0xFF06202F, 0xFF0B5E86, h / 0.35f);
+		}
+		if (h < 0.7f) {
+			return mix(0xFF0B5E86, 0xFF35D6EE, (h - 0.35f) / 0.35f);
+		}
+		return mix(0xFF35D6EE, 0xFFDCFFFF, (h - 0.7f) / 0.3f);
+	}
+
+	// ---- Blaetter ----
+
+	/** Blattfluegel: drei Lagen grosser Blaetter an einem Ast, goldene Adern, Blueten am Ansatz. */
+	private static Sprite leaves() {
+		float[][] l = new float[21][]; // x, y, Winkel (0 = unten, + = aussen), Laenge, halbe Breite, Lage, Farbton
+		int n = 0;
+		float[] arc = {0.3f, -0.5f, 3f, -14f, 14.5f, -12.5f};
+		for (int k = 0; k < 8; k++) {
+			float f = k / 7f, s = 0.14f + 0.86f * f;
+			l[n++] = new float[]{bz(arc[0], arc[2], arc[4], s), bz(arc[1], arc[3], arc[5], s), 8 + 104 * f, 13.5f + 4f * (float) Math.sin(f * 2.6f) - 4.5f * f * f, 3.3f, 0, rnd(k + 3)};
+		}
+		for (int k = 0; k < 7; k++) {
+			float f = k / 6f, s = 0.12f + 0.8f * f;
+			l[n++] = new float[]{bz(arc[0], arc[2], arc[4], s), bz(arc[1], arc[3], arc[5], s) - 0.3f, 14 + 96 * f, 9.4f - 1.8f * f, 2.8f, 1, rnd(k + 33)};
+		}
+		for (int k = 0; k < 6; k++) {
+			float f = k / 5f, s = 0.1f + 0.74f * f;
+			l[n++] = new float[]{bz(arc[0], arc[2], arc[4], s), bz(arc[1], arc[3], arc[5], s) - 0.6f, 20 + 92 * f, 5.6f - 0.9f * f, 2.1f, 2, rnd(k + 63)};
+		}
+		float[] bloom = {1.6f, -4.6f, 1.55f, 3.9f, -8.9f, 1.3f, 8.1f, -12f, 1.1f};
+		return paint(-2, -19, 24.5f, 19, 0.5f, (u, v) -> {
+			for (int q = 0; q < 3; q++) {
+				float x = u - bloom[q * 3], y = v - bloom[q * 3 + 1], r = bloom[q * 3 + 2], d = (float) Math.sqrt(x * x + y * y), a = (float) Math.atan2(y, x);
+				if (d < r * 0.34f) {
+					return px(0xFFFFD65C, 3, false, K_STATIC);
+				}
+				float petal = r * (0.66f + 0.34f * Math.abs((float) Math.cos(a * 2.5f + q)));
+				if (d < petal) {
+					return px(mix(0xFFF58FB2, 0xFFFFEAF2, clamp01(d / petal * 1.2f - 0.1f)), 3, false, K_BLOSSOM);
+				}
+			}
+			for (int k = 0; k <= 24; k++) { // Ast
+				float s = k / 24f, x = u - bz(arc[0], arc[2], arc[4], s), y = v - bz(arc[1], arc[3], arc[5], s), r = 1.05f - 0.6f * s, d = (float) Math.sqrt(x * x + y * y);
+				if (d < r) {
+					return px(y < -r * 0.25f ? 0xFF9A6F45 : y > r * 0.4f ? 0xFF3D291B : 0xFF6B4A2E, 3, false, K_STATIC);
+				}
+			}
+			for (int i = l.length - 1; i >= 0; i--) {
+				float[] b = l[i];
+				double a = Math.toRadians(b[2]);
+				float dx = (float) Math.sin(a), dy = (float) Math.cos(a), rx = u - b[0], ry = v - b[1], along = (rx * dx + ry * dy) / b[3], across = rx * dy - ry * dx;
+				if (along < 0 || along > 1) {
+					continue;
+				}
+				across += 0.9f * b[4] * 0.35f * (float) Math.sin(along * 3.1f); // leicht geschwungen
+				float side = Math.abs(across), wide = b[4] * (float) Math.sin(Math.PI * Math.pow(along, 0.72)) * (1 - 0.1f * ((along * 7) % 1f)); // gezackter Rand
+				if (side > wide) {
+					continue;
+				}
+				int lay = (int) b[5], deep = lay == 0 ? 0xFF1E4A2A : lay == 1 ? 0xFF2F6E33 : 0xFF4C933B, high = lay == 0 ? 0xFF3F8A3C : lay == 1 ? 0xFF68B044 : 0xFFA6DB5E;
+				if (side < 0.17f * (1.25f - along * 0.7f)) {
+					return px(0xFFE9C65A, lay, false, K_GOLD);
+				}
+				if (wide - side < 0.2f) {
+					return px(mix(deep, 0xFF0F2A18, 0.55f), lay, false, K_STATIC);
+				}
+				float vein = (along * b[3] - side * 0.85f) * 0.62f;
+				int c = mix(mix(deep, high, clamp01(0.2f + along * 0.55f + b[6] * 0.3f)), across > 0 ? high : deep, 0.28f);
+				if (vein - (float) Math.floor(vein) < 0.16f) {
+					c = mix(c, 0xFFD8EE8C, 0.42f);
+				}
+				return px(c, lay, false, K_SHEEN);
+			}
+			return 0;
+		});
+	}
+
 	// ---- Schmetterlinge ----
 
 	private static float ell(float u, float v, float cx, float cy, float a, float b, float rotDeg) {
@@ -908,6 +1046,14 @@ final class WingShapes {
 					return 0; // Flamme flackert weg
 				}
 				return fire(h);
+			}
+			case K_SOUL -> {
+				float n = fbm(u * 0.34f, v * 0.3f + t * 0.1f), h = p * 0.8f + (n - 0.42f) * 0.9f;
+				if (h < 0.05f) {
+					return 0xB0041520;
+				}
+				glow = h > 0.34f;
+				return alpha << 24 | soulFire(h) & 0xFFFFFF;
 			}
 			case K_SPARKLE -> {
 				float sweep = (float) Math.sin(u * 0.45f - v * 0.3f - t * 0.13f);

@@ -118,6 +118,9 @@ public final class HitboxRenderer {
 			if (e == mc.player && (first || !Settings.HB_SELF.bool())) {
 				continue;
 			}
+			if (e.isInvisible()) {
+				continue; // unsichtbar bleibt unsichtbar
+			}
 			int cat = category(e);
 			if (!wanted(cat) || FarCull.hideHitbox(e)) {
 				continue;

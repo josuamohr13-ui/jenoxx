@@ -32,6 +32,10 @@ public final class FpsCheck {
 		double menu;
 	}
 
+	/** Sieht man nur an der eigenen Figur: beim Messen schaut die Kamera kurz von hinten darauf, sonst waere der Unterschied immer 0. */
+	private static final Set<String> BODY = Set.of("wavy_capes", "skin_layers", "nametags", "tier_tagger", "nick", "glint", "hitbox", "plus", "shield_status");
+	private static net.minecraft.client.CameraType view;
+
 	private static final Map<String, Found> DONE = new HashMap<>();
 	private static ClientModule module;
 	private static boolean was, vsync;
@@ -201,6 +205,10 @@ public final class FpsCheck {
 		if (module != null) {
 			module.enabled = was;
 			module = null;
+			if (view != null) {
+				Minecraft.getInstance().options.setCameraType(view);
+				view = null;
+			}
 			if (vsync) {
 				vsync = false;
 				Minecraft.getInstance().options.enableVsync().set(true);
@@ -218,6 +226,10 @@ public final class FpsCheck {
 		if (mc.options.enableVsync().get()) { // sonst waeren alle Zahlen gleich
 			vsync = true;
 			mc.options.enableVsync().set(false);
+		}
+		if (BODY.contains(m.id) && mc.options.getCameraType().isFirstPerson()) {
+			view = mc.options.getCameraType();
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
 		}
 		was = m.enabled;
 		phase = 0;
@@ -237,7 +249,7 @@ public final class FpsCheck {
 			return null;
 		}
 		double base = base(f), d = median(f.diff);
-		if (Math.abs(d) < 2 * error(f) || Math.abs(d) < base * 0.01) {
+		if (Math.abs(d) < 1.8 * error(f) || Math.abs(d) < base * 0.005) {
 			d = 0;
 		}
 		// Unterschied im Menue gemessen, auf das Spiel ohne Menue umgerechnet
@@ -269,6 +281,14 @@ public final class FpsCheck {
 		}
 		int d = v[0] - v[1];
 		boolean same = d == 0;
+		if (same) { // zwei gleiche Zahlen sagen niemandem etwas
+			String a = v[0] + " FPS", s = "with and without";
+			int all = Ui.width(font, a, Ui.BOLD) + 6 + Ui.width(font, s);
+			float k = Math.min(0.85f, (w - 12f) / all), at = x + (w - all * k) / 2;
+			Ui.textScaled(g, font, a, Ui.BOLD, at, y + 6.5f, 0xFF34C759, k);
+			Ui.textScaled(g, font, s, Ui.REG, at + (Ui.width(font, a, Ui.BOLD) + 6) * k, y + 6.5f, Ui.DIM, k);
+			return;
+		}
 		int good = 0xFF34C759, bad = PanelScreen.RED;
 		half(g, font, "Off", v[1], same ? Ui.DIM : d < 0 ? good : bad, x, y, w / 2);
 		half(g, font, "On", v[0], same ? Ui.DIM : d < 0 ? bad : good, x + w / 2, y, w / 2);

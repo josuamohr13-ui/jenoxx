@@ -44,6 +44,18 @@ public final class Cosmetics {
 			new Item("winged_sandals", Slot.SHOES, "Winged Sandals", "Golden straps and little flapping wings"),
 			new Item("feather_fall", Slot.AURA, "Feather Fall", "White feathers drift down through the light"),
 			new Item("cloud_lamb", Slot.PET, "Cloud Lamb", "Fluffy as a cloud, with halo and wings"),
+			new Item("soul_wings", Slot.WINGS, "Soul Wings", "Bare bones, blue soul fire burns in between"),
+			new Item("soul_cape", Slot.CAPE, "Soul Cape", "A horned skull over rising soul fire"),
+			new Item("soul_skull", Slot.HAT, "Soul Skull", "Horned skull, its eyes never go out"),
+			new Item("soul_boots", Slot.SHOES, "Soul Boots", "Ribs, claws and flames around your feet"),
+			new Item("soul_wisps", Slot.AURA, "Lost Souls", "Little souls rise around you from a ring of fire"),
+			new Item("soul_imp", Slot.PET, "Lantern Imp", "Lights the way with a soul lantern"),
+			new Item("forest_wings", Slot.WINGS, "Forest Wings", "Big leaves with golden veins and blossoms"),
+			new Item("forest_cape", Slot.CAPE, "Forest Cape", "Sun between old trees, fireflies everywhere"),
+			new Item("antler_crown", Slot.HAT, "Antler Crown", "Antlers, moss, leaves and flowers"),
+			new Item("moss_boots", Slot.SHOES, "Moss Boots", "Leather boots, a mushroom moved in"),
+			new Item("forest_glade", Slot.AURA, "Firefly Glade", "Fireflies, falling leaves and a ring of grass"),
+			new Item("forest_frog", Slot.PET, "Leaf Frog", "Hops along under its own leaf"),
 			new Item("fallen_wings", Slot.WINGS, "Fallen Wings", "Six torn black wings, the edges still glow"),
 			new Item("fallen_cape", Slot.CAPE, "Fallen Cape", "A blood moon, the hem burns like coal"),
 			new Item("broken_halo", Slot.HEADBAND, "Broken Halo", "Black, cracked and floating in pieces"),
@@ -202,6 +214,12 @@ public final class Cosmetics {
 			new Set("angel", "Angel Set", "Six white wings, cape, halo, winged sandals, falling feathers and a cloud lamb", 0xFFFFE3A0,
 					Map.of(Slot.WINGS, "seraph_wings", Slot.CAPE, "heaven_cape", Slot.HEADBAND, "seraph_halo", Slot.SHOES, "winged_sandals",
 							Slot.AURA, "feather_fall", Slot.PET, "cloud_lamb")),
+			new Set("soul", "Soul Set", "Bone wings with soul fire, skull cape, horned skull, boots, lost souls and an imp", 0xFF35D6EE,
+					Map.of(Slot.WINGS, "soul_wings", Slot.CAPE, "soul_cape", Slot.HAT, "soul_skull", Slot.SHOES, "soul_boots",
+							Slot.AURA, "soul_wisps", Slot.PET, "soul_imp")),
+			new Set("forest", "Forest Set", "Leaf wings, forest cape, antler crown, moss boots, fireflies and a frog", 0xFF8CCB4E,
+					Map.of(Slot.WINGS, "forest_wings", Slot.CAPE, "forest_cape", Slot.HAT, "antler_crown", Slot.SHOES, "moss_boots",
+							Slot.AURA, "forest_glade", Slot.PET, "forest_frog")),
 			new Set("dark_angel", "Dark Angel Set", "Six torn wings, blood moon cape, broken halo, boots, burning circle and a raven", 0xFFFF5A48,
 					Map.of(Slot.WINGS, "fallen_wings", Slot.CAPE, "fallen_cape", Slot.HEADBAND, "broken_halo", Slot.SHOES, "fallen_boots",
 							Slot.AURA, "ash_fall", Slot.PET, "night_raven")),
@@ -432,14 +450,14 @@ public final class Cosmetics {
 		if (pet != null && Settings.CO_PET_MODE.get() > 0) {
 			code = code.replace("pet:" + pet, "pet:" + pet + "@" + "fws".charAt(petMode(pet)));
 		}
-		// Minecraft-Stil: "b" am Ende (aeltere Versionen ueberlesen es)
+		// Pixel-Stil: "p" am Ende
 		StringBuilder sb = new StringBuilder();
 		for (String part : code.split(",")) {
 			int c = part.indexOf(':'), at = part.indexOf('@');
 			sb.append(sb.length() > 0 ? "," : "").append(part);
 			int look = c > 0 && !part.startsWith("minime:") ? style(part.substring(c + 1, at > 0 ? at : part.length())) : 0;
 			if (look > 0) {
-				sb.append(at > 0 ? "" : "@").append(look == 2 ? "p" : "b");
+				sb.append(at > 0 ? "" : "@").append("p");
 			}
 		}
 		return sb.toString();
@@ -501,7 +519,7 @@ public final class Cosmetics {
 					if (part.matches("[a-z]+:[^@]*@[fws]?[bp]") && !part.startsWith("minime:")) {
 						for (Slot s : Slot.values()) {
 							if (part.startsWith(s.name().toLowerCase(Locale.ROOT) + ":")) {
-								block.put(s, part.endsWith("p") ? 2 : 1);
+								block.put(s, 2); // "b" = frueherer Minecraft-Stil
 							}
 						}
 					}
@@ -517,10 +535,10 @@ public final class Cosmetics {
 
 	/** Was gerade gezeichnet wird, soll aus Quadern und groben Pixeln bestehen (nur im Render-Thread). */
 	static boolean blocky;
-	/** Dritter Stil "Pixel": wie blocky, aber jede Flaeche ist fein bemalt, Fluegel und Umhaenge schwingen wie echt. */
+	/** Pixel-Stil: aus Quadern wie blocky, mit Pixel-Texturen; Fluegel sind ein Pixelbild, Fluegel und Umhaenge schwingen wie echt. */
 	static boolean pixel;
 
-	/** Stil fuer alles, was jetzt gezeichnet wird: 0 realistisch, 1 Minecraft, 2 Pixel. */
+	/** Stil fuer alles, was jetzt gezeichnet wird: 0 realistisch, 2 Pixel. */
 	static void look(int style) {
 		blocky = style > 0;
 		pixel = style == 2;
@@ -547,38 +565,42 @@ public final class Cosmetics {
 			for (String p : code.split(",")) {
 				int e = p.indexOf('=');
 				if (e > 0) {
-					STYLE.put(p.substring(0, e), p.endsWith("p") ? 2 : p.endsWith("b") ? 1 : 0);
+					STYLE.put(p.substring(0, e), p.endsWith("r") ? 0 : 2);
 				}
 			}
 		}
 		return STYLE;
 	}
 
-	/** In welchem Stil traegt man selbst dieses Cosmetic? 0 realistisch, 1 Minecraft, 2 Pixel. */
+	/** Stil fuer alles, was nicht einzeln gewaehlt ist. */
+	private static int base() {
+		return Settings.CO_STYLE.get() > 0 ? 2 : 0;
+	}
+
+	/** In welchem Stil traegt man selbst dieses Cosmetic? 0 realistisch, 2 Pixel. */
 	static int style(String id) {
-		return styles().getOrDefault(id, Settings.CO_STYLE.get());
+		return styles().getOrDefault(id, base());
 	}
 
 	static void setStyle(String id, int style) {
 		Map<String, Integer> m = new java.util.TreeMap<>(styles());
 		m.remove(id);
-		if (style != Settings.CO_STYLE.get()) {
+		if (style != base()) {
 			m.put(id, style);
 		}
 		StringBuilder sb = new StringBuilder();
-		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v == 2 ? "=p" : v == 1 ? "=b" : "=r"));
+		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v == 2 ? "=p" : "=r"));
 		Settings.CO_STYLE_OWN.setText(sb.toString());
 		Settings.save();
 	}
 
-	/** Alle auf einmal umstellen. */
-	/** 0 = alles realistisch, 1 = alles Minecraft-Stil, 2 = alles Pixel, -1 = gemischt. */
+	/** 0 = alles realistisch, 2 = alles Pixel, -1 = gemischt. */
 	static int allStyle() {
-		return styles().isEmpty() ? Settings.CO_STYLE.get() : -1;
+		return styles().isEmpty() ? base() : -1;
 	}
 
 	static void setAllStyle(int style) {
-		Settings.CO_STYLE.set(style);
+		Settings.CO_STYLE.set(style > 0 ? 1 : 0);
 		Settings.CO_STYLE_OWN.setText("");
 		Settings.save();
 	}
@@ -600,7 +622,7 @@ public final class Cosmetics {
 		}
 		int how = Settings.CO_STYLE_OTHERS.get();
 		if (how > 0) {
-			return how - 1;
+			return how == 1 ? 0 : 2;
 		}
 		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
 		Map<Slot, Integer> s = e == null ? null : REMOTE_BLOCK.get(e.getName().getString().toLowerCase(Locale.ROOT));
@@ -737,7 +759,7 @@ public final class Cosmetics {
 		final int light;
 
 		Mesh(int light) {
-			this.light = light;
+			this.light = light == FULL_BRIGHT ? 0xF000EF : light; // in Menues ist alles hell: trotzdem von Leuchtteilen unterscheiden
 		}
 
 		Mesh add(float x0, float y0, float z0, float x1, float y1, float z1, int argb) {
@@ -764,7 +786,10 @@ public final class Cosmetics {
 
 		/** Kugel (leuchtend und klein: weicher Lichtpunkt). */
 		Mesh dot(float x, float y, float z, float r, int argb, boolean glow) {
-			if (blocky) {
+			if (pixel && glow && r < 0.7f) {
+				return sprite(r > 0.3f ? Art.SPARK : Art.GLOW, x, y, z, r * 4, 0, 1, argb);
+			}
+			if (blocky || pixel) {
 				cubes.add(new Cube(x - r, y - r, z - r, x + r, y + r, z + r, argb, glow ? FULL_BRIGHT : light));
 				return this;
 			}
@@ -775,6 +800,7 @@ public final class Cosmetics {
 			return this;
 		}
 
+		private static final net.minecraft.resources.ResourceLocation ATLAS_P = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas_p.png");
 		private final List<float[]> balls = new ArrayList<>();
 		private final List<float[]> sprites = new ArrayList<>();
 
@@ -818,7 +844,7 @@ public final class Cosmetics {
 			if (!sprites.isEmpty() && pixel) { // die kleinen Bilder haben eine eigene Textur
 				Soft fx = new Soft(light);
 				sprites(fx, pose);
-				fx.submit(sink, pose, light);
+				fx.submit(sink, pose, light, ATLAS_P);
 			} else if (!sprites.isEmpty()) {
 				sprites(s, pose);
 			}
@@ -1026,7 +1052,7 @@ public final class Cosmetics {
 		boolean export = PreviewExport.exporting;
 		Sink sink = export ? to : Layers.begin(to);
 		if (!export) {
-			look(Settings.CO_STYLE.get()); // Requisiten der Emotes
+			look(base()); // Requisiten der Emotes
 		}
 		try {
 			EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
@@ -1368,27 +1394,27 @@ public final class Cosmetics {
 	 * schwingen nach, Haut schlaegt langsam und kraeftig, Schmetterlinge flattern schnell, Kristall/Metall schweben.
 	 */
 	private static void wings(int entityId, String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
-		if (id.equals("glass_wings") || id.equals("obsidian_wings")) {
+		WingShapes.Sprite made = pixel ? PixelWings.sprite(id, motion) : null;
+		if (made != null) {
+			// als Pixelbild, schwingt wie die anderen
+		} else if (id.equals("glass_wings") || id.equals("obsidian_wings")) {
 			CosmeticsGlass.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
 			return;
-		}
-		if (id.equals("fir_wings")) {
+		} else if (id.equals("fir_wings")) {
 			CosmeticsXmas.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
 			return;
-		}
-		if (id.equals("seraph_wings") || id.equals("fallen_wings")) {
+		} else if (id.equals("seraph_wings") || id.equals("fallen_wings")) {
 			CosmeticsAngel.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light);
 			return;
-		}
-		if (CosmeticsNova.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light)) {
+		} else if (CosmeticsNova.wings(id, motion, WingPhysics.update(entityId, t, false, false, false, false), pose, sink, t, hasCape, light)) {
 			return;
 		}
-		WingShapes.Sprite sp = WingShapes.get(id);
+		WingShapes.Sprite sp = made != null ? made : WingShapes.get(id);
 		if (sp == null) {
 			return;
 		}
 		boolean butterfly = id.equals("butterfly") || id.equals("blue_morpho");
-		boolean membrane = id.equals("dragon") || id.equals("bat");
+		boolean membrane = id.equals("dragon") || id.equals("bat") || id.equals("soul_wings");
 		boolean hover = id.equals("crystal") || id.equals("mecha");
 		boolean fairy = id.equals("fairy_wings");
 		WingPhysics.State st = WingPhysics.update(entityId, t, butterfly, membrane, hover, fairy);
@@ -1397,8 +1423,9 @@ public final class Cosmetics {
 		float lag = (float) Math.cos(ph - 0.5f);
 		// alle klappen ganz auf (zeigen nach aussen) und wieder zu; die Spitzen haengen der Bewegung hinterher
 		float open = st.back(), lift = st.up(), bend = (fairy ? 1.2f : hover ? 0 : membrane ? 4.2f : butterfly ? 3f : 4.6f) * amp * lag * (1 - 0.7f * st.glide);
-		float scale = switch (id) {
+		float scale = made != null ? 1 : switch (id) {
 			case "bat" -> 0.72f;
+			case "forest_wings", "soul_wings" -> 0.86f;
 			case "blue_morpho" -> 1.12f;
 			case "celestial_wings" -> 0.84f;
 			case "fairy_wings" -> 0.9f;
@@ -1406,10 +1433,11 @@ public final class Cosmetics {
 			case "crystal", "mecha" -> 0.8f;
 			default -> 0.78f;
 		};
-		float drop = switch (id) {
+		float drop = made != null ? 0 : switch (id) {
 			case "blue_morpho" -> 2.2f;
 			case "butterfly" -> 1.6f;
-			case "angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings" -> 4.5f;
+			case "angel", "sakura_wings", "dark_wings", "phoenix", "celestial_wings", "forest_wings" -> 4.5f;
+			case "soul_wings" -> 3.2f;
 			case "fairy_wings" -> 1.2f;
 			case "dragon", "bat" -> 3f;
 			default -> 1.5f;
@@ -1419,15 +1447,15 @@ public final class Cosmetics {
 			blocky = false; // schwingt wie der echte Fluegel, nur das Bild ist aus Pixeln
 		}
 		boolean fine = Art.textured() && !blocky;
-		net.minecraft.resources.ResourceLocation tex = fine ? Art.wing(id) : null;
+		net.minecraft.resources.ResourceLocation tex = !fine ? null : made != null ? Art.made(made) : Art.wing(id, scale);
 		if (fine && tex == null) {
 			look(style);
 			return; // das erste Bild ist gleich fertig
 		}
-		Mesh mesh = fine ? null : wingMesh(sp, t, bend, light);
+		Mesh mesh = fine ? null : wingMesh(pixel ? PixelWings.still(id, made != null ? made : WingShapes.fine(id), made != null, scale) : sp, t, bend, light);
 		// Welle, die vom Ansatz zu den Spitzen laeuft
 		float ripple = hover ? 0 : (butterfly || fairy ? 0.45f : 1.05f) * (0.45f + 0.55f * Math.min(1.3f, amp));
-		Soft sheet = fine ? wingSheet(WingShapes.fine(id), bend, ripple, t, light, fairy ? 0.12f : 0.42f) : null;
+		Soft sheet = fine ? wingSheet(made != null ? made : WingShapes.fine(id), bend, ripple, t, light, fairy ? 0.12f : 0.42f) : null;
 		// direkt auf dem Ruecken (knapp ueber der Jacken-Ebene des Skins); mit Umhang hinter dem Umhang
 		float z = st.depth(hasCape), hinge = st.hinge(hasCape);
 		for (int s = -1; s <= 1; s += 2) {
@@ -1588,6 +1616,16 @@ public final class Cosmetics {
 					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 24, 0.4f, 0.22f,
 							alpha(mix(0xFFFFE070, 0xFFFF5A1A, life), 1 - life), true);
 				}
+				case "soul_wings" -> {
+					float x = 5 + rnd(i * 5) * 16;
+					fx.dot(x + wave(t * 0.1f + i, 1f), 8 - life * 22, 0.5f, 0.24f, alpha(mix(0xFFD8FFFF, 0xFF35D6EE, life), 1 - life), true);
+				}
+				case "forest_wings" -> {
+					if (i < 5) {
+						float x = 4 + rnd(i * 9) * 16, k = 0.5f + 0.5f * wave(t * 0.13f + i * 2, 1f);
+						fx.dot(x + wave(t * 0.05f + i, 1f) * 2, -8 + rnd(i + 5) * 18 + wave(t * 0.04f + i * 3, 1f) * 1.5f, 1.3f, 0.22f, alpha(0xFFFFF08A, k), true);
+					}
+				}
 				case "angel" -> {
 					float x = 3 + rnd(i * 11) * 16;
 					fx.dot(x, -2 + life * 16, 0.8f, 0.18f, alpha(0xFFFFF6D8, 1 - life), true);
@@ -1622,6 +1660,15 @@ public final class Cosmetics {
 
 	/** Umhang als Stoff ({@link CapeCloth}): aussen das animierte Bild aus {@link CapeArt}, innen eine dunkle Seite. */
 	private static void cape(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (pixel && Art.textured() && PixelWings.cape(id) != null) {
+			blocky = false;
+			try {
+				realCape(id, pose, sink, t, light);
+			} finally {
+				look(2);
+			}
+			return;
+		}
 		if (CosmeticsGlass.isCape(id)) {
 			motion.mesh(id, () -> CosmeticsGlass.cape(id, CapeCloth.surface(motion, partRoot, partBody, partLegR, partLegL, 10, 22, 1, 1, 1), 10, 22, t))
 					.submit(sink, pose, light);
@@ -1729,6 +1776,11 @@ public final class Cosmetics {
 
 	static int capeInner(String id) {
 		return switch (id) {
+			case "soul_cape" -> 0xFF0A0D14;
+			case "forest_cape" -> 0xFF17331F;
+			case "heaven_cape" -> 0xFFE8E2D4;
+			case "fallen_cape" -> 0xFF17131B;
+			case "santa_cape" -> 0xFF8E1420;
 			case "sakura" -> 0xFF3A1E36;
 			case "butterfly_cape" -> 0xFF0E1A3A;
 			case "frost_cape" -> 0xFF0A1A2A;
@@ -1744,6 +1796,9 @@ public final class Cosmetics {
 	// ---- Huete (Kopf: x -4..4, y -8..0, z -4..4) ----
 
 	private static void hat(String id, PoseStack pose, Sink sink, float t, int light) {
+		if (CosmeticsWild.hat(id, motion, pose, sink, t, light)) {
+			return;
+		}
 		if (blocky) {
 			BlockCosmetics.hat(id, pose, sink, t, light);
 			return;
@@ -1869,7 +1924,7 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
-		if (CosmeticsAngel.shoe(id, pose, sink, t, light, side)) {
+		if (CosmeticsAngel.shoe(id, pose, sink, t, light, side) || CosmeticsWild.shoe(id, pose, sink, t, light, side)) {
 			return;
 		}
 		if (blocky) {
@@ -1939,7 +1994,7 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
-		if (CosmeticsAngel.aura(id, motion, pose, sink, t)) {
+		if (CosmeticsAngel.aura(id, motion, pose, sink, t) || CosmeticsWild.aura(id, motion, pose, sink, t)) {
 			return;
 		}
 		if (blocky) {
@@ -2051,7 +2106,7 @@ public final class Cosmetics {
 	}
 
 	static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
-		if (CosmeticsAngel.pet(id, motion, pose, sink, t, light)) {
+		if (CosmeticsAngel.pet(id, motion, pose, sink, t, light) || CosmeticsWild.pet(id, motion, pose, sink, t, light)) {
 			return;
 		}
 		if (blocky) {

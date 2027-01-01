@@ -71,6 +71,10 @@ abstract class PanelScreen extends Screen {
 		draw(g, mx, my);
 	}
 
+	protected void scrollTop() {
+		scroll = target = 0;
+	}
+
 	protected int scroll() {
 		return Math.round(scroll);
 	}

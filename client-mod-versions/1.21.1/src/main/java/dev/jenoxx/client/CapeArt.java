@@ -7,7 +7,7 @@ import java.util.Set;
  * (von hinten gesehen, oben links = 0, 0) in beliebig vielen Pixeln; Kanten sind geglaettet.
  */
 final class CapeArt {
-	static final Set<String> IDS = Set.of("sakura", "butterfly_cape", "void_cape", "frost_cape", "comet_cape", "celestial_cape", "galaxy",
+	static final Set<String> IDS = Set.of("soul_cape", "forest_cape", "sakura", "butterfly_cape", "void_cape", "frost_cape", "comet_cape", "celestial_cape", "galaxy",
 			"flame", "lava", "rainbow", "ocean", "sunset", "matrix", "checker", "jenoxx");
 
 	private final float t, aa;
@@ -180,6 +180,8 @@ final class CapeArt {
 
 	private void pixel(String id, float x, float y) {
 		switch (id) {
+			case "soul_cape" -> soul(x, y);
+			case "forest_cape" -> forest(x, y);
 			case "sakura" -> sakura(x, y);
 			case "butterfly_cape" -> butterflies(x, y);
 			case "void_cape" -> hole(x, y);
@@ -334,6 +336,81 @@ final class CapeArt {
 	}
 
 	/** Berge im Abendlicht, Wolken ziehen vorbei. */
+	private void soul(float x, float y) {
+		ramp(y / 32, 0xFF0C0F18, 0xFF10161F, 0xFF0E2430, 0xFF0B3447);
+		over(0xFF1C2633, step(0.5f, 0.8f, fbm(x * 0.3f, y * 0.3f)) * 0.5f);
+		// Seelenfeuer steigt von unten auf
+		float v = y / 32, n = fbm(x * 0.3f + noise(x * 0.3f, y * 0.16f + t * 0.07f), y * 0.17f + t * 0.1f), heat = v * 1.3f - 0.8f + (n - 0.5f) * 1.15f;
+		over(0xFF0B5E86, step(0.02f, 0.2f, heat));
+		over(0xFF35D6EE, step(0.2f, 0.42f, heat));
+		over(0xFFD8FFFF, step(0.44f, 0.66f, heat));
+		glow = step(0.1f, 0.4f, heat) * 0.9f;
+		// Schaedel mit Hoernern
+		float cy = 11 + 0.25f * sin(t * 0.04), dx = Math.abs(x - 10), dy = y - cy, d = hyp(dx, dy);
+		halo(0xFF1FA9CC, d, 9, 0.28f + 0.06f * sin(t * 0.09));
+		float horn = Math.min(line(dx, dy, 3.6f, -2.6f, 6f, -3.8f) - 0.85f, Math.min(line(dx, dy, 6f, -3.8f, 7.1f, -6.4f) - 0.62f, line(dx, dy, 7.1f, -6.4f, 6.3f, -8.8f) - 0.3f));
+		over(0xFF0A0D14, in(horn - 0.35f));
+		over(0xFF5A6680, in(horn));
+		over(0xFF35D6EE, in(horn) * step(-5, -8.4f, dy));
+		float head = Math.min(ellD(dx, dy + 1.2f, 4.5f, 4f), Math.max(dx - 2.6f, Math.abs(dy - 3) - 1.7f));
+		over(0xFF0A0D14, in(head - 0.45f));
+		over(0xFFE9E2CC, in(head));
+		over(0xFFAFA58A, in(head) * step(-1, 4.5f, dy) * 0.7f);
+		float eye = ellD(dx - 1.95f, dy + 0.5f, 1.25f, 1.15f), nose = Math.max(dx - 0.55f + (dy - 1.3f) * -0.3f, Math.abs(dy - 1.6f) - 0.6f);
+		over(0xFF0A0D14, Math.max(in(eye), in(nose)));
+		float e = 0.75f + 0.25f * sin(t * 0.12);
+		light(0xFF35D6EE, in(ellD(dx - 1.95f, dy + 0.35f, 0.72f, 0.66f)) * e);
+		halo(0xFF35D6EE, hyp(dx - 1.95f, dy + 0.4f), 2, 0.5f * e);
+		if (dy > 2.9f && dy < 4.8f && dx < 2.7f) { // Zaehne
+			over(0xFF0A0D14, in(Math.abs(fract(dx / 1.05f + 0.5f) - 0.5f) * 1.05f - 0.12f));
+		}
+		for (int i = 0; i < 9; i++) { // Funken
+			float life = fract(t * (0.006f + rnd(i) * 0.006f) + rnd(i + 20)), sx = 2 + rnd(i + 40) * 16 + sin(life * 8 + i), q = hyp(x - sx, y - 30 + life * 29);
+			light(0xFF9AF2FF, (1 - life) * c01(1.5f - q / 0.18f));
+			halo(0xFF35D6EE, q, 1, 0.35f * (1 - life));
+		}
+	}
+
+	/** Lichtung im Wald: Sonne zwischen alten Baeumen, Gluehwuermchen, goldener Blattrand. */
+	private void forest(float x, float y) {
+		ramp(y / 30, 0xFF2F6B3A, 0xFF7DB04E, 0xFFE6E38A, 0xFF8FB552, 0xFF2C5A30);
+		float d = hyp(x - 10.5f, (y - 12) * 0.9f);
+		halo(0xFFFFF3B0, d, 9, 0.75f);
+		for (int i = 0; i < 4; i++) { // Strahlen
+			float a = 4 + i * 4.2f + 0.5f * sin(t * 0.012 + i * 2), w = Math.abs(x - a + (y - 4) * 0.34f);
+			light(0xFFFFF0A0, 0.13f * c01(1.2f - w / 0.9f) * step(30, 6, y) * (0.7f + 0.3f * sin(t * 0.03 + i)));
+		}
+		int[] col = {0xFF6E9A48, 0xFF3C6B36, 0xFF1C3D26};
+		for (int i = 0; i < 3; i++) { // Staemme, hinten hell, vorn dunkel
+			float gap = 4.2f + i * 2.9f, at = x + i * 2.3f + 0.6f, k = (float) Math.floor(at / gap);
+			float cx = (k + 0.3f + 0.4f * rnd((int) k + i * 17)) * gap, half = 0.35f + i * 0.5f, tx = at - cx + 0.5f * sin(y * 0.2 + k * 3);
+			half += 0.9f * i * c01((y - 22) / 9) * 0.6f;
+			over(col[i], in(Math.abs(tx) - half));
+			over(0xFFE9D27A, 0.35f * in(Math.abs(tx + half * 0.8f) - 0.13f) * (i == 2 ? 1 : 0.5f));
+			float crown = 7.5f - i * 2.4f + (noise(x * 0.5f + i * 9, 2 + t * 0.004f) - 0.5f) * 6;
+			over(col[i], in(y - crown));
+		}
+		float ground = 26.5f - 1.6f * noise(x * 0.4f, 7);
+		over(0xFF17331F, in(ground - y));
+		float blade = fract(x / 0.9f), tip = ground - 1.9f * rnd((int) Math.floor(x / 0.9f) + 9);
+		over(0xFF2C5A30, y > tip ? in(Math.abs(blade - 0.5f) * 0.9f - 0.3f * c01((y - tip) / 2)) : 0);
+		for (int i = 0; i < 6; i++) { // Blumen
+			float fx = 2 + i * 3.2f, fy = 27.6f + 1.6f * rnd(i + 4), q = hyp(x - fx, y - fy);
+			over(i % 2 == 0 ? 0xFFFFC9DC : 0xFFFFF4C8, in(q - 0.62f));
+			over(0xFFF2C14E, in(q - 0.24f));
+		}
+		// Ranke aus goldenen Blaettern am Rand
+		float side = Math.min(x, 20 - x), leaf = fract(y / 2.6f) - 0.5f;
+		over(0xFF1A3A22, in(side - 1.15f));
+		over(0xFFF2C14E, in(Math.abs(side - 0.62f) - 0.1f));
+		over(0xFFF2C14E, in(ellD(side - 0.75f - leaf * 0.5f, leaf * 2.6f, 0.34f, 0.85f)));
+		for (int i = 0; i < 10; i++) { // Gluehwuermchen
+			float fx = 3 + 14 * rnd(i + 60) + 1.3f * sin(t * 0.017 + i * 2), fy = 9 + 17 * rnd(i + 80) + 1.1f * cos(t * 0.021 + i), q = hyp(x - fx, y - fy), on = c01(0.35f + 0.9f * sin(t * (0.05 + 0.03 * rnd(i)) + i * 2));
+			light(0xFFFFFBC8, on * c01(1.4f - q / 0.2f));
+			halo(0xFFFFE860, q, 1.5f, 0.5f * on);
+		}
+	}
+
 	private void sunset(float x, float y) {
 		ramp(y / 25, 0xFF2B1B54, 0xFF6A2C78, 0xFFC6456E, 0xFFFF7A52, 0xFFFFC46A, 0xFFFFE7A6);
 		float sy = 13.5f + 0.8f * sin(t * 0.01), d = hyp(x - 10, y - sy);

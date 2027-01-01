@@ -30,6 +30,11 @@ public class JenoXxClient implements ClientModInitializer {
 	public static final String MOD_ID = "jenoxxclient";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+	/** Soll Discord nur JenoXx Client zeigen? */
+	public static boolean ownDiscord() {
+		return Settings.CL_DISCORD.bool() && Settings.CL_DISCORD_ONLY.bool();
+	}
+
 	private static final String CATEGORY = "category." + MOD_ID;
 
 	public static KeyMapping menuKey;
@@ -53,7 +58,10 @@ public class JenoXxClient implements ClientModInitializer {
 		UpdateCheck.start();
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
-		ClientTickEvents.END_CLIENT_TICK.register(client -> DiscordAccount.tick());
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			DiscordAccount.tick();
+			EssentialQuiet.tick();
+		});
 		ClientTickEvents.END_CLIENT_TICK.register(DiscordStatus::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(ChestSearch::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(KillSound::tick);

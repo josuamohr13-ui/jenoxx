@@ -24,6 +24,7 @@ public abstract class AbstractContainerScreenMixin {
 			at = @At("TAIL"), require = 0)
 	private void jenoxx$slotOverlay(GuiGraphics g, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
 		InventoryTools.slotOverlay((AbstractContainerScreen<?>) (Object) this, g, slot);
+		dev.jenoxx.client.ChestSearch.slotOverlay((AbstractContainerScreen<?>) (Object) this, g, slot);
 	}
 
 	@Inject(method = "slotClicked(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V",
