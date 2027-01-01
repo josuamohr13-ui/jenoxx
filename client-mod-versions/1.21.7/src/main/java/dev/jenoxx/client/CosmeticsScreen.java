@@ -2,7 +2,6 @@ package dev.jenoxx.client;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 
 import java.nio.file.Path;
@@ -570,7 +569,7 @@ public final class CosmeticsScreen extends Screen {
 			Emotes.Emote show = tab == 1 && Emotes.current() == null ? (hoverEmote != null ? hoverEmote : lastEmote) : null;
 			int ps = s(previewScale(y2 - y1));
 			if (show == null || !EmotePreview.draw(g, 60, show, s(x1), s(y1), s(x2), s(y2), ps, (float) Math.sin(t * 0.7f) * 0.5f)) {
-				InventoryScreen.renderEntityInInventoryFollowsMouse(g, s(x1), s(y1), s(x2), s(y2), ps,
+				PreviewDraw.draw(g, s(x1), s(y1), s(x2), s(y2), ps,
 						0.0625f, s(lookX), s(lookY), minecraft.player);
 			}
 		} else {

@@ -39,4 +39,12 @@ final class PreviewDraw {
 		Vector3f t = new Vector3f(0f, st.boundingBoxHeight / 2f + yOff, 0f);
 		g.submitEntityRenderState(st, scale, t, rot, cam, x1, y1, x2, y2);
 	}
+
+	/** Figur, die der Maus folgt. Die Koordinaten sind schon fertig umgerechnet: Die Groesse des Menues darf den Ausschnitt nicht noch einmal verschieben. */
+	static void mouse(net.minecraft.client.gui.GuiGraphics g, int x1, int y1, int x2, int y2, int scale, float yOff, float mx, float my, net.minecraft.world.entity.LivingEntity e) {
+		g.pose().pushMatrix();
+		g.pose().identity();
+		net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1, y1, x2, y2, scale, yOff, mx, my, e);
+		g.pose().popMatrix();
+	}
 }

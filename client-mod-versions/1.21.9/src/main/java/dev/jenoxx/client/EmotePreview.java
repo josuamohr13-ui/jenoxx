@@ -2,7 +2,6 @@ package dev.jenoxx.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.world.entity.player.PlayerModelPart;
 
@@ -98,7 +97,7 @@ public final class EmotePreview {
 		// tief liegende Emotes (Sitzen, Liegen) etwas hoeher ins Bild
 		float y = shown.id().equals("chill") ? -0.55f : shown.id().equals("sit") || shown.id().equals("campfire") ? -0.3f : move[1];
 		int size = Math.round(scale * SMALLER.getOrDefault(shown.id(), 1f));
-		Gfx.lift(g, size, () -> InventoryScreen.renderEntityInInventoryFollowsMouse(g, x1 - 2 * left, y1, x2, y2, size, y, lookX, ly, p));
+		Gfx.lift(g, size, () -> PreviewDraw.mouse(g, x1 - 2 * left, y1, x2, y2, size, y, lookX, ly, p));
 		return true;
 	}
 
