@@ -24,7 +24,24 @@ final class Soft {
 	static float detail = 1;
 
 	static int fine(int parts, int least) {
+		if (detail < 0.5f) {
+			least = Math.max(3, Math.round(least * 0.67f));
+		}
 		return detail == 1 || parts <= least ? parts : Math.max(least, Math.round(parts * detail));
+	}
+
+	/** Formen, die sich nie aendern: einmal fein und einmal grob fuer weit weg bauen. */
+	static Soft fixed(java.util.Map<String, Soft> all, String key, java.util.function.Supplier<Soft> build) {
+		boolean low = detail < 0.5f;
+		return all.computeIfAbsent(low ? Cosmetics.tag(key) + "~" : Cosmetics.tag(key), k -> {
+			float before = detail;
+			detail = low ? 0.45f : 1;
+			try {
+				return build.get();
+			} finally {
+				detail = before;
+			}
+		});
 	}
 
 	/** Platz fuer fertige Formen: 0 = realistisch, 1 = Minecraft-Stil. */

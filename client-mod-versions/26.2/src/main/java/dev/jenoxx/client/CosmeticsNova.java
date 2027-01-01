@@ -37,7 +37,7 @@ final class CosmeticsNova {
 
 	/** Formen, die sich nie aendern: nur einmal bauen. */
 	private static Soft fixed(String key, Supplier<Soft> build) {
-		return FIXED.computeIfAbsent(Cosmetics.tag(key), k -> build.get());
+		return Soft.fixed(FIXED, key, build);
 	}
 
 	/** Glaenzende Oberflaeche (Gummi, Ballon): heller Fleck vorn oben links, unten dunkler. */

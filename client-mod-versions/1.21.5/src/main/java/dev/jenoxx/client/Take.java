@@ -47,6 +47,7 @@ final class Take implements VertexConsumer {
 
 	/** Nur die Flaechen einer Art (vorher {@link #has} fragen). */
 	void play(VertexConsumer to, PoseStack.Pose pose, int only) {
+		Crowd.drawn(count[only]);
 		Emit e = new Emit(to, pose);
 		for (int q = 0; q < sorted / 4; q++) {
 			if (kind[q] == only) {
@@ -58,6 +59,27 @@ final class Take implements VertexConsumer {
 		}
 	}
 
+	/** Flaechen weglassen, die auf die Entfernung nur noch ein paar Bildpunkte gross waeren (area in Bloecken im Quadrat). */
+	void thin(float area) {
+		float min = area * area * 4; // verglichen wird die doppelte Flaeche im Quadrat
+		int keep = 0;
+		for (int q = 0; q < n / 4; q++) {
+			int a = q * 32;
+			float ux = f[a + 16] - f[a], uy = f[a + 17] - f[a + 1], uz = f[a + 18] - f[a + 2], wx = f[a + 24] - f[a + 8], wy = f[a + 25] - f[a + 9], wz = f[a + 26] - f[a + 10];
+			float x = uy * wz - uz * wy, y = uz * wx - ux * wz, z = ux * wy - uy * wx;
+			if (x * x + y * y + z * z < min) {
+				continue;
+			}
+			if (keep != q) {
+				System.arraycopy(f, a, f, keep * 32, 32);
+				System.arraycopy(c, q * 12, c, keep * 12, 12);
+			}
+			keep++;
+		}
+		n = keep * 4;
+		sorted = -1;
+	}
+
 	boolean empty() {
 		return n == 0;
 	}
@@ -66,6 +88,7 @@ final class Take implements VertexConsumer {
 		if (n == 0) {
 			return;
 		}
+		Crowd.drawn(n / 4);
 		Emit e = new Emit(to, pose);
 		for (int i = 0; i < n; i++) {
 			int o = i * 8, k = i * 3;

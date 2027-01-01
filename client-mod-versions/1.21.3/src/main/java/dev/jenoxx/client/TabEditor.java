@@ -20,26 +20,13 @@ import net.minecraft.world.scores.Scoreboard;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 /** Tab Editor: eigene Tab-Liste (Ping als Zahl, Hervorheben von dir und Freunden, Sortierung, Spalten). */
 public final class TabEditor {
 	private static final int ROW = 9;
 
 	private TabEditor() {}
-
-	private static Set<String> friends() {
-		Set<String> out = new HashSet<>();
-		for (String s : Settings.TB_FRIENDS.getText().split("[,;\\s]+")) {
-			if (!s.isBlank()) {
-				out.add(s.trim().toLowerCase(Locale.ROOT));
-			}
-		}
-		return out;
-	}
 
 	private static ResourceLocation pingSprite(int ms) {
 		String n = ms < 0 ? "unknown" : ms < 150 ? "5" : ms < 300 ? "4" : ms < 600 ? "3" : ms < 1000 ? "2" : "1";
@@ -71,12 +58,14 @@ public final class TabEditor {
 			list = list.subList(0, 80);
 		}
 		int n = list.size();
-		int perCol = Math.max(5, Settings.TB_ROWS.get());
+		boolean plain = TabMarks.vanilla();
+		int ROW = plain ? 8 : TabEditor.ROW;
+		int perCol = plain ? 20 : Math.max(5, Settings.TB_ROWS.get());
 		int cols = Math.max(1, (n + perCol - 1) / perCol);
 		int rows = Math.max(1, (n + cols - 1) / cols);
 
-		boolean heads = Settings.TB_HEADS.bool();
-		int pingMode = Settings.TB_PING.get();
+		boolean heads = plain || Settings.TB_HEADS.bool();
+		int pingMode = TabMarks.ping();
 		List<Component> names = new ArrayList<>();
 		int nameW = 0;
 		int scoreW = 0;
@@ -116,10 +105,11 @@ public final class TabEditor {
 		int px = screenW / 2 - panelW / 2;
 		int py = 10;
 
-		int bgAlpha = Math.round(Settings.TB_BG.get() * 2.55f);
-		if (bgAlpha > 0) {
-			Ui.box(g, px, py, panelW, panelH, 6, (bgAlpha << 24) | 0x0A0D14, (Math.min(255, bgAlpha) / 4 << 24) | 0xFFFFFF);
-		}
+		float size = Settings.TB_SCALE.get() / 100f;
+		Gfx.push(g);
+		Gfx.translate(g, screenW / 2f * (1 - size), py * (1 - size));
+		Gfx.scale(g, size);
+		TabMarks.panel(g, px, py, panelW, panelH, header.size(), rows * (ROW + 1), footer.size());
 		int y = py + 4;
 		for (FormattedCharSequence l : header) {
 			g.drawString(font, l, screenW / 2 - font.width(l) / 2, y, 0xFFFFFFFF);
@@ -129,7 +119,7 @@ public final class TabEditor {
 			y += 3;
 		}
 		int listX = screenW / 2 - listW / 2;
-		Set<String> fr = friends();
+		TabMarks.update();
 		String me = mc.player.getGameProfile().getName();
 		for (int i = 0; i < n; i++) {
 			int c = i / rows;
@@ -138,13 +128,7 @@ public final class TabEditor {
 			int ry = y + r * (ROW + 1);
 			PlayerInfo p = list.get(i);
 			String real = p.getProfile().getName();
-			int bg = 0x20FFFFFF;
-			if (Settings.TB_SELF.bool() && real.equals(me)) {
-				bg = (0x70 << 24) | (Settings.TB_SELF_COLOR.argb() & 0xFFFFFF);
-			} else if (fr.contains(real.toLowerCase(Locale.ROOT))) {
-				bg = (0x60 << 24) | (Settings.TB_FRIEND_COLOR.argb() & 0xFFFFFF);
-			}
-			g.fill(x, ry, x + colW, ry + ROW, bg);
+			TabMarks.row(g, x, ry, colW, ROW, TabMarks.of(real, me));
 			int tx = x + 1;
 			if (heads) {
 				PlayerFaceRenderer.draw(g, p.getSkin(), x + 1, ry, 8);
@@ -176,6 +160,7 @@ public final class TabEditor {
 				y += 9;
 			}
 		}
+		Gfx.pop(g);
 		return true;
 	}
 }

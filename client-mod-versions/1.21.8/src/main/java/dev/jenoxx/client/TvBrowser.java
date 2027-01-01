@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Der Browser hinter "Watch Together": der auf dem PC schon vorhandene Browser (auf Windows immer Edge) laeuft unsichtbar mit einem
+ * Der Browser hinter "Watch Together": der auf dem PC schon vorhandene Browser (siehe {@link TvBrowsers}) laeuft unsichtbar mit einem
  * eigenen, leeren Profil. Bilder, Klicks und Tasten gehen ueber seine normale Entwickler-Schnittstelle auf diesem PC. Es wird nichts
  * heruntergeladen, Werbung und Sperren (auch der Jugendschutz von Windows) bleiben so, wie sie im Browser sind.
  */
@@ -117,48 +117,26 @@ final class TvBrowser implements WebSocket.Listener {
 		}
 	}
 
-	/** Pfad des Browsers oder null. Auf Windows nur Edge und Chrome in dieser Reihenfolge: Edge ist immer da und achtet auf den Jugendschutz. */
+	/** Gibt es ueberhaupt einen Browser? */
 	static Path find() {
-		String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-		List<Path> all = new ArrayList<>();
-		if (os.contains("win")) {
-			for (String base : new String[]{"ProgramFiles(x86)", "ProgramFiles"}) {
-				String b = System.getenv(base);
-				if (b != null) {
-					all.add(Path.of(b, "Microsoft", "Edge", "Application", "msedge.exe"));
-				}
-			}
-			for (String base : new String[]{"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"}) {
-				String b = System.getenv(base);
-				if (b != null) {
-					all.add(Path.of(b, "Google", "Chrome", "Application", "chrome.exe"));
-				}
-			}
-		} else if (os.contains("mac")) {
-			for (String n : new String[]{"Google Chrome", "Microsoft Edge", "Chromium", "Brave Browser"}) {
-				all.add(Path.of("/Applications", n + ".app", "Contents", "MacOS", n));
-			}
-		} else {
-			for (String d : new String[]{"/usr/bin", "/usr/local/bin", "/snap/bin", "/opt/google/chrome"}) {
-				for (String n : new String[]{"google-chrome-stable", "google-chrome", "microsoft-edge-stable", "microsoft-edge", "chromium", "chromium-browser", "brave-browser"}) {
-					all.add(Path.of(d, n));
-				}
-			}
-		}
-		for (Path p : all) {
-			if (Files.isRegularFile(p)) {
-				return p;
-			}
-		}
-		return null;
+		TvBrowsers.Browser b = TvBrowsers.chosen();
+		return b == null ? null : b.exe();
+	}
+
+	private static Path profile(TvBrowsers.Browser b) {
+		return dir().resolve(TvBrowsers.folder(b));
 	}
 
 	/** Startet unsichtbar; true, sobald Bilder kommen koennen. Klappt es nicht gleich, gibt es noch einen zweiten Versuch. */
 	CompletableFuture<Boolean> start(String url, int sharp) {
 		return CompletableFuture.supplyAsync(() -> {
-			for (int i = 0; i < 2 && !closed; i++) {
+			TvBrowsers.Browser want = TvBrowsers.chosen(), auto = TvBrowsers.automatic();
+			boolean other = want != null && auto != null && !want.id().equals(auto.id());
+			for (int i = 0; i < (other ? 3 : 2) && !closed; i++) {
 				try {
-					launch(url, sharp);
+					TvBrowsers.Browser b = i < 2 ? want : auto;
+					launch(b, url, sharp);
+					instead(b == want ? "" : want.name() + " cannot run in the background. Using " + auto.name() + ".");
 					return true;
 				} catch (Exception e) {
 					JenoXxClient.LOGGER.warn("Browser fuer Watch Together startet nicht ({}): {}", i + 1, e.toString());
@@ -167,6 +145,7 @@ final class TvBrowser implements WebSocket.Listener {
 						kill(p);
 					}
 					socket = null;
+					fox = null;
 				}
 			}
 			close();
@@ -210,10 +189,36 @@ final class TvBrowser implements WebSocket.Listener {
 		}
 	}
 
-	private void launch(String url, int sharp) throws Exception {
-		Path exe = find(), dir = dir(), profile = dir.resolve("profile"), port = profile.resolve("DevToolsActivePort");
-		if (exe == null) {
+	/** Meldung, wenn statt des gewaehlten Browsers ein anderer laeuft. */
+	private static void instead(String why) {
+		if (!why.isEmpty()) {
+			net.minecraft.client.Minecraft.getInstance().execute(() -> FriendToasts.show("Watch Together", why, "", Ui.DIM));
+		}
+	}
+
+	private volatile TvFox fox;
+
+	private void launchFox(Path exe, Path dir, Path profile, String url, int sharp) throws Exception {
+		old(dir);
+		TvFox.prefs(profile);
+		int port = TvFox.freePort();
+		Process p = builder(TvFox.command(exe, profile, port)).start();
+		process = p;
+		Files.writeString(dir.resolve("running"), p.pid() + " " + p.info().startInstant().map(i -> i.toEpochMilli()).orElse(0L));
+		TvFox f = new TvFox(Tv.PAGE_W, Tv.PAGE_H, events::frame, this::end);
+		f.speed(Settings.TV_FPS.get() == 1 ? 60 : 30);
+		f.connect(HTTP, p, port, HOOK, sharp, url);
+		fox = f;
+	}
+
+	private void launch(TvBrowsers.Browser b, String url, int sharp) throws Exception {
+		if (b == null) {
 			throw new IOException("kein Browser");
+		}
+		Path exe = b.exe(), dir = dir(), profile = profile(b), port = profile.resolve("DevToolsActivePort");
+		if (b.fox()) {
+			launchFox(exe, dir, profile, url, sharp);
+			return;
 		}
 		Files.createDirectories(profile);
 		old(dir);
@@ -237,6 +242,12 @@ final class TvBrowser implements WebSocket.Listener {
 			if (Files.exists(port)) {
 				List<String> l = Files.readAllLines(port);
 				at = l.size() > 1 ? l.get(0).trim() : "";
+			}
+		}
+		if (!b.id().equals("edge") && !b.id().equals("chrome")) { // manche Browser kennen "unsichtbar" nicht und wuerden ein Fenster zeigen
+			String v = HTTP.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + Integer.parseInt(at) + "/json/version")).timeout(Duration.ofSeconds(3)).build(), HttpResponse.BodyHandlers.ofString()).body();
+			if (!v.contains("Headless")) {
+				throw new IOException(b.name() + " laeuft nicht unsichtbar");
 			}
 		}
 		String page = "";
@@ -303,14 +314,23 @@ final class TvBrowser implements WebSocket.Listener {
 		return CompletableFuture.supplyAsync(() -> {
 			long since = System.currentTimeMillis();
 			try {
-				Path exe = find();
+				TvBrowsers.Browser b = TvBrowsers.chosen();
 				if (instead != null) {
 					instead.accept(url);
-				} else if (exe != null) {
-					Files.createDirectories(dir().resolve("profile"));
-					List<String> cmd = args(exe, dir().resolve("profile"));
-					cmd.addAll(List.of("--new-window", url));
-					quit(dir().resolve("profile").resolve("DevToolsActivePort")); // sonst landet das Fenster im unsichtbaren Browser
+				} else if (b != null) {
+					Path exe = b.exe(), profile = profile(b);
+					Files.createDirectories(profile);
+					List<String> cmd;
+					if (b.fox()) {
+						old(dir());
+						TvFox.prefs(profile);
+						cmd = TvFox.command(exe, profile, 0);
+						cmd.add(url);
+					} else {
+						cmd = args(exe, profile);
+						cmd.addAll(List.of("--new-window", url));
+						quit(profile.resolve("DevToolsActivePort")); // sonst landet das Fenster im unsichtbaren Browser
+					}
 					if (exe.endsWith("msedge.exe")) {
 						cmd.add(1, "--edge-skip-compat-layer-relaunch");
 					}
@@ -373,7 +393,13 @@ final class TvBrowser implements WebSocket.Listener {
 			return 0;
 		}
 		try {
-			return Win.each(p.pid(), what);
+			int n = Win.each(p.pid(), what);
+			if (n == 0) { // Firefox: das Fenster gehoert einem Kind-Prozess
+				for (ProcessHandle h : p.descendants().toList()) {
+					n += Win.each(h.pid(), what);
+				}
+			}
+			return n;
 		} catch (Throwable e) { // ohne JNA: das Fenster geht trotzdem auf
 			JenoXxClient.LOGGER.debug("Fenster", e);
 			return 0;
@@ -405,7 +431,13 @@ final class TvBrowser implements WebSocket.Listener {
 
 	/** Cookies und Anmeldungen dieses Browsers loeschen (nur unser eigener Ordner). */
 	static void forget() {
-		WORK.execute(() -> wipe(dir().resolve("profile")));
+		WORK.execute(() -> {
+			try (var s = Files.list(dir())) {
+				s.filter(f -> f.getFileName().toString().matches("profile(-[a-z]+)?")).toList().forEach(TvBrowser::wipe);
+			} catch (IOException ignored) {
+				// gibt es nicht
+			}
+		});
 	}
 
 	private static void wipe(Path p) {
@@ -425,11 +457,19 @@ final class TvBrowser implements WebSocket.Listener {
 	// ---------- Befehle ----------
 
 	void go(String url) {
+		if (fox != null) {
+			fox.go(url);
+			return;
+		}
 		call("Page.navigate", "url", url);
 	}
 
 	/** Eine Seite zurueck; ist es schon die erste, dann none (vorher kam hier eine leere Seite). */
 	void back(Runnable none) {
+		if (fox != null) {
+			fox.back(none);
+			return;
+		}
 		call("Page.getNavigationHistory").thenAccept(o -> {
 			int i = o.has("currentIndex") ? o.get("currentIndex").getAsInt() : 0;
 			JsonObject e = i > 0 ? o.getAsJsonArray("entries").get(i - 1).getAsJsonObject() : null;
@@ -442,11 +482,19 @@ final class TvBrowser implements WebSocket.Listener {
 	}
 
 	void reload() {
+		if (fox != null) {
+			fox.reload();
+			return;
+		}
 		call("Page.reload");
 	}
 
 	/** Die Seite bleibt gleich gross, das Bild davon wird sharp Bildpunkte breit. */
 	void size(int sharp) {
+		if (fox != null) {
+			fox.size(sharp);
+			return;
+		}
 		call("Page.stopScreencast");
 		unseen.set(0);
 		call("Emulation.setDeviceMetricsOverride", "width", Tv.PAGE_W, "height", Tv.PAGE_H, "deviceScaleFactor", sharp / (double) Tv.PAGE_W, "mobile", false, "screenWidth", Tv.PAGE_W, "screenHeight", Tv.PAGE_H);
@@ -455,12 +503,20 @@ final class TvBrowser implements WebSocket.Listener {
 
 	/** Das naechste Bild schicken; ohne das wartet der Browser (spart Leistung, wenn niemand hinschaut). */
 	void more() {
+		if (fox != null) {
+			fox.speed(Settings.TV_FPS.get() == 1 ? 60 : 30);
+			fox.more();
+			return;
+		}
 		for (int n = unseen.getAndSet(0); n > 0; n--) {
 			call("Page.screencastFrameAck", "sessionId", lastFrame);
 		}
 	}
 
 	CompletableFuture<String> eval(String js) {
+		if (fox != null) {
+			return fox.eval(js);
+		}
 		return call("Runtime.evaluate", "expression", js, "returnByValue", true, "userGesture", true).thenApply(o -> {
 			var r = o.getAsJsonObject("result");
 			return r != null && r.has("value") && r.get("value").isJsonPrimitive() ? r.get("value").getAsString() : "";
@@ -468,19 +524,35 @@ final class TvBrowser implements WebSocket.Listener {
 	}
 
 	void mouse(String type, double x, double y, int button, int clicks) {
+		if (fox != null) {
+			fox.mouse(type, x, y);
+			return;
+		}
 		call("Input.dispatchMouseEvent", "type", type, "x", x, "y", y, "button", button == 0 ? "left" : "none", "buttons", type.equals("mousePressed") || type.equals("mouseMoved") && clicks > 0 ? 1 : 0, "clickCount", clicks);
 	}
 
 	void wheel(double x, double y, double dy) {
+		if (fox != null) {
+			fox.wheel(x, y, dy);
+			return;
+		}
 		call("Input.dispatchMouseEvent", "type", "mouseWheel", "x", x, "y", y, "deltaX", 0, "deltaY", dy);
 	}
 
 	void type(String s) {
+		if (fox != null) {
+			fox.type(s);
+			return;
+		}
 		call("Input.insertText", "text", s);
 	}
 
 	/** Sondertaste mit dem Namen des Browsers und dem Windows-Tastencode. */
 	void key(String key, int code) {
+		if (fox != null) {
+			fox.key(key);
+			return;
+		}
 		for (String t : new String[]{key.equals("Enter") ? "keyDown" : "rawKeyDown", "keyUp"}) {
 			if (t.equals("keyDown")) {
 				call("Input.dispatchKeyEvent", "type", t, "key", key, "code", key, "windowsVirtualKeyCode", code, "text", "\r");
@@ -589,7 +661,7 @@ final class TvBrowser implements WebSocket.Listener {
 	}
 
 	boolean open() {
-		return socket != null && !closed;
+		return fox != null ? fox.open() && !closed : socket != null && !closed;
 	}
 
 	/** Beenden; wartet nicht. */
@@ -600,6 +672,9 @@ final class TvBrowser implements WebSocket.Listener {
 		WebSocket s = socket;
 		if (s != null) {
 			call("Browser.close");
+		}
+		if (fox != null) {
+			fox.close();
 		}
 		closed = true;
 		waiting.values().forEach(f -> f.complete(new JsonObject()));

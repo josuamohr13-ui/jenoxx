@@ -56,6 +56,7 @@ public class JenoXxClient implements ClientModInitializer {
 		ClientTickEvents.START_CLIENT_TICK.register(Tv::aim);
 		ClientTickEvents.END_CLIENT_TICK.register(JenoXxClient::onTick);
 		UpdateCheck.start();
+		Hotwire.tidy();
 		ClientTickEvents.END_CLIENT_TICK.register(LightOverlay::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ChatHistory.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -132,6 +133,7 @@ public class JenoXxClient implements ClientModInitializer {
 		// Freunde-Meldungen auch in Menues ausserhalb einer Welt (in der Welt zeichnet sie das HUD)
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenEvents.afterExtract(screen).register((s, g, mx, my, delta) -> {
 			Brand.render(s, g);
+			FriendGames.render(s, g, mx, my);
 			if (ServerPreview.wants(s)) {
 				ServerPreview.render(s, g);
 			}
@@ -142,6 +144,7 @@ public class JenoXxClient implements ClientModInitializer {
 			}
 		}));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenMouseEvents.allowMouseClick(screen).register((s, ev) -> !SharePopup.click(ev.x(), ev.y(), ev.button())));
+		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> ScreenMouseEvents.allowMouseClick(screen).register((s, ev) -> !FriendGames.click(s, ev.x(), ev.y(), ev.button())));
 		ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
 			InventoryTools.onScreenInit(client, screen);
 			HostButton.onInit(client, screen);
@@ -155,6 +158,7 @@ public class JenoXxClient implements ClientModInitializer {
 		var late = NameIcon.ICON_FONT.withPath("late");
 		ScreenEvents.AFTER_INIT.addPhaseOrdering(net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE, late);
 		ScreenEvents.AFTER_INIT.register(late, (client, screen, w, h) -> ServerButton.onInit(client, screen));
+		ScreenEvents.AFTER_INIT.register(late, (client, screen, w, h) -> FriendGames.onInit(client, screen));
 
 		// Chat: Aliase, Verlauf
 		ClientSendMessageEvents.MODIFY_COMMAND.register(ChatAliases::expand);

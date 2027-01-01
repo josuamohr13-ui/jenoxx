@@ -51,28 +51,18 @@ type launcherSettings struct {
 	DefaultWidth      int    `json:"defaultWidth"`      // Fenstergroesse fuer neue Profile (0 = Minecraft-Standard)
 	DefaultHeight     int    `json:"defaultHeight"`
 	// Allgemein und Minecraft-Fenster (siehe play.go)
-	Font         string `json:"font"`         // Schrift der Oberflaeche ("" = Montserrat)
-	Language     string `json:"language"`     // Sprache des Launchers ("" = Deutsch)
-	GameLanguage string `json:"gameLanguage"` // eigene Sprache fuer Minecraft; "" = siehe LangOnlyHere
-	LangOnlyHere bool   `json:"langOnlyHere"` // ohne GameLanguage: Minecraft behaelt seine Sprache, sonst dieselbe wie der Launcher
-	AfterLaunch  string `json:"afterLaunch"`  // Launcher nach dem Spielstart: "" = offen, min, close
-	ReopenAfter  bool   `json:"reopenAfter"`  // nach dem Spielen wieder oeffnen (bei close)
-	GameWindow   string `json:"gameWindow"`   // "" = wie im Profil, full, window
-	GameRatio    string `json:"gameRatio"`    // zuletzt gewaehltes Seitenverhaeltnis (nur fuer die Anzeige)
-	GameWidth    int    `json:"gameWidth"`    // Fenstergroesse bei window (0 = Minecraft-Standard)
-	GameHeight   int    `json:"gameHeight"`
-	// Hintergrund (siehe background.go)
-	BgMode         string `json:"bgMode"`         // "" = Standard, color, gradient, image
-	BgScene        string `json:"bgScene"`        // Minecraft-Szene im Modus Standard ("" = Kirschblueten, siehe bgScenes)
-	BgColor        string `json:"bgColor"`        // Farbe bzw. Verlauf-Start
-	BgColor2       string `json:"bgColor2"`       // Verlauf-Ende
-	BgAngle        int    `json:"bgAngle"`        // Verlauf-Richtung (Grad)
-	BgPattern      string `json:"bgPattern"`      // "" = 3D-Gitter (Standard), none, dots, ...
-	BgPatternAlpha int    `json:"bgPatternAlpha"` // Muster-Staerke 0..100 (0 = Standard)
-	BgImage        string `json:"bgImage"`        // eigenes Bild (Datei in backgrounds)
-	BgDim          int    `json:"bgDim"`          // Bild abdunkeln 0..90 %
-	BgBlur         int    `json:"bgBlur"`         // Bild weichzeichnen 0..30 px
-	BgNoGlow       bool   `json:"bgNoGlow"`       // Leuchtflecken in Akzentfarbe aus
+	Font         string      `json:"font"`         // Schrift der Oberflaeche ("" = Montserrat)
+	Language     string      `json:"language"`     // Sprache des Launchers ("" = Deutsch)
+	GameLanguage string      `json:"gameLanguage"` // eigene Sprache fuer Minecraft; "" = siehe LangOnlyHere
+	LangOnlyHere bool        `json:"langOnlyHere"` // ohne GameLanguage: Minecraft behaelt seine Sprache, sonst dieselbe wie der Launcher
+	AfterLaunch  string      `json:"afterLaunch"`  // Launcher nach dem Spielstart: "" = offen, min, close
+	ReopenAfter  bool        `json:"reopenAfter"`  // nach dem Spielen wieder oeffnen (bei close)
+	GameWindow   string      `json:"gameWindow"`   // "" = wie im Profil, full, window
+	GameRatio    string      `json:"gameRatio"`    // zuletzt gewaehltes Seitenverhaeltnis (nur fuer die Anzeige)
+	GameWidth    int         `json:"gameWidth"`    // Fenstergroesse bei window (0 = Minecraft-Standard)
+	GameHeight   int         `json:"gameHeight"`
+	bgLook                   // Hintergrund (siehe background.go)
+	BgLooks      []savedLook `json:"bgLooks"` // selbst gespeicherte Hintergruende
 	// Skin-Buehne auf der Startseite (eigener Hintergrund hinter dem 3D-Skin)
 	StageMode         string `json:"stageMode"` // "" = Standard, clear, color, gradient, image
 	StageColor        string `json:"stageColor"`

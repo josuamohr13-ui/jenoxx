@@ -426,7 +426,7 @@ public final class PetWorld {
 			Pet p = e.getValue();
 			Entity o = mc.level.getEntity(e.getKey());
 			float show = Mth.lerp(pt, p.oshow, p.show);
-			if (o == null || o.isInvisible() || show < 0.02f || o == mc.player && first && !Settings.CO_PET_FP.bool()) {
+			if (o == null || o.isInvisible() || show < 0.02f || o == mc.player && first && (!Settings.CO_PET_FP.bool() || FirstEmote.on())) {
 				continue;
 			}
 			double x = Mth.lerp(pt, p.ox, p.x), y = Mth.lerp(pt, p.oy, p.y), z = Mth.lerp(pt, p.oz, p.z);
@@ -436,10 +436,13 @@ public final class PetWorld {
 				continue;
 			}
 			double far = Math.sqrt((x - cam.x) * (x - cam.x) + (y - cam.y) * (y - cam.y) + (z - cam.z) * (z - cam.z));
+			if (Crowd.skipSmall(e.getKey(), far * far) || far > 3 && FarCull.covered(e.getKey())) {
+				continue;
+			}
 			if (vc == null) {
 				vc = src.getBuffer(Gfx.meshType());
 			}
-			if (!p.id.equals(p.shaped) || p.style != p.shapedStyle || now - p.shapedAt > (far > 10 ? 33_000_000L : 16_000_000L)) {
+			if (!p.id.equals(p.shaped) || p.style != p.shapedStyle || now - p.shapedAt > (far > 10 ? 33_000_000L : 16_000_000L) * Crowd.wait(e.getKey(), far * far)) {
 				p.shapedAt = now;
 				p.shaped = p.id;
 				p.shapedStyle = p.style;
@@ -476,6 +479,7 @@ public final class PetWorld {
 
 	/** Figur und Schatten formen (ohne Ort, Drehung und Groesse, die kommen in jedem Bild frisch dazu). */
 	private static void shape(Pet p, int owner, float pt, float show, double far, int light) {
+		long began = System.nanoTime();
 		PoseStack pose = new PoseStack();
 		Cosmetics.world(pose, light, p.mo);
 		p.shade.clear();
@@ -493,12 +497,18 @@ public final class PetWorld {
 			p.detailAt = far;
 		}
 		Soft.detail = p.detailAt > 12 ? 0.5f : p.detailAt > 5 ? 0.62f : p.detailAt > 2.2 ? 0.8f : 1;
+		Soft.detail = Math.max(0.3f, Soft.detail * Crowd.fine(owner, far * far));
 		Cosmetics.look(p.style);
 		try {
 			Cosmetics.worldPet(p.id, pose, (ps, geo) -> geo.draw(ps.last(), p.body), (float) p.mo.time + owner * 7.3f, light, gait, move);
 		} finally {
 			Cosmetics.look(0);
 			Soft.detail = 1;
+			float least = Crowd.least(owner, far * far);
+			if (least > 0) {
+				p.body.thin(least);
+			}
+			Crowd.shaped(System.nanoTime() - began);
 		}
 	}
 

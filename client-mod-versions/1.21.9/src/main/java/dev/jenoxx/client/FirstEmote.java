@@ -16,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
 public final class FirstEmote {
 	/** Bloecke je Modell-Pixel (Spieler sind auf 15/16 verkleinert). */
 	private static final float PX = 0.9375f / 16;
-	private static final float BACK = 0.48f, UP = 0.14f;
+	/** Die Kamera sitzt an den Augen; nur wenn etwas ueber den Kopf gehalten wird, tritt sie etwas zurueck. */
+	private static final float BACK = 0.03f, UP = 0.05f;
 
 	private static boolean world;
 	private static ModelPart hidden;
@@ -71,26 +72,44 @@ public final class FirstEmote {
 		yaw = y;
 	}
 
+	/**
+	 * Der eigene Koerper zeigt immer dahin, wohin man schaut (nur auf dem eigenen Bildschirm): sonst sieht man beim Umsehen
+	 * die eigene Schulter von hinten. Auf einer Bank bleibt er sitzen, dafuer rueckt die Kamera dann bis an die Augen vor.
+	 */
+	private static float follow(LocalPlayer p, float partialTick) {
+		float view = Features.freelookOn ? Features.freelookYaw : p.getViewYRot(partialTick);
+		Emotes.Emote e = Emotes.current();
+		if (e == null || !Bench.isBench(e.id()) && !Bench.isSeat(e.id())) {
+			// Maler und Klavier drehen sich fuer Zuschauer zur Seite: hier steht das Bild oder die Tastatur gerade vor einem
+			float aside = Emotes.own("painter") || Emotes.own("piano") ? yaw * Mth.RAD_TO_DEG : 0;
+			p.yBodyRot = view - aside;
+			p.yBodyRotO = view - aside;
+			return 1;
+		}
+		return Math.max(0, Mth.cos((view - p.yBodyRot) * Mth.DEG_TO_RAD));
+	}
+
 	/** Platz der Kamera, pos = Augen. */
 	public static Vec3 camera(Vec3 pos, float partialTick) {
 		if (!on()) {
 			return pos;
 		}
 		LocalPlayer p = Minecraft.getInstance().player;
+		float off1 = follow(p, partialTick);
 		boolean known = System.nanoTime() - seen < 300_000_000L;
 		float w = Emotes.ownWeight();
 		// Abstand zum Hals, mitgekippt mit dem Koerper (y zeigt im Modell nach unten, z nach hinten)
 		// je weiter der Koerper kippt (Rad, Salto), desto mehr nach vorn und ueber den Kopf: sonst steckt die Kamera im Ruecken
 		float tilt = known ? Mth.clamp((1 - Mth.cos(pitch) * Mth.cos(roll)) * 1.3f, 0, 1) : 0;
-		org.joml.Vector3f off = new org.joml.Vector3f(0, -Mth.lerp(tilt, UP, 0.42f) * w, Mth.lerp(tilt, Emotes.own("throne") ? 0.1f : BACK, -0.28f) * w);
+		org.joml.Vector3f off = new org.joml.Vector3f(0, -Mth.lerp(tilt, UP, 0.42f) * w, Mth.lerp(tilt, (Emotes.own("trophy") ? 0.5f : BACK) * off1, -0.28f) * w);
 		if (known && (pitch != 0 || roll != 0)) {
 			new org.joml.Matrix3f().rotationZYX(roll, yaw, pitch).rotateY(-yaw).transform(off);
 		}
 		float up = (known ? Mth.clamp(-headY * PX, -1.2f, 0.5f) : 0) - off.y;
-		float ahead = (known ? Mth.clamp(-headZ * PX, -0.6f, 0.6f) : 0) - off.z;
-		float left = (known ? Mth.clamp(headX * PX, -0.6f, 0.6f) : 0) + off.x;
+		float ahead = known ? Mth.clamp(-headZ * PX, -0.6f, 0.6f) : 0, left = known ? Mth.clamp(headX * PX, -0.6f, 0.6f) : 0;
 		double turn = Math.toRadians(Mth.rotLerp(partialTick, p.yBodyRotO, p.yBodyRot)), s = Math.sin(turn), c = Math.cos(turn);
-		Vec3 move = new Vec3(-s * ahead + c * left, up, c * ahead + s * left);
+		double look = Emotes.own("painter") || Emotes.own("piano") ? turn + yaw : turn, ls = Math.sin(look), lc = Math.cos(look);
+		Vec3 move = new Vec3(-s * ahead + c * left + ls * off.z + lc * off.x, up, c * ahead + s * left - lc * off.z + ls * off.x);
 		double far = move.length();
 		if (far < 1e-4) {
 			return pos;

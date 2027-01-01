@@ -63,6 +63,7 @@ type Profile struct {
 	Created     string   `json:"created,omitempty"`
 	Subs        []string `json:"subs,omitempty"`   // eingehaengte Unterpacks (IDs), siehe subpacks.go
 	Origin      string   `json:"origin,omitempty"` // importiert aus (z. B. "OneClient")
+	world       string   // nur fuer diesen Start: Einzelspieler-Welt direkt oeffnen (restart.go)
 }
 
 // isVanilla: Profil ohne Fabric/Mods (z. B. 1.8.9).

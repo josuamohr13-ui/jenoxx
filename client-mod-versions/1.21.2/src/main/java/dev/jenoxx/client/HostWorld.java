@@ -224,6 +224,8 @@ public final class HostWorld {
 						if (mc.player != null) {
 							mc.player.displayClientMessage(Component.literal("\u00a7cThis world is not reachable right now - "
 									+ "your friend may have stopped hosting."), false);
+						} else {
+							FriendToasts.show("Not reachable", "Your friend may have stopped hosting.", "", Ui.RED);
 						}
 					});
 				}
@@ -243,10 +245,22 @@ public final class HostWorld {
 		}
 	}
 
+	/** Auf den Server eines Freundes: steht er schon in der eigenen Liste, gelten deren Einstellungen (z. B. Ressourcenpaket). */
+	static void joinServer(String address) {
+		Minecraft mc = Minecraft.getInstance();
+		net.minecraft.client.multiplayer.ServerList list = new net.minecraft.client.multiplayer.ServerList(mc);
+		list.load();
+		ServerData known = list.get(address);
+		connectTo(mc, address, known != null ? known : new ServerData(address, address, ServerData.Type.OTHER));
+	}
+
 	private static void connectTo(Minecraft mc, String address) {
+		connectTo(mc, address, new ServerData("Friend world", address, ServerData.Type.OTHER));
+	}
+
+	private static void connectTo(Minecraft mc, String address, ServerData data) {
 		mc.execute(() -> {
 			leave(mc);
-			ServerData data = new ServerData("Friend world", address, ServerData.Type.OTHER);
 			ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(address), data, false, null);
 		});
 	}

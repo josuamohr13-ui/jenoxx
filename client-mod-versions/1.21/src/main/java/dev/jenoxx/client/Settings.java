@@ -253,6 +253,8 @@ public final class Settings {
 	public static final Setting TV_H_PICTURE = TV.header("Picture");
 	public static final Setting TV_QUALITY = TV.choice("sharp", "Sharpness", 0, "Automatic", "Low (most FPS)", "HD", "Full HD", "1440p");
 	public static final Setting TV_FPS = TV.choice("smooth", "Movement", 0, "30 pictures / s", "60 pictures / s");
+	public static final Setting TV_BROWSER = TV.data("browser", "");
+	public static final Setting TV_BROWSERS = TV.button("Browser", "Choose", TvBrowserScreen::open);
 	public static final Setting TV_H_FRIENDS = TV.header("Friends");
 	public static final Setting TV_INVITES = TV.toggle("invites", "Others can invite me to watch together", true);
 	public static final Setting TV_FORGET = TV.button("Sign out of all sites", "Sign out", Tv::signOut);
@@ -621,6 +623,16 @@ public final class Settings {
 	public static final Setting SM_KEY = SOUND_MUFFLER.keyBind("key_menu", "Open the Sound Muffler", SoundMufflerScreen::open);
 	public static final Setting SM_SHOW = SOUND_MUFFLER.toggle("show", "Show areas in the world", true);
 	public static final Setting SM_DATA = SOUND_MUFFLER.data("zones", "");
+
+	// ===================== Hotwire =====================
+	public static final ClientModule HOTWIRE = new ClientModule(
+			"hotwire", "Hotwire", "Add mods, resource packs and shaders from Modrinth while you play. Packs start right away, most mods after one quick restart.",
+			false, ClientModule.none()).withAction(HotwireScreen::open)
+			.withStatus(Hotwire::status);
+	public static final Setting HW_OPEN = HOTWIRE.button("Add mods", "Open", HotwireScreen::open);
+	public static final Setting HW_KEY = HOTWIRE.keyBind("key_menu", "Open Hotwire", HotwireScreen::open);
+	public static final Setting HW_LIVE = HOTWIRE.toggle("live", "Start mods right away if possible", true);
+	public static final Setting HW_PACKS = HOTWIRE.toggle("packs", "Turn on new packs and shaders right away", true);
 
 	// ===================== Skill Trainer =====================
 	public static final ClientModule SKILLS = new ClientModule(
@@ -1219,24 +1231,34 @@ public final class Settings {
 
 	// ===================== Tab Editor =====================
 	public static final ClientModule TAB = new ClientModule(
-			"tab_editor", "Tab Editor", "Your own tab list: ping as number, highlight yourself and friends.",
+			"tab_editor", "Tab Editor", "Your own tab list, custom or vanilla: highlight yourself, friends and anyone you choose.",
 			false, ClientModule.none())
 			.needsHook(() -> Hooks.tab, "hold Tab");
-	public static final Setting TB_PING = TAB.choice("ping", "Ping", 0, "Number", "Bars", "Hidden");
+	public static final Setting TB_DESIGN = TAB.choice("design", "Design", 0, "Custom", "Vanilla");
+	public static final Setting TB_PING = TAB.choice("ping", "Ping", 0, "Number", "Bars", "Hidden").visibleIf(() -> TB_DESIGN.get() == 0);
 	public static final Setting TB_PING_COLOR = TAB.toggle("ping_colour", "Colour the ping number", true)
-			.visibleIf(() -> TB_PING.get() == 0);
-	public static final Setting TB_HEADS = TAB.toggle("heads", "Player heads", true);
+			.visibleIf(() -> TB_DESIGN.get() == 0 && TB_PING.get() == 0);
+	public static final Setting TB_HEADS = TAB.toggle("heads", "Player heads", true).visibleIf(() -> TB_DESIGN.get() == 0);
 	public static final Setting TB_HEADER = TAB.toggle("header", "Show header and footer", true);
 	public static final Setting TB_SORT = TAB.choice("sort", "Sort", 0, "Server", "Name", "Ping");
-	public static final Setting TB_ROWS = TAB.slider("rows", "Players per column", 5, 30, 1, 20, v -> String.valueOf(v));
-	public static final Setting TB_BG = TAB.slider("opacity", "Background", 0, 100, 5, 70, Setting.PCT);
+	public static final Setting TB_ROWS = TAB.slider("rows", "Players per column", 5, 30, 1, 20, v -> String.valueOf(v)).visibleIf(() -> TB_DESIGN.get() == 0);
+	public static final Setting TB_SCALE = TAB.slider("size", "Size", 50, 150, 5, 100, Setting.PCT);
+	public static final Setting TB_BG_COLOR = TAB.color("bg_colour", "Background colour", 0x0A0D14).visibleIf(() -> TB_DESIGN.get() == 0);
+	public static final Setting TB_BG = TAB.slider("opacity", "Background", 0, 100, 5, 70, Setting.PCT).visibleIf(() -> TB_DESIGN.get() == 0);
+	public static final Setting TB_ROW = TAB.slider("row_opacity", "Rows", 0, 50, 1, 12, Setting.PCT).visibleIf(() -> TB_DESIGN.get() == 0);
+	public static final Setting TB_ROUND = TAB.slider("round", "Rounded corners", 0, 12, 1, 6, Setting.PX).visibleIf(() -> TB_DESIGN.get() == 0);
 	public static final Setting TB_SPECTATORS = TAB.toggle("spectators", "Grey out spectators", true);
 	public static final Setting TB_H_HIGHLIGHT = TAB.header("Highlight");
 	public static final Setting TB_SELF = TAB.toggle("self", "Highlight yourself", true);
 	public static final Setting TB_SELF_COLOR = TAB.color("self_colour", "Your colour", 0xFFFFFF)
 			.visibleIf(() -> TB_SELF.bool());
-	public static final Setting TB_FRIENDS = TAB.text("friends", "Friends (names with commas)", "").maxLength(400);
+	public static final Setting TB_JENO = TAB.toggle("jenoxx_friends", "Highlight JenoXx friends", true);
 	public static final Setting TB_FRIEND_COLOR = TAB.color("friend_colour", "Friend colour", 0x2FBF71);
+	/** Selbst ausgesuchte Leute: "Name:RRGGBB, Name" (ohne Farbe gilt die der Freunde). */
+	public static final Setting TB_FRIENDS = TAB.data("friends", "");
+	public static final Setting TB_PEOPLE = TAB.button("Other people", "Choose", TabPeopleScreen::open);
+	public static final Setting TB_MARK = TAB.choice("mark", "Highlight style", 0, "Whole row", "Fade out", "Bar on the left", "Outline");
+	public static final Setting TB_MARK_ALPHA = TAB.slider("mark_opacity", "Highlight strength", 10, 100, 5, 45, Setting.PCT);
 
 	// ===================== Vanilla Potion Status =====================
 	public static final ClientModule VANILLA_POTIONS = new ClientModule(
@@ -1285,6 +1307,7 @@ public final class Settings {
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_SERVER_PREVIEW = CLIENT.toggle("server_preview", "Show which server it is when adding one", true);
+	public static final Setting CL_FRIEND_GAMES = CLIENT.toggle("friend_games", "Worlds and servers of friends in the title menu and server list", true);
 	public static final Setting CL_SERVERS = CLIENT.toggle("server_button", "Multiplayer button in the pause menu (switch servers right from the game)", true);
 	public static final Setting CL_BUG = CLIENT.button("Something is broken?", "Report a bug", BugScreen::open);
 	public static final Setting CL_CRASH = CLIENT.choice("crash_reports", "Send errors with log and mod list to the JenoXx team", 0, "Ask me", "Always", "Never");

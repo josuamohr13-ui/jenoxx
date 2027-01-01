@@ -36,7 +36,7 @@ import java.util.Map;
  * Spieler, Ping, Version). Fragt den Server so ab, wie Minecraft es in der Server-Liste macht.
  */
 public final class ServerPreview {
-	private record Result(String address, String error, List<Component> motd, String players, String version, int ping, byte[] icon) {}
+	record Result(String address, String error, List<Component> motd, String players, String version, int ping, byte[] icon) {}
 
 	private static String typed = "", asked = "";
 	private static long typedAt;
@@ -155,6 +155,16 @@ public final class ServerPreview {
 		}
 	}
 
+	/** Server-Bild als eigene Textur; null = geht nicht. */
+	static ResourceLocation texture(byte[] png) {
+		ResourceLocation old = icon;
+		icon = null;
+		picture(Minecraft.getInstance(), png);
+		ResourceLocation made = icon;
+		icon = old;
+		return made;
+	}
+
 	private static void picture(Minecraft mc, byte[] png) {
 		if (icon != null) {
 			mc.getTextureManager().release(icon);
@@ -174,7 +184,7 @@ public final class ServerPreview {
 
 	// ---- Abfrage (Minecraft "Server List Ping") ----
 
-	private static Result ask(String address) {
+	static Result ask(String address) {
 		String host = address;
 		int port = 25565;
 		boolean own = false;

@@ -1123,7 +1123,11 @@ public final class Cosmetics {
 		motion = Motion.of(entityId, light);
 		// je weiter weg, desto weniger Flaechen: aus der Naehe sieht man keinen Unterschied
 		double far = motion.distance2();
-		Soft.detail = PreviewExport.exporting || motion.gui() ? 1 : far < 40 ? 0.8f : far < 200 ? 0.62f : 0.45f;
+		Soft.detail = PreviewExport.exporting || motion.gui() ? 1 : Math.max(0.3f, (far < 40 ? 0.8f : far < 200 ? 0.62f : 0.45f) * Crowd.fine(entityId, far));
+		boolean big = !PreviewExport.exporting && !motion.gui() && Crowd.skipSmall(entityId, far);
+		if (!PreviewExport.exporting && !motion.gui() && FarCull.covered(entityId)) {
+			return; // steht ganz hinter Bloecken
+		}
 		partRoot = root;
 		partHead = head;
 		partBody = body;
@@ -1136,13 +1140,17 @@ public final class Cosmetics {
 		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra && !hasBack && !otherCape;
 		boolean inside = FirstEmote.hides(entityId);
 		for (Map.Entry<Slot, String> e : lo.entrySet()) {
+			if (big && e.getKey() != Slot.WINGS && e.getKey() != Slot.CAPE && e.getKey() != Slot.BACK) {
+				continue;
+			}
 			if (otherCape && e.getKey() == Slot.CAPE) {
 				continue; // fremder Umhang bleibt sichtbar, der JenoXx-Umhang wuerde sich damit ueberschneiden
 			}
 			if (elytra && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK)) {
 				continue;
 			}
-			if (inside && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK)) {
+			if (inside && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK || e.getKey() == Slot.NECK || e.getKey() == Slot.HAT || e.getKey() == Slot.HEADBAND
+					|| e.getKey() == Slot.PET || e.getKey() == Slot.MINIME)) {
 				continue; // haengt in der Ich-Ansicht direkt vor der Kamera
 			}
 			if (hasBack && e.getKey() == Slot.CAPE) {
@@ -1286,7 +1294,7 @@ public final class Cosmetics {
 		long now = System.nanoTime();
 		id = tag(id);
 		Kept k = KEPT.computeIfAbsent((long) entityId << 8 | part, x -> new Kept());
-		long wait = (Settings.FB_COS.get() == 1 ? 16_000_000L : 33_000_000L) * (motion.distance2() > 400 ? 2 : 1);
+		long wait = (long) ((Settings.FB_COS.get() == 1 ? 16_000_000L : 33_000_000L) * (motion.distance2() > 400 ? 2 : 1) * Crowd.wait(entityId, motion.distance2()));
 		if (k.id == null || !k.id.equals(id) || k.light != light || now - k.at > wait) {
 			k.now ^= 1;
 			if (!id.equals(k.id)) { // anderes Teil: alte Texturen vergessen
@@ -1324,6 +1332,11 @@ public final class Cosmetics {
 				faceX = fx;
 				faceY = fy;
 			}
+			float least = Crowd.least(entityId, motion.distance2());
+			if (least > 0) {
+				take.thin(least);
+			}
+			Crowd.shaped(System.nanoTime() - now);
 		}
 		Take take = k.takes[k.now];
 		k.pics[k.now].forEach((texture, one) -> {
@@ -1574,7 +1587,8 @@ public final class Cosmetics {
 	private static Soft wingSheet(WingShapes.Sprite sp, float bend, float ripple, float t, int light, float thick) {
 		Soft m = new Soft(light);
 		boolean near = Soft.detail == 1;
-		int gx = near ? 9 : 7, gy = near ? 15 : 10, w = gx + 1;
+		boolean low = Soft.detail < 0.4f;
+		int gx = near ? 9 : low ? 5 : 7, gy = near ? 15 : low ? 6 : 10, w = gx + 1;
 		float[] s = new float[w * (gy + 1) * 6];
 		for (int j = 0; j <= gy; j++) {
 			for (int i = 0; i <= gx; i++) {

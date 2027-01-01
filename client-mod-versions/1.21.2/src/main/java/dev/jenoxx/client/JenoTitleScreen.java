@@ -32,9 +32,13 @@ public class JenoTitleScreen extends Screen {
 
 		addRenderableWidget(new GlassButton(cx - bw / 2, y, bw, bh, "Singleplayer", 6, b -> action("menu.singleplayer")));
 		y += bh + 6;
-		addRenderableWidget(new GlassButton(cx - bw / 2, y, bw, bh, "Multiplayer", 4, b -> action("menu.multiplayer")));
-		y += bh + 6;
 		int half = (bw - 6) / 2;
+		boolean friends = Settings.CL_FRIEND_GAMES.bool();
+		addRenderableWidget(new GlassButton(cx - bw / 2, y, friends ? half : bw, bh, "Multiplayer", 4, b -> action("menu.multiplayer")));
+		if (friends) {
+			addRenderableWidget(new GlassButton(cx - bw / 2 + half + 6, y, half, bh, FriendGames.label(), 4, b -> FriendGames.open(this)));
+		}
+		y += bh + 6;
 		GlassButton realms = new GlassButton(cx - bw / 2, y, half, bh, "Realms", 4, b -> action("menu.online"));
 		realms.active = v.containsKey("menu.online") && v.get("menu.online").active;
 		addRenderableWidget(realms);

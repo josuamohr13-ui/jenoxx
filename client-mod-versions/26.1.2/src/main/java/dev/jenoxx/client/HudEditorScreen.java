@@ -235,20 +235,27 @@ public class HudEditorScreen extends Screen {
 			if (hv == 0 && dragging == null && corner(h, mouseX, mouseY)) {
 				hv = 3;
 			}
-			int ex = h.bx + h.bw + 4, ey = h.by + h.bh + 4, ec = hv == 3 || resizing == focus ? 0xFFFFFFFF : 0xB0FFFFFF; // Griff an der Ecke
-			g.fill(ex - 14, ey - 3, ex, ey, ec);
-			g.fill(ex - 3, ey - 14, ex, ey - 3, ec);
+			int ex = h.bx + h.bw + 3, ey = h.by + h.bh + 3, ec = hv == 3 || resizing == focus ? 0xFFFFFFFF : 0xA0FFFFFF; // feiner Griff an der Ecke
+			Gfx.push(g);
+			Gfx.translate(g, ex, ey);
+			Gfx.scale(g, 0.5f);
+			g.fill(-11, -2, 0, 0, ec);
+			g.fill(-2, -11, 0, -2, ec);
+			Gfx.pop(g);
 			if (resizing == focus) {
 				hv = 3;
 			}
 			chip(g, "gear", gearX(h), gearY(h), hv == 1, Ui.BLUE);
 			chip(g, "close", crossX(h), crossY(h), hv == 2, Ui.RED);
 			if (hv != 0) {
-				tip = hv == 1 ? "Settings" : hv == 2 ? "Hide" : "Resize  " + h.scale.get() + "%";
+				tip = hv == 1 ? "Settings" : hv == 2 ? "Hide" : h.scale.get() + "%";
 			}
 		}
 		if (tip != null) {
-			WaypointsTab.tooltip(g, font, tip, mouseX, mouseY);
+			float k = 0.7f;
+			int tw = Math.round(Ui.width(font, tip) * k) + 8, tx = Mth.clamp(mouseX + 7, 2, width - tw - 2), ty = Mth.clamp(mouseY + 9, 2, height - 13);
+			Ui.fill(g, tx, ty, tw, 11, 5, 0xD8101013);
+			Ui.textScaled(g, font, tip, Ui.REG, tx + 4, ty + 2.8f, 0xFFF2F2F4, k);
 		}
 
 		// Logo + Name ueber dem Mods-Button

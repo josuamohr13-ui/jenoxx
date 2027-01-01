@@ -88,27 +88,22 @@ final class FlatPreview {
 		} else if (Settings.TB_SORT.get() == 2) {
 			list.sort(Comparator.comparingInt(Guest::ping).thenComparing(byName));
 		}
-		Set<String> friends = new java.util.HashSet<>();
-		for (String s : Settings.TB_FRIENDS.getText().toLowerCase(Locale.ROOT).split("[,;\\s]+")) {
-			friends.add(s);
+		TabMarks.update();
+		if (Settings.TB_JENO.bool()) {
+			TabMarks.example("Notch"); // damit man die Farbe der Freunde sieht
 		}
-		boolean known = list.stream().anyMatch(p -> friends.contains(p.name().toLowerCase(Locale.ROOT)));
-		if (!known) {
-			friends.add("notch"); // damit man die Farbe der Freunde sieht
-		}
-		int per = Math.max(5, Settings.TB_ROWS.get()), cols = (list.size() + per - 1) / per, rows = (list.size() + cols - 1) / cols;
-		boolean heads = Settings.TB_HEADS.bool(), hf = Settings.TB_HEADER.bool();
-		int mode = Settings.TB_PING.get(), pingW = mode == 0 ? font.width("9999") + 2 : mode == 1 ? 12 : 0, nameW = 0;
+		boolean plain = TabMarks.vanilla();
+		int rh = plain ? 8 : 9, per = plain ? 20 : Math.max(5, Settings.TB_ROWS.get()), cols = (list.size() + per - 1) / per, rows = (list.size() + cols - 1) / cols;
+		boolean heads = plain || Settings.TB_HEADS.bool(), hf = Settings.TB_HEADER.bool();
+		int mode = TabMarks.ping(), pingW = mode == 0 ? font.width("9999") + 2 : mode == 1 ? 12 : 0, nameW = 0;
 		for (Guest p : list) {
 			nameW = Math.max(nameW, font.width(p.name()));
 		}
 		String top = "JenoXx Server", low = "7 players online";
 		int colW = (heads ? 10 : 1) + nameW + pingW + 6, listW = cols * colW + (cols - 1) * 2;
-		int tw = Math.max(listW, hf ? font.width(low) : 0) + 8, th = 7 + rows * 10 + (hf ? 24 : 0), cw = colW, alpha = Math.round(Settings.TB_BG.get() * 2.55f);
-		fit(g, x, y, w, h, tw, th, 1.5f, () -> {
-			if (alpha > 0) {
-				Ui.box(g, 0, 0, tw, th, 6, alpha << 24 | 0x0A0D14, alpha / 4 << 24 | 0xFFFFFF);
-			}
+		int tw = Math.max(listW, hf ? font.width(low) : 0) + 8, th = 7 + rows * (rh + 1) + (hf ? 24 : 0), cw = colW;
+		fit(g, x, y, w, h, tw, th, 1.5f * Settings.TB_SCALE.get() / 100f, () -> {
+			TabMarks.panel(g, 0, 0, tw, th, hf ? 1 : 0, rows * (rh + 1), hf ? 1 : 0);
 			int ty = 4;
 			if (hf) {
 				Gfx.text(g, font, top, (tw - font.width(top)) / 2, ty, 0xFF7CC4FF, true);
@@ -117,13 +112,8 @@ final class FlatPreview {
 			}
 			for (int i = 0; i < list.size(); i++) {
 				Guest p = list.get(i);
-				int px = (tw - listW) / 2 + i / rows * (cw + 2), py = ty + i % rows * 10, bg = 0x20FFFFFF;
-				if (Settings.TB_SELF.bool() && p.name().equals(me())) {
-					bg = 0x70 << 24 | Settings.TB_SELF_COLOR.argb() & 0xFFFFFF;
-				} else if (friends.contains(p.name().toLowerCase(Locale.ROOT))) {
-					bg = 0x60 << 24 | Settings.TB_FRIEND_COLOR.argb() & 0xFFFFFF;
-				}
-				g.fill(px, py, px + cw, py + 9, bg);
+				int px = (tw - listW) / 2 + i / rows * (cw + 2), py = ty + i % rows * (rh + 1);
+				TabMarks.row(g, px, py, cw, rh, TabMarks.of(p.name(), me()));
 				if (heads) {
 					head(g, p.name(), px + 1, py, 8);
 				}

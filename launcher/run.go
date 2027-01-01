@@ -173,6 +173,7 @@ func commandFor(javaExe string, p Profile, v *version, vars map[string]string) [
 	if wd, err := workDir(); err == nil {
 		args = append(args, "-Djenoxx.home="+wd) // Launcher-Ordner fuer den Mod (Cloud-Sync-Schalter im Spiel)
 	}
+	args = append(args, "-Djenoxx.restart=1") // dieser Launcher kann das Spiel nach Hotwire wieder oeffnen (restart.go)
 	if runtime.GOOS != "windows" { // dort heisst das Programm anders: fuer den Konto-Wechsel im Spiel
 		if exe, err := os.Executable(); err == nil {
 			args = append(args, "-Djenoxx.exe="+lastingExe(exe))
@@ -215,6 +216,7 @@ func startGame(p Profile, s session) error {
 	if err := os.MkdirAll(gameDir, 0o755); err != nil {
 		return err
 	}
+	_ = os.Remove(restartFile(gameDir)) // Wunsch aus einem frueheren Start
 	fixEssentialBreakers(p) // z. B. NotSoEssential: blockiert Essential
 	if err := syncThemeToGame(gameDir, settings.get()); err != nil {
 		ui.log("Design konnte nicht ins Spiel uebernommen werden: " + err.Error())
@@ -304,7 +306,13 @@ func startGame(p Profile, s session) error {
 			logln("Minecraft wurde beendet.")
 		}
 		endSession(p, g, crashed)
+		again, want := restartWish(gameDir, g.started)
+		want = want && !stopped && !crashed
 		ui.emit(event{Type: "game", State: "stopped", Text: p.ID, OK: !crashed})
+		if want {
+			restartGame(p.ID, s.UUID, again)
+			return
+		}
 		cloud.srv.afterGame(crashed)
 		cloudNow(p.ID) // Aenderungen aus dem Spiel sichern - auf anderen PCs kommen sie dann an
 	}()

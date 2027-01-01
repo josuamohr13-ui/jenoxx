@@ -281,6 +281,10 @@ public class FriendsScreen extends Screen {
 					r.buttons.add("Join");
 					r.actions.add(() -> HostWorld.join(fr.host));
 					r.blueButton = 0;
+				} else if (fr.online && FriendGames.joinable(fr.where)) {
+					r.buttons.add("Join");
+					r.actions.add(() -> HostWorld.joinServer(fr.where));
+					r.blueButton = 0;
 				}
 				r.open = () -> openChat(fr.name, false);
 				r.menu = () -> friendActions(fr);

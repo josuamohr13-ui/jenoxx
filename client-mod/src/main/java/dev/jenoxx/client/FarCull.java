@@ -102,17 +102,17 @@ public final class FarCull {
 
 	// ---------- Tiere, Monster, Items: jeden Frame gefragt, deshalb so billig wie moeglich ----------
 
-	private static final int OTHER = 0, ITEM = 1, ORB = 2, HANGING = 3, STAND = 4, MOB = 5, GUARDIAN = 6;
+	private static final int OTHER = 0, ITEM = 1, ORB = 2, HANGING = 3, STAND = 4, MOB = 5, GUARDIAN = 6, PLAYER = 7;
 	private static final ClassValue<Integer> KIND = new ClassValue<>() {
 		@Override
 		protected Integer computeValue(Class<?> c) {
 			return ItemEntity.class.isAssignableFrom(c) ? ITEM : ExperienceOrb.class.isAssignableFrom(c) ? ORB : HangingEntity.class.isAssignableFrom(c) ? HANGING
 					: ArmorStand.class.isAssignableFrom(c) ? STAND : net.minecraft.world.entity.monster.Guardian.class.isAssignableFrom(c) ? GUARDIAN
-					: net.minecraft.world.entity.Mob.class.isAssignableFrom(c) ? MOB : OTHER;
+					: net.minecraft.world.entity.Mob.class.isAssignableFrom(c) ? MOB : net.minecraft.world.entity.player.Player.class.isAssignableFrom(c) ? PLAYER : OTHER;
 		}
 	};
 	/** Grenzen je Art im Quadrat, einmal pro Tick aus den Einstellungen geholt; 0 = immer zeichnen. */
-	private static final double[] FAR = new double[7];
+	private static final double[] FAR = new double[8];
 	private static boolean on, behind, walls;
 	private static int ticks;
 	/** Hinter Waenden versteckt bis zu diesem Tick. */
@@ -124,6 +124,7 @@ public final class FarCull {
 	/** Nach jedem Bild: die Kamera steht im naechsten vielleicht anders. */
 	public static void newFrame() {
 		stale = true;
+		Crowd.frame();
 	}
 
 	/** Wie oft in jedem Tick nach Bloecken mit Partikeln gesucht wird (Minecraft: 667). */
@@ -133,6 +134,11 @@ public final class FarCull {
 		}
 		int how = Settings.FB_AMBIENT.get();
 		return how == 0 ? tries : how == 1 ? tries / 2 : tries / 5;
+	}
+
+	/** Cosmetics und Pets von Spielern, die ganz hinter Bloecken stehen (die Spieler selbst bleiben, wie sie sind). */
+	static boolean covered(int entityId) {
+		return walls && !HIDDEN.isEmpty() && HIDDEN.getOrDefault(entityId, -1) >= ticks;
 	}
 
 	static void tick(net.minecraft.client.Minecraft mc) {
@@ -162,7 +168,7 @@ public final class FarCull {
 		var v = mc.player.getDeltaMovement();
 		for (Entity e : mc.level.entitiesForRendering()) {
 			int kind = KIND.get(e.getClass());
-			if (kind == OTHER || kind == HANGING || kind == GUARDIAN) {
+			if (kind == OTHER || kind == HANGING || kind == GUARDIAN || e == mc.player) {
 				continue;
 			}
 			int id = e.getId(), until = HIDDEN.getOrDefault(id, -1);
@@ -173,7 +179,7 @@ public final class FarCull {
 			if (behind && dx * fx + dy * fy + dz * fz < 0) {
 				continue; // wird sowieso nicht gezeichnet
 			}
-			if (d2 < 36 || d2 > 128 * 128 || e.hasCustomName() || e.isCurrentlyGlowing() || !covered(mc.level, e, v)) {
+			if (d2 < 36 || d2 > 128 * 128 || e.hasCustomName() || e.isCurrentlyGlowing() || !covered(mc.level, e, v, kind == PLAYER ? 1.3 : 0.4)) {
 				HIDDEN.remove(id);
 			} else {
 				HIDDEN.put(id, ticks + 4);
@@ -185,8 +191,8 @@ public final class FarCull {
 	}
 
 	/** Verdecken Bloecke das ganze Tier? Auch von dort aus, wo man in zwei Ticks steht - sonst taucht es zu spaet auf. */
-	private static boolean covered(net.minecraft.world.level.Level level, Entity e, net.minecraft.world.phys.Vec3 v) {
-		var b = e.getBoundingBox().inflate(0.4);
+	private static boolean covered(net.minecraft.world.level.Level level, Entity e, net.minecraft.world.phys.Vec3 v, double more) {
+		var b = e.getBoundingBox().inflate(more, 0.4, more);
 		double mx = (b.minX + b.maxX) / 2, my = (b.minY + b.maxY) / 2, mz = (b.minZ + b.maxZ) / 2;
 		if (!blocked(level, cx, cy, cz, mx, my, mz) || !blocked(level, cx, cy, cz, mx, b.maxY, mz)) {
 			return false;
@@ -254,7 +260,7 @@ public final class FarCull {
 			return false;
 		}
 		int kind = KIND.get(e.getClass());
-		if (kind == OTHER) {
+		if (kind == OTHER || kind == PLAYER) {
 			return false;
 		}
 		double dx = e.getX() - camX, dy = e.getY() - camY, dz = e.getZ() - camZ, d2 = dx * dx + dy * dy + dz * dz;

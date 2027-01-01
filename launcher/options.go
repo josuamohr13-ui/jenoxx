@@ -71,7 +71,9 @@ func extraGameArgs(p Profile) []string {
 	} else if p.Width > 0 && p.Height > 0 {
 		args = append(args, "--width", strconv.Itoa(p.Width), "--height", strconv.Itoa(p.Height))
 	}
-	if p.Server != "" {
+	if p.world != "" && mcMinor(p.MC) >= 20 {
+		args = append(args, "--quickPlaySingleplayer", p.world)
+	} else if p.Server != "" {
 		if mcMinor(p.MC) >= 20 {
 			args = append(args, "--quickPlayMultiplayer", p.Server)
 		} else {

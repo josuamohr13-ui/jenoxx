@@ -53,7 +53,7 @@ final class CosmeticsMyth {
 	private static final Map<String, Soft> FIXED = new HashMap<>();
 
 	private static Soft fixed(String key, Supplier<Soft> build) {
-		return FIXED.computeIfAbsent(Cosmetics.tag(key), k -> build.get());
+		return Soft.fixed(FIXED, key, build);
 	}
 
 	/** Zweiseitiges Viereck; das Licht faellt auf beiden Seiten von oben ein, sonst wirken duenne Flaechen grau. */

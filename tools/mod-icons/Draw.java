@@ -28,6 +28,10 @@ public class Draw {
 				g.setPaint(Color.WHITE);
 				line(7, new Line2D.Double(36, 48, 48, 36)); line(7, new Line2D.Double(80, 92, 92, 80));
 			}
+			case "hotwire" -> { // Blitz im Ring
+				line(9, new Arc2D.Double(14, 14, 100, 100, 62, 296, Arc2D.OPEN));
+				g.fill(path(true, 74, 8, 36, 70, 60, 70, 52, 116, 94, 52, 68, 52));
+			}
 			case "mini_games" -> { // Gamepad
 				Area a = new Area(box(14, 36, 100, 52, 26));
 				a.add(new Area(new Ellipse2D.Double(8, 50, 44, 58))); a.add(new Area(new Ellipse2D.Double(76, 50, 44, 58)));
@@ -41,7 +45,7 @@ public class Draw {
 	}
 
 	public static void main(String[] a) throws Exception {
-		for (String n : new String[] {"skill_trainer", "connected_textures", "mini_games"}) {
+		for (String n : new String[] {"skill_trainer", "connected_textures", "mini_games", "hotwire"}) {
 			BufferedImage big = new BufferedImage(512, 512, BufferedImage.TYPE_INT_ARGB), im = new BufferedImage(128, 128, BufferedImage.TYPE_INT_ARGB);
 			g = big.createGraphics(); g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON); g.scale(4, 4); icon(n); g.dispose();
 			for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) { int s = 0, c = 0; for (int k = 0; k < 16; k++) { int p = big.getRGB(x * 4 + k % 4, y * 4 + k / 4); s += p >>> 24; c += (p & 255) * (p >>> 24); } im.setRGB(x, y, s == 0 ? 0xFFFFFF : s / 16 << 24 | c / s * 0x10101); }

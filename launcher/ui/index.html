@@ -52,6 +52,28 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 .bg > .img { background: center / cover no-repeat; }
 .bg > .shade { background: #000; opacity: 0; }
 .bg.noglow .orb { display: none; }
+.bg > .tint, .bg > .vig, .bg > .fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bg > .tint { mix-blend-mode: color; opacity: 0; }
+.bg > .vig { opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, #000 118%); }
+.bg > .fx { display: none; }
+.bg.hasfx > .fx { display: block; }
+.bg > .img, .bg > .land { transform: scale(var(--bz, 1)); }
+.bg.drift > .img, .bg.drift > .land { animation: bgdrift var(--bd, 60s) ease-in-out infinite alternate; }
+@keyframes bgdrift { from { transform: scale(var(--bz, 1)); } to { transform: scale(calc(var(--bz, 1) * 1.14)) translate(-2.2%, 1.4%); } }
+.bgpv { position: sticky; top: 0; z-index: 8; width: 100%; height: clamp(150px, 36vh, 330px); border-radius: 20px; overflow: hidden; margin: 12px 0 14px; background: #05070b; box-shadow: inset 0 0 0 1px var(--line), 0 14px 34px rgba(0,0,0,.3); }
+[data-corners=square] .bgpv { border-radius: 4px; }
+.bgpvin { position: absolute; left: 0; top: 50%; width: 1280px; height: 720px; transform-origin: 0 50%; transform: translateY(-50%) scale(var(--pv, .5)); }
+.bgpvin > .bg { position: absolute; }
+.bgpv .btn { position: absolute; right: 12px; top: 12px; z-index: 3; background: rgba(12,14,20,.55); color: #fff; border-color: rgba(255,255,255,.2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.bgmock { position: absolute; left: 60px; top: 265px; z-index: 2; display: flex; flex-direction: column; gap: 14px; }
+.bgmock i { width: 150px; height: 12px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 55%, transparent); } .bgmock i:nth-child(2) { width: 390px; height: 46px; border-radius: 16px; background: var(--ink); } .bgmock i:nth-child(3) { width: 260px; }
+.bgmock b { width: 170px; height: 50px; margin-top: 10px; border-radius: 25px; background: var(--accent); }
+#bgCard > div[data-t]:not(.on) { display: none; }
+#bgTabs { margin-bottom: 4px; }
+.bgpats.fxs { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); } .fxs button { height: 84px; } .fxs canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bgsave { display: flex; gap: 10px; } .bgsave .field { flex: 1; min-width: 0; }
+.scenes .del { position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; border-radius: 8px; background: rgba(0,0,0,.6); color: #fff; display: none; align-items: center; justify-content: center; } .scenes button:hover .del, .scenes .del:focus-visible { display: flex; } .scenes .del .ic { width: 13px; height: 13px; }
+.range.mid { --mid: 1; }
 .pat { --pc: color-mix(in srgb, var(--accent) 45%, #fff); }
 .pat[data-p="grid"] { background-image: linear-gradient(var(--pc) 1px, transparent 1px), linear-gradient(90deg, var(--pc) 1px, transparent 1px); background-size: 44px 44px; opacity: .1; }
 .pat[data-p="dots"] { background-image: radial-gradient(var(--pc) 1.3px, transparent 1.8px); background-size: 22px 22px; }
@@ -85,8 +107,12 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 .bggal .add .ic { width: 18px; height: 18px; }
 .setrow.col { flex-direction: column; align-items: stretch; gap: 10px; }
 .bgcols { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-.bgcols input[type=color] { width: 40px; height: 30px; border: 0; background: none; cursor: pointer; padding: 0; }
-.colors .grad { width: 26px; height: 26px; }
+.bgcols input[type=color] { appearance: none; width: 48px; height: 30px; border: 1px solid var(--line-2); border-radius: 15px; background: none; cursor: pointer; padding: 0; overflow: hidden; }
+.bgcols input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.bgcols input[type=color]::-webkit-color-swatch { border: 0; border-radius: 15px; }
+.colors button { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; cursor: pointer; transition: transform .15s; }
+.colors button:hover { transform: scale(1.12); }
+.colors button.on { box-shadow: 0 0 0 2px var(--accent); }
 .bg .grid { position: absolute; inset: -50%; background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
   background-size: 48px 48px; transform: perspective(900px) rotateX(58deg) translateY(-8%); mask-image: radial-gradient(closest-side, #000 30%, transparent); }
 .bg .orb { position: absolute; width: 520px; height: 520px; border-radius: 50%; filter: blur(90px); opacity: .32; background: var(--accent); }
@@ -626,9 +652,15 @@ label.on .swatch::after { content: ""; position: absolute; inset: -5px; border-r
 .bg .land, .bg .veil { position: absolute; inset: 0; display: none; }
 .bg[data-mode="default"] .land, .bg[data-mode="default"] .veil { display: block; }
 .bg .land { background: url("land.webp") center 40% / cover no-repeat; transition: opacity .5s; }
-.bg .land.soft { inset: -60px; filter: blur(38px) saturate(130%); opacity: 1; }
+.bg .land:not(.soft) { filter: var(--bf, none); }
+.bg .land.soft { inset: -60px; filter: blur(38px) saturate(130%) var(--bfs, ); opacity: 1; }
+.bgprev .land.soft, .bg.sharp .land.soft { opacity: 0; }
+.bgprev .veil { background: linear-gradient(90deg, rgba(6,7,10,.86), rgba(6,7,10,.5) 38%, rgba(6,7,10,.12) 68%, rgba(6,7,10,.3)), linear-gradient(0deg, rgba(6,7,10,.55), transparent 40%) !important; }
+[data-mode=light] .bgprev .veil { background: linear-gradient(90deg, rgba(244,245,248,.92), rgba(244,245,248,.62) 38%, rgba(244,245,248,.06) 68%, rgba(244,245,248,.2)), linear-gradient(0deg, rgba(244,245,248,.5), transparent 40%) !important; }
 body[data-page=home] .bg .land.soft { opacity: 0; }
 .bg .veil { background: rgba(6,7,10,.66); transition: background .5s; }
+[data-over=dark] .bg .veil, [data-over=light] .bg .veil { display: block; z-index: 1; }
+[data-over=dark] .bg .fx, [data-over=light] .bg .fx { z-index: 2; }
 body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(6,7,10,.86), rgba(6,7,10,.5) 38%, rgba(6,7,10,.12) 68%, rgba(6,7,10,.3)), linear-gradient(0deg, rgba(6,7,10,.55), transparent 40%); }
 [data-mode=light] .bg .veil { background: rgba(240,241,245,.7); }
 [data-mode=light] body[data-page=home] .bg .veil { background: linear-gradient(90deg, rgba(244,245,248,.92), rgba(244,245,248,.62) 38%, rgba(244,245,248,.06) 68%, rgba(244,245,248,.2)), linear-gradient(0deg, rgba(244,245,248,.5), transparent 40%); }
@@ -1031,7 +1063,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
 </style>
 </head>
 <body data-page="home">
-<div class="bg" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="shade"></div><div class="grid"></div><div class="pat"></div><div class="orb o1"></div><div class="orb o2"></div></div>
+<div class="bg" id="bgMain" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="tint"></div><div class="shade"></div><canvas class="fx"></canvas><div class="grid"></div><div class="pat"></div><div class="vig"></div><div class="orb o1"></div><div class="orb o2"></div></div>
 
 <div class="winctl" id="winCtl">
   <button data-w="min" title="Minimieren" aria-label="Minimieren"><svg viewBox="0 0 12 12"><path d="M1.5 6h9"/></svg></button>
@@ -1338,16 +1370,31 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
         </div>
         <div class="card" data-s="look" id="bgCard">
           <h3><span class="ic" data-i="image"></span>Hintergrund</h3>
-          <div class="setrow col"><div class="st"><b>Art</b><span>Eine Welt aus Minecraft, eine eigene Farbe, ein Farbverlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="default">Minecraft</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
-          <div class="setrow col" id="bgSceneRow"><div class="st"><b>Welt</b><span>Alles echte Aufnahmen aus dem Spiel. Auf der Startseite kommst du über das Bild-Symbol neben deinem Skin hierher.</span></div><div class="scenes" id="bgScenes"></div></div>
-          <div class="setrow col" id="bgColRow"><div class="st"><b id="bgColTitle">Farbe</b><span id="bgColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="bgSw"></div><input type="color" id="bgC1" title="Farbe 1"><input type="color" id="bgC2" title="Farbe 2"></div></div>
-          <div class="setrow" id="bgAngleRow"><div class="st"><b>Richtung</b><span id="bgAngleTxt">135°</span></div><input type="range" class="range" id="bgAngle" min="0" max="360" step="5" style="width:180px"></div>
-          <div class="setrow col" id="bgImgRow"><div class="st"><b>Eigene Bilder</b><span>PNG, JPG, GIF (auch animiert) oder WebP, bis 25 MB. Klick wählt ein Bild, das X löscht es.</span></div><div class="bggal" id="bgGal"></div></div>
-          <div class="setrow" id="bgDimRow"><div class="st"><b>Abdunkeln</b><span id="bgDimTxt">35 %</span></div><input type="range" class="range" id="bgDim" min="0" max="90" step="1" style="width:180px"></div>
-          <div class="setrow" id="bgBlurRow"><div class="st"><b>Weichzeichnen</b><span id="bgBlurTxt">0 px</span></div><input type="range" class="range" id="bgBlur" min="0" max="30" step="1" style="width:180px"></div>
-          <div class="setrow col"><div class="st"><b>Muster</b><span>Liegt über Farbe oder Bild und nimmt die Akzentfarbe an.</span></div><div class="bgpats" id="bgPats"></div></div>
-          <div class="setrow" id="bgPatARow"><div class="st"><b>Muster-Stärke</b><span id="bgPatATxt">50 %</span></div><input type="range" class="range" id="bgPatA" min="5" max="100" step="1" style="width:180px"></div>
-          <div class="setrow"><div class="st"><b>Leuchten</b><span>Weiche Lichtflecken in der Akzentfarbe.</span></div><label class="sw"><input type="checkbox" id="bgGlow"><span></span></label></div>
+          <div class="bgpv" id="bgPv"><div class="bgpvin"><div class="bg bgprev" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="tint"></div><div class="shade"></div><canvas class="fx"></canvas><div class="grid"></div><div class="pat"></div><div class="vig"></div><div class="orb o1"></div><div class="orb o2"></div></div><div class="bgmock"><i></i><i></i><i></i><b></b></div></div><button type="button" class="btn" id="bgReset"><span class="ic" data-i="undo" style="width:15px;height:15px"></span><span>Zurücksetzen</span></button></div>
+          <div class="seg" id="bgTabs"><button data-t="base">Bild</button><button data-t="edit">Anpassen</button><button data-t="fx">Animation</button><button data-t="pat">Muster</button><button data-t="looks">Looks</button></div>
+          <div data-t="base">
+            <div class="setrow col"><div class="st"><b>Art</b><span>Eine Welt aus Minecraft, eine eigene Farbe, ein Farbverlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="default">Minecraft</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
+            <div class="setrow col" id="bgSceneRow"><div class="st"><b>Welt</b><span>Alles echte Aufnahmen aus dem Spiel. Auf der Startseite kommst du über das Bild-Symbol neben deinem Skin hierher.</span></div><div class="scenes" id="bgScenes"></div></div>
+            <div class="setrow col" id="bgColRow"><div class="st"><b id="bgColTitle">Farbe</b><span id="bgColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="bgSw"></div><input type="color" id="bgC1" title="Farbe 1"><input type="color" id="bgC2" title="Farbe 2"></div></div>
+            <div class="setrow" id="bgAngleRow"><div class="st"><b>Richtung</b><span id="bgAngleTxt">135°</span></div><input type="range" class="range" id="bgAngle" min="0" max="360" step="5" style="width:180px"></div>
+            <div class="setrow col" id="bgImgRow"><div class="st"><b>Eigene Bilder</b><span>PNG, JPG, GIF (auch animiert) oder WebP, bis 25 MB. Klick wählt ein Bild, das X löscht es.</span></div><div class="bggal" id="bgGal"></div></div>
+            <div class="setrow col" id="bgShaderRow"><div class="st"><b>Shader-Licht</b><span>Sonnenstrahlen, Leuchten und Farben wie mit einem Shader. Der Launcher rechnet das aus dem normalen Bild.</span></div><div class="scenes" id="bgShaders"></div></div>
+          </div>
+          <div data-t="edit" id="bgEdit"></div>
+          <div data-t="fx">
+            <div class="setrow col"><div class="st"><b>Animation</b><span>Läuft über deinem Hintergrund. Während du spielst, macht sie Pause.</span></div><div class="bgpats fxs" id="bgFxs"></div></div>
+            <div id="bgFxOpts"></div>
+            <div class="setrow" id="bgFxColRow"><div class="st"><b>Farbe der Animation</b><span>Automatisch oder deine eigene.</span></div><div class="bgcols"><button type="button" class="btn sm" id="bgFxAuto">Automatisch</button><input type="color" id="bgFxC" title="Farbe der Animation"></div></div>
+          </div>
+          <div data-t="pat">
+            <div class="setrow col"><div class="st"><b>Muster</b><span>Liegt über Farbe oder Bild und nimmt die Akzentfarbe an.</span></div><div class="bgpats" id="bgPats"></div></div>
+            <div class="setrow" id="bgPatARow"><div class="st"><b>Muster-Stärke</b><span id="bgPatATxt">50 %</span></div><input type="range" class="range" id="bgPatA" min="5" max="100" step="1" style="width:180px"></div>
+            <div class="setrow" id="bgGlowRow"><div class="st"><b>Leuchten</b><span>Weiche Lichtflecken in der Akzentfarbe.</span></div><label class="sw"><input type="checkbox" id="bgGlow"><span></span></label></div>
+          </div>
+          <div data-t="looks">
+            <div class="setrow col"><div class="st"><b>Fertige Looks</b><span>Ein Klick stellt alles ein. Danach kannst du jeden Look weiter anpassen.</span></div><div class="scenes" id="bgReady"></div></div>
+            <div class="setrow col"><div class="st"><b>Deine Looks</b><span>Speichere deinen Hintergrund mit einem Namen und wechsle später mit einem Klick.</span></div><div class="bgsave"><input class="field" id="bgLookName" maxlength="30" placeholder="Name, zum Beispiel Mein Gewitter"><button type="button" class="btn primary" id="bgLookSave">Speichern</button></div><div class="scenes" id="bgMine"></div></div>
+          </div>
           <input type="file" id="bgFile" accept="image/png,image/jpeg,image/gif,image/webp" class="hide" multiple>
         </div>
         <div class="card" data-s="window">
@@ -4428,62 +4475,316 @@ const THEME_SVG = {
 };
 function applyThemeBtn() { const t = document.documentElement.dataset.theme === "light" ? "light" : "dark"; const b = $("thmBtn"); if (b) { b.innerHTML = THEME_SVG[t]; b.title = t === "light" ? "Dunkel" : "Hell"; } }
 if ($("thmBtn")) $("thmBtn").onclick = async () => { const next = (CFG.themeResolved || "dark") === "light" ? "dark" : "light"; await saveCfg({ themeMode: next }); if (typeof renderTheme === "function") renderTheme(); };
-/* ---------- Hintergrund: Standard, Farbe, Verlauf oder eigenes Bild, darueber ein Muster ---------- */
+/* ---------- Hintergrund: Minecraft-Welt, Farbe, Verlauf oder eigenes Bild; darueber Farben, Animation und Muster ---------- */
 const BG_PATS = [["grid3d", "3D-Gitter"], ["none", "Keins"], ["grid", "Raster"], ["dots", "Punkte"], ["lines", "Streifen"], ["checks", "Karos"], ["hex", "Waben"], ["waves", "Wellen"], ["stars", "Sterne"], ["pixels", "Pixel"], ["circuit", "Platine"]];
 const BG_SOLID = ["#06080d", "#0d1117", "#101826", "#140c24", "#1b0d14", "#08160f", "#1a1408", "#202225"];
 const BG_GRADS = [["#0f2027", "#2c5364"], ["#1a0b2e", "#3b0d4f"], ["#0b1a2e", "#0f3d3e"], ["#2b0f0f", "#4a1c0b"], ["#0d0d0d", "#1f2a44"], ["#12002b", "#002a36"], ["#20120a", "#3a2a0b"], ["#081018", "#102c3c"]];
 const BG_SCENES = [["", "Kirschblüten"], ["jungle", "Dschungel"], ["village", "Dorf"], ["cave", "Höhle"], ["snow", "Eis und Schnee"], ["night", "Sternenhimmel"], ["nether", "Nether"], ["end", "Das Ende"]];
 const scenePic = id => id ? "scenes/" + id + ".webp" : "land.webp";
 const bgPatA = () => (CFG.bgPatternAlpha || 50) / 100;
-function applyBg() {
-  const bg = document.querySelector(".bg"); if (!bg || !CFG) return;
-  const m = ["color", "gradient", "image"].includes(CFG.bgMode) ? CFG.bgMode : "default", pat = CFG.bgPattern || "grid3d";
-  const c1 = CFG.bgColor || "#0d1117", c2 = CFG.bgColor2 || "#1a0b2e", img = m === "image" && CFG.bgImage;
-  bg.dataset.mode = m;
-  const sc = BG_SCENES.some(x => x[0] === CFG.bgScene) ? CFG.bgScene : "";
-  if (bg.dataset.scene !== sc) { bg.dataset.scene = sc; bg.querySelectorAll(".land").forEach(l => l.style.backgroundImage = 'url("' + scenePic(sc) + '")'); }
-  bg.querySelector(".base").style.background = m === "color" ? c1 : m === "gradient" ? "linear-gradient(" + (CFG.bgAngle || 135) + "deg, " + c1 + ", " + c2 + ")" : m === "image" ? "#05070b" : "";
-  const im = bg.querySelector(".img"), blur = img ? (CFG.bgBlur || 0) : 0;
-  im.style.backgroundImage = img ? 'url("api/background/image?id=' + enc(CFG.bgImage) + '")' : "none";
-  im.style.filter = blur ? "blur(" + blur + "px)" : ""; im.style.inset = blur ? (-blur * 2) + "px" : "0";
-  bg.querySelector(".shade").style.opacity = img ? (CFG.bgDim === undefined ? 35 : CFG.bgDim) / 100 : 0;
-  const g = bg.querySelector(".grid"); g.style.display = pat === "grid3d" ? "" : "none"; g.style.opacity = Math.min(2.2, bgPatA() * 2);
-  const p = bg.querySelector(".pat"); p.dataset.p = pat === "grid3d" || pat === "none" ? "" : pat; p.style.opacity = pat === "grid" ? bgPatA() * .3 : bgPatA() * .32;
-  bg.classList.toggle("noglow", !!CFG.bgNoGlow);
+const BG_SHADERS = [["", "Normal"], ["day", "Heller Tag"], ["sunset", "Sonnenuntergang"], ["night", "Mondnacht"], ["dream", "Traumlicht"]];
+const BG_FX = [["", "Keine"], ["storm", "Gewitter"], ["rain", "Regen"], ["snow", "Schnee"], ["petals", "Blütenblätter"], ["aurora", "Nordlicht"], ["stars", "Sternschnuppen"], ["fireflies", "Glühwürmchen"], ["embers", "Funken"], ["clouds", "Nebel"], ["portal", "Portal"], ["blobs", "Farbnebel"]];
+const BG_SUN = { "": [.48, .3], jungle: [.78, .06], village: [.27, .2], cave: [.62, .04], snow: [.295, .5], night: [.72, .12], nether: [.29, .45], end: [.55, .12] };
+/* Regler: Name, Wert, von, bis, Einheit, wann sichtbar. 0 heisst unveraendert. */
+const BG_EDIT = [["Helligkeit", "bgBright", -60, 60, "%"], ["Kontrast", "bgContrast", -50, 50, "%"], ["Farbkraft", "bgSat", -100, 100, "%"], ["Farbton", "bgHue", -180, 180, "°"], ["Abdunkeln", "bgDim", 0, 90, "%"], ["Weichzeichnen", "bgBlur", 0, 30, "px"],
+  ["Näher heran", "bgZoom", 0, 150, "%"], ["Ausschnitt links und rechts", "bgX", -50, 50, ""], ["Ausschnitt oben und unten", "bgY", -50, 50, ""], ["Langsame Kamerafahrt", "bgDrift", 0, 100, "%"], ["Dunkler Rand", "bgVignette", 0, 100, "%"]];
+const BG_FLAT = ["bgBright", "bgContrast", "bgSat", "bgHue", "bgBlur", "bgZoom", "bgX", "bgY", "bgDrift"]; // ohne Bild nicht sinnvoll
+const BG_CLEAR = { bgMode: "", bgScene: "", bgShader: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgImage: "", bgDim: 0, bgBlur: 0, bgNoGlow: false, bgBright: 0, bgContrast: 0, bgSat: 0, bgHue: 0, bgZoom: 0, bgX: 0, bgY: 0, bgVignette: 0, bgTint: "", bgTintAlpha: 0, bgDrift: 0, bgSharp: false, bgFx: "", bgFxAmount: 0, bgFxSpeed: 0, bgFxColor: "" };
+const BG_READY = [["Gewitternacht", { bgScene: "jungle", bgShader: "night", bgFx: "storm" }], ["Goldener Abend", { bgScene: "village", bgShader: "sunset", bgFx: "fireflies" }], ["Nordlicht", { bgScene: "snow", bgShader: "night", bgFx: "aurora", bgDrift: 30 }], ["Blütenregen", { bgShader: "day", bgFx: "petals" }],
+  ["Glut", { bgScene: "nether", bgShader: "sunset", bgFx: "embers" }], ["Ender-Portal", { bgScene: "end", bgShader: "dream", bgFx: "portal" }], ["Sternenklar", { bgScene: "night", bgShader: "night", bgFx: "stars" }], ["Nebelwald", { bgScene: "jungle", bgShader: "dream", bgFx: "clouds", bgSat: -25 }], ["Wintertag", { bgScene: "snow", bgShader: "day", bgFx: "snow" }], ["Neon", { bgMode: "gradient", bgColor: "#12002b", bgColor2: "#002a36", bgFx: "blobs" }]];
+const bgModeOf = c => ["color", "gradient", "image"].includes(c.bgMode) ? c.bgMode : "default";
+const bgPicOf = c => { const m = bgModeOf(c); return m === "image" ? (c.bgImage ? "api/background/image?id=" + enc(c.bgImage) : "") : m === "default" ? scenePic(BG_SCENES.some(x => x[0] === c.bgScene) ? c.bgScene : "") : ""; };
+const bgCanShade = c => { const m = bgModeOf(c); return m === "default" || m === "image" && !!c.bgImage && !/\.gif$/.test(c.bgImage); };
+
+/* ---------- Shader-Licht: einmal auf der Grafikkarte ausgerechnet, danach ist es ein normales Bild und kostet nichts ---------- */
+const bgLit = new Map();
+function litPic(c) {
+  const src = bgPicOf(c); if (!c.bgShader || !src || !bgCanShade(c)) return null;
+  const key = c.bgShader + "|" + src; let p = bgLit.get(key);
+  if (!p) {
+    if (bgLit.size > 11) bgLit.delete(bgLit.keys().next().value);
+    p = { url: "", job: null }; bgLit.set(key, p);
+    p.job = shadePic(src, c.bgShader, bgModeOf(c) === "image" ? null : BG_SUN[c.bgScene || ""]).then(u => { p.url = u; }).catch(() => { p.url = ""; }).then(() => applyBg());
+  }
+  return p.url || null;
 }
+const SHADE = { // Licht, Kontrast, Farbkraft, Schatten-Farbe, Licht-Farbe, Strahlen, Leuchten, ab wann hell, Farbe der Strahlen
+  day: [1.12, 1.12, 1.24, [.93, .98, 1.1], [1.06, 1.02, .94], .62, .42, .6, [1, .93, .76]],
+  sunset: [.94, 1.2, 1.22, [.78, .74, 1.14], [1.38, .92, .58], .95, .55, .52, [1, .58, .27]],
+  night: [.2, 1.2, .62, [.5, .78, 1.5], [.5, .74, 1.36], .3, .3, .8, [.55, .74, 1]],
+  dream: [1.08, .94, 1.12, [1.04, .92, 1.16], [1.1, 1.0, 1.06], .5, .95, .42, [1, .84, .95]]
+};
+async function shadePic(src, style, sun) {
+  const im = new Image(); im.src = src; await im.decode();
+  const k = Math.min(1, 1920 / im.naturalWidth, 1200 / im.naturalHeight), W = Math.round(im.naturalWidth * k), H = Math.round(im.naturalHeight * k);
+  const c2 = document.createElement("canvas"); c2.width = W; c2.height = H; const x2 = c2.getContext("2d"); x2.drawImage(im, 0, 0, W, H);
+  const t = document.createElement("canvas"); t.width = 32; t.height = 18; const q = t.getContext("2d"); q.drawImage(c2, 0, 0, 32, 18); const d = q.getImageData(0, 0, 32, 18).data; let avg = .02; for (let i = 0; i < d.length; i += 4) avg += (d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722) / 255 / 576;
+  if (!sun) { // eigenes Bild: die hellste Stelle oben ist die Sonne
+    let best = -1; sun = [.7, .1];
+    for (let y = 0; y < 11; y++) for (let x = 0; x < 32; x++) { const i = (y * 32 + x) * 4, l = d[i] + d[i + 1] + d[i + 2] - y * 6; if (l > best) { best = l; sun = [(x + .5) / 32, (y + .5) / 18]; } }
+  }
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const gl = cv.getContext("webgl", { preserveDrawingBuffer: true, antialias: false }); if (!gl) throw new Error("kein WebGL");
+  const VS = "attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}", HEAD = "precision highp float;varying vec2 v;uniform sampler2D a,b,c,d;uniform vec2 s,px;uniform vec4 k;uniform vec3 lo,hi,rc;float L(vec3 x){return dot(x,vec3(.2126,.7152,.0722));}\n";
+  const prog = fs => { const p = gl.createProgram(); for (const [t, q] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, HEAD + fs]]) { const s = gl.createShader(t); gl.shaderSource(s, q); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p); return p; };
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const tex = (w, h, data) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); if (data) { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data); } else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t; };
+  const buf = (w, h) => { const t = tex(w, h), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { t, f, w, h }; };
+  const [exp0, con, sat, lo, hi, rays, bloom, th, rc] = SHADE[style], exp = exp0 * Math.max(1, Math.min(style === "night" ? 3.6 : 1.5, (style === "night" ? .36 : .24) / avg)); // dunkle Bilder nicht noch dunkler machen
+  const run = (p, to, ins, px) => { gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : W, to ? to.h : H); ins.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(gl.getUniformLocation(p, "abcd"[i]), i); });
+    const u = n => gl.getUniformLocation(p, n); gl.uniform2f(u("s"), sun[0], 1 - sun[1]); if (px) gl.uniform2f(u("px"), px[0], px[1]); gl.uniform4f(u("k"), exp, con, sat, th); gl.uniform3fv(u("lo"), lo); gl.uniform3fv(u("hi"), hi); gl.uniform3fv(u("rc"), rc); gl.uniform2f(u("rb"), rays, bloom); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const w4 = W >> 2, h4 = H >> 2, src0 = tex(W, H, c2);
+  const pDown = prog("void main(){gl_FragColor=texture2D(a,v);}"), pBright = prog("void main(){vec3 x=texture2D(a,v).rgb;float l=L(x);gl_FragColor=vec4(x*smoothstep(k.w,k.w+.32,l),1.);}");
+  const pSun = prog("void main(){vec3 x=texture2D(a,v).rgb;vec2 q=v-s;q.x*=px.x;float d=length(q),sky=smoothstep(.16,.62,L(x))*smoothstep(-.35,.1,v.y-s.y+.25);gl_FragColor=vec4(vec3(sky*(.16+exp(-d*d*34.)*1.1+exp(-d*5.)*.35)),1.);}");
+  const pRay = prog("void main(){vec2 q=v,st=(s-v)/56.;float w=1.,n=0.;vec3 o=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5);q+=st*j;for(int i=0;i<56;i++){o+=texture2D(a,q).rgb*w;n+=w;w*=.972;q+=st;}gl_FragColor=vec4(o/n,1.);}");
+  const pBlur = prog("void main(){vec3 o=vec3(0.);float n=0.;for(int i=-9;i<=9;i++){float f=float(i),w=exp(-f*f/30.);o+=texture2D(a,v+px*f).rgb*w;n+=w;}gl_FragColor=vec4(o/n,1.);}");
+  const pEnd = prog("uniform vec2 rb;vec3 F(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}void main(){vec3 x=texture2D(a,v).rgb,wide=texture2D(d,v).rgb;x=pow(x,vec3(2.2));float l=L(pow(x,vec3(.4545))),wl=L(wide);"
+    + "x*=clamp(1.+(l-wl)*.85,.45,1.6);float m=smoothstep(.08,.72,l);x*=mix(lo,hi,m);float g=L(x);x=max(vec3(0.),mix(vec3(g),x,k.z));x*=k.x*1.05;"
+    + "vec3 glow=texture2D(b,v).rgb,ray=texture2D(c,v).rgb*rc;x+=glow*glow*rb.y*mix(vec3(1.),rc,.5);x+=ray*rb.x*.72;x=F(x*.9);x=pow(x,vec3(.4545));x=(x-.5)*k.y+.5;float r=fract(sin(dot(gl_FragCoord.xy,vec2(91.7,47.3)))*43758.5);gl_FragColor=vec4(clamp(x+(r-.5)/200.,0.,1.),1.);}");
+  const B = [buf(w4, h4), buf(w4, h4), buf(w4, h4), buf(w4, h4), buf(w4, h4), buf(w4, h4)], half = buf(W >> 1, H >> 1);
+  run(pDown, half, [src0]); run(pBright, B[0], [half.t]);
+  for (const r of [1, 2.4]) { run(pBlur, B[1], [B[0].t], [r / w4, 0]); run(pBlur, B[0], [B[1].t], [0, r / h4]); }
+  run(pSun, B[2], [half.t], [W / H, 0]); run(pRay, B[3], [B[2].t]); run(pBlur, B[2], [B[3].t], [.5 / w4, 0]); run(pBlur, B[3], [B[2].t], [0, .5 / h4]);
+  run(pDown, B[4], [half.t]); for (const r of [1.4, 3]) { run(pBlur, B[5], [B[4].t], [r / w4, 0]); run(pBlur, B[4], [B[5].t], [0, r / h4]); }
+  run(pEnd, null, [src0, B[0].t, B[3].t, B[4].t]);
+  const blob = await new Promise(r => cv.toBlob(r, "image/webp", .9)); const lose = gl.getExtension("WEBGL_lose_context"); if (lose) lose.loseContext();
+  if (!blob) throw new Error("kein Bild"); return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); }); // blob: laesst die Content-Security-Policy nicht zu
+}
+
+/* ---------- Animationen ---------- */
+const rnd = (a, b) => a + Math.random() * (b - a), hexRgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const fxDots = new Map();
+function fxDot(rgb) { // weicher Lichtpunkt, einmal gemalt und dann nur noch kopiert
+  const k = rgb.join(); let c = fxDots.get(k); if (c) return c; if (fxDots.size > 60) fxDots.clear();
+  c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [o, a] of [[0, 1], [.18, .72], [.42, .26], [.7, .07], [1, 0]]) g.addColorStop(o, "rgba(" + k + "," + a + ")"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); fxDots.set(k, c); return c;
+}
+const FX_COL = { storm: [[190, 210, 255]], rain: [[190, 210, 240]], snow: [[255, 255, 255]], petals: [[255, 183, 213], [255, 214, 232], [244, 143, 188]], aurora: [[70, 255, 170], [90, 160, 255], [190, 90, 255]], stars: [[255, 255, 255], [190, 215, 255]], fireflies: [[214, 255, 110]], embers: [[255, 150, 50], [255, 90, 30], [255, 205, 90]], clouds: [[205, 215, 230]], portal: [[190, 80, 255], [120, 50, 230], [235, 150, 255]], blobs: [[255, 60, 150], [90, 80, 255], [0, 210, 255], [150, 60, 255], [255, 140, 60]] };
+class BgFx {
+  constructor(cv) { this.cv = cv; this.x = cv.getContext("2d"); this.kind = ""; this.p = []; this.t = 0; this.bolts = []; this.next = 1.2; this.flash = 0; }
+  set(kind, amount, speed, color, light) {
+    const key = [kind, amount, color, light].join(); this.speed = Math.pow(2.6, ((speed || 50) - 50) / 50); if (key === this.key) return; this.key = key; this.light = light;
+    const same = kind === this.kind; this.kind = kind; this.n = (amount || 50) / 50; this.col = color ? [hexRgb(color)] : FX_COL[kind] || [];
+    if (color && ["aurora", "blobs", "petals", "embers", "portal"].includes(kind)) { const [r, g, b] = this.col[0]; this.col.push([r, g, b].map(v => Math.round(v + (255 - v) * .4)), [r, g, b].map(v => Math.round(v * .7))); }
+    if (light && !color && ["storm", "rain", "snow", "stars", "clouds"].includes(kind)) this.col = kind === "snow" || kind === "clouds" ? [[255, 255, 255]] : [[92, 112, 150]];
+    if (!same) { this.bolts = []; this.flash = 0; this.next = this.t + 1; } this.p = []; if (kind) this.fill();
+  }
+  fill() {
+    const many = { storm: 190, rain: 170, snow: 170, petals: 46, stars: 150, fireflies: 46, embers: 80, clouds: 11, portal: 90, blobs: 5, aurora: 3 }[this.kind] || 0;
+    const n = this.kind === "blobs" ? 5 : this.kind === "aurora" ? 3 : Math.max(1, Math.round(many * this.n));
+    for (let i = 0; i < n; i++) { const z = Math.random(); this.p.push({ x: Math.random(), y: Math.random(), z, a: rnd(0, 6.28), b: rnd(.6, 1.4), c: i % this.col.length, s: rnd(0, 100) }); }
+  }
+  size() { const c = this.cv, w = Math.min(1600, c.clientWidth), h = Math.round(w * c.clientHeight / Math.max(1, c.clientWidth)); if (w && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; } return w > 0; }
+  draw(dt) {
+    if (!this.kind || !this.size()) return; dt = Math.min(.1, dt) * this.speed; this.t += dt;
+    const x = this.x, W = this.cv.width, H = this.cv.height; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, W, H); this["f_" + this.kind](x, W, H, dt, this.t, H / 720 * (this.big || 1));
+    x.globalAlpha = 1;
+  }
+  f_rain(x, W, H, dt, t, u) {
+    const wind = .16 + Math.sin(t * .3) * .05, c = this.col[0].join(); x.lineCap = "round";
+    for (let l = 0; l < 3; l++) { // drei Tiefen, je ein Strich-Zug
+      x.beginPath(); const len = (16 + l * 15) * u; x.lineWidth = (.7 + l * .5) * u; x.strokeStyle = "rgba(" + c + "," + (.13 + l * .11) + ")";
+      for (const p of this.p) { if ((p.z * 3 | 0) !== l) continue; p.y += dt * (.95 + l * .5) * p.b; p.x += dt * wind * (1 + l * .5); if (p.y > 1.05) { if (l === 2) p.hit = [p.x, .25]; p.y = -.08; p.x = Math.random() * 1.2 - .2; } const X = p.x * W, Y = p.y * H; x.moveTo(X, Y); x.lineTo(X - len * wind, Y - len); }
+      x.stroke();
+    }
+    for (const p of this.p) if (p.hit) { p.hit[1] -= dt; if (p.hit[1] <= 0) { p.hit = null; continue; } const k = 1 - p.hit[1] / .25; x.globalAlpha = (1 - k) * .5; x.lineWidth = u; x.strokeStyle = "rgb(" + c + ")"; x.beginPath(); x.ellipse(p.hit[0] * W, H * (.985 - p.z * .03), 9 * k * u, 2.6 * k * u, 0, 0, 7); x.stroke(); }
+    x.globalAlpha = 1;
+  }
+  bolt(W, H) {
+    const path = (x0, y0, x1, y1, r) => { let l = [[x0, y0], [x1, y1]]; for (let k = 0; k < 7; k++) { const o = [l[0]]; for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; o.push([(a[0] + b[0]) / 2 + rnd(-r, r), (a[1] + b[1]) / 2 + rnd(-r, r) * .35], b); } l = o; r *= .52; } return l; };
+    const x0 = rnd(.34, .96) * W, m = path(x0, -10, x0 + rnd(-.14, .14) * W, rnd(.5, .78) * H, W * .055), parts = [[m, 1]];
+    for (let i = 0; i < 4; i++) { const s = m[Math.floor(rnd(.15, .75) * m.length)], d = Math.random() < .5 ? -1 : 1; parts.push([path(s[0], s[1], s[0] + d * rnd(.05, .15) * W, s[1] + rnd(.08, .24) * H, W * .018), rnd(.35, .6)]); }
+    return { parts, t: 0, x: x0, far: Math.random() < .3 };
+  }
+  f_storm(x, W, H, dt, t, u) {
+    if (t > this.next) { this.bolts.push(this.bolt(W, H)); this.next = t + rnd(2.6, 7) * Math.max(1, this.speed) / Math.max(.6, this.n); } // nie schneller als etwa alle zwei Sekunden
+    const c = this.col[0], cs = c.join();
+    for (const b of this.bolts) {
+      b.t += dt / this.speed; const q = b.t, a = (q < .07 ? 1 : q < .13 ? .35 : q < .2 ? .9 : Math.max(0, .9 * (1 - (q - .2) / .5))) * (b.far ? .55 : 1); b.a = a; if (a <= 0) continue;
+      const g = x.createRadialGradient(b.x, H * .12, 0, b.x, H * .12, W * .62); g.addColorStop(0, "rgba(" + cs + "," + .3 * a + ")"); g.addColorStop(1, "rgba(" + cs + "," + .04 * a + ")"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.lineJoin = x.lineCap = "round"; x.globalCompositeOperation = this.light ? "source-over" : "lighter";
+      for (const [wd, al, col] of [[26, .07, cs], [11, .17, cs], [4.5, .5, cs], [1.9, 1, "255,255,255"]]) for (const [l, k] of b.parts) { x.beginPath(); l.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.lineWidth = wd * k * u * (b.far ? .6 : 1); x.strokeStyle = "rgba(" + col + "," + al * a * (k < 1 ? .75 : 1) + ")"; x.stroke(); }
+      x.globalCompositeOperation = "source-over";
+    }
+    this.bolts = this.bolts.filter(b => b.t < .8); this.f_rain(x, W, H, dt, t, u);
+  }
+  f_snow(x, W, H, dt, t, u) {
+    const d = fxDot(this.col[0]);
+    for (const p of this.p) { p.y += dt * (.035 + p.z * .085) * p.b; p.x += dt * (.012 + Math.sin(t * .7 * p.b + p.a) * .025 * (.4 + p.z)); if (p.y > 1.04) { p.y = -.04; p.x = Math.random(); } if (p.x > 1.03) p.x = -.03; const r = (5 + p.z * p.z * 15) * u; x.globalAlpha = .35 + p.z * .6; x.drawImage(d, p.x * W - r, p.y * H - r, r * 2, r * 2); }
+  }
+  f_petals(x, W, H, dt, t, u) {
+    for (const p of this.p) {
+      p.y += dt * (.045 + p.z * .07) * p.b; p.x += dt * (.05 + p.z * .05 + Math.sin(t * .9 * p.b + p.a) * .05); if (p.y > 1.06 || p.x > 1.08) { const top = Math.random() < .6; p.x = top ? Math.random() : -.06; p.y = top ? -.06 : Math.random() * .8; }
+      const r = (6 + p.z * 11) * u, turn = t * p.b * 1.3 + p.a, flip = Math.cos(t * 1.9 * p.b + p.s), co = Math.cos(turn), si = Math.sin(turn); x.setTransform(co, si, -si * flip, co * flip, p.x * W, p.y * H);
+      x.globalAlpha = .55 + p.z * .4; x.fillStyle = "rgb(" + this.col[p.c].map(v => Math.round(v * (flip < 0 ? .84 : 1))).join() + ")"; x.beginPath(); x.moveTo(0, r); x.bezierCurveTo(-r * .95, r * .35, -r * .8, -r * .8, -r * .22, -r * .95); x.lineTo(0, -r * .7); x.lineTo(r * .22, -r * .95); x.bezierCurveTo(r * .8, -r * .8, r * .95, r * .35, 0, r); x.fill();
+    }
+    x.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  f_aurora(x, W, H, dt, t) {
+    if (this.stripKey !== this.key) { this.stripKey = this.key; this.strips = this.col.map(c => { const s = document.createElement("canvas"); s.width = 1; s.height = 128; const q = s.getContext("2d"), g = q.createLinearGradient(0, 0, 0, 128); for (const [o, a] of [[0, 0], [.35, .1], [.72, .5], [.9, 1], [1, 0]]) g.addColorStop(o, "rgba(" + c.join() + "," + a + ")"); q.fillStyle = g; q.fillRect(0, 0, 1, 128); return s; }); }
+    x.globalCompositeOperation = this.light ? "source-over" : "lighter"; const st = Math.max(3, W / 300);
+    for (let r = 0; r < 3; r++) { const s = this.strips[r % this.strips.length], s2 = this.strips[(r + 1) % this.strips.length], o = this.p[r].s;
+      for (let X = 0; X < W; X += st) { const f = X / W, e = Math.sin(f * 5.2 + t * .22 + o) + Math.sin(f * 11.3 - t * .17 + o * 2) * .5, k = .5 + .5 * Math.sin(f * 7.7 + t * .31 + o * 3), fine = .78 + .22 * Math.sin(f * 74 + t * 1.3 + e * 5 + o); const y = H * (.36 + r * .07 + e * .06), h = H * (.2 + .22 * k); x.globalAlpha = Math.min(1, (.1 + .46 * k * k) * fine * (.4 + this.n * .6) * (r ? .75 : 1)); x.drawImage(s, X, y - h, st + .6, h); if (r < 2) { x.globalAlpha *= .5; x.drawImage(s2, X, y - h * 1.5, st + .6, h * 1.25); } } }
+    x.globalCompositeOperation = "source-over";
+  }
+  f_stars(x, W, H, dt, t, u) {
+    for (const p of this.p) { const r = (1.6 + p.z * p.z * 6.5) * u, c = this.col[p.c]; x.globalAlpha = (.25 + .75 * Math.pow(.5 + .5 * Math.sin(t * p.b * 1.4 + p.a), 2)) * (.45 + p.z * .55); x.drawImage(fxDot(c), p.x * W - r, p.y * .7 * H - r, r * 2, r * 2); }
+    if (t > this.next) { this.bolts.push({ x: rnd(.25, 1.05), y: rnd(-.02, .3), t: 0, l: rnd(.7, 1.2), d: rnd(.42, .7) }); this.next = t + rnd(1.1, 4) / this.n; }
+    for (const b of this.bolts) { b.t += dt; const k = b.t / b.l, X = (b.x - k * .46) * W, Y = (b.y + k * .46 * b.d * .8) * H, L = 190 * u * Math.min(1, k * 4), a = Math.sin(Math.PI * Math.min(1, k)), n = Math.hypot(.46 * W, .368 * b.d * H), ux = .46 * W / n, uy = -.368 * b.d * H / n, g = x.createLinearGradient(X, Y, X + ux * L, Y + uy * L), c = this.col[0].join(); g.addColorStop(0, "rgba(" + c + "," + a + ")"); g.addColorStop(1, "rgba(" + c + ",0)"); x.globalAlpha = 1; x.strokeStyle = g; x.lineCap = "round"; x.lineWidth = 2.2 * u; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + ux * L, Y + uy * L); x.stroke(); x.globalAlpha = a; const r = 9 * u; x.drawImage(fxDot(this.col[0]), X - r, Y - r, r * 2, r * 2); }
+    this.bolts = this.bolts.filter(b => b.t < b.l);
+  }
+  f_fireflies(x, W, H, dt, t, u) {
+    const d = fxDot(this.col[0]); x.globalCompositeOperation = this.light ? "source-over" : "lighter";
+    for (const p of this.p) { const X = (p.x + Math.sin(t * .23 * p.b + p.a) * .07 + Math.sin(t * .61 + p.s) * .018) * W, Y = (.3 + p.y * .68 + Math.sin(t * .31 * p.b + p.s) * .05) * H, a = Math.pow(Math.max(0, Math.sin(t * .9 * p.b + p.a)), 2), r = (9 + p.z * 17) * u; x.globalAlpha = a * .8; x.drawImage(d, X - r, Y - r, r * 2, r * 2); x.globalAlpha = a; const q = r * .28; x.drawImage(fxDot([255, 255, 235]), X - q, Y - q, q * 2, q * 2); }
+    x.globalCompositeOperation = "source-over";
+  }
+  f_embers(x, W, H, dt, t, u) {
+    x.globalCompositeOperation = this.light ? "source-over" : "lighter";
+    for (const p of this.p) { p.y -= dt * (.05 + p.z * .12) * p.b; p.x += dt * Math.sin(t * 1.3 * p.b + p.a) * .035; if (p.y < -.05) { p.y = 1.05; p.x = Math.random(); } const r = (3 + p.z * 9) * u * (.5 + p.y * .6), a = Math.min(1, p.y * 1.5) * (.55 + .45 * Math.sin(t * 7 * p.b + p.s)); x.globalAlpha = Math.max(0, a); x.drawImage(fxDot(this.col[p.c]), p.x * W - r, p.y * H - r, r * 2, r * 2); }
+    x.globalCompositeOperation = "source-over";
+  }
+  f_clouds(x, W, H, dt, t, u) {
+    const d = fxDot(this.col[0]);
+    for (const p of this.p) { p.x += dt * (.007 + p.z * .012); if (p.x > 1.5) p.x = -.5; const w = (420 + p.z * 420) * u, h = w * .34; x.globalAlpha = (.13 + p.z * .12) * (.8 + .2 * Math.sin(t * .2 + p.a)); for (let i = 0; i < 3; i++) x.drawImage(d, p.x * W - w + (i - 1) * w * .55, (.42 + p.y * .6) * H - h + Math.sin(p.a + i * 2) * h * .3, w * 2, h * 2); }
+  }
+  f_portal(x, W, H, dt, t, u) {
+    for (const p of this.p) { p.y -= dt * (.03 + p.z * .06) * p.b; if (p.y < -.04) { p.y = 1.04; p.x = Math.random(); } const r = Math.round((3 + p.z * 8) * u), X = (p.x + Math.sin(t * .5 * p.b + p.a) * .02) * W, a = (.3 + .6 * Math.pow(.5 + .5 * Math.sin(t * 1.7 * p.b + p.s), 2)) * Math.min(1, p.y * 2.5), c = this.col[p.c]; x.globalAlpha = a * .5; x.drawImage(fxDot(c), X - r * 2.4, p.y * H - r * 2.4, r * 4.8, r * 4.8); x.globalAlpha = a; x.fillStyle = "rgb(" + c.join() + ")"; x.fillRect(X - r / 2, p.y * H - r / 2, r, r); }
+  }
+  f_blobs(x, W, H, dt, t) {
+    x.globalCompositeOperation = this.light ? "source-over" : "lighter"; const w = Math.max(W, H);
+    this.p.forEach((p, i) => { const r = w * (.3 + .06 * Math.sin(t * .2 + p.a)) * (.7 + this.n * .3), X = W * (.5 + .46 * Math.sin(t * .11 * p.b + p.a + i * 1.3)), Y = H * (.5 + .46 * Math.cos(t * .14 * p.b + p.s + i)); x.globalAlpha = .5; x.drawImage(fxDot(this.col[p.c]), X - r, Y - r, r * 2, r * 2); });
+    x.globalCompositeOperation = "source-over";
+  }
+}
+const bgViews = new Map(); let bgFxAt = 0, bgFxOn = false;
+const bgPlaying = () => S.profiles.some(p => p.running);
+function bgFxLoop(now) {
+  let any = false; const dt = (now - bgFxAt) / 1000, set = page === "settings" && setSec === "look";
+  for (const [el, v] of bgViews) {
+    if (!v.fx.kind || !el.isConnected) continue; any = true; const main = el.id === "bgMain";
+    if (!main && !set || document.hidden || bgPlaying() && !document.hasFocus()) continue;
+    const gap = main ? page === "home" && document.hasFocus() ? 1000 / 40 : 90 : 1000 / 40; v.sum = (v.sum || 0) + dt * 1000; if (v.sum + 3 < gap) continue;
+    if (CFG && !CFG.animations) { if (v.still !== v.fx.key + innerWidth) { v.still = v.fx.key + innerWidth; v.fx.draw(.1); } v.sum = 0; continue; }
+    v.still = ""; v.fx.draw(v.sum / 1000); v.sum = 0;
+  }
+  bgFxAt = now; bgFxOn = any; if (any) requestAnimationFrame(bgFxLoop);
+}
+
+function paintBg(bg, c) {
+  const m = bgModeOf(c), pat = c.bgPattern || "grid3d", c1 = c.bgColor || "#0d1117", c2 = c.bgColor2 || "#1a0b2e", img = m === "image" && c.bgImage, pic = m === "default" || img;
+  const light = document.documentElement.dataset.theme === "light";
+  bg.dataset.mode = m;
+  const src = litPic(c) || bgPicOf(c), url = src ? 'url("' + src + '")' : "none", pos = (50 + (c.bgX || 0)) + "% " + (m === "default" ? Math.max(0, Math.min(100, 40 + (c.bgY || 0) * (c.bgY > 0 ? 1.2 : .8))) : 50 + (c.bgY || 0)) + "%";
+  if (m === "default") bg.querySelectorAll(".land").forEach(l => { if (l.style.backgroundImage !== url) l.style.backgroundImage = url; l.style.backgroundPosition = pos; });
+  const adj = (c.bgBright ? " brightness(" + (1 + c.bgBright / 100) + ")" : "") + (c.bgContrast ? " contrast(" + (1 + c.bgContrast / 100) + ")" : "") + (c.bgSat ? " saturate(" + (1 + c.bgSat / 100) + ")" : "") + (c.bgHue ? " hue-rotate(" + c.bgHue + "deg)" : ""), blur = pic ? c.bgBlur || 0 : 0, all = adj + (blur ? " blur(" + blur + "px)" : "");
+  bg.style.setProperty("--bf", all || "none"); bg.style.setProperty("--bfs", adj || " ");
+  bg.style.setProperty("--bz", (1 + (c.bgZoom || 0) / 100) * (1 + blur / 300)); bg.style.transformOrigin = "";
+  bg.classList.toggle("drift", !!(pic && c.bgDrift)); bg.style.setProperty("--bd", (80 - (c.bgDrift || 0) * .65) + "s"); bg.classList.toggle("sharp", !!c.bgSharp);
+  bg.querySelector(".base").style.background = m === "color" ? c1 : m === "gradient" ? "linear-gradient(" + (c.bgAngle || 135) + "deg, " + c1 + ", " + c2 + ")" : m === "image" ? "#05070b" : "";
+  const im = bg.querySelector(".img"); im.style.backgroundImage = img ? url : "none"; im.style.backgroundPosition = pos; im.style.filter = all.trim();
+  const ti = bg.querySelector(".tint"); ti.style.background = c.bgTint || "transparent"; ti.style.opacity = c.bgTint ? (c.bgTintAlpha || 40) / 100 : 0;
+  bg.querySelector(".shade").style.opacity = (c.bgDim || 0) / 100; bg.querySelector(".vig").style.opacity = (c.bgVignette || 0) / 100;
+  const g = bg.querySelector(".grid"); g.style.display = pat === "grid3d" ? "" : "none"; g.style.opacity = Math.min(2.2, (c.bgPatternAlpha || 50) / 50);
+  const p = bg.querySelector(".pat"), pa = (c.bgPatternAlpha || 50) / 100; p.dataset.p = pat === "grid3d" || pat === "none" ? "" : pat; p.style.opacity = pat === "grid" ? pa * .3 : pa * .32;
+  bg.classList.toggle("noglow", !!c.bgNoGlow); bg.classList.toggle("hasfx", !!c.bgFx);
+  let v = bgViews.get(bg); if (!v) bgViews.set(bg, v = { fx: new BgFx(bg.querySelector(".fx")) });
+  v.fx.set(c.bgFx || "", c.bgFxAmount, c.bgFxSpeed, c.bgFxColor, light && (m === "default" || document.documentElement.dataset.over === "dark"));
+  if (c.bgFx && !bgFxOn) { bgFxOn = true; bgFxAt = performance.now(); requestAnimationFrame(bgFxLoop); }
+}
+function applyBg() { if (!CFG) return; bgOver(); paintBg($("bgMain"), CFG); paintBg(document.querySelector(".bgprev"), CFG); }
+/* Helles Design auf dunklem Hintergrund (oder umgekehrt): ein Schleier wie bei den Minecraft-Bildern, damit man alles lesen kann */
+const bgLum = {};
+function bgOver() {
+  const m = bgModeOf(CFG), root = document.documentElement, hex = c => { const n = parseInt(c.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
+  const set = l => { const k = (1 + (CFG.bgBright || 0) / 100) * (1 - (CFG.bgDim || 0) / 100), d = l * k < .5; root.dataset.over = d === (root.dataset.mode !== "light") ? "" : d ? "dark" : "light"; };
+  if (m === "color") set(hex(CFG.bgColor || "#0d1117"));
+  else if (m === "gradient") set((hex(CFG.bgColor || "#0d1117") * 2 + hex(CFG.bgColor2 || "#1a0b2e")) / 3);
+  else if (m === "image" && CFG.bgImage) {
+    const id = CFG.bgImage;
+    if (bgLum[id] !== undefined) { set(bgLum[id]); return; }
+    const i = new Image();
+    i.onload = () => {
+      const c = document.createElement("canvas"); c.width = 32; c.height = 18;
+      const x = c.getContext("2d"); x.drawImage(i, 0, 0, 32, 18);
+      const d = x.getImageData(0, 0, 16, 9).data; let t = 0;
+      for (let p = 0; p < d.length; p += 4) t += .299 * d[p] + .587 * d[p + 1] + .114 * d[p + 2];
+      bgLum[id] = t / (d.length / 4) / 255; applyBg();
+    };
+    i.src = "api/background/image?id=" + enc(id);
+  } else root.dataset.over = "";
+}
+
+let bgTab = "base";
+function bgSlider(box, [name, key, lo, hi, unit], def) {
+  const txt = h("span", {}), val = () => CFG[key] || def || 0, show = () => { const v = val(); txt.textContent = (lo < 0 && v > 0 ? "+" : "") + v + (unit ? " " + unit : ""); };
+  const r = h("input", { type: "range", class: "range", min: lo, max: hi, step: 1, style: "width:220px", "aria-label": name, title: lo < 0 || def ? "Doppelklick: zurück auf Anfang" : null }); r.value = val(); show();
+  r.oninput = () => { let v = +r.value; if (lo < 0 && Math.abs(v) < (hi - lo) / 70) v = 0; CFG[key] = v; show(); applyBg(); }; r.onchange = () => saveCfg({ [key]: CFG[key] }); r.ondblclick = () => { saveCfg({ [key]: 0 }); r.value = val(); show(); };
+  box.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, name), txt), r));
+}
+function bgThumb(c, name, on, click, del) {
+  const m = bgModeOf(c), f = { day: "saturate(1.3) brightness(1.1)", sunset: "sepia(.35) saturate(1.6) hue-rotate(-12deg)", night: "brightness(.5) saturate(.8) hue-rotate(12deg)", dream: "saturate(1.15) brightness(1.1) hue-rotate(-8deg)" }[c.bgShader] || "";
+  const back = m === "default" ? 'url("scenes/' + (c.bgScene || "cherry") + '_s.webp") center/cover' : m === "image" ? 'url("api/background/image?id=' + enc(c.bgImage) + '") center/cover #0a0d15' : m === "color" ? c.bgColor || "#0d1117" : "linear-gradient(135deg," + (c.bgColor || "#0d1117") + "," + (c.bgColor2 || "#1a0b2e") + ")";
+  const b = h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(!!on), onclick: click }, h("i", { style: "position:absolute;inset:0;background:" + back + (f ? ";filter:" + f : "") }));
+  if (c.bgFx) { const cv = h("canvas", { style: "position:absolute;inset:0;width:100%;height:100%" }); b.append(cv); bgStill(cv, c); }
+  b.append(h("span", {}, name)); if (del) b.append(del); return b;
+}
+function bgStill(cv, c) { const f = new BgFx(cv); requestAnimationFrame(() => { f.set(c.bgFx, c.bgFxAmount, 0, c.bgFxColor, false); f.next = 0; f.big = 1.9; f.size = () => { cv.width = 320; cv.height = 190; return true; };  f.draw(.01); if (f.bolts.length) { f.bolts[0].t = c.bgFx === "stars" ? f.bolts[0].l * .45 : 0; f.bolts[0].far = false; f.next = 99; f.draw(.01); } }); }
+const bgPick = o => { const c = {}; for (const k in BG_CLEAR) c[k] = o[k] === undefined ? BG_CLEAR[k] : o[k]; return c; };
+const bgSame = (a, b) => { a = bgPick(a); b = bgPick(b); return Object.keys(BG_CLEAR).every(k => k === "bgImage" && bgModeOf(a) !== "image" || a[k] === b[k]); };
+function bgUse(o) { const c = bgPick(o); if (!c.bgImage) c.bgImage = CFG.bgImage || ""; saveCfg(c); renderBg(); }
 function renderBg() {
-  const m = ["color", "gradient", "image"].includes(CFG.bgMode) ? CFG.bgMode : "default";
+  const m = bgModeOf(CFG), pic = m === "default" || m === "image";
+  document.querySelectorAll("#bgTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === bgTab)); document.querySelectorAll("#bgCard > div[data-t]").forEach(d => d.classList.toggle("on", d.dataset.t === bgTab));
   document.querySelectorAll("#bgModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  $("bgReset").classList.toggle("hide", bgSame(CFG, {})); fitPv();
   $("bgSceneRow").classList.toggle("hide", m !== "default");
   const sg = $("bgScenes"); sg.textContent = "";
-  for (const [id, name] of BG_SCENES) sg.append(h("button", { type: "button", class: (CFG.bgScene || "") === id ? "on" : "", "aria-pressed": String((CFG.bgScene || "") === id), style: 'background-image:url("scenes/' + (id || "cherry") + '_s.webp")', onclick: () => { saveCfg({ bgScene: id }); renderBg(); } }, h("span", {}, name)));
-  $("bgColRow").classList.toggle("hide", m !== "color" && m !== "gradient"); $("bgAngleRow").classList.toggle("hide", m !== "gradient");
-  $("bgImgRow").classList.toggle("hide", m !== "image"); $("bgDimRow").classList.toggle("hide", m !== "image"); $("bgBlurRow").classList.toggle("hide", m !== "image");
+  for (const [id, name] of BG_SCENES) sg.append(bgThumb({ bgScene: id }, name, (CFG.bgScene || "") === id, () => { saveCfg({ bgScene: id }); renderBg(); }));
+  $("bgShaderRow").classList.toggle("hide", !bgCanShade(CFG)); const sh = $("bgShaders"); sh.textContent = "";
+  if (bgCanShade(CFG)) for (const [id, name] of BG_SHADERS) sh.append(bgThumb({ bgMode: m === "image" ? m : "", bgScene: CFG.bgScene, bgImage: CFG.bgImage, bgShader: id }, name, (CFG.bgShader || "") === id, () => { saveCfg({ bgShader: id }); renderBg(); }));
+  $("bgColRow").classList.toggle("hide", m !== "color" && m !== "gradient"); $("bgAngleRow").classList.toggle("hide", m !== "gradient"); $("bgImgRow").classList.toggle("hide", m !== "image");
   $("bgColTitle").textContent = m === "gradient" ? "Farben" : "Farbe"; $("bgColTxt").textContent = m === "gradient" ? "Fertige Verläufe oder zwei eigene Farben." : "Schnellauswahl oder eigene Farbe.";
   $("bgC1").value = CFG.bgColor || "#0d1117"; $("bgC2").value = CFG.bgColor2 || "#1a0b2e"; $("bgC2").classList.toggle("hide", m !== "gradient");
   $("bgAngle").value = CFG.bgAngle || 135; $("bgAngleTxt").textContent = (CFG.bgAngle || 135) + "°";
-  $("bgDim").value = CFG.bgDim === undefined ? 35 : CFG.bgDim; $("bgDimTxt").textContent = $("bgDim").value + " %";
-  $("bgBlur").value = CFG.bgBlur || 0; $("bgBlurTxt").textContent = (CFG.bgBlur || 0) + " px";
   $("bgPatA").value = CFG.bgPatternAlpha || 50; $("bgPatATxt").textContent = (CFG.bgPatternAlpha || 50) + " %";
-  $("bgGlow").checked = !CFG.bgNoGlow;
+  $("bgGlow").checked = !CFG.bgNoGlow; $("bgGlowRow").classList.toggle("hide", m === "default");
   const sw = $("bgSw"); sw.textContent = "";
   if (m === "gradient") for (const [a, b] of BG_GRADS) sw.append(h("button", { class: "grad" + (CFG.bgColor === a && CFG.bgColor2 === b ? " on" : ""), style: "background:linear-gradient(135deg," + a + "," + b + ")", title: a + " → " + b, onclick: () => { saveCfg({ bgColor: a, bgColor2: b }); renderBg(); } }));
   else for (const c of BG_SOLID) sw.append(h("button", { class: CFG.bgColor === c ? "on" : "", style: "background:" + c, title: c, onclick: () => { saveCfg({ bgColor: c }); renderBg(); } }));
-  const ps = $("bgPats"); ps.textContent = ""; const cur = CFG.bgPattern || "grid3d";
+  /* Anpassen */
+  const ed = $("bgEdit"); ed.textContent = ""; for (const r of BG_EDIT) if (pic || !BG_FLAT.includes(r[1])) bgSlider(ed, r);
+  if (pic) {
+    const col = h("input", { type: "color", title: "Farbfilter" }); col.value = CFG.bgTint || "#3d8bff"; col.oninput = () => { CFG.bgTint = col.value; applyBg(); }; col.onchange = () => { saveCfg({ bgTint: col.value }); renderBg(); };
+    ed.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, "Farbfilter"), h("span", {}, "Färbt das ganze Bild in deiner Farbe.")), h("div", { class: "bgcols" }, h("button", { type: "button", class: "btn sm", onclick: () => { saveCfg({ bgTint: CFG.bgTint ? "" : "#3d8bff" }); renderBg(); } }, CFG.bgTint ? "Aus" : "An"), CFG.bgTint ? col : null)));
+    if (CFG.bgTint) bgSlider(ed, ["Stärke vom Farbfilter", "bgTintAlpha", 1, 100, "%"], 40);
+  }
+  if (m === "default") { const i = h("input", { type: "checkbox" }); i.checked = !!CFG.bgSharp; i.onchange = () => saveCfg({ bgSharp: i.checked }); ed.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, "Überall scharf"), h("span", {}, "Sonst ist das Bild nur auf der Startseite scharf und auf den anderen Seiten weich.")), h("label", { class: "sw" }, i, h("span", {})))); }
+  /* Animation */
+  const fx = $("bgFxs"); fx.textContent = "";
+  for (const [id, name] of BG_FX) { const cv = h("canvas"); fx.append(h("button", { type: "button", class: (CFG.bgFx || "") === id ? "on" : "", "aria-pressed": String((CFG.bgFx || "") === id), onclick: () => { saveCfg({ bgFx: id, bgFxColor: "" }); renderBg(); } }, id ? cv : null, h("span", {}, name))); if (id) bgStill(cv, { bgFx: id }); }
+  const fo = $("bgFxOpts"); fo.textContent = ""; if (CFG.bgFx) { bgSlider(fo, ["Menge", "bgFxAmount", 5, 100, "%"], 50); bgSlider(fo, ["Tempo", "bgFxSpeed", 5, 100, "%"], 50); }
+  $("bgFxColRow").classList.toggle("hide", !CFG.bgFx); $("bgFxC").value = CFG.bgFxColor || "#" + (FX_COL[CFG.bgFx] || [[255, 255, 255]])[0].map(v => v.toString(16).padStart(2, "0")).join(""); $("bgFxAuto").disabled = !CFG.bgFxColor;
+  /* Muster */
+  const ps = $("bgPats"); ps.textContent = ""; const now = CFG.bgPattern || "grid3d";
   for (const [id, name] of BG_PATS) {
     const prev = h("div", { class: "pat" }); prev.dataset.p = id === "grid3d" ? "grid" : id === "none" ? "" : id;
-    ps.append(h("button", { class: id === cur ? "on" : "", onclick: () => { saveCfg({ bgPattern: id }); renderBg(); } }, prev, h("span", {}, name)));
+    ps.append(h("button", { class: id === now ? "on" : "", onclick: () => { saveCfg({ bgPattern: id }); renderBg(); } }, prev, h("span", {}, name)));
   }
-  $("bgPatARow").classList.toggle("hide", cur === "none");
+  $("bgPatARow").classList.toggle("hide", now === "none");
+  /* Looks */
+  const rd = $("bgReady"); rd.textContent = ""; for (const [name, c] of BG_READY) rd.append(bgThumb(c, name, bgSame(CFG, c), () => bgUse(c)));
+  const mine = $("bgMine"); mine.textContent = "";
+  (CFG.bgLooks || []).forEach((l, i) => { const del = h("i", { class: "del", role: "button", tabindex: "0", title: "Look löschen", onclick: async ev => { ev.stopPropagation(); if (!await confirmBox("„" + l.name + "“ löschen?", "Dein Hintergrund selbst bleibt, wie er ist.", "Löschen")) return; await saveCfg({ bgLooks: CFG.bgLooks.filter((_, j) => j !== i) }); renderBg(); } }, icon("trash")); const b = bgThumb(l, l.name, bgSame(CFG, l), () => bgUse(l), del); b.querySelector("span").setAttribute("data-notr", ""); mine.append(b); });
+  mine.classList.toggle("hide", !(CFG.bgLooks || []).length);
   if (m === "image") renderBgGallery();
 }
+function fitPv() { const p = $("bgPv"); if (p.clientWidth) p.style.setProperty("--pv", p.clientWidth / 1280); }
 async function renderBgGallery() {
   const g = $("bgGal"); let list = [];
   try { list = await api("background/list"); } catch (e) {}
   g.textContent = "";
   for (const it of list) {
     const del = h("button", { class: "del", title: "Bild löschen", onclick: async ev => { ev.stopPropagation(); try { await api("background/delete", { id: it.id }); if (CFG.bgImage === it.id) CFG.bgImage = ""; applyBg(); renderBgGallery(); } catch (er) { toast(er.message, "err"); } } }, icon("trash"));
-    g.append(h("div", { class: "it" + (CFG.bgImage === it.id ? " on" : ""), style: 'background-image:url("api/background/image?id=' + enc(it.id) + '")', title: fmtSize(it.size), onclick: () => { saveCfg({ bgImage: it.id }); renderBgGallery(); } }, del));
+    g.append(h("div", { class: "it" + (CFG.bgImage === it.id ? " on" : ""), style: 'background-image:url("api/background/image?id=' + enc(it.id) + '")', title: fmtSize(it.size), onclick: () => { saveCfg({ bgImage: it.id }); renderBg(); } }, del));
   }
   g.append(h("div", { class: "it add", onclick: () => $("bgFile").click() }, icon("plus"), h("span", {}, "Bild hinzufügen")));
 }
@@ -4492,13 +4793,25 @@ $("bgFile").onchange = async () => {
   for (const f of files) { try { last = (await apiUpload("background/upload", f)).id; } catch (e) { toast(e.message, "err"); } }
   if (last) { await saveCfg({ bgMode: "image", bgImage: last }); toast("Hintergrund gesetzt", "ok"); renderBg(); }
 };
+new ResizeObserver(fitPv).observe($("bgPv"));
+document.querySelectorAll("#bgTabs button").forEach(b => b.onclick = () => { bgTab = b.dataset.t; renderBg(); });
 document.querySelectorAll("#bgModeSeg button").forEach(b => b.onclick = () => { saveCfg({ bgMode: b.dataset.m === "default" ? "" : b.dataset.m }); renderBg(); });
 $("bgC1").oninput = () => { CFG.bgColor = $("bgC1").value; applyBg(); }; $("bgC1").onchange = () => { saveCfg({ bgColor: $("bgC1").value }); renderBg(); };
 $("bgC2").oninput = () => { CFG.bgColor2 = $("bgC2").value; applyBg(); }; $("bgC2").onchange = () => { saveCfg({ bgColor2: $("bgC2").value }); renderBg(); };
-for (const [id, key, txt] of [["bgAngle", "bgAngle", v => v + "°"], ["bgDim", "bgDim", v => v + " %"], ["bgBlur", "bgBlur", v => v + " px"], ["bgPatA", "bgPatternAlpha", v => v + " %"]]) {
+for (const [id, key, txt] of [["bgAngle", "bgAngle", v => v + "°"], ["bgPatA", "bgPatternAlpha", v => v + " %"]]) {
   $(id).oninput = () => { CFG[key] = +$(id).value; $(id + "Txt").textContent = txt($(id).value); applyBg(); };
   $(id).onchange = () => saveCfg({ [key]: +$(id).value });
 }
+$("bgFxC").oninput = () => { CFG.bgFxColor = $("bgFxC").value; applyBg(); }; $("bgFxC").onchange = () => { saveCfg({ bgFxColor: $("bgFxC").value }); renderBg(); };
+$("bgFxAuto").onclick = () => { saveCfg({ bgFxColor: "" }); renderBg(); };
+$("bgReset").onclick = () => { const old = bgPick(CFG); saveCfg(Object.assign({}, BG_CLEAR, { bgImage: CFG.bgImage || "" })); renderBg(); const t = h("button", { class: "btn sm", onclick: () => { saveCfg(old); renderBg(); t.closest(".toast").remove(); } }, "Rückgängig"); toast("Hintergrund zurückgesetzt", "ok"); $("toasts").lastElementChild.append(t); };
+$("bgLookSave").onclick = async () => {
+  const n = $("bgLookName").value.trim(); if (!n) { $("bgLookName").focus(); return; } const l = (CFG.bgLooks || []).slice(), at = l.findIndex(x => x.name.toLowerCase() === n.toLowerCase());
+  if (at < 0 && l.length >= 24) { toast("Du hast schon 24 Looks. Lösche zuerst einen.", "err"); return; }
+  const c = Object.assign({ name: n }, bgPick(CFG)); if (bgModeOf(CFG) !== "image") c.bgImage = ""; if (at < 0) l.push(c); else l[at] = c;
+  await saveCfg({ bgLooks: l }); $("bgLookName").value = ""; toast("Look gespeichert", "ok"); renderBg();
+};
+$("bgLookName").onkeydown = e => { if (e.key === "Enter") $("bgLookSave").click(); };
 $("bgGlow").onchange = () => saveCfg({ bgNoGlow: !$("bgGlow").checked });
 /* ---------- Skin-Buehne: eigener Hintergrund hinter dem 3D-Skin ---------- */
 const ST_MODES = ["clear", "color", "gradient", "image"];
@@ -4761,7 +5074,7 @@ $("setReset").onclick = async () => {
   const keep = { selected: CFG.selected, updateUrl: CFG.updateUrl, testBuilds: CFG.testBuilds };
   try { CFG = await api("settings/save", Object.assign({ channel: "beta", autoUpdateLauncher: true, autoUpdateMods: true, accent: "#3d8bff", animations: true, defaultRam: 4096,
     notifyGameEnd: true, defaultJvmArgs: "-XX:+UseG1GC", downloadWorkers: 16, consoleOnLaunch: false, hidePreview: false, language: CFG.language || "", gameLanguage: CFG.gameLanguage || "", langOnlyHere: !!CFG.langOnlyHere,
-    bgMode: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgDim: 0, bgBlur: 0, bgNoGlow: false, bgImage: CFG.bgImage || "" }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
+    bgImage: CFG.bgImage || "", bgLooks: CFG.bgLooks || [] }, keep)); applyLook(); renderSettings(); toast("Einstellungen zurückgesetzt", "ok"); }
   catch (e) { toast(e.message, "err"); }
 };
 $("accAdd").onclick = () => startLogin();

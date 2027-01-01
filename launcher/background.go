@@ -154,6 +154,11 @@ func (s *server) backgroundDelete(w http.ResponseWriter, r *http.Request) {
 			if l.BgImage == b.ID {
 				l.BgImage = ""
 			}
+			for i := range l.BgLooks {
+				if l.BgLooks[i].BgImage == b.ID {
+					l.BgLooks[i].BgImage = ""
+				}
+			}
 			if l.StageImage == b.ID {
 				l.StageImage = ""
 			}
@@ -162,8 +167,51 @@ func (s *server) backgroundDelete(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+// bgLook: alles, was das Aussehen des Hintergrunds ausmacht. Regler stehen als Abweichung drin: 0 = unveraendert.
+type bgLook struct {
+	BgMode         string `json:"bgMode"`         // "" = Minecraft-Welt, color, gradient, image
+	BgScene        string `json:"bgScene"`        // Minecraft-Szene im Modus Standard ("" = Kirschblueten, siehe bgScenes)
+	BgShader       string `json:"bgShader"`       // "" = normal, sonst Licht wie mit einem Shader (siehe bgShaders)
+	BgColor        string `json:"bgColor"`        // Farbe bzw. Verlauf-Start
+	BgColor2       string `json:"bgColor2"`       // Verlauf-Ende
+	BgAngle        int    `json:"bgAngle"`        // Verlauf-Richtung (Grad)
+	BgPattern      string `json:"bgPattern"`      // "" = 3D-Gitter (Standard), none, dots, ...
+	BgPatternAlpha int    `json:"bgPatternAlpha"` // Muster-Staerke 0..100 (0 = Standard)
+	BgImage        string `json:"bgImage"`        // eigenes Bild (Datei in backgrounds)
+	BgDim          int    `json:"bgDim"`          // abdunkeln 0..90 %
+	BgBlur         int    `json:"bgBlur"`         // weichzeichnen 0..30 px
+	BgNoGlow       bool   `json:"bgNoGlow"`       // Leuchtflecken in Akzentfarbe aus
+	BgBright       int    `json:"bgBright"`       // Helligkeit -60..60
+	BgContrast     int    `json:"bgContrast"`     // Kontrast -50..50
+	BgSat          int    `json:"bgSat"`          // Farbkraft -100..100
+	BgHue          int    `json:"bgHue"`          // Farbton -180..180
+	BgZoom         int    `json:"bgZoom"`         // naeher heran 0..150 %
+	BgX            int    `json:"bgX"`            // Ausschnitt -50..50
+	BgY            int    `json:"bgY"`            // Ausschnitt -50..50
+	BgVignette     int    `json:"bgVignette"`     // dunkler Rand 0..100
+	BgTint         string `json:"bgTint"`         // Farbfilter
+	BgTintAlpha    int    `json:"bgTintAlpha"`    // Farbfilter 0..100
+	BgDrift        int    `json:"bgDrift"`        // langsame Kamerafahrt 0..100
+	BgSharp        bool   `json:"bgSharp"`        // auch auf den anderen Seiten scharf
+	BgFx           string `json:"bgFx"`           // Animation (siehe bgEffects)
+	BgFxAmount     int    `json:"bgFxAmount"`     // Menge 0..100 (0 = Standard)
+	BgFxSpeed      int    `json:"bgFxSpeed"`      // Tempo 0..100 (0 = Standard)
+	BgFxColor      string `json:"bgFxColor"`      // eigene Farbe der Animation
+}
+
+type savedLook struct {
+	Name string `json:"name"`
+	bgLook
+}
+
+var bgShaders = map[string]bool{"": true, "day": true, "sunset": true, "night": true, "dream": true}
+var bgEffects = map[string]bool{"": true, "storm": true, "rain": true, "snow": true, "petals": true, "aurora": true, "stars": true,
+	"fireflies": true, "embers": true, "clouds": true, "portal": true, "blobs": true}
+
+const maxLooks = 24
+
 // cleanBackground: unbekannte Werte auf Standard zuruecksetzen (Einstellungen kommen aus der Oberflaeche).
-func cleanBackground(b *launcherSettings) {
+func cleanLook(b *bgLook) {
 	switch b.BgMode {
 	case "", "default", "color", "gradient", "image":
 	default:
@@ -186,18 +234,56 @@ func cleanBackground(b *launcherSettings) {
 	if b.BgImage != "" && !reBgID.MatchString(b.BgImage) {
 		b.BgImage = ""
 	}
-	clamp := func(v *int, lo, hi int) {
-		if *v < lo {
-			*v = lo
-		}
-		if *v > hi {
-			*v = hi
-		}
-	}
+	clamp := clampInt
 	clamp(&b.BgDim, 0, 90)
 	clamp(&b.BgBlur, 0, 30)
 	clamp(&b.BgAngle, 0, 360)
 	clamp(&b.BgPatternAlpha, 0, 100)
+	clamp(&b.BgBright, -60, 60)
+	clamp(&b.BgContrast, -50, 50)
+	clamp(&b.BgSat, -100, 100)
+	clamp(&b.BgHue, -180, 180)
+	clamp(&b.BgZoom, 0, 150)
+	clamp(&b.BgX, -50, 50)
+	clamp(&b.BgY, -50, 50)
+	clamp(&b.BgVignette, 0, 100)
+	clamp(&b.BgTintAlpha, 0, 100)
+	clamp(&b.BgDrift, 0, 100)
+	clamp(&b.BgFxAmount, 0, 100)
+	clamp(&b.BgFxSpeed, 0, 100)
+	if !bgShaders[b.BgShader] {
+		b.BgShader = ""
+	}
+	if !bgEffects[b.BgFx] {
+		b.BgFx = ""
+	}
+	if b.BgTint != "" && !reHexColor.MatchString(b.BgTint) {
+		b.BgTint = ""
+	}
+	if b.BgFxColor != "" && !reHexColor.MatchString(b.BgFxColor) {
+		b.BgFxColor = ""
+	}
+}
+
+func clampInt(v *int, lo, hi int) {
+	*v = max(lo, min(hi, *v))
+}
+
+func cleanBackground(b *launcherSettings) {
+	cleanLook(&b.bgLook)
+	looks := []savedLook{}
+	for _, l := range b.BgLooks {
+		if l.Name = strings.TrimSpace(l.Name); l.Name == "" || len(looks) >= maxLooks {
+			continue
+		}
+		if r := []rune(l.Name); len(r) > 30 {
+			l.Name = string(r[:30])
+		}
+		cleanLook(&l.bgLook)
+		looks = append(looks, l)
+	}
+	b.BgLooks = looks
+	clamp := clampInt
 
 	switch b.StageMode {
 	case "", "default", "clear", "color", "gradient", "image":

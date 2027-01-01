@@ -460,7 +460,11 @@ public final class FriendClient {
 			return "Singleplayer";
 		}
 		var server = mc.getCurrentServer();
-		return server != null ? server.ip : "On a server";
+		if (server == null) {
+			return "On a server";
+		}
+		// Adressen, mit denen Freunde nichts anfangen koennen
+		return server.isRealm() ? "On a Realm" : server.isLan() ? "On a LAN world" : server.ip.startsWith("127.") ? "In a friend's world" : server.ip;
 	}
 
 	/** Anderes Konto: neu anmelden (die Verbindung wird im naechsten Tick wieder aufgebaut). */

@@ -154,7 +154,7 @@ public final class Tv {
 			return;
 		}
 		if (TvBrowser.find() == null) {
-			status = "No browser found. Install Edge, Chrome, Chromium or Brave.";
+			status = "No browser found. Install Edge, Chrome, Firefox or Brave.";
 			return;
 		}
 		starting = true;
@@ -337,6 +337,21 @@ public final class Tv {
 	// ---------- jeden Tick ----------
 
 	private static int away;
+
+	/** Anderer Browser gewaehlt: mit ihm auf derselben Seite weiter. */
+	static void switched() {
+		if (browser == null || signingIn) {
+			return;
+		}
+		String url = now.url.startsWith("https://") ? now.url : first;
+		browser.close();
+		forget();
+		CompletableFuture.delayedExecutor(1800, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> Minecraft.getInstance().execute(() -> {
+			if (browser == null && Settings.TV.enabled) {
+				open(url);
+			}
+		}));
+	}
 
 	/** Video zu und alle Anmeldungen in unserem eigenen Browser-Ordner weg. */
 	static void signOut() {
@@ -614,6 +629,11 @@ public final class Tv {
 		return true;
 	}
 
+	/** Der Browser laeuft schon, die Seite ist aber noch leer (beim ersten Mal ein paar Sekunden). */
+	static boolean loading() {
+		return running() && now.url.isEmpty() && status.isEmpty();
+	}
+
 	private static final float[] ALL = {0, 0, 1, 1};
 
 	/** Der Teil der Seite, der ausserhalb vom Menue zu sehen ist: nur das Video. */
@@ -649,9 +669,9 @@ public final class Tv {
 		int w = Settings.TV_WIDTH.get(), hh = Math.round(w * 9 / 16f), bar = Settings.TV_TITLE.bool() ? 14 : 0;
 		HudRenderer.begin(g, h, w, hh + bar);
 		Draw.roundedFill(g, 0, 0, w, hh + bar, 6, 0xE0101013);
-		if (!(running() && drawPart(g, 2, 2, w - 4, hh - (bar > 0 ? 2 : 4)))) {
+		if (!(running() && !loading() && drawPart(g, 2, 2, w - 4, hh - (bar > 0 ? 2 : 4)))) {
 			var f = mc.font;
-			String s = !status.isEmpty() ? status : starting ? "Starting ..." : signingIn ? "Use the browser window to sign in" : "YouTube, Twitch, Spotify ...";
+			String s = !status.isEmpty() ? status : starting || loading() ? "Loading ..." : signingIn ? "Use the browser window to sign in" : "YouTube, Twitch, Spotify ...";
 			Ui.icon(g, "play", w / 2 - 8, hh / 2 - 14, 16, 0xFFFFFFFF);
 			Ui.textScaled(g, f, Ui.fit(f, s, w - 12), Ui.REG, (w - Ui.width(f, Ui.fit(f, s, w - 12)) * 0.85f) / 2, hh / 2f + 7, 0xB0FFFFFF, 0.85f);
 		}

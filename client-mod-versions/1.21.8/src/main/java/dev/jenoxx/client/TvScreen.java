@@ -316,7 +316,7 @@ public class TvScreen extends Screen {
 		if (!big) {
 			Ui.fill(g, vx - 1, vy - 1, vw + 2, vh + 2, 4, 0xFF000000);
 		}
-		if (!Tv.draw(g, vx, vy, vw, vh)) {
+		if (Tv.loading() || !Tv.draw(g, vx, vy, vw, vh)) {
 			int a = (int) (System.currentTimeMillis() / 160 % 8);
 			for (int i = 0; i < 8; i++) {
 				double t = i * Math.PI / 4;
