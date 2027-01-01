@@ -1284,6 +1284,10 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
           <div class="setrow"><div class="st"><b>Hinweis bei Spielende</b><span>Meldung, wenn Minecraft beendet wurde.</span></div><label class="sw"><input type="checkbox" id="setNotify"><span></span></label></div>
         </div>
         <div class="card" data-s="general">
+          <h3><span class="ic" data-i="users"></span>Discord</h3>
+          <div class="setrow"><div class="st"><b>Auf Discord zeigen</b><span>Deine Freunde sehen auf Discord, dass du mit dem JenoXx Client spielst.</span></div><label class="sw"><input type="checkbox" id="setDiscord"><span></span></label></div>
+        </div>
+        <div class="card" data-s="general">
           <h3><span class="ic" data-i="warn"></span>Fehler</h3>
           <div class="setrow"><div class="st"><b>Fehler melden</b><span>Geht etwas nicht? Schick es mit Log und Mods an das JenoXx-Team.</span></div><button class="btn sm" id="setBug">Fehler melden</button></div>
           <div class="setrow"><div class="st"><b>Nach einem Absturz</b><span>Bericht, Log und Mod-Liste an das JenoXx-Team senden.</span></div><div class="seg" id="setBugAuto"><button data-v="">Fragen</button><button data-v="always">Immer</button><button data-v="never">Nie</button></div></div>
@@ -2301,7 +2305,7 @@ async function frConnect() {
   ws.onclose = () => { if (FR.ws === ws) { FR.ws = null; clearInterval(FR.ping); if (FR.status !== "error") FR.status = "off"; renderFriendsCount(); frRetry(); } };
 }
 /* Meldungen des Freunde-Servers (englisch) */
-const FR_TEXT = [[/^You are signed in on the JenoXx website now\.$/, "Fertig. Du bist auf der Website angemeldet."], [/^That was the wrong code\. Nobody was signed in\.$/, "Das war der falsche Code. Niemand wurde angemeldet."], [/^Nobody was signed in\.$/, "Niemand wurde angemeldet."], [/^This sign-in is no longer open\.$/, "Diese Anmeldung ist abgelaufen."],
+const FR_TEXT = [[/^1 person uses your creator code now\.$/, "Eine Person benutzt jetzt deinen Creator Code."], [/^(\d+) people use your creator code now\.$/, "$1 Leute benutzen jetzt deinen Creator Code."], [/^You are signed in on the JenoXx website now\.$/, "Fertig. Du bist auf der Website angemeldet."], [/^That was the wrong code\. Nobody was signed in\.$/, "Das war der falsche Code. Niemand wurde angemeldet."], [/^Nobody was signed in\.$/, "Niemand wurde angemeldet."], [/^This sign-in is no longer open\.$/, "Diese Anmeldung ist abgelaufen."],
   [/^You have the JenoXx\+ role on Discord( now)?\.$/, "Du hast jetzt die Rolle JenoXx+ auf Discord."], [/^Keep Discord open: .*$/, "Lass Discord offen: Die Rolle JenoXx+ kommt beim Spielen von selbst."],
   [/^(\S+) accepted your friend request\.$/, "$1 hat deine Anfrage angenommen."], [/^(\S+) sent you a friend request\.$/, "$1 möchte dein Freund sein."], [/^Friend request sent to (\S+)\.$/, "Anfrage an $1 gesendet."],
   [/^Thank you! Your report reached the JenoXx team\.$/, "Danke! Dein Bericht ist beim JenoXx-Team angekommen."], [/^This report could not be sent\. Try again later\.$/, "Der Bericht ging nicht raus. Versuch es später nochmal."],
@@ -4580,7 +4584,7 @@ function renderSettings() {
   $("setScale").value = CFG.uiScale || 100; $("setScaleTxt").textContent = (CFG.uiScale || 100) + " %"; $("setStart").value = CFG.startPage || "";
   $("setBlur").checked = !CFG.noBlur; $("setCompact").checked = !!CFG.compactLists; $("setPrio").checked = !CFG.normalPriority; $("setRunWarn").checked = !CFG.noRunWarning;
   renderGeneral(); renderGameWindow();
-  renderTheme(); renderUpdCard(); renderAccounts(); loadCloud(); renderStage(); renderBg();
+  renderTheme(); renderUpdCard(); renderAccounts(); loadCloud(); loadDiscord(); renderStage(); renderBg();
   api("cf/status").then(r => { $("cfState").textContent = r.ownKey ? "Eigener Schlüssel verbunden." : r.hasKey ? "Automatisch über JenoXx - nichts einzurichten." : "Eigener API-Schlüssel nötig."; $("cfSetup").textContent = r.ownKey ? "Ändern" : "Eigener Schlüssel"; }).catch(() => {});
   $("aboutVer").textContent = "Version " + (S.version || U.version || "?") + " · Kanal " + (CFG.channel === "stable" ? "Stabil" : "Beta") + " · JenoXx-Mod für " + S.ownMC;
 }
@@ -4596,6 +4600,8 @@ function cloudText(c) {
   if (c.state === "sync" && !c.last) return "Synchronisiere..." + who;
   return (c.count ? c.count + (c.count === 1 ? " Profil" : " Profile") + " in der Cloud" : "Noch nichts in der Cloud") + who + (c.last ? " · " + fmtAgo(c.last) : "");
 }
+async function loadDiscord() { try { $("setDiscord").checked = (await api("discord/get", {})).on; } catch (e) {} }
+$("setDiscord").onchange = async () => { try { await api("discord/set", { on: $("setDiscord").checked }); } catch (e) { toast(e.message, "err"); } loadDiscord(); };
 async function loadCloud() {
   try { CLOUD = await api("cloud/status", {}); } catch (e) { return; }
   if ($("cloudState")) $("cloudState").textContent = cloudText(CLOUD);

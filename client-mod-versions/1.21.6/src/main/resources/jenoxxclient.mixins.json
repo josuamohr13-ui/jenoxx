@@ -25,6 +25,8 @@
 		"AbstractButtonMixin",
 		"AbstractSliderButtonMixin",
 		"CameraMixin",
+		"OwnBodyMixin",
+		"OwnHeadMixin",
 		"CapeLayerMixin",
 		"ChatComponentMixin",
 		"ClientLevelDataMixin",

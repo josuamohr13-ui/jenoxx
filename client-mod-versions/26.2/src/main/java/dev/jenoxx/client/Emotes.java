@@ -1005,6 +1005,15 @@ public final class Emotes {
 		return c != null && (c == e || e.id().equals("bench") && Bench.isBench(c.id()));
 	}
 
+	/** Wie stark das eigene Emote gerade wirkt (0 = keins). */
+	static float ownWeight() {
+		return local == null ? 0 : Math.max(0, local.weight());
+	}
+
+	static boolean own(String id) {
+		return local != null && local.emote().id().equals(id);
+	}
+
 	public static Emote current() {
 		return local != null && local.end() < 0 ? local.emote() : null;
 	}
@@ -1030,9 +1039,10 @@ public final class Emotes {
 		if (e == null || mc.player == null) {
 			return;
 		}
+		restoreCamera(); // das vorige Emote lief vielleicht von aussen gesehen
 		local = new Active(e, System.currentTimeMillis(), -1);
 		FriendClient.sendEmote(e.id());
-		if ((Settings.CO_THIRD.bool() || forceThird(e)) && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
+		if ((Settings.CO_EMOTE_VIEW.get() == 1 || forceThird(e)) && mc.options.getCameraType() == CameraType.FIRST_PERSON) {
 			savedCamera = CameraType.FIRST_PERSON;
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		}
@@ -1143,6 +1153,13 @@ public final class Emotes {
 	/** Vom PlayerModel-Mixin (Ende von setupAnim). @return true = Emote aktiv (Pose wurde gesetzt). */
 	public static boolean apply(int entityId, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm,
 								ModelPart rightLeg, ModelPart leftLeg) {
+		boolean on = pose(entityId, head, body, rightArm, leftArm, rightLeg, leftLeg);
+		FirstEmote.head(entityId, head);
+		return on;
+	}
+
+	private static boolean pose(int entityId, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm,
+								ModelPart rightLeg, ModelPart leftLeg) {
 		Hooks.emotes = true;
 		Active a = activeFor(entityId);
 		float w = a == null ? 0 : a.weight();
@@ -1182,6 +1199,9 @@ public final class Emotes {
 			}
 		}
 		followBody(head, body, rightArm, leftArm);
+		if (FirstEmote.hides(entityId)) {
+			FirstEmote.turn(wrap(root[0]) * w, wrap(root[1]) * w, wrap(root[3]) * w);
+		}
 		if (root[0] != 0 || root[1] != 0 || root[2] != 0 || root[3] != 0 || root[5] != 0) {
 			applyRoot(parts, wrap(root[0]) * w, wrap(root[1]) * w, root[2] * w, wrap(root[3]) * w, root[4]);
 			for (ModelPart m : parts) {

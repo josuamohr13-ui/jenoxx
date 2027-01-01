@@ -34,8 +34,41 @@ final class DiscordStatus {
 		return DiscordAccount.foreign && !shown;
 	}
 
+	private static int beat;
+	private static boolean known, last;
+
+	/** Derselbe Schalter steht im Launcher (Datei discord.txt im Launcher-Ordner: on oder off). Wer zuletzt umschaltet, gilt. */
+	private static void shared() {
+		if (beat++ % 20 != 0) {
+			return;
+		}
+		java.nio.file.Path home = CloudSync.home();
+		if (home == null) {
+			return;
+		}
+		java.nio.file.Path f = home.resolve("discord.txt");
+		boolean on = Settings.CL_DISCORD.bool();
+		try {
+			if (known && on != last || !java.nio.file.Files.exists(f)) { // hier umgeschaltet, oder der Launcher weiss es noch nicht
+				java.nio.file.Files.writeString(f, on ? "on" : "off");
+			} else {
+				String s = java.nio.file.Files.readString(f).trim();
+				if (s.equals("on") != on && (s.equals("on") || s.equals("off"))) {
+					on = !on;
+					Settings.CL_DISCORD.set(on ? 1 : 0);
+					Settings.save();
+				}
+			}
+		} catch (java.io.IOException | RuntimeException e) {
+			return; // naechste Sekunde nochmal
+		}
+		last = on;
+		known = true;
+	}
+
 	/** Jeden Tick: nur merken, was dastehen soll. "" = nichts zeigen. */
 	static void tick(Minecraft mc) {
+		shared();
 		if (!Settings.CL_DISCORD.bool()) {
 			state = "";
 			return;

@@ -16,6 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Item Model: Item in der Hand verschieben, drehen, skalieren. */
 @Mixin(ItemInHandRenderer.class)
 public abstract class ItemInHandRendererMixin {
+	/** Eigenes Emote in der Ich-Ansicht: dafuer sieht man die echten Arme. */
+	@Inject(method = "submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/player/LocalPlayer;I)V", at = @At("HEAD"), cancellable = true, require = 0)
+	private void jenoxx$noHands(CallbackInfo ci) {
+		if (dev.jenoxx.client.FirstEmote.on()) {
+			ci.cancel();
+		}
+	}
+
 	private static final String ARM = "submitArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V";
 
 	@Inject(method = ARM, at = @At(value = "INVOKE",

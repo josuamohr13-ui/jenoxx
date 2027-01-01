@@ -65,6 +65,9 @@ public final class ArmorContext {
 	/** @return true, wenn das Ruestungsteil komplett ausgeblendet werden soll. */
 	public static boolean beginPiece(EquipmentSlot slot) {
 		alpha = 1f;
+		if (slot == EquipmentSlot.HEAD && player && self && FirstEmote.hides(net.minecraft.client.Minecraft.getInstance().player.getId())) {
+			return true;
+		}
 		if (!Settings.HIDE_ARMOR.enabled || !player) {
 			return false;
 		}

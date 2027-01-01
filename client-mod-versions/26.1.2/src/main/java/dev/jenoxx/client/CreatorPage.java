@@ -205,11 +205,6 @@ final class CreatorPage {
 			boolean h = Ui.in(mx, my, c[0], c[1], c[2], c[3]), done = System.currentTimeMillis() - copied < 1500;
 			Ui.fill(g, c[0], c[1], c[2], c[3], 8, h ? Ui.TILE_HOVER : Ui.FIELD);
 			Ui.center(g, font, done ? "Copied" : "Copy", c[0] + c[2] / 2, c[1] + 4, Ui.TEXT);
-			String n = String.valueOf(own.fans());
-			float w = Ui.width(font, n, Ui.BOLD) * 1.7f;
-			Ui.textScaled(g, font, n, Ui.BOLD, cx + cw - 16 - w, y + 9, Ui.TEXT, 1.7f);
-			String s = own.fans() == 1 ? "supporter" : "supporters";
-			Ui.textScaled(g, font, s, Ui.REG, cx + cw - 16 - Ui.width(font, s) * 0.8f, y + 29, Ui.DIM, 0.8f);
 		}
 		wish(g, font, mx, my);
 	}
@@ -378,7 +373,7 @@ final class CreatorPage {
 			Ui.fill(g, r[0] + 6, r[1] + 5, 24, 24, 8, 0x40000000 | c.rgb());
 			face(g, font, c, r[0] + 18, r[1] + 8);
 			Ui.text(g, font, Ui.fit(font, c.name(), r[2] - 62), Ui.BOLD, r[0] + 37, r[1] + 7, Ui.TEXT);
-			Ui.textScaled(g, font, Ui.fit(font, c.code() + "  ·  " + c.fans() + (c.fans() == 1 ? " supporter" : " supporters"), (int) ((r[2] - 62) / 0.8f)), Ui.REG, r[0] + 37, r[1] + 20, Ui.MUTE, 0.8f);
+			Ui.textScaled(g, font, Ui.fit(font, c.code() + "  ·  " + c.people(), (int) ((r[2] - 62) / 0.8f)), Ui.REG, r[0] + 37, r[1] + 20, Ui.MUTE, 0.8f);
 			Ui.icon(g, "close", r[0] + r[2] - 17, r[1] + 13, 8, x ? Ui.RED : Ui.MUTE);
 			if (h) {
 				hover = i;
@@ -395,6 +390,10 @@ final class CreatorPage {
 		if (icon != shown) {
 			shown = icon;
 			shownAt = now;
+		}
+		if (Creators.own != null) {
+			h -= 62;
+			fans(g, font, x, top + h + 8, Creators.own);
 		}
 		Ui.iosTile(g, x, top, side, h, 14, 0f, 0f);
 		String me = mc.getUser().getName();
@@ -429,6 +428,28 @@ final class CreatorPage {
 			String s = "No icon yet";
 			Ui.textScaled(g, font, s, Ui.REG, mid - Ui.width(font, s) * 0.85f / 2, top + h - 15, Ui.DIM, 0.85f);
 		}
+	}
+
+	private static float counted;
+	private static long countedAt;
+
+	/** So viele benutzen den eigenen Code: steht auf jeder Unterseite, die Zahl zaehlt weich hoch. */
+	private static void fans(GuiGraphicsExtractor g, Font font, int x, int y, Creators.Creator own) {
+		long now = System.currentTimeMillis();
+		float dt = Math.min(100, now - countedAt) / 1000f;
+		countedAt = now;
+		counted = Math.abs(own.fans() - counted) < 0.5f ? own.fans() : counted + (own.fans() - counted) * Math.min(1, dt * 6);
+		Ui.iosTile(g, x, y, side, 54, 14, 0f, 0.1f);
+		String n = String.valueOf(Math.round(counted)), s = own.fans() == 1 ? "person uses your code" : "people use your code";
+		Ui.textScaled(g, font, n, Ui.BOLD, x + 12, y + 9, Ui.TEXT, 2f);
+		if (own.week() > 0) {
+			String w = "+" + own.week() + " this week";
+			float k = Math.min(0.8f, (side - 32 - Ui.width(font, n, Ui.BOLD) * 2f) / Ui.width(font, w));
+			if (k > 0.5f) {
+				Ui.textScaled(g, font, w, Ui.REG, x + side - 12 - Ui.width(font, w) * k, y + 15, 0xFF3DDC84, k);
+			}
+		}
+		Ui.textScaled(g, font, s, Ui.REG, x + 12, y + 35, Ui.DIM, Math.min(0.85f, (side - 24f) / Ui.width(font, s)));
 	}
 
 	private static int[] remove() {

@@ -22,8 +22,12 @@ final class Creators {
 
 	static volatile Wish wish;
 	private static volatile List<Wish> wishes = List.of();
-	/** fans = wie viele den Code benutzen (nur beim eigenen Eintrag bekannt, sonst 0). */
-	record Creator(String name, String code, int icon, int rgb, int fans) {}
+	/** fans = wie viele den Code benutzen, week = davon neu in den letzten sieben Tagen (nur beim eigenen Eintrag bekannt, sonst 0). */
+	record Creator(String name, String code, int icon, int rgb, int fans, int week) {
+		String people() {
+			return fans == 1 ? "1 person uses it" : fans + " people use it";
+		}
+	}
 
 	/** Eigener Eintrag (null = kein Creator) und der Creator, dessen Code man benutzt. */
 	static volatile Creator own, fan;
@@ -33,7 +37,7 @@ final class Creators {
 
 	private static Creator read(JsonObject o, String name) {
 		return new Creator(o.has("name") ? o.get("name").getAsString() : name, o.get("code").getAsString(), icon(o.get("icon").getAsInt()),
-				o.get("rgb").getAsInt() & 0xFFFFFF, o.has("fans") ? o.get("fans").getAsInt() : 0);
+				o.get("rgb").getAsInt() & 0xFFFFFF, o.has("fans") ? o.get("fans").getAsInt() : 0, o.has("week") ? o.get("week").getAsInt() : 0);
 	}
 
 	/** -1 = noch keins, oder neuer als diese Version. */

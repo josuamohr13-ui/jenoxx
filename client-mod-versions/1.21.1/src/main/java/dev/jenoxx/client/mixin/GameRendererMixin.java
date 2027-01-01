@@ -16,6 +16,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Zoom: skaliert den Welt-FOV. Merkt sich ausserdem den echten FOV fuer die Projektion von Beschriftungen. */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
+	/** Eigenes Emote in der Ich-Ansicht: merken, wann die Welt gezeichnet wird (und nicht ein Menue). */
+	@org.spongepowered.asm.mixin.injection.Inject(method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V", at = @At("HEAD"), require = 0)
+	private void jenoxx$worldStart(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		dev.jenoxx.client.FirstEmote.world(true);
+	}
+
+	@org.spongepowered.asm.mixin.injection.Inject(method = "renderLevel(Lnet/minecraft/client/DeltaTracker;)V", at = @At("RETURN"), require = 0)
+	private void jenoxx$worldEnd(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+		dev.jenoxx.client.FirstEmote.world(false);
+	}
+
 	@Inject(method = "getFov(Lnet/minecraft/client/Camera;FZ)D", at = @At("RETURN"), cancellable = true, require = 0)
 	private void jenoxx$zoomFov(Camera camera, float partialTick, boolean useFovSetting,
 								CallbackInfoReturnable<Double> cir) {

@@ -1339,7 +1339,7 @@ public final class Settings {
 	public static final Setting CO_EMOTE_FX = CLIENT.toggle("emote_fx", "Emote effects (hearts, confetti, props)", true);
 	public static final Setting CO_EMOTE_SOUND = CLIENT.choice("emote_sound", "Sound of emotes (players near you hear yours too)", 0, "Mine and others", "Only mine", "Only others", "Off");
 	public static final Setting CO_EMOTE_VOLUME = CLIENT.slider("emote_volume", "Volume of the emotes", 10, 100, 10, 70, Setting.PCT).visibleIf(() -> CO_EMOTE_SOUND.get() < 3);
-	public static final Setting CO_THIRD = CLIENT.toggle("emote_third_person", "Switch to 3rd person while doing an emote", true);
+	public static final Setting CO_EMOTE_VIEW = CLIENT.choice("emote_view", "How you see your own emote", 0, "First person", "3rd person");
 	public static final Setting CO_LOADOUT = CLIENT.data("cosmetics", "");
 	public static final Setting CO_OUTFITS = CLIENT.data("cosmetic_outfits", "");
 	public static final Setting CO_MINIME_NAME = CLIENT.data("minime_name", "");

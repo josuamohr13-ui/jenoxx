@@ -721,6 +721,9 @@ public final class Cosmetics {
 
 	/** Traegt der Spieler einen JenoXx-Umhang? Dann entfaellt der normale Minecraft-Umhang (CapeLayer-Mixin). */
 	public static boolean hidesVanillaCape(int entityId) {
+		if (FirstEmote.hides(entityId)) {
+			return true;
+		}
 		return Settings.CO_CAPE_FIRST.get() == 0 && loadoutFor(entityId).containsKey(Slot.CAPE);
 	}
 
@@ -1131,12 +1134,16 @@ public final class Cosmetics {
 		boolean hasBack = lo.containsKey(Slot.BACK) && !elytra;
 		boolean otherCape = lo.containsKey(Slot.CAPE) && keepsOtherCape(entityId);
 		boolean hasCape = lo.containsKey(Slot.CAPE) && !elytra && !hasBack && !otherCape;
+		boolean inside = FirstEmote.hides(entityId);
 		for (Map.Entry<Slot, String> e : lo.entrySet()) {
 			if (otherCape && e.getKey() == Slot.CAPE) {
 				continue; // fremder Umhang bleibt sichtbar, der JenoXx-Umhang wuerde sich damit ueberschneiden
 			}
 			if (elytra && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK)) {
 				continue;
+			}
+			if (inside && (e.getKey() == Slot.WINGS || e.getKey() == Slot.CAPE || e.getKey() == Slot.BACK)) {
+				continue; // haengt in der Ich-Ansicht direkt vor der Kamera
 			}
 			if (hasBack && e.getKey() == Slot.CAPE) {
 				continue; // der Umhang wuerde durch Rucksack/Schwert gehen

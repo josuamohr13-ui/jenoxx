@@ -24,6 +24,7 @@ class Player {
 }
 const n = Date.now() % 10000, o = new Player("PlusOwner"), c = new Player("Crea" + n), f = new Player("Fan" + n), g = new Player("Guest" + n);
 for (const p of [o, c, f, g]) await p.connect();
+const un2 = (s) => Buffer.from(s, "base64").toString("utf8");
 // ---------- Creator Codes ----------
 f.send("ADMIN", "CREATOR", c.name, "test"); ok(!!(await f.wait((p) => p[0] === "ERROR")), "nur der Besitzer macht Creator");
 o.send("ADMIN", "CREATOR", c.name, "x"); ok(!!(await o.wait((p) => p[0] === "ERROR")), "zu kurzer Code abgelehnt");
@@ -55,7 +56,11 @@ ok(![c, f, o].some((p) => (ex[p.name] || {}).c), "ohne gezeichnetes Symbol steht
 	MADE.x = [3, 0xff8800];
 	const p = t.perks("x"); ok(t.iconOf("x").join() === "3," + 0xff8800 && t.iconOf("fan").join() === "3," + 0xff8800 && p.creator.icon === 3 && p.creator.wish.state === "done" && seen.length === 1, "gezeichnet: Creator und Fan haben es, der Creator erfaehrt es");
 }
-ok((await c.perks()).creator.fans === 1, "Creator sieht die Zahl");
+pc = await c.perks(); ok(pc.creator.fans === 1 && pc.creator.week === 1, "Creator sieht die Zahl");
+ok(c.inbox.some((p) => p[0] === "NOTICE" && un2(p[1]) === "1 person uses your creator code now."), "Creator erfaehrt vom neuen Fan, ohne Namen");
+c.clear(); f.send("CODE", code); await sleep(120); ok(!c.inbox.some((p) => p[0] === "NOTICE" || p[0] === "PERKS") && (await c.perks()).creator.fans === 1, "derselbe Code nochmal zaehlt nicht doppelt");
+c.clear(); g.send("CODE", code); await sleep(120); ok(c.inbox.some((p) => p[0] === "PERKS" && JSON.parse(p[1]).creator.fans === 2) && !c.inbox.some((p) => p[0] === "NOTICE"), "zweiter Fan: Zahl sofort neu, Meldung nicht staendig");
+c.clear(); g.send("CODE", "-"); await sleep(120); ok(c.inbox.some((p) => p[0] === "PERKS" && JSON.parse(p[1]).creator.fans === 1), "Code abgelegt: Zahl sinkt sofort");
 o.send("ADMIN", "CREATOR", g.name, code); ok(!!(await o.wait((p) => p[0] === "ERROR")), "Code gibt es nur einmal");
 o.send("ADMIN", "CREATOR", c.name, code + "b"); await sleep(120); ok((await f.perks()).fan.code === code + "b", "Code geaendert, Fans bleiben");
 f.send("CODE", "-"); await sleep(80); ok(!(await f.perks()).fan, "Code ablegen"); f.send("CODE", code + "b"); await sleep(80);

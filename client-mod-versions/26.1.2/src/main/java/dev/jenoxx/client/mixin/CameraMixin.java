@@ -15,6 +15,21 @@ public abstract class CameraMixin {
 
 	private static final String SET_ROTATION = "Lnet/minecraft/client/Camera;setRotation(FF)V";
 
+	@org.spongepowered.asm.mixin.Shadow
+	private net.minecraft.world.phys.Vec3 position;
+
+	@org.spongepowered.asm.mixin.Shadow
+	protected abstract void setPosition(net.minecraft.world.phys.Vec3 pos);
+
+	/** Eigenes Emote in der Ich-Ansicht: die Kamera geht mit dem Kopf mit. */
+	@org.spongepowered.asm.mixin.injection.Inject(method = SETUP, at = @At("TAIL"), require = 0)
+	private void jenoxx$emoteHead(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) float partialTick) {
+		net.minecraft.world.phys.Vec3 to = dev.jenoxx.client.FirstEmote.camera(position, partialTick);
+		if (to != position) {
+			setPosition(to);
+		}
+	}
+
 	private static boolean jenoxx$active() {
 		Minecraft mc = Minecraft.getInstance();
 		return Features.freelookOn && mc.player != null && mc.getCameraEntity() == mc.player && !mc.player.isSleeping();

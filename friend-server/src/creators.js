@@ -37,6 +37,7 @@ export class Creators {
 		this.hub = hub;
 		this.asked = new Map();
 		this.wished = new Map();
+		this.toldFans = new Map();
 	}
 
 	byUid(uid) {
@@ -51,6 +52,21 @@ export class Creators {
 		return this.hub.one("SELECT COUNT(*) AS n FROM creator_fans WHERE code = ?", code).n;
 	}
 
+	/** So viele sind in den letzten sieben Tagen dazugekommen. */
+	week(code) {
+		return this.hub.one("SELECT COUNT(*) AS n FROM creator_fans WHERE code = ? AND since > ?", code, Date.now() - 7 * 86400000).n;
+	}
+
+	/** Ein neuer Fan: der Creator sieht die neue Zahl sofort und erfaehrt es (ohne Namen, hoechstens alle fuenf Minuten). */
+	newFan(c) {
+		const now = Date.now(), n = this.fans(c.code);
+		this.hub.sendPerks(c.uid);
+		if (now - (this.toldFans.get(c.uid) || 0) < 300000) return;
+		if (this.toldFans.size > 1000) this.toldFans.clear();
+		this.toldFans.set(c.uid, now);
+		this.hub.notice(c.uid, (n === 1 ? "1 person uses" : n + " people use") + " your creator code now.");
+	}
+
 	/** Welches Creator-Symbol steht bei diesem Spieler? Das eigene, sonst das vom benutzten Code. */
 	iconOf(uid) {
 		const c = this.byUid(uid) || this.hub.one("SELECT c.* FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", uid);
@@ -61,7 +77,7 @@ export class Creators {
 	perks(uid) {
 		const own = this.byUid(uid), f = this.hub.one("SELECT c.* FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", uid), out = {};
 		if (own) {
-			out.creator = { code: own.code, ...this.look(uid), fans: this.fans(own.code) };
+			out.creator = { code: own.code, ...this.look(uid), fans: this.fans(own.code), week: this.week(own.code) };
 			const w = this.wishOf(uid);
 			if (w) {
 				out.creator.wish = { text: w.text, rgb: w.rgb, state: w.state };
@@ -132,8 +148,10 @@ export class Creators {
 	/** Spieler benutzt einen Code oder legt ihn wieder ab. */
 	use(ws, me, raw) {
 		const hub = this.hub, now = Date.now(), code = String(raw || "").trim().toLowerCase();
+		const had = hub.one("SELECT c.uid, c.code FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", me);
 		if (code === "-" || !code) {
 			hub.sql.exec("DELETE FROM creator_fans WHERE uid = ?", me);
+			if (had) hub.sendPerks(had.uid);
 			return hub.sendPerks(me);
 		}
 		// nicht durchprobieren lassen
@@ -144,9 +162,12 @@ export class Creators {
 		const c = CODE_RE.test(code) ? this.byCode(code) : null;
 		if (!c) return hub.error(ws, "This creator code does not exist.");
 		if (c.uid === me) return hub.error(ws, "This is your own code. You already have the icon.");
-		hub.sql.exec("INSERT INTO creator_fans (uid, code, since) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET code = excluded.code, since = excluded.since", me, code, now);
+		if (!had || had.code !== code) {
+			hub.sql.exec("INSERT INTO creator_fans (uid, code, since) VALUES (?, ?, ?) ON CONFLICT(uid) DO UPDATE SET code = excluded.code, since = excluded.since", me, code, now);
+			if (had) hub.sendPerks(had.uid);
+			this.newFan(c);
+		}
 		hub.sendPerks(me);
-		hub.sendPerks(c.uid);
 		return hub.notice(me, "You support " + c.name + " now. " + (this.made(c.uid) ? "Their icon is next to your name." : "Their icon appears next to your name as soon as it is ready."));
 	}
 

@@ -22,6 +22,9 @@ public abstract class PlayerModelMixin {
 			m.leftPants.copyFrom(m.leftLeg);
 			m.rightPants.copyFrom(m.rightLeg);
 		}
+		if (!m.head.visible) {
+			m.hat.visible = false;
+		}
 		SkinLayers3D.hideFlat(m, state);
 	}
 }
