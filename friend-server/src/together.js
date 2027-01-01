@@ -38,6 +38,20 @@ export function cleanState(raw) {
 	return { u: safeUrl(o.u), t: String(o.t || "").replace(/[\x00-\x1f\u00a7]/g, "").slice(0, 100), p: num(o.p, 360000), d: num(o.d, 360000), on: o.on ? 1 : 0 };
 }
 
+/** Ab dieser Version kennt das Spiel Einladungen (Zusammen schauen, Mini Games). Die Test-Versionen davor heissen 123.x. */
+export const knows = (info) => {
+	const m = /beta\.(\d+)(?:\.(\d+))?/.exec(info.game || "");
+	return !!info.game && (!m || Number(m[1]) >= 124 || (Number(m[1]) === 123 && !!m[2]));
+};
+
+/** Warum kann man diesen Spieler gerade nicht einladen? "" = geht. */
+export function whyNot(all, shown) {
+	if (!all.length) return shown + " is not online right now.";
+	if (!all.some((i) => i.game)) return shown + " only has the launcher open. " + shown + " needs to start the game first.";
+	if (!all.some(knows)) return shown + " has an old JenoXx version. " + shown + " only needs to close the game and restart the launcher.";
+	return "";
+}
+
 export class Together {
 	constructor(hub, b64, unb64, id) {
 		this.hub = hub;
@@ -132,13 +146,14 @@ export class Together {
 			const j = this.json(p[2]);
 			return this.toGame(r.host, "TOGASK", hub.display(me), this.b64(JSON.stringify(cleanState(j))));
 		}
-		if (r.host !== me) return hub.error(ws, "Only the host can do that.");
+		if (r.host !== me && !(op === "invite" && r.free)) return hub.error(ws, op === "invite" ? "Only " + hub.display(r.host) + " can invite more players." : "Only the host can do that.");
 		if (op === "invite") {
 			const name = String(p[2] || ""), other = name.toLowerCase();
 			if (!NAME_RE.test(name) || other === me) return;
 			if (!this.pace(me + "/inv", 1500)) return hub.error(ws, "Wait a moment.");
-			const to = hub.sockets(other), shown = hub.user(other) ? hub.display(other) : name, games = to.filter((w) => hub.info(w).game);
-			if (!games.length) return hub.error(ws, shown + " is not playing with the newest JenoXx version right now.");
+			const to = hub.sockets(other), shown = hub.user(other) ? hub.display(other) : name, games = to.filter((w) => knows(hub.info(w)));
+			const no = whyNot(to.map((w) => hub.info(w)), shown);
+			if (no) return hub.error(ws, no);
 			const here = (hub.presence(me) || {}).where || "";
 			if (!hub.areFriends(me, other) && !games.some((w) => { const near = hub.nearby().get(w); return (near && near.has(me)) || (here && hub.info(w).where === here); }))
 				return hub.error(ws, "You can only invite friends or players on your server.");

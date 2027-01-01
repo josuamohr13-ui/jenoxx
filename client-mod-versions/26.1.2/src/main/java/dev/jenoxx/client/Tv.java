@@ -139,7 +139,12 @@ public final class Tv {
 	// ---------- an und aus ----------
 
 	static void open(String url) {
-		if (!url.startsWith("https://") || signingIn) {
+		if (!url.startsWith("https://")) {
+			return;
+		}
+		if (signingIn) { // zurueck im Spiel und eine Seite gewaehlt: das Anmelden ist fertig
+			signUrl = url;
+			TvBrowser.signDone();
 			return;
 		}
 		status = "";
@@ -223,7 +228,7 @@ public final class Tv {
 			if (now.url.startsWith("https://")) {
 				last = now.url;
 			}
-		} else if (++asked >= 3 && TvRoom.steer()) { // kurz warten: manche Seiten leiten nur durch
+		} else if (++asked >= 3) { // kurz warten: manche Seiten leiten nur durch
 			asked = 0;
 			Minecraft.getInstance().execute(() -> {
 				if (browser != null && !signingIn) {
@@ -235,6 +240,11 @@ public final class Tv {
 
 	/** Normales Browser-Fenster zum Anmelden; wenn es zu ist, geht es im Spiel weiter. */
 	static void signIn() {
+		if (signingIn) {
+			TvBrowser.signFront();
+			return;
+		}
+		status = "";
 		String here = now.url.startsWith("https://") ? now.url : "https://www.youtube.com/", back = login(now) ? last.isEmpty() ? "https://www.youtube.com/" : last : here;
 		String url = !site(back).endsWith("youtube.com") ? site(here).equals("accounts.google.com") ? back : here : YOUTUBE_LOGIN;
 		if (browser != null) {
@@ -244,9 +254,15 @@ public final class Tv {
 		signingIn = true;
 		signUrl = back;
 		CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(1800, java.util.concurrent.TimeUnit.MILLISECONDS))
-				.thenCompose(x -> TvBrowser.signIn(url)).thenRun(() -> Minecraft.getInstance().execute(() -> {
+				.thenCompose(x -> TvBrowser.signIn(url)).thenAccept(ok -> Minecraft.getInstance().execute(() -> {
 					signingIn = false;
-					open(signUrl);
+					signed = ok;
+					if (Settings.TV.enabled) {
+						open(signUrl);
+					}
+					if (!ok) {
+						status = "The sign-in window closed right away. Is another one still open?";
+					}
 				}));
 	}
 
@@ -266,6 +282,9 @@ public final class Tv {
 
 	/** Wunsch eines Gasts, dem ich das Mitsteuern erlaubt habe. */
 	static void remote(Now n) {
+		if (signingIn) {
+			return;
+		}
 		if (!n.url.isEmpty() && !same(n.url, now.url)) {
 			open(n.url);
 		} else {
@@ -313,7 +332,7 @@ public final class Tv {
 		return "(()=>{const s=new Set([...(window.__jx||[]),...document.querySelectorAll('video,audio')]);s.forEach(x=>{if(Math.abs(x.volume-" + String.format(Locale.ROOT, "%.3f", vol)
 				+ ")>.004)x.volume=" + String.format(Locale.ROOT, "%.3f", vol) + "});const v=" + PICK + ";const a=document.activeElement;"
 				+ "const w=document.querySelector('[data-testid=\"now-playing-widget\"] a[href*=\"/track/\"],[data-testid=\"now-playing-widget\"] a[href*=\"/episode/\"]');"
-				+ "return JSON.stringify({u:w?w.href:location.href,t:document.title,m:!!v,p:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0,o:v?!v.paused:false,w:!!a&&a.type==='password',b:v?v.readyState<3:!!document.querySelector('video,audio'),e:!v&&!!document.querySelector('.ytp-error'),f:!!window.__jxf,r:" + RECT + "})})()";
+				+ "return JSON.stringify({u:w?w.href:location.href,t:document.title,m:!!v,p:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0,o:v?!v.paused:false,w:!!a&&a.type==='password',b:v?v.readyState<3:!!document.querySelector('video,audio'),e:!v&&!!document.querySelector('.ytp-error'),q:/^consent\\./.test(location.hostname)||[...document.querySelectorAll('ytd-consent-bump-v2-lightbox tp-yt-paper-dialog,#onetrust-banner-sdk,[data-a-target=\"consent-banner-accept\"]')].some(x=>x.getBoundingClientRect().height>20),f:!!window.__jxf,r:" + RECT + "})})()";
 	}
 
 	// ---------- jeden Tick ----------
@@ -329,9 +348,15 @@ public final class Tv {
 	public static void tick(Minecraft mc) {
 		ticks++;
 		if (signingIn && ticks % 30 == 0 && mc.level != null) {
-			mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("Sign in in the browser window, then close it"), false);
+			mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("Use the browser window to sign in. Then pick a site here again."), false);
+		}
+		if (ticks == 40) {
+			TvBrowser.tidy();
 		}
 		TvRoom.tick(mc);
+		if (ticks % 30 == 0 && question() && TvRoom.open() && mc.level != null && !(mc.screen instanceof TvScreen)) {
+			mc.gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("Watch Together: the page asks about cookies. Open Watch Together and answer, then it goes on."), false);
+		}
 		if (!Settings.TV.enabled) {
 			if (browser != null) {
 				close();
@@ -377,9 +402,10 @@ public final class Tv {
 				full = o.has("f") && o.get("f").getAsBoolean();
 			}
 			loading = o.has("b") && o.get("b").getAsBoolean();
+			question = o.has("q") && o.get("q").getAsBoolean();
 			boolean stopped = o.has("e") && o.get("e").getAsBoolean();
 			if (stopped) {
-				status = "YouTube stopped this video. Try to sign in or pick another site.";
+				status = signed ? "YouTube stopped this video. Pick another one or try again later." : STOPPED;
 			} else if (status.startsWith("YouTube stopped")) {
 				status = "";
 			}
@@ -415,14 +441,28 @@ public final class Tv {
 	static void want(Now n) {
 		want = n;
 		wantAt = System.currentTimeMillis();
-		if (!n.url.isEmpty() && browser != null && !same(n.url, now.url)) {
+		if (signingIn) { // in Ruhe anmelden lassen, danach geht es dort weiter
+			signUrl = n.url.isEmpty() ? signUrl : at(n);
+		} else if (!n.url.isEmpty() && browser != null && !same(n.url, now.url)) {
 			browser.go(at(n));
 		} else if (browser == null && !n.url.isEmpty()) {
 			open(at(n));
 		}
 	}
 
-	private static long jumpAt;
+	private static long jumpAt, lostAt;
+	/** Die Seite des Gastgebers, auf der ich schon war; und das Lied, das ich schon gestartet habe. */
+	private static String met = "", pressed = "";
+	/** Die Seite fragt gerade nach Cookies: das beantwortet jeder selbst, vorher spielt sie nichts ab. */
+	private static volatile boolean question;
+
+	/** Ohne Anmeldung spielt YouTube nur die ersten Sekunden. */
+	static final String STOPPED = "YouTube only plays on when you are signed in";
+	private static boolean signed;
+
+	static boolean question() {
+		return question && browser != null;
+	}
 
 	/** Adresse gleich mit der richtigen Stelle: spart das Spulen nach dem Laden. */
 	private static String at(Now n) {
@@ -437,16 +477,39 @@ public final class Tv {
 	private static void follow() {
 		Now w = want;
 		long t = System.currentTimeMillis();
-		if (w == null || !TvRoom.open() || TvRoom.mine() || !same(w.url, now.url)) {
+		if (w == null || !TvRoom.open() || TvRoom.mine() || question) { // erst die Frage der Seite, dann geht es weiter
+			lostAt = 0;
 			return;
 		}
-		if (loading || t - jumpAt < 7000) { // nicht mitten im Laden weiterspulen
+		if (!same(w.url, now.url)) {
+			if (!met.equals(w.url) || login(now) || !now.url.startsWith("https://")) {
+				lostAt = 0;
+			} else if (lostAt == 0) {
+				lostAt = t;
+			} else if (t - lostAt > 8000 && browser != null) { // verklickt: zurueck zu dem, was alle sehen
+				lostAt = 0;
+				browser.go(at(w));
+			}
+			return;
+		}
+		met = w.url;
+		lostAt = 0;
+		if (w.on && !now.on && browser != null && !pressed.equals(w.url) && site(w.url).equals("spotify.com")) { // Spotify faengt auf der Seite eines Lieds nicht von selbst an
+			pressed = w.url;
+			CompletableFuture.delayedExecutor(2500, java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
+				TvBrowser b = browser;
+				if (b != null && !now.on) {
+					b.eval("document.querySelector('[data-testid=\"action-bar-row\"] [data-testid=\"play-button\"]')?.click()");
+				}
+			});
+		}
+		double target = w.on ? w.pos + (t - wantAt) / 1000.0 : w.pos;
+		if (loading || t - jumpAt < 7000 && !(t - jumpAt > 2500 && now.media && Math.abs(target - position()) < 15)) { // nicht mitten im Laden weiterspulen
 			return;
 		}
 		if (!now.media || t - seekAt < 1800) {
 			return;
 		}
-		double target = w.on ? w.pos + (t - wantAt) / 1000.0 : w.pos;
 		boolean far = w.dur > 0 && now.dur > 0 && Math.abs(w.dur - now.dur) < 2 && Math.abs(target - position()) > 1.3 && target < now.dur - 1; // waehrend einer Werbung passt die Laenge nicht: in Ruhe lassen
 		if (far || now.on != w.on && (w.dur == 0 || Math.abs(w.dur - now.dur) < 2)) {
 			Now there = new Now(w.url, w.title, true, target, w.dur, w.on, false);
@@ -580,7 +643,7 @@ public final class Tv {
 	/** Kleines Bild auf dem Bildschirm. */
 	public static void hud(GuiGraphicsExtractor g, Minecraft mc) {
 		boolean edit = HudEditorScreen.active;
-		if (Settings.TV_WHERE.get() != 0 || mc.screen instanceof TvScreen || !edit && !running()) {
+		if (Settings.TV_WHERE.get() != 0 || mc.screen instanceof TvScreen || !edit && !running() && !signingIn && !(TvRoom.open() && !status.isEmpty())) {
 			return;
 		}
 		HudSettings h = Settings.TV_HUD;
@@ -589,7 +652,7 @@ public final class Tv {
 		Draw.roundedFill(g, 0, 0, w, hh + bar, 6, 0xE0101013);
 		if (!(running() && drawPart(g, 2, 2, w - 4, hh - (bar > 0 ? 2 : 4)))) {
 			var f = mc.font;
-			String s = starting ? "Starting ..." : signingIn ? "Sign in in the browser window" : "YouTube, Twitch, Spotify ...";
+			String s = !status.isEmpty() ? status : starting ? "Starting ..." : signingIn ? "Use the browser window to sign in" : "YouTube, Twitch, Spotify ...";
 			Ui.icon(g, "play", w / 2 - 8, hh / 2 - 14, 16, 0xFFFFFFFF);
 			Ui.textScaled(g, f, Ui.fit(f, s, w - 12), Ui.REG, (w - Ui.width(f, Ui.fit(f, s, w - 12)) * 0.85f) / 2, hh / 2f + 7, 0xB0FFFFFF, 0.85f);
 		}
@@ -748,9 +811,7 @@ public final class Tv {
 		if (click == null || TvWindow.dragging() || TvWindow.grab(mc, 0.5, 0.5, click, false)) {
 			return;
 		}
-		if (TvRoom.steer()) {
-			mc.setScreen(new TvScreen(null, true));
-		}
+		mc.setScreen(new TvScreen(null, true));
 	}
 
 	private static final String[] ARROW = {"#", "##", "#o#", "#oo#", "#ooo#", "#oooo#", "#ooooo#", "#oooooo#", "#ooooooo#", "#ooooo####", "#oo#oo#", "#o# #oo#", "##  #oo#", "     ##"};
@@ -783,7 +844,7 @@ public final class Tv {
 		}
 		Gfx.pop(g);
 		boolean guest = zone == TvWindow.PAGE && !TvRoom.steer();
-		if (!TvWindow.dragging() && (System.currentTimeMillis() - aimedAt < 2500 || guest)) {
+		if (!TvWindow.dragging() && System.currentTimeMillis() - aimedAt < 2500) {
 			hint(g, guest ? TvRoom.host() + " controls the video" : TvWindow.hint(), cx, cy + 18);
 		}
 		return true;

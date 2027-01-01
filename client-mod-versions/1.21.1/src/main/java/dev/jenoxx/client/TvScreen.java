@@ -64,13 +64,20 @@ public class TvScreen extends Screen {
 		Minecraft mc = Minecraft.getInstance();
 		Settings.TV.enabled = true;
 		TvScreen s = new TvScreen(null);
-		if (Tv.running() && !TvRoom.clean(Tv.now().url()).isEmpty() && TvRoom.steer()) {
+		if (Tv.running() && !TvRoom.clean(Tv.now().url()).isEmpty()) {
 			TvRoom.invite(name);
 			s.people = true;
 		} else {
 			s.inviteTo = name;
 		}
 		mc.setScreen(s);
+	}
+
+	/** Einladung angenommen: gleich das Bild zeigen. */
+	static TvScreen joined() {
+		TvScreen s = new TvScreen(null);
+		s.home = false;
+		return s;
 	}
 
 	public static void open() {
@@ -163,7 +170,7 @@ public class TvScreen extends Screen {
 	public void renderBackground(GuiGraphics g, int mx, int my, float partialTick) {
 		hits.clear();
 		if (inWorld) {
-			Tv.hint(g, !Tv.status.isEmpty() ? Tv.status : Tv.now().password() ? "To sign in, a normal browser window opens in a moment." : "Click next to the screen or press Esc to leave", width / 2, height - 46);
+			Tv.hint(g, !Tv.status.isEmpty() ? Tv.status : ask() ? COOKIES : Tv.now().password() ? "To sign in, a normal browser window opens in a moment." : "Click next to the screen or press Esc to leave", width / 2, height - 46);
 			return;
 		}
 		if (big) {
@@ -203,14 +210,16 @@ public class TvScreen extends Screen {
 			again();
 		});
 		round(g, "user", r - 68, py + 10, false, mx, my, Tv::signIn);
-		tip(g, r - 68, "Sign in: opens a normal browser window. Your password never goes through the game.", mx, my);
+		tip(g, r - 68, Tv.signingIn ? "Show the sign-in window" : "Sign in: opens a normal browser window. Your password never goes through the game.", mx, my);
 		String u = Tv.now().url();
 		if (!u.equals(shownUrl) && !address.isFocused()) {
 			shownUrl = u;
 			address.setValue(u.startsWith("https://") ? u.replaceFirst("^https://(www\\.)?", "") : "");
 			address.moveCursorToStart(false);
 		}
-		if (home || !Tv.running()) {
+		if (Tv.signingIn) {
+			signing(g, mx, my);
+		} else if (home || !Tv.running()) {
 			sites(g, mx, my);
 		} else {
 			video(g, mx, my);
@@ -277,9 +286,30 @@ public class TvScreen extends Screen {
 				hits.add(new Hit(x, y, w, h, () -> go(s.url)));
 			}
 		}
-		String m = !Tv.status.isEmpty() ? Tv.status : Tv.signingIn ? "Sign in in the browser window and close it when you are done." : "Runs in your own browser, right inside the game.";
+		String m = !Tv.status.isEmpty() ? Tv.status : "Runs in your own browser, right inside the game.";
 		float k = Math.min(0.85f, (vw - 16f) / Ui.width(font, m));
 		Ui.textScaled(g, font, m, Ui.REG, vx + (vw - Ui.width(font, m) * k) / 2, vy + vh - 13, Tv.status.isEmpty() ? Ui.MUTE : PanelScreen.RED, k);
+	}
+
+	/** Muss ich als Gast erst die Cookie-Frage der Seite beantworten? */
+	private static boolean ask() {
+		return Tv.question() && TvRoom.open() && !TvRoom.mine();
+	}
+
+	private static final String COOKIES = "Answer the question of the page below, then it starts";
+
+	/** Das Anmelde-Fenster ist offen: sagen, was zu tun ist, und von hier aus fertig sein koennen. */
+	private void signing(GuiGraphics g, int mx, int my) {
+		Ui.fill(g, vx, vy, vw, vh, 10, Ui.pick(0x40000000, 0x18000000));
+		int c = vx + vw / 2, y = vy + vh / 2 - 46;
+		Ui.icon(g, "user", c - 12, y, 24, Ui.TEXT);
+		Ui.center(g, font, "Use the browser window to sign in", c, y + 32, Ui.TEXT);
+		String s = "Your password never goes through the game.";
+		Ui.textScaled(g, font, s, Ui.REG, c - Ui.width(font, s) * 0.85f / 2, y + 45, Ui.DIM, 0.85f);
+		String a = "Show the window", b = "I'm signed in";
+		int wa = Ui.width(font, a) + 16, wb = Ui.width(font, b) + 16, right = c + (wa + wb + 6) / 2;
+		pill(g, right, y + 62, b, true, mx, my, TvBrowser::signDone);
+		pill(g, right - wb - 6, y + 62, a, false, mx, my, TvBrowser::signFront);
 	}
 
 	private void video(GuiGraphics g, int mx, int my) {
@@ -295,6 +325,12 @@ public class TvScreen extends Screen {
 		}
 		if (!Tv.status.isEmpty()) {
 			note(g, Tv.status);
+			if (Tv.status.equals(Tv.STOPPED)) {
+				String s = "Sign in";
+				pill(g, vx + vw / 2 + (Ui.width(font, s) + 16) / 2, vy + 32, s, true, mx, my, Tv::signIn);
+			}
+		} else if (ask()) {
+			note(g, COOKIES);
 		} else if (Tv.now().password()) {
 			note(g, "To sign in, a normal browser window opens in a moment.");
 		} else if (!TvRoom.steer()) {
@@ -410,6 +446,18 @@ public class TvScreen extends Screen {
 		int x = vx + vw + 8, w = px + pw - 10 - x, y = vy, end = vy + vh;
 		Ui.fill(g, x, y, w, vh, 10, Ui.pick(0x40000000, 0x18000000));
 		y += 8;
+		String say = !TvRoom.answer().isEmpty() ? TvRoom.answer() : TvRoom.testServer() ? "Test version: you only find friends who use the test version too." : "";
+		if (!say.isEmpty()) { // unten: was der Server zu meiner Einladung sagt
+			var lines = font.split(Ui.c(say, Ui.REG), Math.round((w - 16) / 0.85f));
+			end -= lines.size() * 9 + 8;
+			for (int i = 0; i < lines.size(); i++) {
+				Gfx.push(g);
+				Gfx.translate(g, x + 8, end + 4 + i * 9);
+				Gfx.scale(g, 0.85f);
+				g.drawString(font, lines.get(i), 0, 0, !TvRoom.answer().isEmpty() && TvRoom.bad() ? PanelScreen.RED : Ui.DIM, false);
+				Gfx.pop(g);
+			}
+		}
 		if (!FriendClient.connected()) {
 			for (var l : font.split(Ui.c("Turn on JenoXx Friends to watch with others.", Ui.REG), w - 16)) {
 				g.drawString(font, l, x + 8, y, Ui.DIM, false);
@@ -490,16 +538,13 @@ public class TvScreen extends Screen {
 			Ui.fill(g, x + 4, y, w - 8, 16, 6, h ? Ui.TILE_HOVER : 0);
 			face(g, n, x + 8, y + 2);
 			Ui.text(g, font, Ui.fit(font, n, w - 46), x + 25, y + 4, Ui.TEXT);
-			Ui.icon(g, asked.contains(n) ? "check" : "plus", x + w - 17, y + 4, 9, h ? Ui.TEXT : Ui.DIM);
+			Ui.icon(g, TvRoom.ASKED.contains(n) ? "check" : "plus", x + w - 17, y + 4, 9, h ? Ui.TEXT : Ui.DIM);
 			hits.add(new Hit(x + 4, y, w - 8, 16, () -> {
-				asked.add(n);
 				TvRoom.invite(n);
 			}));
 			y += 17;
 		}
 	}
-
-	private final java.util.Set<String> asked = new java.util.HashSet<>();
 
 	private static void face(GuiGraphics g, String name, int x, int y) {
 		var head = Heads.get(name);
@@ -515,7 +560,7 @@ public class TvScreen extends Screen {
 		if (big != wantBig()) {
 			again();
 		}
-		if (inWorld && (!Tv.running() || !Tv.placed(minecraft) || !TvRoom.steer())) {
+		if (inWorld && (!Tv.running() || !Tv.placed(minecraft))) {
 			onClose();
 			return;
 		}
@@ -530,13 +575,13 @@ public class TvScreen extends Screen {
 
 	private boolean page(double mx, double my) {
 		if (inWorld) {
-			double[] p = Tv.browser() == null || !TvRoom.steer() ? null : Tv.at(minecraft, mx, my, width, height);
+			double[] p = Tv.browser() == null ? null : Tv.at(minecraft, mx, my, width, height);
 			if (p != null) {
 				spot = p;
 			}
 			return p != null;
 		}
-		return !home && Tv.browser() != null && TvRoom.steer() && Ui.in(mx, my, vx, vy, vw, vh);
+		return !home && Tv.browser() != null && Ui.in(mx, my, vx, vy, vw, vh); // auch als Gast: Cookie-Frage, Werbung, Anmelden
 	}
 
 	/** Zuletzt getroffene Stelle der Seite in der Welt. */

@@ -784,7 +784,10 @@ public final class FriendClient {
 					}
 				}
 			}
-			case "NOTICE" -> notify(Component.literal(unb64(p[1])), true);
+			case "NOTICE" -> {
+				mc.execute(() -> TvRoom.heard(unb64(p[1]), false));
+				notify(Component.literal(unb64(p[1])), true);
+			}
 			case "WEBLOGIN" -> mc.execute(() -> WebLogin.onAsk(p));
 			case "WEBDONE" -> mc.execute(() -> WebLogin.onDone(p.length > 1 ? p[1] : ""));
 			case "GAMEST" -> mc.execute(() -> Games.onState(p[1], p.length > 2 ? p[2] : ""));
@@ -808,6 +811,7 @@ public final class FriendClient {
 					lastError = msg;
 				}
 				SharePack.onError(msg);
+				mc.execute(() -> TvRoom.heard(msg, true));
 				notify("JenoXx Friends", msg, "!", FriendToasts.RED, Component.literal(msg).withStyle(ChatFormatting.RED), false);
 			}
 			default -> {

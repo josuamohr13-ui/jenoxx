@@ -100,6 +100,8 @@ func TestExportAndCloudFiles(t *testing.T) {
 	fakeMod(t, filepath.Join(game, "mods"), "fabric-api-1.jar", "fabric-api", "1") // Basis-Mod: nicht im Sync, aber im Export
 	_ = os.MkdirAll(filepath.Join(game, "config", "deep"), 0o755)
 	_ = os.WriteFile(filepath.Join(game, "config", "deep", "x.json"), []byte("{}"), 0o644)
+	_ = os.MkdirAll(filepath.Join(game, "config", watchDir, "profile"), 0o755) // Anmeldungen von Watch Together: nie mitnehmen
+	_ = os.WriteFile(filepath.Join(game, "config", watchDir, "profile", "Cookies"), []byte("geheim"), 0o644)
 	_ = os.WriteFile(filepath.Join(game, "options.txt"), []byte("fov:1"), 0o644)
 	sd, _ := modsDirOf(sub)
 	_ = os.MkdirAll(sd, 0o755)
@@ -116,7 +118,7 @@ func TestExportAndCloudFiles(t *testing.T) {
 	if strings.Join(paths, ",") != "config/deep/x.json,mods/a.jar,options.txt" {
 		t.Errorf("Sync-Dateien: %v", paths)
 	}
-	for _, bad := range []string{"saves/x/level.dat", "mods/sub/x.jar", "../x", "logs/latest.log"} {
+	for _, bad := range []string{"saves/x/level.dat", "mods/sub/x.jar", "../x", "logs/latest.log", "config/jenoxx-watch/profile/Cookies"} {
 		if cloudPathAllowed(bad) {
 			t.Errorf("%s darf nicht synchronisiert werden", bad)
 		}

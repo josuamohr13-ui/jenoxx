@@ -29,6 +29,8 @@ const MAX_PROFILE_JSON = 768 << 10;
 const MAX_BLOB = 24 << 20;
 const MAX_BLOB_TOTAL = 300 << 20;
 const PART = 1 << 20;
+/** Browser-Ordner von Watch Together: darin stehen Anmeldungen, das gehoert nicht in die Cloud (beta.124 lud ihn hoch). */
+const PRIVATE = "config/jenoxx-watch/";
 
 function json(v, status = 200) {
 	return new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } });
@@ -85,6 +87,31 @@ export class CloudStore {
 			CREATE TABLE IF NOT EXISTS bmeta (sha TEXT PRIMARY KEY, size INTEGER NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL);
 			CREATE TABLE IF NOT EXISTS nonces (n TEXT PRIMARY KEY, t INTEGER NOT NULL);
 		`);
+		for (const r of this.sql.exec("SELECT id, data FROM profiles WHERE instr(data, ?) > 0", PRIVATE).toArray()) {
+			const d = JSON.parse(r.data), gone = this.strip(d);
+			this.sql.exec("UPDATE profiles SET data = ? WHERE id = ?", JSON.stringify(d), r.id);
+			this.drop(gone);
+		}
+	}
+
+	/** Private Dateien aus der Liste nehmen; gibt ihre Pruefsummen zurueck. */
+	strip(data) {
+		if (!Array.isArray(data.files)) return [];
+		const out = data.files.filter((f) => f && String(f.path).startsWith(PRIVATE));
+		if (out.length) data.files = data.files.filter((f) => !out.includes(f));
+		return out.map((f) => f.sha1);
+	}
+
+	/** Diese Dateien sofort loeschen, ausser ein Profil braucht sie noch. */
+	drop(shas) {
+		if (!shas.length) return;
+		const used = this.sql.exec("SELECT data FROM profiles").toArray().map((r) => r.data).join("\n");
+		for (const s of new Set(shas)) {
+			if (SHA_RE.test(s) && !used.includes(s)) {
+				this.sql.exec("DELETE FROM blobs WHERE sha = ?", s);
+				this.sql.exec("DELETE FROM bmeta WHERE sha = ?", s);
+			}
+		}
 	}
 
 	async fetch(request) {
@@ -153,7 +180,9 @@ export class CloudStore {
 		const rev = Math.max(Date.now(), curRev + 1);
 		const device = String(b.device || "").slice(0, 64);
 		const deleted = b.deleted ? 1 : 0;
+		const gone = this.strip(b.data);
 		this.sql.exec("INSERT OR REPLACE INTO profiles (id, rev, device, deleted, data) VALUES (?, ?, ?, ?, ?)", b.id, rev, device, deleted, JSON.stringify(b.data));
+		this.drop(gone);
 		return json({ rev });
 	}
 

@@ -4589,6 +4589,7 @@ let CLOUD = null;
 function cloudText(c) {
   if (!c) return "...";
   if (!c.on || c.state === "off") return "Ausgeschaltet";
+  if (c.state === "paused") return "Pausiert, solange du eine Test-Version benutzt";
   if (c.state === "login") return c.text || "Nicht angemeldet";
   if (c.state === "error") return "Fehler: " + c.text;
   const who = c.account ? " · " + c.account : "";
@@ -4600,7 +4601,7 @@ async function loadCloud() {
   if ($("cloudState")) $("cloudState").textContent = cloudText(CLOUD);
   if ($("setCloud")) $("setCloud").checked = !!CLOUD.on;
   const chip = $("cloudChip"); chip.textContent = "";
-  if (CLOUD.on && CLOUD.state !== "login") chip.append(icon(CLOUD.state === "error" ? "warn" : "globe", 13), CLOUD.state === "error" ? "Cloud-Fehler" : CLOUD.state === "sync" ? "Cloud: synchronisiere..." : "Cloud: synchronisiert");
+  if (CLOUD.on && CLOUD.state !== "login" && CLOUD.state !== "paused") chip.append(icon(CLOUD.state === "error" ? "warn" : "globe", 13), CLOUD.state === "error" ? "Cloud-Fehler" : CLOUD.state === "sync" ? "Cloud: synchronisiere..." : "Cloud: synchronisiert");
 }
 $("cloudChip").onclick = () => { setSec = "account"; go("settings"); };
 $("setCloud").onchange = async () => { try { CLOUD = await api("cloud/enable", { on: $("setCloud").checked }); } catch (e) { toast(e.message, "err"); } setTimeout(loadCloud, 300); };

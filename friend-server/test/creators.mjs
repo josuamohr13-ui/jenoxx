@@ -77,6 +77,16 @@ f.send("TOG", "state", b64(JSON.stringify({ u: "https://evil.com", p: 1 }))); ok
 f.clear(); c.send("TOG", "state", b64(JSON.stringify({ u: yt, p: 77.3, d: 200, on: 0 }))); st = await f.wait((p) => p[0] === "TOGSTATE"); ok(un(st[1]).p === 77.3 && un(st[1]).on === 0, "Gastgeber: Stelle und Pause kommen an");
 f.send("TOG", "ask", b64(JSON.stringify({ u: yt, p: 5 }))); ok(!(await c.wait((p) => p[0] === "TOGASK", 400)), "Wunsch nur, wenn erlaubt");
 c.send("TOG", "free", "1"); await sleep(500); f.send("TOG", "ask", b64(JSON.stringify({ u: yt, p: 5 }))); ok(!!(await c.wait((p) => p[0] === "TOGASK")), "Mitsteuern erlaubt");
+{ // klare Antworten, warum eine Einladung nicht geht; Gaeste laden mit ein, wenn alle steuern duerfen
+	const text = (p) => Buffer.from(p[1], "base64url").toString(), alt = new Player("Alt" + n), nur = new Player("Nur" + n);
+	await alt.connect(false); alt.send("GAME", "1.0.0-beta.123", "1.21.11"); await nur.connect(false); await sleep(150);
+	c.clear(); await sleep(1600); c.send("TOG", "invite", alt.name); ok(text(await c.wait((p) => p[0] === "ERROR")).includes("old JenoXx version"), "alte Version wird erklaert");
+	await sleep(1600); c.send("TOG", "invite", nur.name); ok(text(await c.wait((p) => p[0] === "ERROR")).includes("only has the launcher open"), "nur der Launcher offen wird erklaert");
+	await sleep(1600); c.send("TOG", "invite", "Weg" + n); ok(text(await c.wait((p) => p[0] === "ERROR")).includes("not online"), "nicht online wird erklaert");
+	g.clear(); f.send("WHO", g.name); g.send("WHO", f.name); await sleep(100); f.send("TOG", "invite", g.name); ok(!!(await g.wait((p) => p[0] === "TOGINV")), "Gast laedt mit ein, wenn alle steuern duerfen");
+	c.send("TOG", "free", "0"); await sleep(1700); f.clear(); f.send("TOG", "invite", g.name); ok(text(await f.wait((p) => p[0] === "ERROR")).includes("can invite more players"), "sonst nur der Gastgeber");
+	alt.ws.close(); nur.ws.close();
+}
 c.send("TOG", "host", f.name); await sleep(100); f.clear(); f.send("TOG", "state", b64(JSON.stringify({ u: yt, p: 9 }))); ok(!!(await c.wait((p) => p[0] === "TOGSTATE")), "Gastgeber weitergeben");
 f.ws.close(); await sleep(300); const last = c.inbox.filter((p) => p[0] === "TOGROOM").pop(); ok(last && un(last[1]).mine && un(last[1]).who.length === 1, "Gastgeber weg: der naechste uebernimmt");
 c.send("TOG", "leave"); ok((await c.wait((p) => p[0] === "TOGROOM" && p[1] === "-")) !== null, "Raum verlassen");

@@ -58,6 +58,13 @@ ok("Datei unveraendert zurueck", r.status === 200 && Buffer.from(r.bytes).equals
 r = await call(U2, "GET", "/cloud/blob?sha=" + sha);
 ok("anderes Konto bekommt die Datei nicht", r.status === 404, r.status);
 
+const keep = { path: "config/a.json", sha1: sha, size: 1 }, priv = Buffer.from("anmeldung"), psha = createHash("sha1").update(priv).digest("hex");
+await call(U1, "PUT", "/cloud/blob?sha=" + psha, new Uint8Array(priv));
+r = await call(U1, "POST", "/cloud/profile", { id: "pvp", base: (await call(U1, "GET", "/cloud/profile?id=pvp")).json.rev, data: { ...data, files: [keep, { path: "config/jenoxx-watch/profile/Cookies", sha1: psha, size: 9 }, { path: "config/jenoxx-watch/x", sha1: sha, size: 9 }] }, device: "A" });
+r = await call(U1, "GET", "/cloud/profile?id=pvp");
+ok("Browser-Ordner kommt nicht in die Cloud", r.json.data.files.length === 1 && r.json.data.files[0].path === "config/a.json", r);
+ok("und seine Dateien sind geloescht", (await call(U1, "GET", "/cloud/blob?sha=" + psha)).status === 404 && (await call(U1, "GET", "/cloud/blob?sha=" + sha)).status === 200);
+
 r = await call(U1, "POST", "/cloud/profile", { id: "pvp", base: (await call(U1, "GET", "/cloud/profile?id=pvp")).json.rev, deleted: true, data: {}, device: "A" });
 r = await call(U1, "GET", "/cloud/index");
 ok("Loeschung als Grabstein", r.status === 200 && r.json[0].deleted === true, r);

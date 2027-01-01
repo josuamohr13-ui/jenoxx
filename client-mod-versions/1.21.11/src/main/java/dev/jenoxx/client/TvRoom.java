@@ -3,7 +3,6 @@ package dev.jenoxx.client;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -17,6 +16,12 @@ final class TvRoom {
 	private static List<String> who = List.of();
 	/** Wer eingeladen wird, sobald der Raum offen ist. */
 	private static final List<String> TO_INVITE = new ArrayList<>();
+	/** Schon eingeladen (Haken in der Liste). */
+	static final java.util.Set<String> ASKED = new java.util.HashSet<>();
+	/** Letzte Antwort vom Server auf etwas, das ich hier getan habe. */
+	private static String answer = "";
+	private static boolean bad;
+	private static long answerAt, didAt, invitedAt;
 	/** Letzte Einladung. */
 	private static String invId = "", invFrom = "", invUrl = "", invTitle = "";
 	private static String sentUrl = "";
@@ -106,12 +111,58 @@ final class TvRoom {
 	// ---------- was ich tue ----------
 
 	static void invite(String name) {
-		if (!open()) {
-			TO_INVITE.add(name);
-			FriendClient.send("TOG", "open", json(Tv.now()));
-		} else if (mine) {
-			FriendClient.send("TOG", "invite", name);
+		if (!FriendClient.connected()) {
+			say("Turn on JenoXx Friends to watch with others.", true);
+			return;
 		}
+		if (!TO_INVITE.contains(name)) {
+			TO_INVITE.add(name);
+			ASKED.add(name);
+		}
+		didAt = System.currentTimeMillis();
+		if (!open()) {
+			FriendClient.send("TOG", "open", json(Tv.now()));
+		} else {
+			next();
+		}
+	}
+
+	/** Eine Einladung nach der anderen: der Server nimmt hoechstens alle 1,5 Sekunden eine. */
+	private static void next() {
+		long t = System.currentTimeMillis();
+		if (open() && !TO_INVITE.isEmpty() && t - invitedAt > 1700) {
+			invitedAt = didAt = t;
+			FriendClient.send("TOG", "invite", TO_INVITE.remove(0));
+		}
+	}
+
+	private static void say(String s, boolean error) {
+		answer = s;
+		bad = error;
+		answerAt = System.currentTimeMillis();
+		if (error) {
+			ASKED.clear();
+		}
+	}
+
+	/** Fehler oder Hinweis vom Server: gehoert er zu dem, was ich hier gerade getan habe, steht er auch im Fenster. */
+	static void heard(String s, boolean error) {
+		if (System.currentTimeMillis() - didAt < 4000 || s.endsWith(" joined you.") || s.endsWith(" does not want to join right now.")) {
+			say(s, error);
+		}
+	}
+
+	static String answer() {
+		return System.currentTimeMillis() - answerAt < 9000 ? answer : "";
+	}
+
+	static boolean bad() {
+		return bad;
+	}
+
+	/** Test-Versionen haben einen eigenen Server: dort sind nur andere Test-Versionen. */
+	static boolean testServer() {
+		return FriendClient.serverAddress().contains("client-test.");
 	}
 
 	static void setFree(boolean on) {
@@ -140,6 +191,7 @@ final class TvRoom {
 		free = false;
 		who = List.of();
 		sentUrl = "";
+		ASKED.clear();
 	}
 
 	/** Gast hat etwas geaendert (Pause, Stelle, andere Seite): der Gastgeber bekommt es als Wunsch. */
@@ -156,6 +208,9 @@ final class TvRoom {
 
 	static void tick(Minecraft mc) {
 		ticks++;
+		if (ticks % 5 == 0) {
+			next();
+		}
 		if (open() && !FriendClient.connected() && ticks % 100 == 0) {
 			reset();
 		}
@@ -164,7 +219,7 @@ final class TvRoom {
 		}
 		Tv.Now n = Tv.now();
 		String url = clean(n.url());
-		if (url.isEmpty() || !n.media()) {
+		if (url.isEmpty() || !n.media() || !Tv.status.isEmpty()) { // bei mir gestoppt: bei den anderen laeuft es weiter
 			return; // Startseite, Suche, Einstellungen: geht niemanden etwas an
 		}
 		long t = System.currentTimeMillis();
@@ -202,10 +257,8 @@ final class TvRoom {
 		List<String> l = new ArrayList<>();
 		o.getAsJsonArray("who").forEach(e -> l.add(e.getAsString()));
 		who = List.copyOf(l);
-		if (mine && !TO_INVITE.isEmpty()) {
-			String n = TO_INVITE.remove(0);
-			FriendClient.send("TOG", "invite", n);
-		}
+		ASKED.removeAll(l);
+		next();
 	}
 
 	static Tv.Now parse(String s) {
@@ -259,8 +312,6 @@ final class TvRoom {
 		}
 		FriendClient.send("TOG", "join", invId);
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.screen instanceof ChatScreen) {
-			mc.setScreen(null);
-		}
+		mc.execute(() -> mc.setScreen(TvScreen.joined())); // man sieht sofort, dass es losgeht, und kann im Bild gleich auf alles antworten
 	}
 }

@@ -93,6 +93,7 @@ public final class CloudSync {
 			int count = o.has("count") ? o.get("count").getAsInt() : 0;
 			String account = o.has("account") ? o.get("account").getAsString() : "";
 			if ("login".equals(state)) return "On - sign in to the launcher to sync.";
+			if ("paused".equals(state)) return "On - paused while you use a test version.";
 			if ("error".equals(state)) return "On - last sync failed, the launcher tries again.";
 			String ago = "";
 			if (o.has("last")) {

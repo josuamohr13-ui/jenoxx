@@ -104,6 +104,9 @@ func copyTree(src, dst string, budget *int64) error {
 			return nil
 		}
 		if d.IsDir() {
+			if d.Name() == watchDir {
+				return filepath.SkipDir // Anmeldungen bleiben, wo sie sind
+			}
 			return os.MkdirAll(target, 0o755)
 		}
 		info, err := d.Info()

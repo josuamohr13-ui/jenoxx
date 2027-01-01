@@ -75,8 +75,46 @@ final class TvBrowser implements WebSocket.Listener {
 		this.events = events;
 	}
 
-	private static Path dir() {
-		return FabricLoader.getInstance().getConfigDir().resolve("jenoxx-watch");
+	private static Path home;
+	/** Haelt den Ordner fest, solange das Spiel laeuft. */
+	@SuppressWarnings("unused")
+	private static java.nio.channels.FileLock hold;
+
+	/** Ein Ordner fuer alle Profile und Minecraft-Versionen, damit man sich nur einmal anmelden muss. Er liegt beim Launcher und nicht in config/:
+	 *  was dort liegt, wandert mit dem Cloud-Sync. Ein zweites Spiel zur selben Zeit bekommt einen eigenen. */
+	private static synchronized Path dir() {
+		if (home != null) {
+			return home;
+		}
+		String test = System.getProperty("jenoxx.watch", ""), at = System.getProperty("jenoxx.home", "");
+		Path base = !test.isEmpty() ? Path.of(test) : !at.isEmpty() ? Path.of(at, "watch") : FabricLoader.getInstance().getConfigDir().resolve("jenoxx-watch");
+		for (int i = 1; i <= 4 && home == null; i++) {
+			Path p = i == 1 ? base : base.resolveSibling(base.getFileName() + "-" + i);
+			try {
+				Files.createDirectories(p);
+				var c = java.nio.channels.FileChannel.open(p.resolve("lock"), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE);
+				hold = c.tryLock();
+				if (hold != null) {
+					home = p;
+				} else {
+					c.close();
+				}
+			} catch (IOException | java.nio.channels.OverlappingFileLockException e) {
+				JenoXxClient.LOGGER.warn("Ordner fuer Watch Together: {}", e.toString());
+			}
+		}
+		return home = home == null ? base : home;
+	}
+
+	/** Bis beta.124 lag unser Browser-Ordner in config/ und kam so in den Cloud-Sync: weg damit. Nur dieser eine Ordner von uns. */
+	static void tidy() {
+		Path old = FabricLoader.getInstance().getConfigDir().resolve("jenoxx-watch");
+		if (!System.getProperty("jenoxx.home", "").isEmpty() && Files.isDirectory(old.resolve("profile"))) {
+			WORK.execute(() -> {
+				old(old);
+				wipe(old);
+			});
+		}
 	}
 
 	/** Pfad des Browsers oder null. Auf Windows nur Edge und Chrome in dieser Reihenfolge: Edge ist immer da und achtet auf den Jugendschutz. */
@@ -261,8 +299,9 @@ final class TvBrowser implements WebSocket.Listener {
 	static java.util.function.Consumer<String> instead;
 
 	/** Ein ganz normales Browser-Fenster mit demselben Profil, zum Anmelden: Passwoerter gehen so nie durch das Spiel. */
-	static CompletableFuture<Void> signIn(String url) {
-		return CompletableFuture.runAsync(() -> {
+	static CompletableFuture<Boolean> signIn(String url) {
+		return CompletableFuture.supplyAsync(() -> {
+			long since = System.currentTimeMillis();
 			try {
 				Path exe = find();
 				if (instead != null) {
@@ -275,11 +314,19 @@ final class TvBrowser implements WebSocket.Listener {
 					if (exe.endsWith("msedge.exe")) {
 						cmd.add(1, "--edge-skip-compat-layer-relaunch");
 					}
-					builder(cmd).start().waitFor();
+					Process p = builder(cmd).start();
+					sign = p;
+					for (int i = 0; i < 60 && p.isAlive() && windows(p, FRONT) == 0; i++) {
+						Thread.sleep(200);
+					}
+					p.waitFor();
 				}
 			} catch (Exception e) {
 				JenoXxClient.LOGGER.warn("Anmelde-Fenster: {}", e.toString());
+			} finally {
+				sign = null;
 			}
+			return instead != null || System.currentTimeMillis() - since > 2500;
 		}, r -> {
 			Thread t = new Thread(r, "JenoXx-Tv-SignIn");
 			t.setDaemon(true);
@@ -287,22 +334,92 @@ final class TvBrowser implements WebSocket.Listener {
 		});
 	}
 
+	private static volatile Process sign;
+	private static final int FRONT = 0, CLOSE = 1;
+
+	/** Das Anmelde-Fenster ist vielleicht hinter dem Spiel: nach vorn holen. */
+	static void signFront() {
+		Process p = sign;
+		if (p != null) {
+			windows(p, FRONT);
+		}
+	}
+
+	/** Anmelde-Fenster schliessen, so als haette man auf das X gedrueckt: dabei speichert der Browser die Anmeldung. */
+	static void signDone() {
+		Process p = sign;
+		if (p == null) {
+			return;
+		}
+		Thread t = new Thread(() -> {
+			try {
+				if (windows(p, CLOSE) == 0 || !p.waitFor(6, TimeUnit.SECONDS)) {
+					p.destroy();
+					if (!p.waitFor(4, TimeUnit.SECONDS)) {
+						kill(p);
+					}
+				}
+			} catch (Exception e) {
+				kill(p);
+			}
+		}, "JenoXx-Tv-SignDone");
+		t.setDaemon(true);
+		t.start();
+	}
+
+	/** Alle sichtbaren Fenster dieses Browsers; Anzahl. Ausserhalb von Windows kuemmert sich das System selbst darum: 0. */
+	private static int windows(Process p, int what) {
+		if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+			return 0;
+		}
+		try {
+			return Win.each(p.pid(), what);
+		} catch (Throwable e) { // ohne JNA: das Fenster geht trotzdem auf
+			JenoXxClient.LOGGER.debug("Fenster", e);
+			return 0;
+		}
+	}
+
+	/** Eigene Klasse, damit sie nur auf Windows geladen wird. */
+	private static final class Win {
+		static int each(long pid, int what) {
+			var u = com.sun.jna.platform.win32.User32.INSTANCE;
+			int[] n = {0};
+			u.EnumWindows((h, x) -> {
+				var id = new com.sun.jna.ptr.IntByReference();
+				u.GetWindowThreadProcessId(h, id);
+				if (id.getValue() == (int) pid && u.IsWindowVisible(h) && u.GetWindowTextLength(h) > 0) {
+					n[0]++;
+					if (what == CLOSE) {
+						u.PostMessage(h, 0x0010, new com.sun.jna.platform.win32.WinDef.WPARAM(0), new com.sun.jna.platform.win32.WinDef.LPARAM(0));
+					} else {
+						u.ShowWindow(h, 9);
+						u.SetForegroundWindow(h);
+					}
+				}
+				return true;
+			}, null);
+			return n[0];
+		}
+	}
+
 	/** Cookies und Anmeldungen dieses Browsers loeschen (nur unser eigener Ordner). */
 	static void forget() {
-		WORK.execute(() -> {
-			Path p = dir().resolve("profile");
-			try (var s = Files.walk(p)) {
-				s.sorted(java.util.Comparator.reverseOrder()).forEach(f -> {
-					try {
-						Files.deleteIfExists(f);
-					} catch (IOException ignored) {
-						// noch benutzt
-					}
-				});
-			} catch (IOException ignored) {
-				// gibt es noch nicht
-			}
-		});
+		WORK.execute(() -> wipe(dir().resolve("profile")));
+	}
+
+	private static void wipe(Path p) {
+		try (var s = Files.walk(p)) {
+			s.sorted(java.util.Comparator.reverseOrder()).forEach(f -> {
+				try {
+					Files.deleteIfExists(f);
+				} catch (IOException ignored) {
+					// noch benutzt
+				}
+			});
+		} catch (IOException | java.io.UncheckedIOException ignored) {
+			// gibt es nicht
+		}
 	}
 
 	// ---------- Befehle ----------

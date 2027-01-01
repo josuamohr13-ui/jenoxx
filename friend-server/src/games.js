@@ -8,6 +8,8 @@
  *   PLAY again                noch eine Runde (wenn eine zu Ende ist)
  *   PLAY quit                 aufhoeren               -> GAMEST - beim anderen mit Hinweis
  */
+import { knows, whyNot } from "./together.js";
+
 export const GAMES_TABLES = `
 	CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, state TEXT NOT NULL, time INTEGER NOT NULL);
 	CREATE TABLE IF NOT EXISTS game_invites (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, kind TEXT NOT NULL, time INTEGER NOT NULL);
@@ -252,8 +254,9 @@ export class Games {
 			const name = String(p[2] || ""), other = name.toLowerCase(), kind = String(p[3] || "");
 			if (!NAME_RE.test(name) || other === me || !Object.hasOwn(KINDS, kind)) return;
 			if (!this.pace(me + "/inv", 1500)) return hub.error(ws, "Wait a moment.");
-			const shown = hub.user(other) ? hub.display(other) : name, games = hub.sockets(other).filter((w) => hub.info(w).game);
-			if (!games.length) return hub.error(ws, shown + " is not playing with the newest JenoXx version right now.");
+			const shown = hub.user(other) ? hub.display(other) : name, to = hub.sockets(other), games = to.filter((w) => knows(hub.info(w)));
+			const no = whyNot(to.map((w) => hub.info(w)), shown);
+			if (no) return hub.error(ws, no);
 			const here = (hub.presence(me) || {}).where || "";
 			if (!hub.areFriends(me, other) && !games.some((w) => { const near = hub.nearby().get(w); return (near && near.has(me)) || (here && hub.info(w).where === here); }))
 				return hub.error(ws, "You can only play with friends or players on your server.");

@@ -337,6 +337,9 @@ func (c *cloudSync) cloudFiles(p Profile) ([]cloudFile, error) {
 		n := 0
 		root := filepath.Join(game, "config")
 		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() && d.Name() == watchDir {
+				return filepath.SkipDir
+			}
 			if err != nil || d.IsDir() || n >= cloudConfigMax {
 				return nil
 			}
@@ -565,6 +568,10 @@ func (c *cloudSync) once(force map[string]bool) {
 	defer c.writeStatusFile()
 	if !cloudEnabled() {
 		c.setStatus(func(s *cloudStatus) { s.State, s.Text = "off", "" })
+		return
+	}
+	if onTestServer() { // der Test-Server hat einen alten Stand: er wuerde die eigenen Einstellungen ueberschreiben
+		c.setStatus(func(s *cloudStatus) { s.State, s.Text = "paused", "" })
 		return
 	}
 	info := auth.info()
@@ -942,8 +949,12 @@ func cloudPathAllowed(rel string) bool {
 			return true
 		}
 	}
-	return strings.HasPrefix(rel, "config/")
+	return strings.HasPrefix(rel, "config/") && !strings.HasPrefix(rel, "config/"+watchDir+"/")
 }
+
+// watchDir: Browser-Ordner von Watch Together (bis beta.124 in config/). Darin stehen Anmeldungen bei YouTube und anderen:
+// er bleibt auf diesem PC, also nie in die Cloud, in einen Export oder in eine Kopie des Profils.
+const watchDir = "jenoxx-watch"
 
 func cloudFetch(f cloudFile, dest string) error {
 	var data []byte

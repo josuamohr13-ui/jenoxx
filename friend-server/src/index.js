@@ -279,8 +279,9 @@ export class FriendHub {
 	}
 
 	presence(uid) {
-		const ws = this.sockets(uid)[0];
-		return ws ? this.info(ws) : null;
+		// Launcher und Spiel sind oft gleichzeitig verbunden: was das Spiel sagt (Server, Welt), zaehlt
+		const all = this.sockets(uid).map((w) => this.info(w));
+		return all.find((i) => i.game) || all.find((i) => i.where) || all[0] || null;
 	}
 
 	send(ws, ...parts) {
