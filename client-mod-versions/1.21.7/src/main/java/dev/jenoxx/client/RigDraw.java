@@ -77,7 +77,7 @@ final class RigDraw {
 		pose.popPose();
 	}
 
-	/** Vorschau im Launcher kennt nur Farben: jeder Bildpunkt wird eine eigene kleine Flaeche (gleiche nebeneinander zusammen). */
+	/** Vorschau im Launcher kennt nur Farben: jeder Bildpunkt wird eine eigene kleine Flaeche (gleiche nebeneinander und untereinander zusammen). */
 	private static void cells(Rig rig, PoseStack pose, Cosmetics.Sink sink, int light, float up) {
 		Mesh m = new Mesh();
 		bake(rig, m, up, true);
@@ -107,12 +107,24 @@ final class RigDraw {
 				int r = swap ? n2 : n1, d = swap ? n1 : n2;
 				float s = glow ? 0.5f : 0, u0 = (v[o + 6] - s) * 2 * rig.tw, v0 = v[o + 7] * rig.th, u1 = (v[far + 6] - s) * 2 * rig.tw, v1 = v[far + 7] * rig.th;
 				int w = rough ? 1 : Math.max(1, Math.round(Math.abs(u1 - u0))), h = rough ? 1 : Math.max(1, Math.round(Math.abs(v1 - v0)));
-				int[] from = glow ? rig.light : rig.base;
+				int[] from = glow ? rig.light : rig.base, pic = new int[w * h];
+				for (int i = 0; i < pic.length; i++) {
+					pic[i] = texel(rig, from, u0, v0, u1, v1, (i % w + 0.5f) / w, (i / w + 0.5f) / h);
+				}
 				for (int y = 0; y < h; y++) {
 					for (int x = 0; x < w; ) {
-						int c = texel(rig, from, u0, v0, u1, v1, (x + 0.5f) / w, (y + 0.5f) / h), x0 = x;
-						while (++x < w && texel(rig, from, u0, v0, u1, v1, (x + 0.5f) / w, (y + 0.5f) / h) == c) {
+						int c = pic[y * w + x], x0 = x, y1 = y + 1;
+						while (++x < w && pic[y * w + x] == c) {
 							continue;
+						}
+						for (boolean same = c >>> 24 != 0; same && y1 < h; ) {
+							for (int i = x0; i < x && same; i++) {
+								same = pic[y1 * w + i] == c;
+							}
+							if (same) {
+								java.util.Arrays.fill(pic, y1 * w + x0, y1 * w + x, 0); // schon dabei
+								y1++;
+							}
 						}
 						if (rough) {
 							c = -1;
@@ -120,7 +132,7 @@ final class RigDraw {
 						if (c >>> 24 == 0) {
 							continue;
 						}
-						float a0 = x0 / (float) w, a1 = x / (float) w, b0 = y / (float) h, b1 = (y + 1) / (float) h;
+						float a0 = x0 / (float) w, a1 = x / (float) w, b0 = y / (float) h, b1 = y1 / (float) h;
 						float[][] k = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
 						for (float[] e : k) {
 							to.at(v[o] + (v[r] - v[o]) * e[0] + (v[d] - v[o]) * e[1], v[o + 1] + (v[r + 1] - v[o + 1]) * e[0] + (v[d + 1] - v[o + 1]) * e[1],

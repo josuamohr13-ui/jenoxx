@@ -43,13 +43,13 @@ import java.util.zip.ZipFile;
 
 /**
  * Mods, Resource Packs und Shader im Spiel dazuholen. Packs gehen immer sofort. Eine Mod geht sofort, wenn sie nur eigenen Code mitbringt:
- * dann meldet Hotwire sie beim Fabric Loader nach und startet sie. Mods, die den Code von Minecraft selbst aendern (Mixins) oder neue
- * Bloecke anmelden, kann Java nicht nachtraeglich einbauen - die liegen dann bereit und sind nach einem Schnell-Neustart da.
+ * dann meldet Hotwire sie beim Fabric Loader nach und startet sie. Mods, die den Code von Minecraft selbst aendern (Mixins), baut {@link HotwireLive}
+ * ein, sobald keine Welt offen ist: dafuer einmal neu betreten. Was auch so nicht geht, liegt bereit und ist nach einem Schnell-Neustart da.
  * Es wird nie etwas ohne Klick geholt, und jede Datei von Modrinth wird mit ihrer Pruefsumme verglichen.
  */
 public final class Hotwire {
 	static final int MODS = 0, PACKS = 1, SHADERS = 2, FILES = 3;
-	static final int NONE = 0, WORKING = 1, LIVE = 2, RESTART = 3, FAILED = 4, THERE = 5;
+	static final int NONE = 0, WORKING = 1, LIVE = 2, RESTART = 3, FAILED = 4, THERE = 5, REJOIN = 6;
 	private static final String API = "https://api.modrinth.com/v2/", CDN = "https://cdn.modrinth.com/";
 	private static final long MAX = 250L << 20;
 	static HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -76,6 +76,15 @@ public final class Hotwire {
 	/** Solange eine neue Mod startet: ihre Tasten sammelt {@code HotwireKeysMixin} ein. */
 	static volatile boolean starting;
 	private static boolean newKeys;
+	/** Womit Minecraft gestartet wurde; manche Mods wollen das in ihrem Start-Aufruf sehen. */
+	public static net.minecraft.client.main.GameConfig config;
+
+	/** Fertig geholte Mods, die beim naechsten Verlassen der Welt eingebaut werden. */
+	private record Later(List<Part> all, List<Part> own, Item item) {}
+
+	private static final List<Later> LATER = new java.util.concurrent.CopyOnWriteArrayList<>();
+	/** Mods, die beim naechsten Betreten der Welt starten (damit andere schon auf sie bauen koennen). */
+	private static final Map<String, Part> COMING = new ConcurrentHashMap<>();
 
 	private Hotwire() {}
 
@@ -88,7 +97,7 @@ public final class Hotwire {
 	}
 
 	public static String status() {
-		return !WAITING.isEmpty() ? WAITING.size() + " waiting for a restart" : !STARTED.isEmpty() ? STARTED.size() + " added without a restart" : "Add mods while you play";
+		return !LATER.isEmpty() ? "Rejoin your world to start " + LATER.size() : !WAITING.isEmpty() ? WAITING.size() + " waiting for a restart" : !STARTED.isEmpty() ? STARTED.size() + " added without a restart" : "Add mods while you play";
 	}
 
 	// ---------- Modrinth ----------
@@ -102,6 +111,7 @@ public final class Hotwire {
 	}
 
 	static final class Problem extends Exception {
+		String mod; // die Mod, an der es liegt (falls bekannt)
 		Problem(String m) {
 			super(m);
 		}
@@ -111,7 +121,14 @@ public final class Hotwire {
 		return URLEncoder.encode(s, StandardCharsets.UTF_8);
 	}
 
+	private static final Map<String, List<Found>> SEEN = new java.util.concurrent.ConcurrentHashMap<>();
+
 	static CompletableFuture<List<Found>> search(int kind, String query, int from) {
+		String key = kind + "|" + from + "|" + query.strip().toLowerCase(Locale.ROOT);
+		List<Found> old = SEEN.get(key);
+		if (old != null) {
+			return CompletableFuture.completedFuture(old);
+		}
 		return CompletableFuture.supplyAsync(() -> {
 			try {
 				String mc = JenoMenus.mcVersion();
@@ -121,10 +138,17 @@ public final class Hotwire {
 				List<Found> l = new ArrayList<>();
 				for (JsonElement e : o.getAsJsonArray("hits")) {
 					JsonObject h = e.getAsJsonObject();
-					l.add(new Found(SharePack.str(h, "project_id"), SharePack.str(h, "title"), SharePack.str(h, "description"), SharePack.str(h, "author"),
+					String id = SharePack.str(h, "project_id"), icon = SharePack.str(h, "icon_url");
+					l.add(new Found(id, SharePack.str(h, "title"), SharePack.str(h, "description"), SharePack.str(h, "author"),
 							h.has("downloads") ? h.get("downloads").getAsLong() : 0, h.has("color") && h.get("color").isJsonPrimitive() ? h.get("color").getAsInt() : 0x5A6270));
+					if (icon.startsWith(CDN)) {
+						HotwireIcons.want(id, icon);
+					}
 				}
-				icons(l);
+				if (SEEN.size() > 60) {
+					SEEN.clear();
+				}
+				SEEN.put(key, l);
 				return l;
 			} catch (Exception e) {
 				throw new java.util.concurrent.CompletionException(e instanceof Problem ? e : new Problem("No connection to Modrinth."));
@@ -132,28 +156,10 @@ public final class Hotwire {
 		});
 	}
 
-	/** Adressen der Bilder; die Suche selbst nennt nur WebP, das Java nicht lesen kann. */
-	private static void icons(List<Found> l) {
-		CompletableFuture.runAsync(() -> {
-			try {
-				JsonArray ids = new JsonArray();
-				l.forEach(f -> ids.add(f.id));
-				if (ids.isEmpty()) {
-					return;
-				}
-				for (JsonElement e : get("projects?ids=" + enc(ids.toString())).getAsJsonArray()) {
-					JsonObject p = e.getAsJsonObject();
-					for (String k : new String[] {"raw_icon_url", "icon_url"}) {
-						String u = SharePack.str(p, k);
-						if (u.startsWith(CDN) && u.matches("(?i).*\\.(png|jpe?g|gif)")) {
-							HotwireIcons.URLS.putIfAbsent(SharePack.str(p, "id"), u);
-						}
-					}
-				}
-			} catch (Exception ignored) {
-				// dann bleiben die Buchstaben
-			}
-		});
+	/** Das Original eines Bildes, falls die kleine Vorschau ein Format hat, das wir nicht lesen koennen. */
+	static String original(String project) throws Exception {
+		String u = SharePack.str(get("project/" + enc(project)).getAsJsonObject(), "raw_icon_url");
+		return u.startsWith(CDN) && u.matches("(?i).*\\.(png|jpe?g|gif)") ? u : "";
 	}
 
 	private record File(String project, String name, String url, String sha512, long size, List<String> needs) {}
@@ -193,30 +199,66 @@ public final class Hotwire {
 		return new File(project, SharePack.str(f, "filename"), SharePack.str(f, "url"), SharePack.str(f.getAsJsonObject("hashes"), "sha512"), f.get("size").getAsLong(), needs);
 	}
 
+	private static final int PART = 256 << 10;
+	private static final java.util.concurrent.ExecutorService PARTS = Executors.newFixedThreadPool(12, r -> {
+		Thread t = new Thread(r, "JenoXx-Hotwire-Load");
+		t.setDaemon(true);
+		return t;
+	});
+
+	/** Viele Anschluesse bremsen jede einzelne Verbindung, darum kommt die Datei in mehreren Teilen gleichzeitig. */
 	private static Path download(File f, Item it) throws Exception {
-		if (f.size > MAX) {
+		if (f.size > MAX || f.size <= 0) {
 			throw new Problem("The file is too big.");
 		}
-		Path tmp = Files.createTempFile("jenoxx-hotwire", ".part");
-		MessageDigest d = MessageDigest.getInstance("SHA-512");
-		HttpResponse<InputStream> r = HTTP.send(HttpRequest.newBuilder(URI.create(f.url)).timeout(Duration.ofSeconds(60)).header("User-Agent", "JenoXxClient").build(), HttpResponse.BodyHandlers.ofInputStream());
-		long done = 0;
-		try (InputStream in = r.body(); var out = Files.newOutputStream(tmp)) {
-			byte[] b = new byte[1 << 16];
-			for (int n; (n = in.read(b)) > 0; ) {
-				if ((done += n) > MAX) {
-					throw new Problem("The file is too big.");
+		byte[] all = new byte[(int) f.size];
+		java.util.concurrent.atomic.AtomicLong done = new java.util.concurrent.atomic.AtomicLong();
+		List<java.util.concurrent.Future<?>> jobs = new ArrayList<>();
+		for (int at = 0; at < all.length; at += PART) {
+			int from = at, to = Math.min(all.length, at + PART);
+			jobs.add(PARTS.submit(() -> {
+				for (int attempt = 1; ; attempt++) {
+					try {
+						part(f.url, all, from, to);
+						it.text = "Loading " + Math.min(100, done.addAndGet(to - from) * 100 / f.size) + "%";
+						return null;
+					} catch (IOException e) {
+						if (attempt == 3) {
+							throw e;
+						}
+						Thread.sleep(400L * attempt);
+					}
 				}
-				d.update(b, 0, n);
-				out.write(b, 0, n);
-				it.text = "Loading " + (f.size > 0 ? Math.min(100, done * 100 / f.size) : 0) + "%";
-			}
+			}));
 		}
-		if (r.statusCode() != 200 || !HexFormat.of().formatHex(d.digest()).equalsIgnoreCase(f.sha512)) {
-			Files.deleteIfExists(tmp);
+		try {
+			for (var j : jobs) {
+				j.get();
+			}
+		} catch (java.util.concurrent.ExecutionException e) {
+			jobs.forEach(j -> j.cancel(true));
+			throw e.getCause() instanceof Exception x ? x : e;
+		}
+		if (!HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512").digest(all)).equalsIgnoreCase(f.sha512)) {
 			throw new Problem("The download was damaged. Please try again.");
 		}
+		Path tmp = Files.createTempFile("jenoxx-hotwire", ".part");
+		Files.write(tmp, all);
 		return tmp;
+	}
+
+	private static void part(String url, byte[] all, int from, int to) throws IOException, InterruptedException {
+		HttpResponse<InputStream> r = HotwireIcons.LINES.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).header("User-Agent", "JenoXxClient").header("Range", "bytes=" + from + "-" + (to - 1)).build(), HttpResponse.BodyHandlers.ofInputStream());
+		try (InputStream in = r.body()) {
+			if (r.statusCode() == 200) {
+				in.skipNBytes(from); // dieser Server kennt keine Teile
+			} else if (r.statusCode() != 206) {
+				throw new IOException("HTTP " + r.statusCode());
+			}
+			if (in.readNBytes(all, from, to - from) != to - from) {
+				throw new IOException("ended too early");
+			}
+		}
 	}
 
 	/** Dateiname ohne Ordner und Sonderzeichen. */
@@ -428,22 +470,112 @@ public final class Hotwire {
 		for (Part p : parts) {
 			unpack(p, run, all);
 		}
-		it.text = "Starting...";
+		if (all.stream().anyMatch(p -> p.deep)) {
+			all.forEach(p -> COMING.put(p.id(), p));
+			parts.forEach(p -> COMING.put(p.id(), p));
+		}
 		Minecraft mc = Minecraft.getInstance();
+		Later l = new Later(all, parts, it);
 		mc.execute(() -> {
-			try {
-				start(mc, all);
-				parts.forEach(p -> STARTED.put(p.id(), p.name()));
-				again = true;
-				it.text = "Running now";
-				it.state = LIVE;
-			} catch (Throwable e) {
-				JenoXxClient.LOGGER.warn("Hotwire could not start {}", parts.get(parts.size() - 1).id(), e);
-				parts.forEach(p -> WAITING.put(p.id(), p.name()));
-				it.text = "Ready after a restart";
-				it.state = RESTART;
+			if (all.stream().anyMatch(p -> p.deep) && mc.level != null) {
+				LATER.add(l);
+				it.text = "Rejoin your world to start it";
+				it.state = REJOIN;
+			} else {
+				run(mc, l, false);
+				finish(mc);
 			}
 		});
+	}
+
+	private static void run(Minecraft mc, Later l, boolean ready) {
+		l.item.text = "Starting...";
+		try {
+			if (!ready) {
+				prepare(l.all);
+			}
+			start(mc, l.all);
+			l.own.forEach(p -> STARTED.put(p.id(), p.name()));
+			again = mc.level != null;
+			l.item.text = "Running now";
+			l.item.state = LIVE;
+		} catch (Throwable e) {
+			JenoXxClient.LOGGER.warn("Hotwire could not start {}", l.own.get(l.own.size() - 1).id(), e);
+			later(l);
+			try { // ihr Umbau muss wieder heraus, sonst stuerzt Minecraft spaeter darueber ab
+				List<net.fabricmc.loader.api.ModContainer> out = new ArrayList<>();
+				l.own.forEach(p -> FabricLoader.getInstance().getModContainer(p.id()).ifPresent(out::add));
+				if (l.all.stream().anyMatch(p -> p.deep) && !out.isEmpty()) {
+					HotwireLive.undo(out);
+				}
+				Loader.remove(out);
+			} catch (Throwable x) {
+				JenoXxClient.LOGGER.warn("Hotwire undo", x);
+			}
+		}
+	}
+
+	/** Warten fertige Mods darauf, dass die Welt neu betreten wird? */
+	static int rejoin() {
+		return LATER.size();
+	}
+
+	private static void later(Later l) {
+		l.own.forEach(p -> WAITING.put(p.id(), p.name()));
+		l.item.text = "Ready after a restart";
+		l.item.state = RESTART;
+	}
+
+	/** Die Mod id und alle, die ohne sie nicht gehen. */
+	private static List<Later> needs(List<Later> all, String id) {
+		List<Later> out = new ArrayList<>();
+		if (id == null) {
+			return out;
+		}
+		Set<String> gone = new java.util.HashSet<>(Set.of(id));
+		for (boolean more = true; more; ) {
+			more = false;
+			for (Later l : all) {
+				if (!out.contains(l) && (l.all.stream().anyMatch(p -> gone.contains(p.id())) || l.own.stream().flatMap(p -> p.meta.getDependencies().stream())
+						.anyMatch(d -> d.getKind() == ModDependency.Kind.DEPENDS && gone.contains(d.getModId())))) {
+					out.add(l);
+					l.own.forEach(p -> gone.add(p.id()));
+					more = true;
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Keine Welt offen: jetzt alles einbauen, was wartet. */
+	static void build(Minecraft mc) {
+		List<Later> l = List.copyOf(LATER);
+		LATER.clear();
+		COMING.clear();
+		if (l.isEmpty()) {
+			return;
+		}
+		boolean ready = false;
+		while (l.size() > 1 && !ready) { // alles auf einmal geht viel schneller; klappt das nicht, dann einzeln
+			try {
+				prepare(l.stream().flatMap(x -> x.all.stream()).toList());
+				ready = true;
+			} catch (Problem e) { // genau diese Mod (und was auf sie baut) wartet auf den Neustart
+				List<Later> bad = needs(l, e.mod);
+				if (bad.isEmpty()) {
+					break;
+				}
+				bad.forEach(x -> later(x));
+				l = l.stream().filter(x -> !bad.contains(x)).toList();
+			} catch (Throwable e) {
+				JenoXxClient.LOGGER.warn("Hotwire starts the mods one by one", e);
+				break;
+			}
+		}
+		for (Later x : l) {
+			run(mc, x, ready);
+		}
+		finish(mc);
 	}
 
 	/** Alles, was dieser Klick abgelegt hat, wieder ausschalten (die Datei bleibt als .disabled liegen). */
@@ -461,6 +593,9 @@ public final class Hotwire {
 				String id = p.toString().endsWith(".jar") ? SharePack.str(json(p), "id") : "";
 				Files.move(p, p.resolveSibling(p.getFileName() + ".disabled"), StandardCopyOption.REPLACE_EXISTING);
 				WAITING.remove(id);
+				LATER.removeIf(l -> l.item == it);
+				COMING.clear();
+				LATER.forEach(l -> l.all.forEach(q -> COMING.put(q.id(), q)));
 			} catch (Exception e) {
 				JenoXxClient.LOGGER.warn("Hotwire could not turn off {}", p, e);
 			}
@@ -479,6 +614,8 @@ public final class Hotwire {
 		LoaderModMetadata meta;
 		String why = "";
 		boolean assets;
+		boolean deep; // baut Minecraft selbst um: nur ohne offene Welt
+		boolean fresh; // bringt neue Items, Bloecke, Toene ... mit
 		final List<String> nested = new ArrayList<>();
 
 		Part(Path jar, JsonObject json) {
@@ -496,6 +633,8 @@ public final class Hotwire {
 	}
 
 	private static final String CODE = "Changes Minecraft itself: after a restart", NEW = "Adds new things: after a restart";
+	/** Mods, die Minecraft von Grund auf umbauen und dabei schon beim Start dabei sein muessen. */
+	private static final Set<String> ROOTS = Set.of("sodium", "iris", "lithium", "c2me", "ferritecore", "vulkanmod", "modernfix", "distanthorizons", "krypton", "immediatelyfast", "starlight", "scalablelux", "essential", "fabric-api");
 
 	static Part read(Path jar) throws Exception {
 		Part p = new Part(jar, json(jar));
@@ -505,21 +644,25 @@ public final class Hotwire {
 				throw new Problem(p.name() + " is only for servers.");
 			}
 			if (!p.meta.getMixinConfigs(net.fabricmc.api.EnvType.CLIENT).isEmpty() || p.json.has("accessWidener") || p.json.has("classTweaker")) {
-				p.why = CODE;
-			} else if (!p.meta.getLanguageAdapterDefinitions().isEmpty() || p.meta.getEntrypointKeys().contains("preLaunch")) {
+				p.deep = true;
+				p.why = HotwireLive.ready() && !ROOTS.contains(p.id()) ? "" : CODE;
+			} else if (!HotwireLive.ready() && (!p.meta.getLanguageAdapterDefinitions().isEmpty() || p.meta.getEntrypointKeys().contains("preLaunch"))) {
 				p.why = NEW;
 			}
+			boolean live = HotwireLive.ready();
 			for (var e = z.entries(); e.hasMoreElements(); ) {
 				ZipEntry f = e.nextElement();
 				String n = f.getName();
 				if (n.startsWith("assets/")) {
 					p.assets = true;
 				} else if (n.startsWith("data/") && !f.isDirectory()) {
-					p.why = p.why.isEmpty() && n.contains("/worldgen/") ? NEW : p.why;
-				} else if (p.why.isEmpty() && n.endsWith(".class") && f.getSize() < 8 << 20) {
+					p.why = p.why.isEmpty() && n.contains("/worldgen/") && !live ? NEW : p.why;
+					p.deep |= live; // Rezepte, Loot und Welt-Sachen liest Minecraft beim Betreten der Welt
+				} else if (p.why.isEmpty() && !p.fresh && n.endsWith(".class") && f.getSize() < 8 << 20) {
 					try (InputStream in = z.getInputStream(f)) {
 						if (early(new String(in.readAllBytes(), StandardCharsets.ISO_8859_1))) {
-							p.why = NEW;
+							p.fresh = p.deep = true;
+							p.why = live ? "" : NEW;
 						}
 					}
 				}
@@ -536,6 +679,8 @@ public final class Hotwire {
 						Part q = read(t);
 						if (!FabricLoader.getInstance().isModLoaded(q.id())) {
 							p.why = q.why;
+							p.deep |= q.deep;
+							p.fresh |= q.fresh;
 						}
 					} finally {
 						Files.deleteIfExists(t);
@@ -548,9 +693,8 @@ public final class Hotwire {
 
 	/** Meldet die Klasse etwas an, das nur beim Start von Minecraft geht (Bloecke, Items, Start-Ereignisse)? */
 	private static boolean early(String c) {
-		return c.contains("FabricRegistryBuilder") || c.contains("CLIENT_STARTED") || c.contains("java/lang/instrument/")
-				|| c.contains("net/minecraft/class_2378") && (c.contains("method_10230") || c.contains("method_10226") || c.contains("method_47983") || c.contains("method_47984") || c.contains("method_39197"))
-				|| c.contains("net/minecraft/core/Registry") && c.contains("register");
+		return c.contains("FabricRegistryBuilder")
+				|| c.contains("(Lnet/minecraft/class_2378;") || c.contains("(Lnet/minecraft/core/Registry;");
 	}
 
 	private static Path extract(ZipFile z, String name) throws IOException, Problem {
@@ -574,7 +718,11 @@ public final class Hotwire {
 			}
 			String id = d.getModId();
 			var have = FabricLoader.getInstance().getModContainer(id).map(m -> m.getMetadata().getVersion())
-					.or(() -> with.stream().filter(o -> o.id().equals(id) || o.meta.getProvides().contains(id)).map(o -> (net.fabricmc.loader.api.Version) o.meta.getVersion()).findFirst());
+					.or(() -> java.util.stream.Stream.concat(with.stream(), COMING.values().stream()).filter(o -> o.id().equals(id) || o.meta.getProvides().contains(id)).map(o -> (net.fabricmc.loader.api.Version) o.meta.getVersion()).findFirst());
+			if (k == ModDependency.Kind.DEPENDS && !FabricLoader.getInstance().isModLoaded(id)) { // erst nach der Mod starten, die sie braucht
+				p.deep |= COMING.containsKey(id);
+				p.why = p.why.isEmpty() && WAITING.containsKey(id) ? CODE : p.why;
+			}
 			if (k == ModDependency.Kind.BREAKS) {
 				if (have.isPresent() && d.matches(have.get())) {
 					throw new Problem(p.name() + " does not work together with " + id + ".");
@@ -625,36 +773,95 @@ public final class Hotwire {
 		Part q = new Part(to, p.json);
 		q.meta = p.meta;
 		q.assets = p.assets;
+		q.deep = p.deep;
+		q.fresh = p.fresh;
 		out.add(q);
 	}
 
 	// ---------- Starten ----------
 
+	private static void prepare(List<Part> parts) throws Throwable {
+		List<net.fabricmc.loader.api.ModContainer> mods = new ArrayList<>();
+		for (Part p : parts) {
+			if (!FabricLoader.getInstance().isModLoaded(p.id())) { // zwei Mods koennen dieselbe Bibliothek mitbringen
+				mods.add(Loader.add(p.jar, p.meta));
+			}
+		}
+		try {
+			Loader.languages(mods);
+			if (parts.stream().anyMatch(p -> p.deep)) {
+				HotwireLive.build(mods);
+			}
+			Loader.entries(mods);
+		} catch (Throwable e) {
+			Loader.remove(mods);
+			throw e;
+		}
+	}
+
+	private static final Set<String> RAN = new java.util.HashSet<>();
+	private static boolean assets;
+
 	private static void start(Minecraft mc, List<Part> parts) throws Throwable {
 		List<net.fabricmc.loader.api.ModContainer> mods = new ArrayList<>();
 		for (Part p : parts) {
-			mods.add(Loader.add(p.jar, p.meta));
+			if (RAN.add(p.id())) {
+				mods.add(FabricLoader.getInstance().getModContainer(p.id()).orElseThrow());
+				assets |= p.assets;
+			}
 		}
 		newKeys = false;
 		starting = true;
+		Object[] before = handlers();
+		boolean fresh = mc.level == null || parts.stream().anyMatch(p -> p.fresh);
 		try {
+			if (fresh) {
+				HotRegistry.all(true);
+			}
+			for (var m : mods) {
+				Loader.run(m, "preLaunch", net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint.class, net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint::onPreLaunch);
+			}
 			for (var m : mods) {
 				Loader.run(m, "main", net.fabricmc.api.ModInitializer.class, net.fabricmc.api.ModInitializer::onInitialize);
 			}
 			for (var m : mods) {
 				Loader.run(m, "client", net.fabricmc.api.ClientModInitializer.class, net.fabricmc.api.ClientModInitializer::onInitializeClient);
 			}
+			HotwireLive.repeat(mods);
 		} finally {
 			starting = false;
+			if (fresh) {
+				HotRegistry.all(false);
+			}
 		}
 		if (newKeys) { // Tasten eintragen und gespeicherte Belegung lesen
 			mc.options.save();
 			mc.options.load();
 			KeyMapping.resetMapping();
 		}
-		if (parts.stream().anyMatch(p -> p.assets)) {
+		List<Object> old = List.of(before);
+		for (Object h : handlers()) { // "Minecraft ist gestartet" war schon: nur den neuen Mods noch sagen
+			if (!old.contains(h)) {
+				((net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.ClientStarted) h).onClientStarted(mc);
+			}
+		}
+	}
+
+	/** Bilder, Texte und Toene der neuen Mods laden. */
+	private static void finish(Minecraft mc) {
+		if (assets) {
+			assets = false;
 			mc.getResourcePackRepository().reload();
 			mc.reloadResourcePacks();
+		}
+	}
+
+	private static Object[] handlers() {
+		try {
+			var e = net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED;
+			return ((Object[]) HotwireLive.field(e.getClass(), "handlers").get(e)).clone();
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return new Object[0];
 		}
 	}
 
@@ -712,19 +919,44 @@ public final class Hotwire {
 
 		static net.fabricmc.loader.api.ModContainer add(Path jar, LoaderModMetadata meta) throws Exception {
 			Object candidate = method(Class.forName(IMPL + "discovery.ModCandidateImpl"), "createPlain", 4).invoke(null, List.of(jar), meta, false, List.of());
-			Object adapters = field("adapterMap"), storage = field("entrypointStorage");
 			method(LOADER.getClass(), "addMod", 1).invoke(LOADER, candidate);
 			var mod = FabricLoader.getInstance().getModContainer(meta.getId()).orElseThrow();
 			Class<?> base = Class.forName(IMPL + "launch.FabricLauncherBase");
 			Object launcher = method(base, "getLauncher", 0).invoke(null);
 			method(Class.forName(IMPL + "launch.FabricLauncher"), "addToClassPath", 2).invoke(launcher, jar, new String[0]);
-			var put = method(storage.getClass(), "add", 4);
-			for (String key : meta.getEntrypointKeys()) {
-				for (Object e : meta.getEntrypoints(key)) {
-					put.invoke(storage, mod, key, e, adapters);
+			return mod;
+		}
+
+		/** Mods in anderen Sprachen (Kotlin) bringen ihren eigenen Starter mit. */
+		@SuppressWarnings("unchecked")
+		static void languages(List<net.fabricmc.loader.api.ModContainer> mods) throws Exception {
+			var map = (Map<String, Object>) field("adapterMap");
+			for (var m : mods) {
+				for (var e : ((LoaderModMetadata) m.getMetadata()).getLanguageAdapterDefinitions().entrySet()) {
+					if (!map.containsKey(e.getKey())) {
+						map.put(e.getKey(), Class.forName(e.getValue(), true, Hotwire.class.getClassLoader()).getDeclaredConstructor().newInstance());
+					}
 				}
 			}
-			return mod;
+		}
+
+		static void entries(List<net.fabricmc.loader.api.ModContainer> mods) throws Exception {
+			Object adapters = field("adapterMap"), storage = field("entrypointStorage");
+			var put = method(storage.getClass(), "add", 4);
+			for (var mod : mods) {
+				LoaderModMetadata meta = (LoaderModMetadata) mod.getMetadata();
+				for (String key : meta.getEntrypointKeys()) {
+					for (Object e : meta.getEntrypoints(key)) {
+						put.invoke(storage, mod, key, e, adapters);
+					}
+				}
+			}
+		}
+
+		/** Hat nicht geklappt: so tun, als waere die Mod nie da gewesen. */
+		static void remove(List<net.fabricmc.loader.api.ModContainer> mods) throws Exception {
+			((Collection<?>) field("mods")).removeAll(mods);
+			((Map<?, ?>) field("modMap")).values().removeAll(mods);
 		}
 
 		static <T> void run(net.fabricmc.loader.api.ModContainer mod, String key, Class<T> type, java.util.function.Consumer<T> go) {
@@ -837,6 +1069,9 @@ public final class Hotwire {
 
 	/** Alle drei Sekunden: liegt eine neue Mod im Ordner (zum Beispiel aus dem Launcher)? Dann wird sie gleich gestartet oder vorgemerkt. */
 	public static void tick(Minecraft mc) {
+		if (!LATER.isEmpty() && mc.level == null && mc.getSingleplayerServer() == null && mc.gui.overlay() == null && (mc.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen || mc.gui.screen() instanceof HotwireScreen)) {
+			build(mc); // die Welt wurde von Hand verlassen
+		}
 		if (++ticks % 60 != 0 || !Settings.HOTWIRE.enabled) {
 			return;
 		}
@@ -889,7 +1124,7 @@ public final class Hotwire {
 		addFile(p);
 		WORK.execute(() -> mc.execute(() -> mc.execute(() -> {
 			Item it = item(p.toString());
-			FriendToasts.show(name, it.state == LIVE ? "Added and running" : it.state == RESTART ? "Ready after a quick restart in Hotwire" : it.text, "H", it.state == FAILED ? FriendToasts.GREY : FriendToasts.GREEN);
+			FriendToasts.show(name, it.state == LIVE ? "Added and running" : it.state == REJOIN ? "Rejoin your world to start it" : it.state == RESTART ? "Ready after a quick restart in Hotwire" : it.text, "H", it.state == FAILED ? FriendToasts.GREY : FriendToasts.GREEN);
 		})));
 	}
 

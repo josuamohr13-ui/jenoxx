@@ -232,7 +232,7 @@ func TestReplaceMod(t *testing.T) {
 	if _, err := saveUploadedModReplace(dir, "x.jar", "../evil.jar", strings.NewReader("PKx")); err == nil {
 		t.Error("replace mit Pfad akzeptiert")
 	}
-	if _, err := installModReplace(dir, "https://evil.example/x.jar", "x.jar", "m-2.jar"); err == nil {
+	if _, err := installModReplace(dir, "https://evil.example/x.jar", "x.jar", "m-2.jar", ""); err == nil {
 		t.Error("fremder Host akzeptiert")
 	}
 }

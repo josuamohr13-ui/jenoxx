@@ -6,7 +6,12 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [],
 	"client": [
-		"ModelHoldMixin",
+		"GuiPicturesAccessor",
+    "HotwireGuiMixin",
+    "HotHolderAccessor",
+    "HotRegistryMixin",
+    "GameConfigMixin",
+    "ModelHoldMixin",
     "EntityStateTagMixin",
     "EntityStateKeepMixin",
     "BufferBuilderMixin",

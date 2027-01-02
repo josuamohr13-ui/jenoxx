@@ -1099,6 +1099,9 @@
 "Verstanden": "知道了",
 "Im Spiel: JenoXx-Menü öffnen und auf Hotwire klicken.": "游戏中：打开 JenoXx 菜单并点击 Hotwire。",
 "Im Launcher: Installier eine Mod, während du spielst. Hotwire bemerkt sie von selbst.": "启动器中：边玩边安装模组，Hotwire 会自动发现。",
-"Packs und einfache Mods laufen sofort. Ein Klick auf Rejoin lädt deine Welt neu.": "资源包和简单模组立即生效。点击 Rejoin 重新载入世界。",
-"Mods, die Minecraft selbst umbauen, brauchen den Schnell-Neustart. Danach bist du wieder in derselben Welt oder auf demselben Server.": "修改 Minecraft 本体的模组需要快速重启，之后你会回到同一个世界或服务器。"
+"Klick im Spiel auf Rejoin: Deine Welt lädt neu, und die Mod läuft. Minecraft bleibt dabei offen.": "在游戏中点击 Rejoin：世界会重新加载，模组随即运行。Minecraft 不会关闭。",
+"Nur ein paar große Mods wie Sodium oder Iris brauchen noch einen Neustart.": "只有 Sodium、Iris 等少数大型模组仍需要重启。",
+"Hotwire ohne Neustart": "Hotwire 无需重启",
+"Startet Minecraft mit einem freien Java von JetBrains (einmal etwa 100 MB). Damit laufen neue Mods schon, wenn du deine Welt neu betrittst.": "使用 JetBrains 的免费 Java 启动 Minecraft（仅需下载一次，约 100 MB）。重新进入世界后，新模组即可运行。",
+"Hotwire ist bereit: Neue Mods starten jetzt ohne Neustart.": "Hotwire 已就绪：新模组现在无需重启即可运行。"
 }

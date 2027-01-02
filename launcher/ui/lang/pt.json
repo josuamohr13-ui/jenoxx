@@ -1099,6 +1099,9 @@
 "Verstanden": "Percebi",
 "Im Spiel: JenoXx-Menü öffnen und auf Hotwire klicken.": "No jogo: abre o menu JenoXx e clica em Hotwire.",
 "Im Launcher: Installier eine Mod, während du spielst. Hotwire bemerkt sie von selbst.": "No launcher: instala um mod enquanto jogas. O Hotwire deteta-o sozinho.",
-"Packs und einfache Mods laufen sofort. Ein Klick auf Rejoin lädt deine Welt neu.": "Pacotes e mods simples funcionam logo. Clica em Rejoin para recarregar o teu mundo.",
-"Mods, die Minecraft selbst umbauen, brauchen den Schnell-Neustart. Danach bist du wieder in derselben Welt oder auf demselben Server.": "Mods que alteram o Minecraft precisam do reinício rápido. Depois voltas ao mesmo mundo ou servidor."
+"Klick im Spiel auf Rejoin: Deine Welt lädt neu, und die Mod läuft. Minecraft bleibt dabei offen.": "Clica em Rejoin no jogo: o teu mundo carrega de novo e o mod já funciona. O Minecraft fica aberto.",
+"Nur ein paar große Mods wie Sodium oder Iris brauchen noch einen Neustart.": "Só alguns mods grandes como Sodium ou Iris ainda precisam de reiniciar.",
+"Hotwire ohne Neustart": "Hotwire sem reiniciar",
+"Startet Minecraft mit einem freien Java von JetBrains (einmal etwa 100 MB). Damit laufen neue Mods schon, wenn du deine Welt neu betrittst.": "Inicia o Minecraft com um Java gratuito da JetBrains (cerca de 100 MB, uma só vez). Os mods novos funcionam assim que voltas a entrar no teu mundo.",
+"Hotwire ist bereit: Neue Mods starten jetzt ohne Neustart.": "O Hotwire está pronto: os mods novos já arrancam sem reiniciar."
 }

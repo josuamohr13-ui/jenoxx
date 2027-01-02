@@ -435,7 +435,7 @@ func (s *server) cosmeticsPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data, err := os.ReadFile(filepath.Join(wd, "cosmetics", id+".bin"))
-	if err != nil || len(data) < 10 || len(data) > 32<<20 || string(data[:4]) != "JXC1" {
+	if err != nil || len(data) < 10 || len(data) > 64<<20 || string(data[:4]) != "JXC1" {
 		fail(w, 404, errors.New("keine Cosmetics-Vorschau"))
 		return
 	}

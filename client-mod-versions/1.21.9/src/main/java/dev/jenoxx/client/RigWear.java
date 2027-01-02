@@ -62,6 +62,12 @@ final class RigWear {
 	static final int[] SKY = {0xFF11507A, 0xFF1A77AC, 0xFF289FD8, 0xFF4CC2F2, 0xFF86DDFC, 0xFFBDEFFF, 0xFFE9FBFF};
 
 	static int tone(int[] c, float l) {
+		if (Rig.subX >= 0) { // feine Flaechen: auch die halben Farbstufen
+			float k = Math.max(0, Math.min(1, l)) * (c.length - 1);
+			int a = (int) k;
+			float f = k - a;
+			return a >= c.length - 1 || f < 0.25f ? c[a] : f > 0.75f ? c[a + 1] : RigWings.blend(c[a], c[a + 1], 0.5f);
+		}
 		return c[Math.max(0, Math.min(c.length - 1, Math.round(l * (c.length - 1))))];
 	}
 
@@ -82,14 +88,20 @@ final class RigWear {
 
 	/** Licht einer Seite: oben hell, unten dunkel, Kanten oben heller und unten dunkler, etwas Korn. */
 	static float lit(int side, int x, int y, int w, int h, int seed) {
+		if (Rig.subX >= 0) {
+			x = x * 2 + Rig.subX;
+			y = y * 2 + Rig.subY;
+			w *= 2;
+			h *= 2;
+		}
 		float l = side == Rig.U ? 0.14f : side == Rig.D ? -0.26f : side == Rig.W || side == Rig.E ? -0.07f : 0;
 		if (side != Rig.U && side != Rig.D && h > 1) {
-			l += y == 0 ? 0.12f : y == h - 1 ? -0.14f : 0;
+			l += y == 0 ? 0.14f : y == h - 1 ? -0.16f : 0.05f - 0.1f * y / h;
 		}
 		if (w > 2 && (x == 0 || x == w - 1)) {
 			l -= 0.06f;
 		}
-		return l + (rnd(x + side * 31, y, seed) - 0.5f) * 0.15f;
+		return l + (rnd(x + side * 31, y, seed) - 0.5f) * 0.1f + (rnd(x / 2 + side * 31, y / 3, seed + 5) - 0.5f) * 0.1f;
 	}
 
 	static Rig.Paint cloth(int[] c, float base, int seed) {
@@ -98,7 +110,7 @@ final class RigWear {
 
 	/** Strick: senkrechte Maschen. */
 	static Rig.Paint knit(int[] c, float base, int seed) {
-		return (s, x, y, w, h) -> tone(c, base + lit(s, x, y, w, h, seed) * 0.8f + (x % 2 == 0 ? 0.1f : -0.1f) + ((x / 2 + y) % 2 == 0 ? 0.04f : -0.04f));
+		return (s, x, y, w, h) -> tone(c, base + lit(s, x, y, w, h, seed) * 0.8f + (Rig.subX < 0 ? x % 2 == 0 ? 0.1f : -0.1f : Rig.subX == Rig.subY ? 0.1f : -0.12f) + ((x / 2 + y) % 2 == 0 ? 0.04f : -0.04f));
 	}
 
 	/** Ring aus vier Platten um den Kopf, jede mit demselben Bild (vorn = Bild 0, falls mehrere). */
@@ -685,15 +697,12 @@ final class RigWear {
 			case "rocket_boots" -> {
 				boot(w, 6.2f, (s, x, y, iw, ih) -> ih > 3 && y == 1 && s != Rig.U ? 0xFFF08A2A : ih > 3 && y == 3 && s == Rig.N ? glow(0xFF6CE4FF) : tone(STEEL, 0.72f + lit(s, x, y, iw, ih, 4) - (x == 0 || x == iw - 1 ? 0.1f : 0)), (s, x, y, iw, ih) -> tone(STEEL, 0.86f + lit(s, x, y, iw, ih, 5)), cloth(STEEL, 0.14f, 3));
 				r.box(o, -2.6f, 5.4f, -2.6f, 2.6f, 6.5f, 2.6f, cloth(BLACK, 0.4f, 1));
-				Map<Character, Integer> fl = pal('w', glow(0xFFFFF6D0), 'y', glow(0xFFFFC84A), 'o', glow(0xFFFF8A2A), 'r', glow(0xFFE8481A));
-				Rig.Img flame = Rig.Img.of(fl, "ywy", "ywy", "oyo", ".o.", ".r.");
 				float[][] at = {{-3.2f, 0.4f}, {0, 3.2f}};
 				for (float[] p : at) {
 					r.box(o, p[0] - 0.9f, 6.8f, p[1] - 0.9f, p[0] + 0.9f, 10, p[1] + 0.9f, (s, x, y, iw, ih) -> y == 1 ? 0xFFF08A2A : tone(STEEL, 0.66f + lit(s, x, y, iw, ih, 7)));
 					r.box(o, p[0] - 0.6f, 10, p[1] - 0.6f, p[0] + 0.6f, 10.7f, p[1] + 0.6f, 0.6f, cloth(STEEL, 0.2f, 2));
 					Rig.Bone f = r.bone(o, p[0], 10.6f, p[1]);
-					r.plate(f, flame, flame, -0.9f, 0, 0, 0.1f, 0.6f);
-					r.plate(r.bone(f, 0, 0, 0, 0, 90, 0), flame, flame, -0.9f, 0, 0, 0.1f, 0.6f);
+					RigFx.jet(w, f, 0, 0, 0, 7, 13, 0.3f, 0xFFD83A12, 0xFFFF7A1A, 0xFFFFC04A, 0xFFFFF6D8);
 					w.moves.add(a -> {
 						f.scale = 0.8f + 0.25f * wave(a.t * 1.1f + p[0]) * wave(a.t * 0.7f);
 						f.ry = a.t * 9;

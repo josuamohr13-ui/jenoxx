@@ -235,8 +235,12 @@ final class EmoteFx {
 		float up = in01((t - 10) / 30f) * w;
 		Soft m = new Soft(light);
 		float pulse = 0.5f + 0.5f * s(t * 0.07);
-		floorRing(m, 9 + pulse, 2.2f, 23.7f, Cosmetics.alpha(0xFFFFFFFF, 0.75f * up));
-		floorRing(m, 9 + pulse, -4f, 23.7f, Cosmetics.alpha(0xFFFFFFFF, 0.3f * up));
+		pose.pushPose();
+		pose.translate(0, 23.6f * PX, 0);
+		pose.mulPose(Axis.YP.rotationDegrees(t * 1.1f));
+		pose.scale(up * (1 + 0.04f * pulse), 1, up * (1 + 0.04f * pulse));
+		RigDraw.prop("zen", pose, sink, t, Cosmetics.FULL_BRIGHT);
+		pose.popPose();
 		for (int i = 0; i < 7; i++) {
 			double a = t * 0.03 + i * Math.PI * 2 / 7;
 			float r = 13.5f, y = 24 - up * (11 + 4 * s(t * 0.05 + i * 1.9)), sz = 0.9f + 0.5f * rnd(i);
@@ -260,30 +264,14 @@ final class EmoteFx {
 		float burn = in01((t - 6) / 10f) * (t > 58 ? in01((70 - t) / 12f) : 1) * w;
 		pose.pushPose();
 		body.translateAndRotate(pose);
-		Soft m = new Soft(Cosmetics.FULL_BRIGHT);
 		for (int k = -1; k <= 1; k += 2) {
-			int n = 7;
-			float[] p = new float[n * 3], r = new float[n];
-			int[] col = new int[n];
-			float len = (9 + 3 * s(t * 1.7 + k)) * burn;
-			for (int i = 0; i < n; i++) {
-				float f = i / (float) (n - 1);
-				p[i * 3] = k * 2f + s(t * 1.3 + i) * 0.35f * f;
-				p[i * 3 + 1] = 24 + f * len;
-				p[i * 3 + 2] = c(t * 1.1 + i) * 0.35f * f;
-				r[i] = (1.7f * (1 - f) + 0.05f) * burn;
-				col[i] = f < 0.35f ? Cosmetics.mix(0xFFFFFFFF, 0xFFFFD45A, f * 2.8f) : Cosmetics.mix(0xF0FFD45A, 0x40FF5A2A, (f - 0.35f) * 1.6f);
-			}
-			m.tube(p, r, col, 8, true);
+			RigDraw.prop("jet", pose, sink, t, Cosmetics.FULL_BRIGHT, k * 2f, 24, 0, (0.95f + 0.12f * s(t * 1.7 + k)) * burn);
 		}
-		for (int i = 0; i < 12; i++) { // Rauch
+		for (int i = 0; i < 16; i++) { // Rauch
 			float life = (t * 0.05f + rnd(i)) % 1f;
 			double a = rnd(i + 11) * 6.28;
-			float sz = (0.6f + life * 1.9f) * burn;
-			m.ball(c(a) * (1 + life * 5), 26 + life * 15, s(a) * (1 + life * 5), sz, sz, sz, 7, 5, false,
-					(u, q) -> Cosmetics.alpha(0xFFDADDE4, 0.4f * (1 - life) * burn));
+			RigDraw.prop("puff:" + i % 4, pose, sink, t, Cosmetics.FULL_BRIGHT, c(a) * (1 + life * 6), 27 + life * 15, s(a) * (1 + life * 6), (0.35f + life * 0.8f) * burn * Math.min(1, (1 - life) * 3));
 		}
-		m.submit(sink, pose);
 		pose.popPose();
 	}
 

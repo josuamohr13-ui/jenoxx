@@ -58,6 +58,23 @@ jobs:
           path: out/jenoxx-client-${{ matrix.mc }}.jar
           retention-days: 1
 
+  livejava:
+    name: Hotwire-Java auf ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: launcher/go.mod
+      - run: go test . -run "TestLiveJavaDownload|TestModParts" -count=1 -v
+        working-directory: launcher
+        env:
+          JENOXX_NET: "1"
+
   publish:
     name: Auf den Test-Server legen
     needs: [setup, mods]

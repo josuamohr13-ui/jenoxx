@@ -98,21 +98,37 @@ final class RigProps {
 					Rig.Bone l = r.bone(r.bone(b, 0, -0.8f, 0, 0, i * 90 + 25, 0), 0, 0, 0, 0, 0, 34);
 					r.box(l, -6, -1, -1, 1.6f, 1, 1, (s, x, y, iw, ih) -> s == Rig.W ? (x + y == 1 ? BROWN[5] : BROWN[6]) : x > iw - 3 && (s == Rig.N || s == Rig.S || s == Rig.U) && rnd(x, y, 8) > 0.45f ? glow(0xFFFF8A32) : tone(BROWN, 0.42f + lit(s, x, y, iw, ih, 7) + (y % 2 == 0 ? 0.1f : 0)));
 				}
-				Map<Character, Integer> m = pal('r', glow(0xFFE8481A), 'o', glow(0xFFFF8A2A), 'y', glow(0xFFFFC84A), 'w', glow(0xFFFFF4C0));
-				Rig.Img[] f = {Rig.Img.of(m, "....r....", "....rr...", "..r.ro...", "..rrror..", ".rroyor.r", ".roywyorr", "rroywwyor", "roywwwyor", ".oywwwyo."), Rig.Img.of(m, "...r.....", "...rr.r..", "...orrr..", ".r.royr..", ".rrowyor.", "rroywyorr", "royywwyor", "roywwwwyo", ".oywwwyo."),
-						Rig.Img.of(m, ".....r...", "..r.rr...", "..rrro...", "...rooor.", "r.rowyor.", "rroywyor.", "royywwyrr", "roywwwyor", ".oywwwyo.")};
-				for (int i = 0; i < 9; i++) { // drei Bilder wechseln sich ab, zu dritt gekreuzt
+				for (int i = 0; i < 3; i++) { // grosse Flammen ueber Kreuz, kleine aussen herum
+					RigFx.fire(w, b, 0, -0.6f, 0, i * 60 + 10, 27, 34, 0.42f, i, 0xFFC02A10, 0xFFE8481A, 0xFFFF8A2A, 0xFFFFC84A, 0xFFFFF4C0);
+				}
+				for (int i = 0; i < 6; i++) {
+					RigFx.fire(w, b, wave(i * 1.047f) * 3.6f, -0.6f, (float) Math.cos(i * 1.047f) * 3.6f, i * 60, 13, 16 + i % 3 * 3, 0.42f, i, 0xFFC02A10, 0xFFE8481A, 0xFFFF8A2A, 0xFFFFC84A);
+				}
+				for (int i = 0; i < 5; i++) { // Rauch
 					int q = i;
-					Rig.Bone k = r.bone(b, 0, -1, 0, 0, i / 3 * 60, 0);
-					r.plate(k, f[i % 3], f[i % 3].flipX(), -5.8f, -11.7f, 0, 0.6f, 1.3f);
+					Rig.Bone s = r.bone(b, 0, 0, 0);
+					Rig.Img sm = RigFx.puff(15, i, 0xFF2A2A30, 0xFF7A7A84, 0.5f);
+					RigFx.cross(w, s, sm, -sm.h * 0.25f, 0.5f);
 					w.moves.add(a -> {
-						k.hidden = (int) (a.t() * 0.28f + q / 3) % 3 != q % 3;
-						k.scale = 1 + 0.08f * wave(a.t() * 0.5f + q / 3);
-						k.rz = 3 * wave(a.t() * 0.23f + q / 3 * 2);
+						float u = (a.t() * 0.006f + q / 5f) % 1;
+						s.y = -12 - 26 * u;
+						s.x = 2.5f * wave(u * 5 + q * 2);
+						s.z = 2 * wave(u * 4 + q);
+						s.scale = (0.5f + 1.1f * u) * Math.min(1, (1 - u) * 3) + 0.01f;
+						s.ry = a.t() + q * 50;
 					});
 				}
-				bits(w, 9, 3, 3, -4, -34, 0.7f, 0.014f, 0xFFFFC04A, 0xFFFF7A2A, 0xFFFFF0B0);
+				bits(w, 20, 3.5f, 3.5f, -4, -36, 0.4f, 0.014f, 0xFFFFC04A, 0xFFFF7A2A, 0xFFFFF0B0);
 			}
+			case "jet" -> { // Raketenflamme nach unten
+				RigFx.jet(w, b, 0, 0, 0, 15, 30, 0.42f, 0xFFC02A10, 0xFFE8481A, 0xFFFF8A2A, 0xFFFFC84A, 0xFFFFF4C0);
+				RigFx.jet(w, b, 0, 0, 0, 7, 14, 0.4f, 0xFF7AD0FF, 0xFFD8F4FF, 0xFFFFFFFF);
+			}
+			case "puff" -> {
+				Rig.Img sm = RigFx.puff(17, Integer.parseInt(key[1]), 0xFF8A8C96, 0xFFF0F1F5, 0.8f);
+				RigFx.cross(w, b, sm, -sm.h * 0.2f, 0.4f);
+			}
+			case "zen" -> RigFx.floor(w, b, RigFx.circle(76, 8, 12, 0xFFBFD4FF, 0xFFFFFFFF, 0xFF8AA8FF), 0.34f);
 			case "marsh" -> r.box(b, -1.5f, -1.4f, -1.9f, 1.5f, 1.4f, 1.6f, (s, x, y, iw, ih) -> {
 				float k = Integer.parseInt(key[1]) / 5f;
 				return tone(k > 0.1f ? ORANGE : PAPER, k > 0.1f ? 1 - 0.8f * k * (0.5f + 0.5f * rnd(x, y, s)) : 0.9f + lit(s, x, y, iw, ih, 1));

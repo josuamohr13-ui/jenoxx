@@ -13,10 +13,16 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -24,12 +30,12 @@ import java.util.concurrent.Executors;
 /** Bilder der Mods und Packs von Modrinth, mit runden Ecken. */
 final class HotwireIcons {
 	private static final int SIZE = 64, MAX = 3 << 20;
-	/** Projekt -> Adresse des Bildes (kommt mit der Suche). */
-	static final Map<String, String> URLS = new ConcurrentHashMap<>();
+	/** Viele eigene Verbindungen statt einer gemeinsamen: so kommen alle Bilder gleichzeitig. */
+	static final HttpClient LINES = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(10)).build();
 	private static final Map<String, int[]> PIXELS = new ConcurrentHashMap<>();
 	private static final Map<String, Boolean> ASKED = new ConcurrentHashMap<>();
 	private static final Map<String, ResourceLocation> READY = new ConcurrentHashMap<>();
-	private static final ExecutorService WORK = Executors.newFixedThreadPool(3, r -> {
+	private static final ExecutorService WORK = Executors.newFixedThreadPool(12, r -> {
 		Thread t = new Thread(r, "JenoXx-Hotwire-Icons");
 		t.setDaemon(true);
 		return t;
@@ -46,10 +52,6 @@ final class HotwireIcons {
 		}
 		int[] px = PIXELS.remove(project);
 		if (px == null) {
-			String url = URLS.get(project);
-			if (url != null && ASKED.putIfAbsent(project, true) == null) {
-				WORK.execute(() -> load(project, url));
-			}
 			return null;
 		}
 		DynamicTexture t = Gfx.picture(SIZE, SIZE);
@@ -67,27 +69,64 @@ final class HotwireIcons {
 		return id;
 	}
 
+	/** Gleich beim Suchen aufgerufen, damit die Bilder schon da sind, wenn die Liste erscheint. */
+	static void want(String project, String url) {
+		if (ASKED.putIfAbsent(project, true) == null) {
+			WORK.execute(() -> load(project, url));
+		}
+	}
+
+	/** Aus dem Speicher auf der Festplatte oder aus dem Netz. */
+	private static byte[] bytes(String url) throws Exception {
+		Path f = Hotwire.game().resolve(".jenoxx-hotwire").resolve("icons").resolve(UUID.nameUUIDFromBytes(url.getBytes(StandardCharsets.UTF_8)) + ".img");
+		if (Files.isRegularFile(f)) {
+			return Files.readAllBytes(f);
+		}
+		HttpResponse<InputStream> r = LINES.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).header("User-Agent", "JenoXxClient").build(), HttpResponse.BodyHandlers.ofInputStream());
+		try (InputStream in = r.body()) {
+			byte[] b = in.readNBytes(MAX);
+			if (r.statusCode() == 200 && b.length < 200_000) {
+				Files.createDirectories(f.getParent());
+				Path tmp = Files.createTempFile(f.getParent(), "i", ".part");
+				Files.write(tmp, b);
+				Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+			}
+			return b;
+		}
+	}
+
+	private static BufferedImage image(byte[] b) throws Exception {
+		WebP.Image small = WebP.read(b, 1024);
+		if (small != null) {
+			BufferedImage i = new BufferedImage(small.width(), small.height(), BufferedImage.TYPE_INT_ARGB);
+			i.setRGB(0, 0, small.width(), small.height(), small.argb(), 0, small.width());
+			return i;
+		}
+		BufferedImage src = null;
+		try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(b))) {
+			var all = ImageIO.getImageReaders(in);
+			if (all.hasNext()) {
+				var r = all.next();
+				r.setInput(in);
+				int w = r.getWidth(0), h = r.getHeight(0);
+				if (w > 0 && h > 0 && (long) w * h <= 2100L * 2100) { // keine Riesenbilder auspacken
+					var p = r.getDefaultReadParam();
+					int s = Math.max(1, Math.min(w, h) / (SIZE * 2));
+					p.setSourceSubsampling(s, s, 0, 0);
+					src = r.read(0, p);
+				}
+				r.dispose();
+			}
+		}
+		return src;
+	}
+
 	private static void load(String project, String url) {
 		try {
-			byte[] b;
-			try (InputStream in = Hotwire.HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(15)).header("User-Agent", "JenoXxClient").build(), HttpResponse.BodyHandlers.ofInputStream()).body()) {
-				b = in.readNBytes(MAX);
-			}
-			BufferedImage src = null;
-			try (var in = ImageIO.createImageInputStream(new ByteArrayInputStream(b))) {
-				var all = ImageIO.getImageReaders(in);
-				if (all.hasNext()) {
-					var r = all.next();
-					r.setInput(in);
-					int w = r.getWidth(0), h = r.getHeight(0);
-					if (w > 0 && h > 0 && (long) w * h <= 2100L * 2100) { // keine Riesenbilder auspacken
-						var p = r.getDefaultReadParam();
-						int s = Math.max(1, Math.min(w, h) / (SIZE * 2));
-						p.setSourceSubsampling(s, s, 0, 0);
-						src = r.read(0, p);
-					}
-					r.dispose();
-				}
+			BufferedImage src = image(bytes(url));
+			if (src == null) {
+				String full = Hotwire.original(project);
+				src = full.isEmpty() ? null : image(bytes(full));
 			}
 			if (src == null) {
 				return;

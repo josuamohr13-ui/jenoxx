@@ -70,6 +70,52 @@ final class Rig {
 		}
 	}
 
+	/** Ab dieser Pixelgroesse wird ein Bild verfeinert. */
+	private static final float COARSE = 0.5f;
+
+	/**
+	 * Verdoppelt die Pixel eines Bildes: Treppen werden zu sauberen Schraegen (Scale2x), aussen kommt eine helle Kante oben und eine
+	 * dunkle unten dazu, grosse Flaechen bekommen ein wenig Struktur. rim = Umriss betonen.
+	 */
+	static Img fine(Img s, boolean rim) {
+		Img o = new Img(s.w * 2, s.h * 2);
+		for (int y = 0; y < s.h; y++) {
+			for (int x = 0; x < s.w; x++) {
+				int c = s.get(x, y), a = y > 0 || rim ? s.get(x, y - 1) : c, b = x < s.w - 1 || rim ? s.get(x + 1, y) : c, l = x > 0 || rim ? s.get(x - 1, y) : c, d = y < s.h - 1 || rim ? s.get(x, y + 1) : c;
+				boolean same = a == d || l == b;
+				o.set(x * 2, y * 2, !same && l == a ? a : c).set(x * 2 + 1, y * 2, !same && a == b ? b : c).set(x * 2, y * 2 + 1, !same && d == l ? l : c).set(x * 2 + 1, y * 2 + 1, !same && b == d ? d : c);
+			}
+		}
+		Img r = new Img(o.w, o.h);
+		for (int y = 0; y < o.h; y++) {
+			for (int x = 0; x < o.w; x++) {
+				int c = o.get(x, y), alpha = c >>> 24;
+				if (alpha == 0) {
+					continue;
+				}
+				float k = 0;
+				if (rim && s.w > 2 && s.h > 2) {
+					k += !o.on(x, y - 1) ? 0.13f : !o.on(x, y + 1) ? -0.16f : 0;
+					k += !o.on(x - 1, y) ? 0.05f : !o.on(x + 1, y) ? -0.07f : 0;
+				}
+				if (alpha != GLOW) { // gleichfarbige Flaechen leben erst mit etwas Struktur
+					boolean flat = o.get(x - 1, y) == c && o.get(x + 1, y) == c && o.get(x, y - 1) == c && o.get(x, y + 1) == c;
+					int h = x * 374761393 + y / 2 * 668265263; // kurze senkrechte Striche wie Fell oder Stoff
+					h = (h ^ h >>> 13) * 1274126177;
+					k += flat ? ((h >>> 16 & 255) / 255f - 0.5f) * 0.1f : 0;
+				} else {
+					k *= 0.5f;
+				}
+				r.set(x, y, alpha << 24 | shade(c >> 16 & 255, k) << 16 | shade(c >> 8 & 255, k) << 8 | shade(c & 255, k));
+			}
+		}
+		return r;
+	}
+
+	private static int shade(int c, float k) {
+		return Math.max(0, Math.min(255, Math.round(k > 0 ? c + (255 - c) * k : c * (1 + k))));
+	}
+
 	interface Paint {
 		/** Farbe an dieser Stelle der Seite; side wie N, S, W, E, U, D. */
 		int at(int side, int x, int y, int w, int h);
@@ -140,6 +186,11 @@ final class Rig {
 	}
 
 	Rig plate(Bone b, Img im, Img front, float x0, float y0, float z, float thick, float cell) {
+		if (cell > COARSE) {
+			front = front == null || front == im ? null : fine(front, true);
+			im = fine(im, true);
+			cell /= 2;
+		}
 		Img a = keep(im), f = front == null ? a : keep(front);
 		float x1 = x0 + im.w * cell, y1 = y0 + im.h * cell, h = thick / 2;
 		face(b, a, new float[]{x0, y0, z + h, x1, y0, z + h, x1, y1, z + h, x0, y1, z + h, 0, 0, 1}, 0, 0, a.w, a.h);
@@ -147,7 +198,8 @@ final class Rig {
 		if (thick < 0.05f) {
 			return this;
 		}
-		// Raender: gleiche Kanten zusammengefasst, Farbe vom Pixel daneben
+		// Raender: gleiche Kanten zusammengefasst, Farbe vom Pixel daneben. Bei feinen Pixeln fallen einzelne Stufen nicht auf.
+		int least = cell < 0.9f ? 2 : 1;
 		for (int s = -1; s <= 1; s += 2) {
 			for (int x = 0; x < im.w; x++) {
 				for (int y = 0; y < im.h; y++) {
@@ -155,7 +207,7 @@ final class Rig {
 					while (y < im.h && im.on(x, y) && !im.on(x + s, y)) {
 						y++;
 					}
-					if (y > from) {
+					if (y - from >= least) {
 						float px = x0 + (s < 0 ? x : x + 1) * cell, a0 = y0 + from * cell, a1 = y0 + y * cell;
 						face(b, a, new float[]{px, a0, z - h, px, a0, z + h, px, a1, z + h, px, a1, z - h, s, 0, 0}, x + 0.5f, from, x + 0.5f, y);
 					}
@@ -167,7 +219,7 @@ final class Rig {
 					while (x < im.w && im.on(x, y) && !im.on(x, y + s)) {
 						x++;
 					}
-					if (x > from) {
+					if (x - from >= least) {
 						float py = y0 + (s < 0 ? y : y + 1) * cell, a0 = x0 + from * cell, a1 = x0 + x * cell;
 						face(b, a, new float[]{a0, py, z - h, a1, py, z - h, a1, py, z + h, a0, py, z + h, 0, s, 0}, from, y + 0.5f, x, y + 0.5f);
 					}
@@ -184,12 +236,13 @@ final class Rig {
 
 	Rig box(Bone b, float x0, float y0, float z0, float x1, float y1, float z1, float cell, Paint paint) {
 		int dx = n((x1 - x0) / cell), dy = n((y1 - y0) / cell), dz = n((z1 - z0) / cell);
-		side(b, paint, N, dx, dy, new float[]{x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1});
-		side(b, paint, S, dx, dy, new float[]{x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1});
-		side(b, paint, W, dz, dy, new float[]{x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0});
-		side(b, paint, E, dz, dy, new float[]{x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0});
-		side(b, paint, U, dx, dz, new float[]{x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0});
-		side(b, paint, D, dx, dz, new float[]{x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0});
+		boolean f = cell > COARSE;
+		side(b, paint, f, N, dx, dy, new float[]{x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1});
+		side(b, paint, f, S, dx, dy, new float[]{x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1});
+		side(b, paint, f, W, dz, dy, new float[]{x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, -1, 0, 0});
+		side(b, paint, f, E, dz, dy, new float[]{x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 1, 0, 0});
+		side(b, paint, f, U, dx, dz, new float[]{x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0, -1, 0});
+		side(b, paint, f, D, dx, dz, new float[]{x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0, 1, 0});
 		return this;
 	}
 
@@ -197,7 +250,41 @@ final class Rig {
 		return Math.max(1, Math.round(f));
 	}
 
-	private void side(Bone b, Paint paint, int side, int w, int h, float[] q) {
+	/** Viertelpunkt, der gerade gemalt wird (0 oder 1), -1 = ganze Punkte. Licht, Stoff und Fell malen damit feiner als das Muster. */
+	static int subX = -1, subY = -1;
+
+	/** Jeder Punkt des Musters wird zu vier: Schraegen ohne Treppen, Licht und Korn in halber Punktgroesse. */
+	private static Img detail(Img s, Paint paint, int side) {
+		Img o = new Img(s.w * 2, s.h * 2);
+		try {
+			for (int y = 0; y < o.h; y++) {
+				for (int x = 0; x < o.w; x++) {
+					int px = x / 2, py = y / 2, dx = x % 2 == 0 ? -1 : 1, dy = y % 2 == 0 ? -1 : 1;
+					boolean inX = px + dx >= 0 && px + dx < s.w, inY = py + dy >= 0 && py + dy < s.h;
+					int c = s.get(px, py);
+					if (inX && inY) {
+						int a = s.get(px, py + dy), b = s.get(px + dx, py), a2 = s.get(px, py - dy), b2 = s.get(px - dx, py);
+						if (far(a, c) && !far(a, b) && far(a, b2) && far(b, a2)) {
+							px += dx;
+						}
+					}
+					subX = x % 2;
+					subY = y % 2;
+					o.set(x, y, paint.at(side, px, py, s.w, s.h));
+				}
+			}
+		} finally {
+			subX = subY = -1;
+		}
+		return o;
+	}
+
+	/** Deutlich andere Farbe, nicht nur Korn. */
+	private static boolean far(int a, int b) {
+		return Math.abs((a >> 16 & 255) - (b >> 16 & 255)) + Math.abs((a >> 8 & 255) - (b >> 8 & 255)) + Math.abs((a & 255) - (b & 255)) + Math.abs((a >>> 24) - (b >>> 24)) > 90;
+	}
+
+	private void side(Bone b, Paint paint, boolean fine, int side, int w, int h, float[] q) {
 		Img i = new Img(w, h);
 		boolean any = false;
 		for (int y = 0; y < h; y++) {
@@ -208,7 +295,8 @@ final class Rig {
 			}
 		}
 		if (any) {
-			face(b, keep(i), q, 0, 0, w, h);
+			i = keep(fine ? detail(i, paint, side) : i);
+			face(b, i, q, 0, 0, i.w, i.h);
 		}
 	}
 

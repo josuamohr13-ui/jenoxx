@@ -1424,6 +1424,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
         <div class="card" data-s="game">
           <h3><span class="ic" data-i="play"></span>Spielstart</h3>
           <div class="setrow"><div class="st"><b>Konsole beim Start öffnen</b><span>Zeigt beim Spielstart das Protokoll.</span></div><label class="sw"><input type="checkbox" id="setConsole"><span></span></label></div>
+          <div class="setrow"><div class="st"><b>Hotwire ohne Neustart</b><span>Startet Minecraft mit einem freien Java von JetBrains (einmal etwa 100 MB). Damit laufen neue Mods schon, wenn du deine Welt neu betrittst.</span></div><label class="sw"><input type="checkbox" id="setLive"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Minecraft bevorzugen</b><span>Dein PC gibt dem Spiel zuerst Rechenzeit. Gut, wenn nebenbei Discord oder der Browser läuft.</span></div><label class="sw"><input type="checkbox" id="setPrio"><span></span></label></div>
           <div class="setrow"><div class="st"><b>Nachfragen, wenn das Profil schon läuft</b><span>Verhindert, dass Minecraft aus Versehen doppelt startet.</span></div><label class="sw"><input type="checkbox" id="setRunWarn"><span></span></label></div>
         </div>
@@ -3069,8 +3070,10 @@ async function checkUpdates(p, hashes, quiet) {
   upd = {};
   for (const x of hashes) {
     const v = map[x.sha1]; if (!v || (v.files || []).some(f => f.hashes && f.hashes.sha1 === x.sha1)) continue;
-    const f = (v.files || []).find(y => y.primary) || (v.files || [])[0]; if (f) upd[x.file] = { url: f.url, filename: f.filename, version: v.version_number };
+    const f = (v.files || []).find(y => y.primary) || (v.files || [])[0]; if (f) upd[x.file] = { url: f.url, filename: f.filename, sha1: f.hashes && f.hashes.sha1, size: f.size || 0, version: v.version_number };
   }
+  // Updates schon im Hintergrund holen, dann ist der Klick sofort fertig
+  const ahead = Object.values(upd); if (ahead.length && ahead.reduce((n, f) => n + f.size, 0) < 250e6) prefetch(ahead);
   updChecked = true; updSummary(); if (cur() === p) renderModList();
   if (!quiet) toast(Object.keys(upd).length ? Object.keys(upd).length + " Updates gefunden" : "Alle Mods sind aktuell", "ok");
 }
@@ -3119,7 +3122,7 @@ function jxModsBox(p, core, subs) {
   return h("div", { class: "jxmods" },
     h("div", { class: "jh" }, h("h3", {}, icon("bolt"), "JenoXx-Mods"), h("span", { class: "small" }, "Kommen automatisch mit dem Profil - du musst nichts tun.")), g);
 }
-const HOTSTEPS = ["Im Spiel: JenoXx-Menü öffnen und auf Hotwire klicken.", "Im Launcher: Installier eine Mod, während du spielst. Hotwire bemerkt sie von selbst.", "Packs und einfache Mods laufen sofort. Ein Klick auf Rejoin lädt deine Welt neu.", "Mods, die Minecraft selbst umbauen, brauchen den Schnell-Neustart. Danach bist du wieder in derselben Welt oder auf demselben Server."];
+const HOTSTEPS = ["Im Spiel: JenoXx-Menü öffnen und auf Hotwire klicken.", "Im Launcher: Installier eine Mod, während du spielst. Hotwire bemerkt sie von selbst.", "Klick im Spiel auf Rejoin: Deine Welt lädt neu, und die Mod läuft. Minecraft bleibt dabei offen.", "Nur ein paar große Mods wie Sodium oder Iris brauchen noch einen Neustart."];
 // JenoXx Client Mods: fest mitgelieferte Mods (Performance, Armor HUD, ...) - gesperrt, nur per Update geaendert
 function jxClientModsBox(p) {
   const g = h("div", { class: "jgrid" });
@@ -3192,7 +3195,7 @@ async function versionMenu(anchor, p, m, pr, curV) {
       if (curV && x.id === curV.id) return;
       const f = (x.files || []).find(y => y.primary) || (x.files || [])[0]; if (!f) return;
       toast(pr.title + ": wechsle zu " + x.version_number + "...");
-      try { await installFile(p, { url: f.url, filename: f.filename }, m.file); delete upd[m.file]; updChecked = false; toast(pr.title + " ist jetzt " + x.version_number, "ok"); } catch (e) { toast(e.message, "err"); }
+      try { await installFile(p, { url: f.url, filename: f.filename, sha1: f.hashes && f.hashes.sha1 }, m.file); delete upd[m.file]; updChecked = false; toast(pr.title + " ist jetzt " + x.version_number, "ok"); } catch (e) { toast(e.message, "err"); }
       loadMods(); refresh();
     } }))]);
 }
@@ -3208,7 +3211,8 @@ $("btnUpd").onclick = async () => {
 };
 $("btnUpdAll").onclick = async () => {
   const p = cur(); const files = Object.keys(upd); if (!p || !files.length) return; $("btnUpdAll").disabled = true; let ok = 0;
-  for (const f of files) { $("updInfo").textContent = "Aktualisiere " + (ok + 1) + " / " + files.length + "..."; try { await installFile(p, upd[f], f); delete upd[f]; ok++; } catch (e) { toast(f + ": " + e.message, "err"); } }
+  $("updInfo").textContent = "Aktualisiere 1 / " + files.length + "...";
+  await pool(files, 8, async f => { try { await installFile(p, upd[f], f); delete upd[f]; ok++; $("updInfo").textContent = "Aktualisiere " + Math.min(ok + 1, files.length) + " / " + files.length + "..."; } catch (e) { toast(f + ": " + e.message, "err"); } });
   $("btnUpdAll").disabled = false; toast(ok + " von " + files.length + " Mods aktualisiert", ok === files.length ? "ok" : "err"); updSummary(); loadMods(); refresh();
 };
 $("modSeg").onclick = e => {
@@ -3277,9 +3281,10 @@ async function doSearch(fresh) {
     if (!j.hits.length && fresh) $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Keine Mods gefunden."));
   } catch (e) { if (run !== browse.run) return; $("bInfo").textContent = ""; $("bRes").append(h("div", { class: "empty", style: "grid-column:1/-1" }, "Modrinth ist nicht erreichbar (" + e.message + "). Prüfe Internet, VPN oder Firewall.")); }
 }
-function installBtn(label, done, run) {
+function installBtn(label, done, run, warm) {
   const b = h("button", { class: "btn sm " + (done ? "" : "primary"), disabled: done }, done ? icon("check", 13) : icon("download", 13), done ? "Installiert" : label);
   b.onclick = async () => { b.disabled = true; b.lastChild.textContent = "Installiere..."; try { await run(); b.className = "btn sm"; b.firstChild.innerHTML = svg("check"); b.lastChild.textContent = "Installiert"; } catch (e) { b.disabled = false; b.lastChild.textContent = label; toast(e.message, "err"); } };
+  if (warm && !done) { let t; b.onmouseenter = () => { t = setTimeout(warm, 120); }; b.onmouseleave = () => clearTimeout(t); }
   return b;
 }
 function modCard(x, p) {
@@ -3287,30 +3292,41 @@ function modCard(x, p) {
   return h("div", { class: "mcard" }, x.icon_url ? h("img", { src: x.icon_url, alt: "", loading: "lazy" }) : h("div", { class: "noimg" }),
     h("div", { class: "mi" }, h("div", { class: "mt" }, x.title), h("div", { class: "ma" }, "von " + x.author + " · " + fmtNum(x.downloads) + " Downloads"), h("div", { class: "md" }, x.description),
       h("div", { class: "mb" }, h("button", { class: "btn sm ghost", title: "Auf Modrinth ansehen", onclick: () => openExternal("https://modrinth.com/mod/" + x.slug) }, icon("ext", 13)),
-        installBtn("Installieren", done, async () => { const n = await installProject(x.project_id, p); toast(x.title + " installiert (" + n + " Datei" + (n === 1 ? "" : "en") + ")", "ok"); loadModsQuiet(); refresh(); }))));
+        installBtn("Installieren", done, async () => { const n = await installProject(x.project_id, p); toast(x.title + " installiert (" + n + " Datei" + (n === 1 ? "" : "en") + ")", "ok"); loadModsQuiet(); refresh(); }, () => warmMod(x.project_id, p)))));
 }
 async function loadModsQuiet() { const p = cur(); if (!p) return; try { const { mods, bundled } = await api("mods?id=" + enc(p.id)); modsCache = mods; bundledCache = bundled || []; installedIDs = new Set(mods.map(m => (m.id || "").toLowerCase()).filter(Boolean)); } catch (e) {} }
-async function resolveMod(projectId, mc, seen, depth) {
+/* mehrere Aufgaben gleichzeitig, aber hoechstens n auf einmal */
+async function pool(list, n, run) { const q = [...list]; await Promise.all(Array.from({ length: Math.min(n, q.length) }, async () => { while (q.length) await run(q.shift()); })); }
+const prefetch = files => api("mods/prefetch", { files: files.map(f => ({ url: f.url, sha1: f.sha1 || "" })) }).catch(() => {});
+/* Antworten von Modrinth kurz merken: Zeigen auf "Installieren" bereitet den Klick schon vor */
+const versionsOf = {};
+function modVersions(projectId, mc) {
+  const k = projectId + "|" + mc, old = versionsOf[k];
+  if (old && Date.now() - old.at < 300000) return old.list;
+  const list = mr("/project/" + projectId + "/version?loaders=" + enc('["fabric"]') + "&game_versions=" + enc(JSON.stringify([mc])));
+  versionsOf[k] = { at: Date.now(), list }; list.catch(() => { delete versionsOf[k]; });
+  return list;
+}
+const warmed = new Set();
+async function warmMod(projectId, p) { const k = projectId + "|" + p.mc; if (warmed.has(k)) return; warmed.add(k); try { prefetch(await resolveMod(projectId, p.mc, new Set(), 0, true)); } catch (e) { warmed.delete(k); } }
+async function resolveMod(projectId, mc, seen, depth, quiet) {
   if (seen.has(projectId)) return []; seen.add(projectId);
-  const vs = await mr("/project/" + projectId + "/version?loaders=" + enc('["fabric"]') + "&game_versions=" + enc(JSON.stringify([mc])));
+  const vs = await modVersions(projectId, mc);
   if (!vs.length) throw new Error("keine kompatible Version für " + mc);
   const v = vs[0], f = v.files.find(y => y.primary) || v.files[0];
-  const out = [{ url: f.url, filename: f.filename }];
-  if (depth < 3) for (const d of v.dependencies || []) {
-    if (d.dependency_type === "required" && d.project_id && d.project_id !== FABRIC_API_ID) {
-      try { out.push(...await resolveMod(d.project_id, mc, seen, depth + 1)); } catch (e) { toast("Abhängigkeit fehlt: " + e.message, "err"); }
-    }
-  }
-  return out;
+  const out = [{ url: f.url, filename: f.filename, sha1: f.hashes && f.hashes.sha1 }];
+  const need = depth < 3 ? (v.dependencies || []).filter(d => d.dependency_type === "required" && d.project_id && d.project_id !== FABRIC_API_ID) : [];
+  const more = await Promise.all(need.map(d => resolveMod(d.project_id, mc, seen, depth + 1, quiet).catch(e => { if (!quiet) toast("Abhängigkeit fehlt: " + e.message, "err"); return []; })));
+  return out.concat(...more);
 }
 async function installFile(p, f, replace) {
-  try { return await api("mods/install", { id: p.id, url: f.url, filename: f.filename, replace: replace || "" }); }
+  try { return await api("mods/install", { id: p.id, url: f.url, filename: f.filename, replace: replace || "", sha1: f.sha1 || "" }); }
   catch (e1) {
     const r = await fetch(f.url); if (!r.ok) throw new Error("Download fehlgeschlagen (HTTP " + r.status + ")");
     return apiUpload("mods/upload?id=" + enc(p.id) + "&filename=" + enc(f.filename) + (replace ? "&replace=" + enc(replace) : ""), await r.blob());
   }
 }
-async function installProject(projectId, p) { const files = await resolveMod(projectId, p.mc, new Set(), 0); let n = 0; for (const f of files) { const r = await installFile(p, f); if (!r.skipped) n++; } return n; }
+async function installProject(projectId, p) { const files = await resolveMod(projectId, p.mc, new Set(), 0); let n = 0; await pool(files, 6, async f => { const r = await installFile(p, f); if (!r.skipped) n++; }); return n; }
 let cfHasKey = false;
 async function doSearchCF(p, fresh, run) {
   try { cfHasKey = (await api("cf/status")).hasKey; } catch (e) { cfHasKey = false; }
@@ -5042,7 +5058,7 @@ async function saveCfg(patch) { Object.assign(CFG, patch); applyLook(); try { CF
 function renderSettings() {
   setSection(setSec);
   document.querySelectorAll("#chanSeg button").forEach(b => b.classList.toggle("on", b.dataset.c === CFG.channel));
-  $("setTest").checked = !!CFG.testBuilds; $("testRow").classList.toggle("hide", !CFG.testBuilds && !(U && U.test) && String((A && A.name) || "").toLowerCase() !== "jenoxx_");
+  $("setLive").checked = !CFG.noLiveJava; $("setTest").checked = !!CFG.testBuilds; $("testRow").classList.toggle("hide", !CFG.testBuilds && !(U && U.test) && String((A && A.name) || "").toLowerCase() !== "jenoxx_");
   $("setAutoL").checked = !!CFG.autoUpdateLauncher; $("setAutoM").checked = !!CFG.autoUpdateMods; $("setAnim").checked = !!CFG.animations;
   $("setRam").value = CFG.defaultRam || 4096; $("defRamTxt").textContent = ram(+$("setRam").value);
   $("setConsole").checked = !!CFG.consoleOnLaunch; $("setNotify").checked = CFG.notifyGameEnd !== false; $("setPreview").checked = !CFG.hidePreview;
@@ -5113,6 +5129,7 @@ function renderAccounts() {
 }
 $("chanSeg").onclick = async e => { const b = e.target.closest("button"); if (!b) return; await saveCfg({ channel: b.dataset.c }); await loadUpdate(true); renderSettings(); };
 $("setAutoL").onchange = () => saveCfg({ autoUpdateLauncher: $("setAutoL").checked });
+$("setLive").onchange = () => saveCfg({ noLiveJava: !$("setLive").checked });
 $("setTest").onchange = async () => { await saveCfg({ testBuilds: $("setTest").checked }); await loadUpdate(true); renderSettings(); };
 $("setAutoM").onchange = () => saveCfg({ autoUpdateMods: $("setAutoM").checked });
 $("setAnim").onchange = () => saveCfg({ animations: $("setAnim").checked });
@@ -5306,35 +5323,62 @@ function hmSkinQuads(slim, legacy) {
   }
   return { body: q, head };
 }
-// Cosmetics am Kopf (Hut, Halo, Ohren, Stirnband) drehen mit dem Kopf. Neue Mod-Versionen sagen pro Viereck, ob es
-// am Kopf haengt (q[3]); bei alten Dateien wird geraten: Mitte ueber dem Hals und nah an der Kopfachse.
-function hmSplit(quads) {
-  const head = [], body = [];
-  for (const q of quads) {
-    if (q[3] !== undefined) { (q[3] ? head : body).push(q); continue; }
-    const c = q[0], x = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, y = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4, z = (c[0][2] + c[1][2] + c[2][2] + c[3][2]) / 4;
-    (y > 0.3 && Math.abs(x) < 5 && Math.abs(z) < 5 ? head : body).push(q);
-  }
-  return { head: hmMesh(head), body: hmMesh(body) };
-}
-// Datei der Mod lesen ("JXC1", siehe PreviewExport.java). Modell-Raum (y nach unten, Spieler-rechts = -x) -> hier
-function hmParse(buf) {
+// Datei der Mod ("JXC1", siehe PreviewExport.java) direkt in Grafikspeicher legen: je Bild ein Netz fuer Kopf und Koerper.
+// Modell-Raum (y nach unten, Spieler-rechts = -x) -> hier; je Ecke 3 x int16 (Pixel * 64) + RGBA = 12 Byte.
+// Ab Version 2 steht pro Viereck dabei, ob es am Kopf haengt; bei alten Dateien wird geraten (ueber dem Hals, nah an der Achse).
+async function hmParse(buf) {
   if (buf.byteLength < 10) return null;
-  const dv = new DataView(buf);
-  if (String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)) !== "JXC1") return null;
-  const ver = dv.getUint16(4, true), qs = ver >= 2 ? 29 : 28, frames = dv.getUint16(6, true), ms = dv.getUint16(8, true) || 125, out = []; let o = 10;
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== "JXC1") return null;
+  const ver = dv.getUint16(4, true), qs = ver >= 2 ? 29 : 28, frames = dv.getUint16(6, true), ms = dv.getUint16(8, true) || 125, out = [];
+  const max = HM.u32 ? 1 << 20 : 16383, P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  let o = 10;
   for (let f = 0; f < frames && o + 4 <= buf.byteLength; f++) {
-    const n = dv.getInt32(o, true); o += 4; const quads = [];
-    for (let i = 0; i < n && o + qs <= buf.byteLength; i++) {
-      const c = [];
-      for (let k = 0; k < 4; k++) { c.push([-dv.getInt16(o, true) / 64, -dv.getInt16(o + 2, true) / 64, dv.getInt16(o + 4, true) / 64]); o += 6; }
-      const col = [dv.getUint8(o) / 255, dv.getUint8(o + 1) / 255, dv.getUint8(o + 2) / 255, dv.getUint8(o + 3) / 255]; o += 4;
-      if (ver >= 2) { quads.push([c, null, col, dv.getUint8(o) & 1]); o += 1; } else quads.push([c, null, col]);
+    const n = Math.min(dv.getInt32(o, true), Math.floor((buf.byteLength - o - 4) / qs)); o += 4;
+    if (n < 0) break;
+    const at = new Uint8Array(n); let heads = 0;
+    for (let i = 0; i < n; i++) {
+      const q = o + i * qs; let on;
+      if (ver >= 2) on = u8[q + 28] & 1;
+      else {
+        let x = 0, y = 0, z = 0;
+        for (let k = 0; k < 4; k++) { x += dv.getInt16(q + k * 6, true); y -= dv.getInt16(q + k * 6 + 2, true); z += dv.getInt16(q + k * 6 + 4, true); }
+        on = y > 77 && Math.abs(x) < 1280 && Math.abs(z) < 1280 ? 1 : 0;
+      }
+      at[i] = on; heads += on;
     }
-    out.push(quads);
+    const part = m => ({ pos: new Int16Array(m * 24), col: null, n: 0 }), set = [part(Math.min(max, n - heads)), part(Math.min(max, heads))];
+    for (const s of set) s.col = new Uint8Array(s.pos.buffer);
+    for (let i = 0; i < n; i++) {
+      const q = o + i * qs, s = set[at[i]];
+      if (s.n * 24 >= s.pos.length) continue;
+      for (let k = 0; k < 4; k++) { const p = P[k], e = q + k * 6; p[0] = -dv.getInt16(e, true); p[1] = -dv.getInt16(e + 2, true); p[2] = dv.getInt16(e + 4, true); }
+      const sh = hmShade(P[0], P[1], P[3]);
+      for (let k = 0; k < 4; k++) {
+        const v = (s.n * 4 + k) * 6, c = v * 2 + 8;
+        s.pos[v] = P[k][0]; s.pos[v + 1] = P[k][1]; s.pos[v + 2] = P[k][2];
+        s.col[c] = u8[q + 24] * sh; s.col[c + 1] = u8[q + 25] * sh; s.col[c + 2] = u8[q + 26] * sh; s.col[c + 3] = u8[q + 27];
+      }
+      s.n++;
+    }
+    o += n * qs;
+    out.push({ body: hmSmall(set[0]), head: hmSmall(set[1]) });
+    if (f % 4 === 3) await new Promise(r => setTimeout(r)); // die Seite bleibt dabei bedienbar
   }
   return { frames: out, ms };
 }
+function hmSmall(s) {
+  const gl = HM.gl, vb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, s.pos, gl.STATIC_DRAW);
+  if (!HM.ib || HM.ibN < s.n) { // Reihenfolge der Ecken: fuer alle Netze dieselbe
+    const idx = HM.u32 ? new Uint32Array(s.n * 6) : new Uint16Array(s.n * 6);
+    for (let i = 0, k = 0; i < s.n; i++) { const b = i * 4; idx[k++] = b; idx[k++] = b + 1; idx[k++] = b + 2; idx[k++] = b; idx[k++] = b + 2; idx[k++] = b + 3; }
+    HM.ib = HM.ib || gl.createBuffer(); HM.ibN = s.n;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, HM.ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  }
+  return { vb, n: s.n * 6, type: HM.u32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, small: true };
+}
+function hmFree(frames) { for (const f of frames) { HM.gl.deleteBuffer(f.body.vb); HM.gl.deleteBuffer(f.head.vb); } }
 // Skin und Cosmetics laden; force = auch ohne Konto-/Skin-Wechsel (z. B. nach dem Spielen)
 async function hmRefresh(force) {
   const cv = $("homeModel"); if (!cv) return;
@@ -5375,9 +5419,9 @@ async function hmRefresh(force) {
     HM.key = acc.uuid;
     try {
       const r = await fetch("api/cosmetics/preview?uuid=" + enc(acc.uuid));
-      const d = r.ok ? hmParse(await r.arrayBuffer()) : null;
-      HM.frames = d ? d.frames.map(hmSplit) : []; HM.frameMs = d ? d.ms : 125;
-    } catch (e) { HM.frames = []; }
+      const d = r.ok ? await hmParse(await r.arrayBuffer()) : null, old = HM.frames;
+      HM.frames = d ? d.frames : []; hmFree(old); HM.frameMs = d ? d.ms : 125;
+    } catch (e) { hmFree(HM.frames); HM.frames = []; }
     HM.fetched = performance.now();
   } catch (e) {
     // Dienst hakt oder kein Netz: Hinweis zeigen und mit wachsendem Abstand erneut versuchen
@@ -5428,6 +5472,16 @@ const HMM = { x: innerWidth / 2, y: innerHeight / 2, moved: 0, yaw: 0, pitch: 0,
 addEventListener("pointermove", e => { HMM.x = e.clientX; HMM.y = e.clientY; HMM.moved = performance.now(); });
 function hmDraw(mesh, useT, mat) {
   const gl = HM.gl, p = HM.prog;
+  if (mesh.small) { // Cosmetics: kleine Ecken, Pixel * 64
+    const u = mat.map((v, i) => i < 12 ? v / 64 : v), on = (name, size, type, norm, off) => { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, type, norm, 12, off); };
+    gl.uniformMatrix4fv(gl.getUniformLocation(p, "m"), false, u);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, HM.ib);
+    on("p", 3, gl.SHORT, false, 0); on("c", 4, gl.UNSIGNED_BYTE, true, 8);
+    gl.disableVertexAttribArray(gl.getAttribLocation(p, "uv"));
+    gl.uniform1f(gl.getUniformLocation(p, "useT"), 0);
+    if (mesh.n) gl.drawElements(gl.TRIANGLES, mesh.n, mesh.type, 0);
+    return;
+  }
   if (mat) gl.uniformMatrix4fv(gl.getUniformLocation(p, "m"), false, mat);
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
   const at = (name, size, off) => { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, 36, off); };
@@ -5540,6 +5594,7 @@ function connect() {
         toast("Cloud: " + e.text, "ok"); refresh(); loadCloud();
         if (page === "profile" && ptab === "mods") loadMods();
         break;
+      case "live": if (ready) toast("Hotwire ist bereit: Neue Mods starten jetzt ohne Neustart.", "ok"); break;
       case "game":
         if (!ready) break;
         refresh();

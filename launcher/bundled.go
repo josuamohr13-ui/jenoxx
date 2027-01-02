@@ -106,17 +106,29 @@ type bundledVersion struct {
 	ID            string `json:"id"`
 	ProjectID     string `json:"project_id"`
 	VersionNumber string `json:"version_number"`
-	Files         []struct {
-		URL      string            `json:"url"`
-		Filename string            `json:"filename"`
-		Primary  bool              `json:"primary"`
-		Size     int64             `json:"size"`
-		Hashes   map[string]string `json:"hashes"`
-	} `json:"files"`
-	Dependencies []struct {
+	Files         []bundledFile `json:"files"`
+	Dependencies  []struct {
 		ProjectID string `json:"project_id"`
 		Type      string `json:"dependency_type"`
 	} `json:"dependencies"`
+}
+
+type bundledFile struct {
+	URL      string            `json:"url"`
+	Filename string            `json:"filename"`
+	Primary  bool              `json:"primary"`
+	Size     int64             `json:"size"`
+	Hashes   map[string]string `json:"hashes"`
+}
+
+// main ist die Hauptdatei (manche Versionen haben noch Quelltext oder Extras dabei).
+func (v *bundledVersion) main() bundledFile {
+	for _, x := range v.Files {
+		if x.Primary {
+			return x
+		}
+	}
+	return v.Files[0]
 }
 
 func latestModrinthVersion(project, mc string) (*bundledVersion, error) {
@@ -163,6 +175,16 @@ func syncBundledMods(modsDir, mc string, force bool) error {
 		queue = append(queue, job{project: m.Slug, mod: m})
 	}
 	online := true
+	latest := newLatestMods(mc)
+	ahead := make([]string, 0, len(bundledMods)+len(old.Mods))
+	for _, m := range bundledMods { // alles gleichzeitig holen, die Schleife darunter findet es dann fertig vor
+		if (m.ModID == "" || !own[m.ModID]) && conflictWith(m, own) == "" {
+			ahead = append(ahead, m.Slug)
+		}
+	}
+	latest.ahead(ahead, func(f bundledFile) bool {
+		return upToDate(filepath.Join(modsDir, bundledPrefix+filepath.Base(f.Filename)), f.Size, f.Hashes["sha1"])
+	})
 	for len(queue) > 0 {
 		j := queue[0]
 		queue = queue[1:]
@@ -184,7 +206,7 @@ func syncBundledMods(modsDir, mc string, force bool) error {
 		var v *bundledVersion
 		var err error
 		if online {
-			v, err = latestModrinthVersion(j.project, mc)
+			v, err = latest.get(j.project)
 		} else {
 			err = errors.New("Modrinth nicht erreichbar")
 		}
@@ -209,13 +231,7 @@ func syncBundledMods(modsDir, mc string, force bool) error {
 			st.Mods = append(st.Mods, e)
 			continue
 		}
-		f := v.Files[0]
-		for _, x := range v.Files {
-			if x.Primary {
-				f = x
-				break
-			}
-		}
+		f := v.main()
 		base := filepath.Base(f.Filename)
 		if !strings.HasSuffix(base, ".jar") || strings.ContainsAny(base, `/\`) {
 			e.Status, e.Note = "error", "unerwarteter Dateiname"
@@ -224,7 +240,14 @@ func syncBundledMods(modsDir, mc string, force bool) error {
 		}
 		name := bundledPrefix + base
 		dest := filepath.Join(modsDir, name)
-		if err := fetchVerified(f.URL, dest, f.Hashes["sha1"], f.Size); err != nil {
+		if upToDate(dest, f.Size, f.Hashes["sha1"]) {
+			err = nil
+		} else if modrinthFile(f.URL) {
+			err = fetchMod(f.URL, dest, f.Hashes["sha1"])
+		} else {
+			err = fetchVerified(f.URL, dest, f.Hashes["sha1"], f.Size)
+		}
+		if err != nil {
 			e.Status, e.Note = "error", err.Error()
 			if of := oldFile[j.project]; of != "" && fileExists(filepath.Join(modsDir, of)) {
 				keep[of] = true

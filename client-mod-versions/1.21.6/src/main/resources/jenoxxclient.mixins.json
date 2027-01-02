@@ -6,7 +6,12 @@
 	"compatibilityLevel": "JAVA_21",
 	"mixins": [],
 	"client": [
-		"FriendJoinMixin",
+		"GuiPicturesAccessor",
+    "HotwireGuiMixin",
+    "HotHolderAccessor",
+    "HotRegistryMixin",
+    "GameConfigMixin",
+    "FriendJoinMixin",
     "FriendEntriesMixin",
     "BiomeMixin",
 		"FluidLayerMixin",

@@ -47,6 +47,7 @@ type launcherSettings struct {
 	NoBlur            bool   `json:"noBlur"`            // Milchglas ohne Weichzeichnen (schwache Grafikkarten)
 	CompactLists      bool   `json:"compactLists"`      // Mods, Packs und Welten enger untereinander
 	NormalPriority    bool   `json:"normalPriority"`    // Minecraft ohne erhoehte Prioritaet starten
+	NoLiveJava        bool   `json:"noLiveJava"`        // Hotwire ohne Neustart aus: immer das Java von Mojang (livejava.go)
 	NoRunWarning      bool   `json:"noRunWarning"`      // nicht nachfragen, wenn das Profil schon laeuft
 	DefaultWidth      int    `json:"defaultWidth"`      // Fenstergroesse fuer neue Profile (0 = Minecraft-Standard)
 	DefaultHeight     int    `json:"defaultHeight"`

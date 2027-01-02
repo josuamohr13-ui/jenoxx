@@ -215,6 +215,7 @@ public final class AccountSwitch {
 			return;
 		}
 		leaving = false;
+		Hotwire.build(mc);
 		Screen title = new TitleScreen();
 		if (rejoin != null) {
 			ConnectScreen.startConnecting(title, mc, ServerAddress.parseString(rejoin.ip), rejoin, false, null);

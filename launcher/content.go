@@ -337,7 +337,7 @@ func (s *server) contentInstall(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if err := download(b.URL, filepath.Join(dir, name)); err != nil {
+	if err := fetchMod(b.URL, filepath.Join(dir, name), ""); err != nil {
 		fail(w, 502, err)
 		return
 	}

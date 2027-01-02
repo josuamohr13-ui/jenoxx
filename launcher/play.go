@@ -176,7 +176,7 @@ func stillNeeded() bool {
 	games.Lock()
 	n, end := len(games.m), lastGameEnd
 	games.Unlock()
-	if n > 0 {
+	if n > 0 || liveJavaBusy.Load() {
 		return true
 	}
 	since := time.Since(end)

@@ -430,7 +430,10 @@ func installFabricAPIModrinth(modsDir, mc string) error {
 		return errors.New("unerwarteter Dateiname: " + name)
 	}
 	logln("      lade " + name)
-	return download(file.URL, filepath.Join(modsDir, name))
+	if !modrinthFile(file.URL) {
+		return download(file.URL, filepath.Join(modsDir, name))
+	}
+	return fetchMod(file.URL, filepath.Join(modsDir, name), "")
 }
 
 // ---------- Eigener Mod ----------

@@ -116,13 +116,22 @@ final class RigAura {
 	}
 
 	private static void butterfly(Wear w, int i, int n, float r, float y0, int edge, int dark, int main, int shine) {
-		Rig.Img im = Rig.Img.of(pal('k', edge, 'a', dark, 'b', main, 'c', shine), ".kkk", "kbck", "kabk", ".kk.", "kbk.", ".k..");
+		Rig.Img im = new Rig.Img(11, 15);
+		for (int y = 0; y < 15; y++) { // oben grosser, unten kleiner Fluegel mit Adern und hellen Randpunkten
+			for (int x = 0; x < 11; x++) {
+				float a = (float) Math.hypot((x - 4.6f) / 6, (y - 4.4f) / 4.7f), c = (float) Math.hypot((x - 3.6f) / 4.5f, (y - 10.8f) / 4);
+				float e = Math.min(a, c);
+				if (e < 1) {
+					im.set(x, y, e > 0.8f ? (x + y) % 3 == 0 && x > 5 ? shine : edge : e > 0.58f ? dark : (x * 2 + y) % 5 == 0 ? dark : e < 0.3f ? shine : main);
+				}
+			}
+		}
 		Rig.Bone b = w.rig.bone(null, 0, 0, 0);
 		w.rig.box(b, -0.25f, -0.25f, -1.4f, 0.25f, 0.25f, 1.4f, (s, x, y, iw, ih) -> edge);
 		for (int s = -1; s <= 1; s += 2) {
 			int q = s;
 			Rig.Bone wing = w.rig.bone(b, 0, 0, -1.2f), f = w.rig.bone(wing, 0, 0, 0, 90, 0, 0);
-			w.rig.plate(f, s > 0 ? im : im.flipX(), s > 0 ? im : im.flipX(), s > 0 ? 0 : -2.8f, -0.6f, 0, 0.25f, 0.7f);
+			w.rig.plate(f, s > 0 ? im : im.flipX(), s > 0 ? im : im.flipX(), s > 0 ? 0 : -11 * 0.34f, -0.8f, 0, 0.02f, 0.34f);
 			w.moves.add(a -> wing.rz = -q * (22 + 48 * wave(a.t() * 0.6f + i * 1.9f)));
 		}
 		w.moves.add(a -> {
@@ -147,44 +156,62 @@ final class RigAura {
 		return Rig.Img.of(pal('a', glow(a), 'b', glow(b)), "a..a..a", ".a.b.a.", "..aba..", "abbabba", "..aba..", ".a.b.a.", "a..a..a");
 	}
 
+	private static Rig.Bone null0(Wear w, float y) {
+		return w.rig.bone(null, 0, y, 0);
+	}
+
 	static boolean build(String id, Wear w) {
 		Rig r = w.rig;
 		switch (id) {
 			case "hearts" -> {
-				orbit(w, new Rig.Img[]{heart(0xFFB01848, 0xFFF0386A, 0, 0xFFFFC2D2), heart(0xFFD0507C, 0xFFFF86AC, 0, 0xFFFFFFFF)}, 7, 10.5f, 5, 3.4f, 0.035f, 0, 1.3f, 0.75f);
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', glow(0xFFFF6A94), 'h', glow(0xFFFFD0DC)), "a.a", "aha", ".a.")}, 8, 5, 11, 20, -12, 0.008f, 1, 0, 0.4f, 0.7f);
+				Rig.Img[] im = {RigFx.heart(13, 0xFF7A0E34, 0xFFF0386A, 0xFFFF9AB6, false), RigFx.heart(11, 0xFFB0406C, 0xFFFF86AC, 0xFFFFD8E6, false), RigFx.heart(9, 0xFF8A1240, 0xFFFF4E7E, 0xFFFFB4CC, false)};
+				orbit(w, im, 9, 10.5f, 5, 3.6f, 0.035f, 0, 0.9f, RigFx.F);
+				fall(w, new Rig.Img[]{RigFx.heart(7, 0xFFE83A6E, 0xFFFF6A94, 0xFFFFD0DC, true), RigFx.dot2(0xFFFF8AB0, 0xFFFFE4EE)}, 16, 4, 11, 21, -13, 0.008f, 1.2f, 0, 0.3f, 0.35f);
 			}
 			case "sparkles" -> {
-				Map<Character, Integer> m = pal('w', glow(0xFFFFFFFF), 'y', glow(0xFFFFE07A), 'o', glow(0xFFFFB84A));
-				twinkle(w, new Rig.Img[]{Rig.Img.of(m, "...w...", "...y...", "..yyy..", "wyywyyw", "..yyy..", "...y...", "...w..."), Rig.Img.of(m, "..y..", ".yoy.", "yowoy", ".yoy.", "..y.."), Rig.Img.of(m, ".w.", "wyw", ".w.")}, 18, 6, 12, -9, 20, 0.032f, 0.62f);
+				Rig.Img a = RigFx.star(11, 0xFFFFFFFF, 0xFFFFF0B0, 0xFFFFC04A), b = RigFx.star(7, 0xFFFFFFFF, 0xFFFFE07A, 0xFFFFA83A), c = RigFx.star(7, 0xFFFFFFFF, 0xFFD8F0FF, 0xFF9AD0FF);
+				twinkle(w, new Rig.Img[]{a, b, c, b}, 20, 6, 12, -10, 22, 0.03f, RigFx.F);
+				fall(w, new Rig.Img[]{RigFx.dot(0xFFFFF4C8), RigFx.dot(0xFFFFD870), RigFx.dot2(0xFFFFE08A, 0xFFFFFFFF), RigFx.dot(0xFFFFFFFF)}, 34, 4, 12, 22, -12, 0.006f, 1.6f, 4, 0.35f, 0.35f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.pool(60, 4, 0xFFC88A2A, 0xFFFFE8A0, 0.5f, 0.72f, false), RigFx.F);
 			}
 			case "snow" -> {
-				Map<Character, Integer> m = pal('w', 0xFFFFFFFF, 'b', 0xFFDCEBFA);
-				fall(w, new Rig.Img[]{Rig.Img.of(m, ".w.", "wbw", ".w."), Rig.Img.of(m, "ww", "wb"), Rig.Img.of(m, "w.w", ".w.", "w.w")}, 30, 4, 13, -14, 23, 0.0075f, 1.2f, 2, 0.5f, 0.6f);
-				ground(w, 16, 9, FLOOR, 3, 0.7f, 0, (s, x, y, iw, ih) -> tone(WHITE, 0.78f + rnd(x, y, s) * 0.22f));
+				fall(w, new Rig.Img[]{RigFx.flake(9, 0xFFFFFFFF, 0xFFD6EAFC, 2), RigFx.dot2(0xFFF2F8FF, 0xFFFFFFFF), RigFx.flake(7, 0xFFFFFFFF, 0xFFE6F2FF, 1), RigFx.dot(0xFFFFFFFF), RigFx.dot2(0xFFE2EEFC, 0xFFFFFFFF)}, 46, 3, 13, -15, 23, 0.0075f, 1.6f, 2, 0.12f, 0.35f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.pool(70, 7, 0xFFC8DCF0, 0xFFFFFFFF, 1, 0, false), RigFx.F);
+				ground(w, 14, 8.6f, FLOOR, 2.4f, 0.6f, 0, (s, x, y, iw, ih) -> rnd(x / 3, 1, 2) > 0.45f ? tone(WHITE, 0.78f + rnd(x, y, s) * 0.22f) : 0);
 			}
 			case "frost_aura" -> {
-				orbit(w, new Rig.Img[]{flake(0xFF8ADCFF, 0xFFFFFFFF), flake(0xFFD8F4FF, 0xFF6CC8FF)}, 6, 11, 5, 4, 0.028f, 2.4f, 0.6f, 0.8f);
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', glow(0xFFE8FAFF)), "a"), Rig.Img.of(pal('a', glow(0xFF9AE0FF)), ".a.", "aaa", ".a.")}, 18, 5, 13, -12, 23, 0.008f, 1.4f, 3, 0.4f, 0.6f);
-				for (int i = 0; i < 12; i++) { // Eiszapfen wachsen aus dem Boden
+				orbit(w, new Rig.Img[]{RigFx.flake(17, 0xFFFFFFFF, 0xFF7AD2FF, 2), RigFx.flake(13, 0xFFF0FCFF, 0xFF9AE0FF, 1)}, 7, 11, 5, 4, 0.028f, 2.4f, 0.25f, RigFx.F);
+				fall(w, new Rig.Img[]{RigFx.dot(0xFFE8FAFF), RigFx.dot2(0xFF9AE0FF, 0xFFFFFFFF), RigFx.flake(7, 0xFFFFFFFF, 0xFF9AE0FF, 1)}, 28, 5, 13, -13, 23, 0.008f, 1.4f, 3, 0.12f, 0.35f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.round(64, 5, (d, an, p, n, x, y) -> { // gefrorener Boden mit Rissen
+					float k = an * 14 + 0.5f * wave(p * 0.5f), c = Math.abs(k - Math.round(k)) * p * 0.45f, q = RigWings.cloud(x * 0.2f, y * 0.2f, 3);
+					return d + (q - 0.5f) * 0.5f > 0.95f ? 0 : c < 0.5f && d > 0.15f ? RigFx.see(0xFFF4FCFF, 0.9f) : RigFx.see(tone(ICE, 0.35f + q * 0.5f), 0.62f);
+				}), RigFx.F);
+				for (int i = 0; i < 13; i++) { // Eiskristalle wachsen aus dem Boden
 					int q = i;
-					float h = 2 + rnd(i, 1, 1) * 3.4f;
-					Rig.Bone b = r.bone(null, wave(i * TAU / 12) * 9, FLOOR, cos(i * TAU / 12) * 9, 0, i * 30, 0);
-					r.box(b, -0.9f, -h, -0.9f, 0.9f, 0.3f, 0.9f, (s, x, y, iw, ih) -> y == 0 ? glow(0xFFF0FCFF) : tone(ICE, 0.84f - 0.1f * y));
-					r.box(r.bone(b, 1, 0, 0, 0, 0, 24), -0.5f, -h * 0.6f, -0.5f, 0.5f, 0, 0.5f, cloth(ICE, 0.74f, i));
+					int h = 9 + (int) (rnd(i, 1, 1) * 9);
+					Rig.Bone b = r.bone(null, wave(i * TAU / 13) * 9.4f, FLOOR + 0.3f, cos(i * TAU / 13) * 9.4f, 0, i * 27.7f, 0);
+					for (int k = 0; k < 3; k++) {
+						Rig.Bone one = r.bone(b, (k - 1) * 0.9f, 0, 0, 0, k * 60, (k - 1) * 20);
+						Rig.Img im = RigWings.quill(5, k == 1 ? h : h * 2 / 3, 0, RigWings.SHARD, 0.5f, i * 3 + k, RigWings.gem(ICE, 0.9f)), up = new Rig.Img(im.w, im.h);
+						for (int y = 0; y < im.h; y++) {
+							System.arraycopy(im.p, y * im.w, up.p, (im.h - 1 - y) * im.w, im.w);
+						}
+						RigFx.cross(w, one, up, -up.h * RigFx.F, RigFx.F);
+					}
 					w.moves.add(a -> b.scale = 0.9f + 0.16f * wave(a.t() * 0.06f + q * 1.9f));
 				}
 			}
 			case "fireflies" -> {
-				for (int i = 0; i < 12; i++) {
+				for (int i = 0; i < 18; i++) {
 					int q = i;
-					Rig.Bone b = r.bone(null, 0, 0, 0), lit = r.bone(b, 0, 0, 0.9f);
-					r.box(b, -0.4f, -0.4f, -1, 0.4f, 0.4f, 0.4f, (s, x, y, iw, ih) -> BLACK[3]);
-					r.box(lit, -0.6f, -0.6f, 0, 0.6f, 0.6f, 1.3f, (s, x, y, iw, ih) -> glow(0xFFEEFF7A));
-					Rig.Img wi = Rig.Img.of(pal('a', 0xA0E8F4FF), "aa", "aa");
+					Rig.Bone b = r.bone(null, 0, 0, 0), lit = r.bone(b, 0, 0, 0.5f);
+					r.box(b, -0.25f, -0.25f, -0.7f, 0.25f, 0.25f, 0.4f, 0.4f, (s, x, y, iw, ih) -> y == 0 ? 0xFF6A4A22 : BLACK[3]);
+					r.box(lit, -0.4f, -0.4f, 0, 0.4f, 0.4f, 0.9f, 0.4f, (s, x, y, iw, ih) -> glow(x + y == 0 ? 0xFFFFFFF0 : 0xFFEEFF7A));
+					RigFx.center(w, r.bone(lit, 0, 0, 0.5f), RigFx.round(9, 1, (d, an, p, n, x, y) -> RigFx.see(0xFFEEFF7A, 0.5f * (1 - d))), 0.02f, 0.4f);
+					Rig.Img wi = Rig.Img.of(pal('a', 0xA0E8F4FF, 'b', 0x70C8DCF0), ".aa", "aba", "ab.");
 					Rig.Bone l = r.bone(b, 0.2f, -0.4f, 0), k = r.bone(b, -0.2f, -0.4f, 0);
-					r.plate(l, wi, wi, 0, -1.2f, 0, 0.02f, 0.7f);
-					r.plate(k, wi, wi, -1.4f, -1.2f, 0, 0.02f, 0.7f);
+					r.plate(l, wi, wi, 0, -1, 0, 0.02f, 0.33f);
+					r.plate(k, wi.flipX(), wi.flipX(), -1, -1, 0, 0.02f, 0.33f);
 					w.moves.add(a -> {
 						float t = a.t(), u = t * 0.02f * (1 + rnd(q, 1, 1) * 0.5f) + q * 1.7f;
 						b.x = wave(u) * 11 + 2 * wave(t * 0.07f + q);
@@ -198,23 +225,31 @@ final class RigAura {
 				}
 			}
 			case "rings" -> {
-				for (int i = 0; i < 2; i++) {
-					int q = i;
+				for (int i = 0; i < 3; i++) {
+					int q = i, size = 62 - i * 9;
 					Rig.Bone tilt = r.bone(null, 0, 6, 0), b = r.bone(tilt, 0, 0, 0);
-					int[] c = i == 0 ? new int[]{0xFF38D8FF, 0xFFBFF4FF, 0xFF1A8AE0} : new int[]{0xFFB46CFF, 0xFFE8CCFF, 0xFF6A2CD0};
-					for (int k = 0; k < 18; k++) {
-						int kk = k;
-						r.box(r.bone(b, 0, 0, 0, 0, k * 20, 0), -1.7f, -0.5f, -11.6f - i, 1.7f, 0.5f, -10.6f - i, (s, x, y, iw, ih) -> glow(c[kk % 6 == 0 ? 1 : (kk + x) % 2 == 0 ? 0 : 2]));
-					}
-					Rig.Bone orb = r.bone(b, 0, 0, -11.1f - i);
-					r.box(orb, -1.3f, -1.3f, -1.3f, 1.3f, 1.3f, 1.3f, (s, x, y, iw, ih) -> glow(x + y == 0 ? 0xFFFFFFFF : c[1]));
+					int main = new int[]{0xFF38C8FF, 0xFFB46CFF, 0xFF4AF0C8}[i], light = new int[]{0xFFE0FAFF, 0xFFF0DCFF, 0xFFE0FFF6}[i];
+					float mid = size / 2f;
+					RigFx.floor(w, b, RigFx.round(size, i, (d, an, p, n, x, y) -> {
+						float e = mid - p, k = an * 24, in = k - (float) Math.floor(k);
+						if (e < 1) {
+							return glow((int) k % 6 == 0 ? light : main);
+						}
+						if (e < 2 || e > 4 && e < 5) {
+							return in < 0.7f ? glow(main) : 0;
+						}
+						return e < 4 ? (int) k % 3 == 0 && in > 0.3f && in < 0.7f ? glow(light) : RigFx.see(main, 0.3f) : 0;
+					}), 0.42f);
+					Rig.Bone orb = r.bone(b, 0, 0, -mid * 0.42f + 0.8f);
+					r.box(orb, -0.9f, -0.9f, -0.9f, 0.9f, 0.9f, 0.9f, 0.45f, (s, x, y, iw, ih) -> glow(x + y < 2 ? 0xFFFFFFFF : x + y < 4 ? light : main));
 					w.moves.add(a -> {
-						b.ry = a.t() * (q == 0 ? 3 : -2.4f);
-						tilt.rz = (q == 0 ? 24 : -24) + 5 * wave(a.t() * 0.04f);
-						tilt.rx = 8 * wave(a.t() * 0.05f + q * 2);
+						b.ry = a.t() * (q == 0 ? 3 : q == 1 ? -2.4f : 4);
+						tilt.rz = (q == 0 ? 24 : q == 1 ? -26 : 4) + 5 * wave(a.t() * 0.04f + q);
+						tilt.rx = (q == 2 ? 14 : 8) * wave(a.t() * 0.05f + q * 2);
 						orb.rz = a.t() * 6;
 					});
 				}
+				twinkle(w, new Rig.Img[]{RigFx.star(5, 0xFFFFFFFF, 0xFFBFF4FF, 0xFF7AC8FF), RigFx.star(5, 0xFFFFFFFF, 0xFFE8CCFF, 0xFFB46CFF)}, 12, 8, 13, -4, 16, 0.04f, 0.35f);
 			}
 			case "butterflies" -> {
 				int[][] c = {{0xFF0B1740, 0xFF1E6AD0, glow(0xFF4EB4FF), glow(0xFFD6F4FF)}, {0xFF2A0E40, 0xFF7A3AD0, glow(0xFFB87CFF), glow(0xFFF0DCFF)}, {0xFF4A1420, 0xFFE0508A, glow(0xFFFF8ABC), glow(0xFFFFE0EC)}};
@@ -224,33 +259,46 @@ final class RigAura {
 				}
 			}
 			case "petals" -> {
-				Map<Character, Integer> m = pal('a', PINK[5], 'b', PINK[4], 'c', PINK[3], 'd', PINK[2]);
-				fall(w, new Rig.Img[]{Rig.Img.of(m, "a.a", "aba", "bcb", ".d."), Rig.Img.of(m, ".ab", "abc", "bd."), Rig.Img.of(m, "ab", "bc")}, 24, 6, 13, -13, 23, 0.0075f, 2, 5, 0.3f, 0.75f);
-				orbit(w, new Rig.Img[]{flower(PINK, 0xFFFFD86A, 0), flower(WHITE, 0xFFFFC83A, 1)}, 5, 10, 6, 4, 0.04f, 3, 0.5f, 0.7f);
+				fall(w, new Rig.Img[]{RigFx.petal(PINK, 1), RigFx.petal(PINK, 2), RigFx.petal(new int[]{PINK[1], PINK[2], PINK[3], PINK[4]}, 3)}, 34, 5, 13.5f, -14, 23, 0.0072f, 2.2f, 5, 0.04f, 0.32f);
+				orbit(w, new Rig.Img[]{RigWings.blossom(0), RigWings.blossom(1), RigWings.blossom(3)}, 7, 10.4f, 6, 4, 0.036f, 3, 0.04f, 0.42f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.round(70, 11, (d, an, p, n, x, y) -> rnd(x / 3, y / 2, 4) > 0.8f + 0.18f * Math.abs(d - 0.7f) && d > 0.3f ? tone(PINK, 0.5f + 0.5f * rnd(x, y, 2)) : 0), RigFx.F);
 			}
 			case "shadow" -> {
-				int g = glow(0xFFB45CFF), h = glow(0xFFEAC8FF);
-				ground(w, 20, 9.5f, FLOOR, 2, 0.4f, 1.2f, (s, x, y, iw, ih) -> x % 3 == 0 ? h : g);
-				Map<Character, Integer> m = pal('g', g, 'h', h);
-				orbit(w, new Rig.Img[]{Rig.Img.of(m, "g.g", "ghg", ".g.", "ggg"), Rig.Img.of(m, "gg.", ".h.", ".gg", "g.."), Rig.Img.of(m, ".g.", "g.g", "ghg", "g.g"), Rig.Img.of(m, "ggg", "..h", ".g.", "g..")}, 8, 10.5f, 6, 4, -0.03f, 0, 0.4f, 0.85f);
-				for (int i = 0; i < 16; i++) { // Rauch
+				Rig.Bone disc = null0(w, FLOOR);
+				RigFx.floor(w, disc, RigFx.circle(72, 5, 3, 0xFFB45CFF, 0xFFEAC8FF, 0xFF4A1A80), 0.36f);
+				w.moves.add(a -> disc.ry = a.t() * 1.2f);
+				Rig.Img[] gl = new Rig.Img[5];
+				for (int i = 0; i < 5; i++) { // Runen, links und rechts gleich
+					gl[i] = new Rig.Img(7, 9);
+					for (int y = 0; y < 9; y++) {
+						for (int x = 0; x < 4; x++) {
+							if (rnd(x, y / 2, i + 20) > 0.5f || x == 3 && y % 4 != 1) {
+								gl[i].set(x, y, glow(y < 3 ? 0xFFEAC8FF : 0xFFB45CFF)).set(6 - x, y, glow(y < 3 ? 0xFFEAC8FF : 0xFFB45CFF));
+							}
+						}
+					}
+				}
+				orbit(w, gl, 7, 11, 4, 4, -0.03f, 0, 0.3f, RigFx.F);
+				for (int i = 0; i < 22; i++) { // Nebel quillt um die Fuesse und steigt auf
 					int q = i;
 					Rig.Bone b = r.bone(null, 0, 0, 0);
-					r.box(b, -1.3f, -1.3f, -1.3f, 1.3f, 1.3f, 1.3f, (s, x, y, iw, ih) -> tone(q % 2 == 0 ? BLACK : PURPLE, 0.14f + rnd(x, y, s + q) * 0.3f));
-					float at = i / 16f, k = i * 2.4f;
+					Rig.Img m = RigFx.puff(13 + i % 3 * 3, i % 5, 0xFF08040E, i % 3 == 0 ? 0xFF5A2C86 : 0xFF2C1A42, 0.85f);
+					RigFx.cross(w, b, m, -m.h * 0.25f, 0.5f);
+					float at = i / 22f, k = i * 2.4f;
+					boolean low = i % 3 != 0;
 					w.moves.add(a -> {
-						float u = (a.t() * 0.009f + at) % 1;
-						b.x = cos(k + u * 2) * (9 - 3 * u);
-						b.z = wave(k + u * 2) * (9 - 3 * u);
-						b.y = 23 - 26 * u;
-						b.scale = 1.1f * (1 - u) * Math.min(1, u * 8) + 0.01f;
-						b.ry = a.t() * 2 + q * 30;
-						b.rx = a.t() * 1.4f;
+						float u = (a.t() * (low ? 0.006f : 0.009f) + at) % 1;
+						b.x = cos(k + u * 2) * (low ? 5 + 6 * u : 9 - 3 * u);
+						b.z = wave(k + u * 2) * (low ? 5 + 6 * u : 9 - 3 * u);
+						b.y = low ? 21.5f - 4 * u : 20 - 25 * u;
+						b.scale = (low ? 1.15f : 0.9f) * (float) Math.sin(Math.PI * Math.min(1, u * 1.02f)) + 0.01f;
+						b.ry = a.t() * (q % 2 == 0 ? 1 : -1) + q * 30;
 					});
 				}
+				fall(w, new Rig.Img[]{RigFx.dot(0xFFC88CFF), RigFx.dot2(0xFFB45CFF, 0xFFF4E2FF)}, 16, 5, 12, 22, -12, 0.009f, 1.4f, 4, 0.3f, 0.35f);
 			}
 			case "celestial_aura" -> {
-				Rig.Img st = Rig.Img.of(pal('a', glow(0xFFFFE07A), 'w', glow(0xFFFFFFFF), 'o', glow(0xFFFFB03A)), "...a...", "...a...", "aawwwaa", ".awwwa.", "..awa..", ".aaoaa.", ".o...o.");
+				Rig.Img st = RigFx.star(13, 0xFFFFFFFF, 0xFFFFE99A, 0xFFFFB03A);
 				for (int i = 0; i < 4; i++) { // Sternschnuppen mit Schweif
 					int q = i;
 					Rig.Bone[] b = follow(w, 7, 0.085f, 0.075f, (u, p) -> {
@@ -265,14 +313,15 @@ final class RigAura {
 						r.box(b[k], -d, -d, -0.5f, d, d, 0.5f, (s, x, y, iw, ih) -> c);
 					}
 					Rig.Bone head = r.bone(b[0], 0, 0, 0);
-					r.plate(head, st, st, -2.6f, -2.6f, 0, 1, 0.75f);
+					RigFx.center(w, head, st, 0.4f, RigFx.F);
+					RigFx.center(w, r.bone(head, 0, 0, 0, 0, 90, 0), st, 0.4f, RigFx.F);
 					w.moves.add(a -> head.rz = a.t() * 7);
 				}
 				for (int i = 0; i < 2; i++) {
 					int q = i;
-					Rig.Img mo = Rig.Img.of(pal('a', YELLOW[6], 'b', YELLOW[5], 'c', YELLOW[4]), ".aab.", "ab...", "ab...", "bb...", ".bcc.");
+					Rig.Img mo = RigFx.moon(15, YELLOW);
 					Rig.Bone b = r.bone(null, 0, 0, 0);
-					r.plate(b, mo, mo, -2.5f, -2.5f, 0, 1.2f);
+					RigFx.center(w, b, mo, 0.9f, RigFx.F);
 					w.moves.add(a -> {
 						float k = a.t() * 0.02f + q * (float) Math.PI;
 						b.x = cos(k) * 13;
@@ -282,14 +331,31 @@ final class RigAura {
 						b.rz = 12 * wave(a.t() * 0.06f);
 					});
 				}
-				twinkle(w, new Rig.Img[]{Rig.Img.of(pal('w', glow(0xFFE0ECFF)), ".w.", "www", ".w.")}, 10, 7, 13, -8, 20, 0.03f, 0.5f);
+				twinkle(w, new Rig.Img[]{RigFx.star(7, 0xFFFFFFFF, 0xFFE0ECFF, 0xFF9AC0FF), RigFx.star(5, 0xFFFFFFFF, 0xFFFFE8B0, 0xFFFFC06A)}, 18, 7, 13, -10, 21, 0.03f, 0.38f);
+				for (int i = 0; i < 10; i++) { // Sternennebel
+					int q = i;
+					Rig.Bone b = r.bone(null, 0, 0, 0);
+					Rig.Img m = RigFx.puff(17, i % 4 + 3, i % 2 == 0 ? 0xFF1B1F6A : 0xFF4A1E7A, i % 2 == 0 ? 0xFF5A6AE0 : 0xFFC05ACB, 0.5f);
+					RigFx.cross(w, b, m, -m.h * 0.24f, 0.48f);
+					w.moves.add(a -> {
+						float k = a.t() * 0.014f + q * TAU / 10;
+						b.x = cos(k) * 10.5f;
+						b.z = wave(k) * 10.5f;
+						b.y = 20 - q % 5 * 2.2f + 1.5f * wave(a.t() * 0.04f + q);
+						b.ry = a.t() * 0.6f + q * 36;
+						b.scale = 1.05f + 0.15f * wave(a.t() * 0.05f + q);
+					});
+				}
 			}
 			case "bubble_aura" -> {
-				for (int i = 0; i < 18; i++) {
-					int q = i, n = 2 + i % 3;
+				for (int i = 0; i < 20; i++) {
+					int q = i;
 					Rig.Bone b = r.bone(null, 0, 0, 0);
-					float d = 0.8f + 0.5f * (i % 3), at = i / 18f, k = i * 2.4f, rad = 6 + 6 * rnd(i, 1, 2);
-					r.box(b, -d, -d, -d, d, d, d, d * 2 / (n + 1), (s, x, y, iw, ih) -> x == 1 && y == 1 ? 0xF0FFFFFF : x == 0 || y == 0 || x == iw - 1 || y == ih - 1 ? new int[]{0xB08ADFFF, 0xB0E0A8FF, 0xB0A8FFE0}[(x + y + q) % 3] : 0x30D0F4FF);
+					Rig.Img m = RigFx.bubble(5 + i % 4 * 3, i % 3);
+					float at = i / 20f, k = i * 2.4f, rad = 6 + 6 * rnd(i, 1, 2);
+					for (int s = 0; s < 3; s++) { // drei Kreise uebereinander wirken rund
+						RigFx.center(w, r.bone(b, 0, 0, 0, 0, s * 60, 0), m, 0.02f, RigFx.F);
+					}
 					w.moves.add(a -> {
 						float u = (a.t() * 0.0075f * (1 + 0.3f * rnd(q, 2, 2)) + at) % 1;
 						b.x = cos(k) * rad + 1.4f * wave(a.t() * 0.07f + q);
@@ -300,6 +366,7 @@ final class RigAura {
 						b.ry = a.t() + q * 30;
 					});
 				}
+				fall(w, new Rig.Img[]{RigFx.dot(0xFFD8F4FF), RigFx.dot(0xFFFFFFFF)}, 16, 4, 11, 23, -10, 0.01f, 1, 0, 0.3f, 0.3f);
 			}
 			case "music_aura" -> {
 				for (int i = 0; i < 20; i++) { // Balken aus Stufen
@@ -308,47 +375,68 @@ final class RigAura {
 					for (int k = 0; k < 7; k++) {
 						int kk = k, c = glow(k < 3 ? 0xFF4AF08A : k < 5 ? 0xFFFFE04A : k < 6 ? 0xFFFF9A3A : 0xFFFF4A6A);
 						Rig.Bone s = r.bone(b, 0, -k * 1.5f, -11);
-						r.box(s, -1.2f, -1.15f, -0.6f, 1.2f, 0, 0.6f, (d, x, y, iw, ih) -> c);
+						r.box(s, -1.2f, -1.2f, -0.4f, 1.2f, 0, 0.4f, 0.4f, (d, x, y, iw, ih) -> y == 0 ? glow(RigWings.blend(c, 0xFFFFFFFF, 0.55f)) : y == ih - 1 ? glow(RigWings.blend(c, 0xFF000000, 0.35f)) : c);
 						w.moves.add(a -> s.hidden = kk > 3.4f + 2 * wave(a.t() * 0.31f + q * 0.9f) + 1.9f * wave(a.t() * 0.47f + q * 2.3f));
 					}
 				}
-				Map<Character, Integer> m = pal('a', glow(0xFFFFFFFF), 'b', glow(0xFF8AD8FF)), m2 = pal('a', glow(0xFFFFD0F0), 'b', glow(0xFFFF7ACB));
-				orbit(w, new Rig.Img[]{Rig.Img.of(m, "..aaaa", "..a..a", "..a..a", ".ba.ba", "bbabba", ".b..b.".replace(".b..b.", "bb.bb.")), Rig.Img.of(m2, "..aa", "..aba".substring(0, 4), "..a.", ".ba.", "bba.", "bb..")}, 6, 10, 0, 3, 0.035f, 0, 0.7f, 0.75f);
+				orbit(w, new Rig.Img[]{RigFx.note(true, 0xFF6AC8FF, 0xFFE4F8FF), RigFx.note(false, 0xFFFF7ACB, 0xFFFFE0F4), RigFx.note(true, 0xFFB48CFF, 0xFFF0E4FF), RigFx.note(false, 0xFFFFD85A, 0xFFFFF8D8)}, 8, 10, 0, 5, 0.035f, 0, 0.35f, RigFx.F);
+				fall(w, new Rig.Img[]{RigFx.dot(0xFF8AD8FF), RigFx.dot(0xFFFF9AD8), RigFx.dot(0xFFFFE89A)}, 14, 5, 12, 20, -13, 0.01f, 1.4f, 0, 0.3f, 0.35f);
 			}
 			case "storm_aura" -> {
-				int[] grey = {0xFF2A3040, 0xFF3A4356, 0xFF4E586E, 0xFF667188, 0xFF828DA4, 0xFFA2ACC0, 0xFFC6CEDC};
-				for (int i = 0; i < 9; i++) {
+				int[] grey = {0xFF1A1F2C, 0xFF2A3040, 0xFF3A4356, 0xFF4E586E, 0xFF667188, 0xFF828DA4, 0xFFA2ACC0};
+				for (int i = 0; i < 11; i++) { // Gewitterwolken: viele Ballen, unten dunkel
 					int q = i;
 					Rig.Bone b = r.bone(null, 0, 0, 0);
-					r.box(b, -3, -1.2f, -1.8f, 3, 1.2f, 1.8f, (s, x, y, iw, ih) -> tone(grey, (s == Rig.U ? 0.8f : 0.6f - 0.3f * y / ih) + (rnd(x, y, s + q) - 0.5f) * 0.2f));
-					r.box(b, -1.6f, -2.3f, -1.3f, 1.2f, -1.2f, 1.3f, (s, x, y, iw, ih) -> tone(grey, 0.84f + (rnd(x, y, s + q) - 0.5f) * 0.2f));
+					for (int k = 0; k < 5; k++) {
+						float wx = 1 + 1.2f * rnd(i, k, 1), hy = 0.8f + 0.8f * rnd(i, k, 2), ox = (k - 2) * 1.35f, oy = (rnd(i, k, 3) - 0.5f) * 1.4f - (k == 2 ? 0.7f : 0);
+						int kk = k;
+						r.box(b, ox - wx, oy - hy, -wx * 0.9f, ox + wx, oy + hy, wx * 0.9f, 0.5f, (s, x, y, iw, ih) -> tone(grey, (s == Rig.U ? 0.96f : s == Rig.D ? 0.08f : 0.82f - 0.66f * y / ih) + (rnd(x / 2, y, s + q * 5 + kk) - 0.5f) * 0.16f));
+					}
 					w.moves.add(a -> {
-						float k = a.t() * 0.02f + q * TAU / 9;
-						b.x = cos(k) * 10.5f;
-						b.z = wave(k) * 10.5f;
-						b.y = -10 + wave(a.t() * 0.06f + q * 2);
+						float k = a.t() * 0.02f + q * TAU / 11;
+						b.x = cos(k) * (9.6f + q % 2 * 1.6f);
+						b.z = wave(k) * (9.6f + q % 2 * 1.6f);
+						b.y = -10 + wave(a.t() * 0.06f + q * 2) - q % 3 * 0.8f;
 						b.ry = -(float) Math.toDegrees(k) + 90;
 					});
 				}
-				Map<Character, Integer> m = pal('w', glow(0xFFFFFFFF), 'b', glow(0xFF9AD8FF), 'c', glow(0xFF4AA0FF));
-				Rig.Img bolt = Rig.Img.of(m, "....bb", "...bwc", "..bwc.", ".bwwbb", "...bwc", "..bwc.", ".bwc..", "bwwbb.", "..bwc.", ".bwc..", ".bc...", "bc....", "c.....");
-				for (int i = 0; i < 5; i++) {
+				for (int i = 0; i < 9; i++) { // Blitze schlagen von den Wolken in den Boden
 					int q = i;
-					Rig.Bone b = r.bone(null, 0, 0, 0), b2 = r.bone(b, 0, 0, 0, 0, 90, 0);
-					r.plate(b, bolt, bolt, -4, 0, 0, 0.7f, 1.35f);
+					Rig.Bone b = r.bone(null, 0, 0, 0);
+					Rig.Img m = RigFx.bolt(35, 126, i * 7 + 1, 7, 0xFFFFFFFF, 0xFF8AD0FF, 0xFF4A90F0);
+					r.plate(b, m, null, -17.5f * 0.26f, 0, 0, 0.02f, 0.26f);
 					w.moves.add(a -> {
-						float u = a.t() * 0.021f + q * 0.37f;
+						float u = a.t() * 0.02f + q * 0.37f;
 						int g = (int) u;
 						float f = u - g;
-						b.hidden = !(f < 0.07f || f > 0.11f && f < 0.15f);
+						b.hidden = !(f < 0.06f || f > 0.09f && f < 0.13f || f > 0.15f && f < 0.17f);
 						float k = rnd(q, g, 6) * TAU;
-						b.x = cos(k) * 10;
-						b.z = wave(k) * 10;
-						b.y = -8.5f;
-						b.ry = 90 - (float) Math.toDegrees(k);
+						b.x = cos(k) * 9.4f;
+						b.z = wave(k) * 9.4f;
+						b.y = -9;
+						b.ry = 90 - (float) Math.toDegrees(k) + 30 * (rnd(q, g, 8) - 0.5f);
 					});
 				}
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', 0xFF9ADCFF, 'b', 0xFF4EA8F0), "a", "b", "b")}, 26, 7, 13, -8, 23, 0.035f, 0, 0, 0.3f, 0.6f);
+				for (int i = 0; i < 10; i++) { // kleine Funken springen um den Koerper
+					int q = i;
+					Rig.Bone b = r.bone(null, 0, 0, 0), in = r.bone(b, 0, 0, 0);
+					Rig.Img m = RigFx.bolt(13, 30, i * 5 + 90, 3, 0xFFFFFFFF, 0xFF9ADCFF, 0xFF5AA0F8);
+					r.plate(in, m, null, -6.5f * 0.25f, -15 * 0.25f, 0, 0.02f, 0.25f);
+					w.moves.add(a -> {
+						float u = a.t() * 0.055f + q * 0.31f;
+						int g = (int) u;
+						b.hidden = u - g > 0.34f;
+						float k = rnd(q, g, 2) * TAU;
+						b.x = cos(k) * 6.5f;
+						b.z = wave(k) * 5.5f;
+						b.y = -4 + 26 * rnd(q, g, 3);
+						b.ry = 90 - (float) Math.toDegrees(k);
+						in.rz = 360 * rnd(q, g, 4);
+					});
+				}
+				Rig.Img drop = new Rig.Img(1, 4).set(0, 0, 0x70BEE6FF).set(0, 1, 0xA09ADCFF).set(0, 2, 0xD86AB8F4).set(0, 3, 0xFFD8F2FF);
+				fall(w, new Rig.Img[]{drop}, 40, 6, 13, -8, 23, 0.036f, 0, 0, 0.3f, 0.35f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.pool(60, 9, 0xFF2A5AA8, 0xFFAEE0FF, 0.55f, 0.66f, false), RigFx.F);
 			}
 			case "solar_system" -> {
 				int[][] c = {{0xFF7A4A2A, 0xFFB07A4A, 0xFFD8A870, 0xFFF0CC98}, {0xFF8A2A1A, 0xFFC04A2A, 0xFFE8743A, 0xFFFFA468}, {0xFF1E4884, 0xFF2B8AD0, 0xFF3AA05A, 0xFFBFE8FF}, {0xFF8A6A3A, 0xFFC09A5A, 0xFFE0C07E, 0xFFF6E0AC}};
@@ -357,10 +445,13 @@ final class RigAura {
 					int q = i;
 					float d = rad[i], e = d * 0.72f;
 					Rig.Bone b = r.bone(null, 0, 0, 0), ball = r.bone(b, 0, 0, 0);
-					Rig.Paint p = (s, x, y, iw, ih) -> c[q][Math.min(3, (int) (rnd(x / 2, q == 3 ? y : y / 2 + x, s + q) * 4))];
-					r.box(ball, -d, -e, -e, d, e, e, 0.8f, p);
-					r.box(ball, -e, -d, -e, e, d, e, 0.8f, p);
-					r.box(ball, -e, -e, -d, e, e, d, 0.8f, p);
+					Rig.Paint p = (s, x, y, iw, ih) -> {
+						float l = q == 3 ? 0.5f + 0.5f * wave(y * 1.1f + 0.6f * wave(x * 0.5f)) : RigWings.cloud(x * 0.55f + s * 9, y * 0.55f, q + 2);
+						return q == 2 ? l > 0.56f ? c[2][2] : l > 0.5f ? 0xFFE0D08A : l < 0.2f ? 0xFFEAF6FF : tone(new int[]{c[2][0], c[2][1]}, l * 2) : tone(c[q], l * 1.05f);
+					};
+					r.box(ball, -d, -e, -e, d, e, e, 0.4f, p);
+					r.box(ball, -e, -d, -e, e, d, e, 0.4f, p);
+					r.box(ball, -e, -e, -d, e, e, d, 0.4f, p);
 					if (i == 3) {
 						Rig.Bone ri = r.bone(b, 0, 0, 0, 16, 0, 14);
 						for (int k = 0; k < 10; k++) {
@@ -432,8 +523,14 @@ final class RigAura {
 					});
 					for (int k = 0; k < 7; k++) {
 						int kk = k;
-						r.box(b[k], -d[k] * 0.72f, -d[k], -1, d[k] * 0.72f, d[k], 1, (s, x, y, iw, ih) -> kk == 0 && (s == Rig.W || s == Rig.E) && y == 1 && (s == Rig.W ? x == 0 : x == iw - 1) ? q == 0 ? 0xFF15121C : 0xFFFFD84A
-								: rnd(x / 2 + kk, y / 2, s / 2 + q * 5) > 0.62f ? tone(spot, 0.56f) : tone(base, (q == 0 ? 0.86f : 0.44f) + lit(s, x, y, iw, ih, kk)));
+						r.box(b[k], -d[k] * 0.72f, -d[k], -1.05f, d[k] * 0.72f, d[k], 1.05f, 0.42f, (s, x, y, iw, ih) -> {
+							if (kk == 0 && (s == Rig.W ? x == 1 : s == Rig.E && x == iw - 2) && y == 2) {
+								return q == 0 ? 0xFF15121C : 0xFFFFD84A;
+							}
+							float l = (s == Rig.U ? 0.9f : s == Rig.D ? 0.5f : 0.88f - 0.3f * y / ih) + ((x + y % 2) % 2 == 0 ? -0.07f : 0.03f); // Schuppen
+							float c = RigWings.cloud((kk * 5 + (s == Rig.E ? iw - x : x)) * 0.17f + q * 7, (s == Rig.U ? 0 : y) * 0.3f + (s == Rig.E ? 9 : 0), 4);
+							return c > 0.56f && s != Rig.D ? tone(spot, l * (q == 0 ? 0.85f : 1)) : tone(base, q == 0 ? l : l * 0.55f);
+						});
 					}
 					Map<Character, Integer> m = pal('a', tone(spot, 0.6f), 'b', tone(base, q == 0 ? 0.8f : 0.6f), 'c', tone(spot, 0.8f));
 					Rig.Img tail = Rig.Img.of(m, "..cab", ".cabb", "aab..", "aab..", ".cabb", "..cab"), fin = Rig.Img.of(m, ".ca", "cab", "ab."), top = Rig.Img.of(m, "..ca", ".cab", "aabb");
@@ -464,7 +561,13 @@ final class RigAura {
 				for (int i = 1; i < n; i++) {
 					int q = i;
 					float d = i < 5 ? 1.5f + 0.12f * i : 2.1f * (1 - (i - 5) / 24f);
-					r.box(b[i], -d, -d, -1.15f, d, d, 1.15f, (s, x, y, iw, ih) -> s == Rig.D ? tone(belly, 0.56f + 0.16f * (x % 2)) : (x + y + q) % 4 == 0 ? tone(c, 0.24f) : tone(c, 0.56f + lit(s, x, y, iw, ih, q)));
+					r.box(b[i], -d, -d, -1.15f, d, d, 1.15f, 0.46f, (s, x, y, iw, ih) -> {
+						if (s == Rig.D || s > 1 && s < 4 && y > ih - 3) {
+							return tone(belly, 0.5f + 0.2f * (x % 3) / 2f);
+						}
+						int k = Math.floorMod(x + (y / 2 % 2) * 2, 4); // versetzte Schuppen
+						return tone(c, (s == Rig.U ? 0.78f : 0.74f - 0.4f * y / ih) + (y % 2 == 1 ? -0.14f : 0) + (k == 0 ? -0.16f : k == 1 ? 0.1f : 0));
+					});
 					if (i % 2 == 0 && i < n - 2) {
 						Rig.Img sp = Rig.Img.of(pal('a', g1, 'b', g2, 'c', tone(horn, 0.6f)), "..b", ".ab", "cca");
 						r.plate(r.bone(b[i], 0, -d, 0, 0, -90, 0), sp, sp, -1.2f, -2.3f, 0, 0.5f, 0.8f);
@@ -494,9 +597,12 @@ final class RigAura {
 					jaw.rx = 10 + 12 * Math.max(0, wave(a.t() * 0.06f));
 					h.rz = 8 * wave(a.t() * 0.05f);
 				});
-				Rig.Img fl = Rig.Img.of(pal('a', g1, 'b', g2, 'c', glow(fire ? 0xFFE8501A : 0xFF3AA8F0)), ".c..", "cac.", "abba", "cac.", ".c..");
-				r.plate(r.bone(b[n - 1], 0, 0, 0.8f, 0, -90, 0), fl, fl, 0, -2.5f, 0, 0.5f);
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', g1), "a"), Rig.Img.of(pal('a', g2), "a")}, 16, 7, 13, fire ? 22 : -10, fire ? -10 : 22, 0.012f, 1.2f, 4, 0.6f, 0.7f);
+				Rig.Bone end = r.bone(b[n - 1], 0, 0, 0.6f, -90, 0, 0);
+				for (int i = 0; i < 2; i++) {
+					RigFx.fire(w, end, 0, 0, 0, i * 90, 13, 20, RigFx.F, 1, fire ? new int[]{0xFF8A1A12, 0xFFE8501A, 0xFFFFA02A, 0xFFFFF0B0} : new int[]{0xFF1A5AB0, 0xFF3AA8F0, 0xFF8AE4FF, 0xFFFFFFFF});
+				}
+				fall(w, new Rig.Img[]{RigFx.dot2(fire ? 0xFFFFA02A : 0xFF6CDCFF, 0xFFFFFFFF), RigFx.dot(fire ? 0xFFFFE89A : 0xFFF0FCFF), fire ? RigFx.dot(0xFFFF6A2A) : RigFx.flake(7, 0xFFFFFFFF, 0xFF9AE0FF, 1)}, 34, 6, 13, fire ? 22 : -12, fire ? -12 : 22, 0.011f, 1.4f, 4, 0.2f, 0.36f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.pool(66, 5, fire ? 0xFF6A1410 : 0xFF2A6AB0, fire ? 0xFFFFA84A : 0xFFD8F6FF, 0.7f, 0.72f, fire), RigFx.F);
 			}
 			case "sun_dust" -> {
 				for (int i = 0; i < 2; i++) {
@@ -516,34 +622,32 @@ final class RigAura {
 				for (int i = 0; i < 4; i++) {
 					butterfly(w, i, 4, 11.5f, 3, 0xFF5A2A10, 0xFFE0862A, glow(0xFFFFB84A), glow(0xFFFFF2B8));
 				}
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', glow(0xFFFFE08A)), "a"), Rig.Img.of(pal('a', glow(0xFFFFF6D0)), ".a.", "aaa", ".a.")}, 16, 5, 13, 22, -12, 0.007f, 1.4f, 2, 0.4f, 0.55f);
+				fall(w, new Rig.Img[]{RigFx.dot(0xFFFFE08A), RigFx.star(7, 0xFFFFFFFF, 0xFFFFF0B0, 0xFFFFC04A), RigFx.dot2(0xFFFFD470, 0xFFFFFFFF), RigFx.dot(0xFFFFF6D0)}, 34, 4, 13, 22, -13, 0.007f, 1.6f, 2, 0.2f, 0.35f);
 			}
 			case "soul_wisps" -> {
-				int s0 = glow(0xFF1A9CC8), s1 = glow(0xFF3CE4FF), s2 = glow(0xFFD6FCFF);
-				Rig.Img fl = Rig.Img.of(pal('r', s0, 'o', s1, 'y', s2), "..r..", ".ro..", ".ror.", "royor", "oyyyo", ".oyo.");
-				for (int i = 0; i < 16; i++) { // Feuerkreis
+				int s0 = 0xFF0E5E86, s1 = 0xFF1A9CC8, s2 = 0xFF3CE4FF, s3 = 0xFFD6FCFF;
+				RigFx.floor(w, null0(w, FLOOR), RigFx.pool(66, 2, 0xFF0A4A6A, 0xFF5AE8FF, 0.7f, 0.74f, true), RigFx.F);
+				for (int i = 0; i < 18; i++) { // Feuerkreis, jede Flamme ein kleiner Film
 					int q = i;
-					Rig.Bone b = r.bone(null, wave(i * TAU / 16) * 10, FLOOR + 0.2f, cos(i * TAU / 16) * 10, 0, i * 22.5f, 0);
-					Rig.Img m = i % 2 == 0 ? fl : fl.flipX();
-					r.plate(b, m, m, -2, -4.8f, 0, 0.5f, 0.8f);
-					w.moves.add(a -> {
-						b.scale = 0.75f + 0.28f * wave(a.t() * 0.34f + q * 2.3f);
-						b.rx = 8 * wave(a.t() * 0.2f + q);
-					});
+					Rig.Bone b = RigFx.fire(w, null, wave(i * TAU / 18) * 10, FLOOR + 0.3f, cos(i * TAU / 18) * 10, i * 20 + 30 * rnd(i, 1, 1), 11, 15 + i % 3 * 4, RigFx.F, i, s0, s1, s2, s3);
+					w.moves.add(a -> b.scale = 0.85f + 0.2f * wave(a.t() * 0.2f + q * 2.3f));
 				}
-				for (int i = 0; i < 7; i++) {
+				java.util.Map<Character, Integer> m = pal('a', glow(s1), 'b', glow(s2), 'c', glow(s3), 'k', 0xFF06202E);
+				Rig.Img face = Rig.Img.of(m, "...bbbbb...", "..bcccccb..", ".bcccccccb.", "bcccccccccb", "bckkccckkcb", "bckkkckkkcb", "bcckcccckcb".replace("cccck", "ccckc"), "abccckcccba", ".abcccccba.", ".abckckcba.", "..abcbcba..", "...ab.ba...");
+				Rig.Img[] tail = {RigFx.flame(11, 24, 0, 1, s0, s1, s2), RigFx.flame(11, 24, 0.33f, 1, s0, s1, s2), RigFx.flame(11, 24, 0.66f, 1, s0, s1, s2)};
+				for (int i = 0; i < 7; i++) { // Seelen mit Totenkopf und langem Schweif
 					int q = i;
-					Rig.Bone b = r.bone(null, 0, 0, 0);
-					r.box(b, -1.5f, -1.6f, -1.5f, 1.5f, 1.4f, 1.5f, (s, x, y, iw, ih) -> s == Rig.N && y == 1 && x != 1 || s == Rig.N && y == 2 && x == 1 ? 0xFF0A2030 : y == 0 ? s2 : s1);
-					Rig.Bone[] t = chain(w, b, 3, 0, 1.2f, 0.3f, 0, 1.5f, 0);
+					Rig.Bone b = r.bone(null, 0, 0, 0), t = r.bone(b, 0, 1, 0.4f);
+					RigFx.center(w, b, face, 0.9f, RigFx.F);
 					for (int k = 0; k < 3; k++) {
+						Rig.Bone one = r.bone(t, 0, 0, 0);
+						Rig.Img down = new Rig.Img(11, 24);
+						for (int y = 0; y < 24; y++) {
+							System.arraycopy(tail[k].p, y * 11, down.p, (23 - y) * 11, 11);
+						}
+						RigFx.cross(w, one, down, 0, RigFx.F);
 						int kk = k;
-						float d = 1 - k * 0.3f;
-						r.box(t[k], -d, 0, -d, d, 1.6f, d, (s, x, y, iw, ih) -> kk == 2 ? s0 : s1);
-						w.moves.add(a -> {
-							t[kk].rz = 16 * wave(a.t() * 0.16f - kk * 0.8f + q);
-							t[kk].rx = 14 + 8 * wave(a.t() * 0.13f - kk + q);
-						});
+						w.moves.add(a -> one.hidden = ((int) (a.t() * 0.25f) + q) % 3 != kk);
 					}
 					float at = i / 7f;
 					w.moves.add(a -> {
@@ -551,56 +655,64 @@ final class RigAura {
 						b.x = cos(k) * (11 - 2 * u);
 						b.z = wave(k) * (11 - 2 * u);
 						b.y = 20 - 34 * u;
-						b.ry = -(float) Math.toDegrees(k) - 90 + 20 * wave(a.t() * 0.05f + q);
+						b.ry = 90 - (float) Math.toDegrees(k) + 20 * wave(a.t() * 0.05f + q);
 						b.scale = Math.min(1, Math.min(u, 1 - u) * 6) + 0.01f;
+						t.rx = 24 + 12 * wave(a.t() * 0.13f + q);
+						t.rz = 14 * wave(a.t() * 0.1f + q);
 					});
 				}
+				fall(w, new Rig.Img[]{RigFx.dot(s2), RigFx.dot(s3), RigFx.dot2(s1, s3)}, 22, 5, 12, 23, -13, 0.01f, 1.5f, 4, 0.3f, 0.35f);
 			}
 			case "forest_glade" -> {
 				Map<Character, Integer> m = pal('a', MOSS[5], 'b', MOSS[4], 'c', MOSS[3], 'd', MOSS[2]);
-				Rig.Img[] gr = {Rig.Img.of(m, "a...b.", "a.a.b.", "ba.bcb", "cb.bcc", "cbccdc", "dcddcd"), Rig.Img.of(m, "..b..a", ".ab.b.", ".bcab.", "ccbbca", "dcbccb", "cddcdc")};
+				Rig.Img[] gr = {RigFx.grass(13, 14, 1, MOSS), RigFx.grass(13, 11, 2, MOSS), RigFx.grass(13, 16, 3, GREEN)};
 				for (int i = 0; i < 18; i++) {
 					int q = i;
 					float rr = 9 + 2.4f * rnd(i, 1, 1);
 					Rig.Bone b = r.bone(null, wave(i * TAU / 18) * rr, FLOOR + 0.3f, cos(i * TAU / 18) * rr, 0, i * 20 + 30 * rnd(i, 2, 1), 0), g = r.bone(b, 0, 0, 0);
-					Rig.Img im = gr[i % 2];
-					r.plate(g, im, im, -2.4f, -4.8f, 0, 0.3f, 0.8f);
-					r.plate(r.bone(g, 0, 0, 0, 0, 90, 0), im, im, -2.4f, -4.8f, 0, 0.3f, 0.8f);
+					RigFx.cross(w, g, gr[i % 3], -gr[i % 3].h * RigFx.F, RigFx.F);
 					w.moves.add(a -> g.rz = 7 * wave(a.t() * 0.07f + q * 0.7f));
 					if (i % 4 == 0) {
-						Rig.Img f = flower(i % 8 == 0 ? PINK : WHITE, 0xFFFFD24A, 1);
-						r.plate(r.bone(g, 0.6f, -5, 0, -30, 0, 0), f, f, -1.2f, -1.2f, 0, 0.5f, 0.8f);
+						Rig.Img f = RigWings.blossom(i % 8 == 0 ? 1 : 3);
+						RigFx.center(w, r.bone(g, 0.6f, -5.4f, 0, -40, 0, 0), f, 0.04f, 0.42f);
 					} else if (i % 4 == 2) {
 						r.box(b, 1.5f, -2, -0.5f, 2.5f, 0, 0.5f, cloth(WHITE, 0.7f, 1));
 						r.box(b, 0.7f, -3.6f, -1.3f, 3.3f, -2, 1.3f, (s, x, y, iw, ih) -> rnd(x, y, s + q) > 0.7f ? WHITE[6] : tone(RED, 0.58f + lit(s, x, y, iw, ih, 2)));
 					}
 				}
-				fall(w, new Rig.Img[]{Rig.Img.of(m, ".ab", "abc", "bd."), Rig.Img.of(pal('a', ORANGE[4], 'b', ORANGE[3], 'd', ORANGE[1]), ".ab", "aba", "bd.")}, 9, 6, 12, -13, 22, 0.006f, 2.2f, 4, 0.3f, 0.8f);
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', glow(0xFFEEFF7A)), "a"), Rig.Img.of(pal('a', glow(0xFFFBFFC8)), "a")}, 14, 5, 13, 20, -10, 0.005f, 2, 3, 0.8f, 0.8f);
+				fall(w, new Rig.Img[]{RigFx.leaf(MOSS, 1), RigFx.leaf(ORANGE, 2), RigFx.leaf(GREEN, 3)}, 12, 6, 12, -13, 22, 0.006f, 2.2f, 4, 0.04f, 0.36f);
+				RigFx.floor(w, null0(w, FLOOR), RigFx.pool(70, 6, 0xFF2A4A18, 0xFF6A9A38, 0.95f, 0, false), RigFx.F);
+				fall(w, new Rig.Img[]{RigFx.dot2(0xFFEEFF7A, 0xFFFFFFE0), RigFx.dot(0xFFFBFFC8)}, 22, 5, 13, 20, -10, 0.005f, 2, 3, 0.4f, 0.4f);
 			}
 			case "ash_fall" -> {
-				int a1 = glow(0xFFFF3A2A), a2 = glow(0xFFFFB04A), a3 = glow(0xFFFFE8A0);
-				ground(w, 24, 10, FLOOR + 0.1f, 2.4f, 0.5f, 0.8f, (s, x, y, iw, ih) -> x % 4 == 0 ? a3 : x % 2 == 0 ? a2 : a1);
-				Rig.Bone in = ground(w, 5, 5.2f, FLOOR + 0.1f, 7, 0.4f, -0.8f, (s, x, y, iw, ih) -> x % 3 == 0 ? a2 : a1);
-				fall(w, new Rig.Img[]{feather(BLACK[4], BLACK[3], BLACK[2], STEEL[2]), feather(BLACK[3], BLACK[2], PURPLE[1], 0xFF7A2030)}, 12, 6, 12.5f, -14, 22, 0.0065f, 2.4f, 0.8f, 0.3f, 0.7f);
-				fall(w, new Rig.Img[]{Rig.Img.of(pal('a', a1), "a"), Rig.Img.of(pal('a', a2), "a"), Rig.Img.of(pal('a', a3), "a")}, 20, 6, 12, 23, -10, 0.011f, 1.6f, 6, 0.6f, 0.65f);
+				int a0 = 0xFF6A0E12, a1 = 0xFFE0301E, a2 = 0xFFFF9A3A, a3 = 0xFFFFE8A0;
+				Rig.Bone disc = null0(w, FLOOR);
+				RigFx.floor(w, disc, RigFx.circle(72, 6, 8, 0xFFFF4A2A, 0xFFFFC87A, 0xFF7A1018), 0.36f);
+				w.moves.add(a -> disc.ry = -a.t() * 0.9f);
+				for (int i = 0; i < 14; i++) {
+					RigFx.fire(w, null, wave(i * TAU / 14) * 12.4f, FLOOR + 0.3f, cos(i * TAU / 14) * 12.4f, i * 25.7f, 9, 11 + i % 3 * 3, RigFx.F, i, a0, a1, a2, a3);
+				}
+				fall(w, new Rig.Img[]{RigFx.feather(BLACK, 17, 1), RigFx.feather(new int[]{BLACK[1], BLACK[2], BLACK[3], PURPLE[2], PURPLE[3]}, 14, 2), RigFx.feather(new int[]{BLACK[0], BLACK[2], 0xFF4A1620, 0xFF7A2030}, 15, 3)}, 15, 5, 12.5f, -15, 22, 0.0062f, 2.4f, 0.8f, 0.04f, RigFx.F);
+				fall(w, new Rig.Img[]{RigFx.dot(a1), RigFx.dot(a2), RigFx.dot2(a2, a3), RigFx.dot(a3)}, 34, 5, 12.5f, 23, -12, 0.011f, 1.8f, 6, 0.3f, 0.35f);
 			}
 			case "feather_fall" -> {
-				Rig.Bone h = ground(w, 24, 10, FLOOR + 0.1f, 2.5f, 0.4f, 0.5f, (s, x, y, iw, ih) -> glow(x % 4 == 0 ? 0xFFFFFFFF : x % 2 == 0 ? 0xFFFFE89A : 0xFFFFD25A));
-				Rig.Img ray = new Rig.Img(2, 12);
-				for (int y = 0; y < 12; y++) {
-					for (int x = 0; x < 2; x++) {
-						ray.set(x, y, 0xFFF2C0 | (int) (6 + y * 7.5f) << 24);
+				Rig.Bone h = null0(w, FLOOR);
+				RigFx.floor(w, h, RigFx.circle(68, 8, 5, 0xFFFFD25A, 0xFFFFFFFF, 0xFFFFE8B0), 0.36f);
+				w.moves.add(a -> h.ry = a.t() * 0.5f);
+				Rig.Img ray = new Rig.Img(5, 34);
+				for (int y = 0; y < 34; y++) {
+					for (int x = 0; x < 5; x++) {
+						ray.set(x, y, RigFx.see(0xFFFFF2C0, (0.03f + 0.42f * y / 34) * (x == 2 ? 1 : x == 0 || x == 4 ? 0.35f : 0.7f)));
 					}
 				}
-				for (int i = 0; i < 8; i++) { // Lichtstrahlen
+				for (int i = 0; i < 10; i++) { // Lichtstrahlen
 					int q = i;
-					Rig.Bone b = r.bone(h, 0, 0, 0, 0, i * 45, 0), k = r.bone(b, 0, 0, -10);
-					r.plate(k, ray, ray, -1, -12, 0, 0.01f, 1);
+					Rig.Bone b = r.bone(h, 0, 0, 0, 0, i * 36, 0), k = r.bone(b, 0, 0, -10.6f);
+					r.plate(k, ray, ray, -1, -34 * RigFx.F, 0, 0.01f, RigFx.F);
 					w.moves.add(a -> k.scale = 0.8f + 0.5f * (0.5f + 0.5f * wave(a.t() * 0.06f + q * 2)));
 				}
-				fall(w, new Rig.Img[]{feather(WHITE[6], WHITE[5], WHITE[4], WHITE[3]), feather(WHITE[6], WHITE[5], GOLD[6], GOLD[5])}, 16, 5, 12.5f, -15, 22, 0.006f, 2.6f, 0.7f, 0.3f, 0.75f);
-				twinkle(w, new Rig.Img[]{Rig.Img.of(pal('w', glow(0xFFFFF4C8)), ".w.", "www", ".w.")}, 8, 6, 12, -8, 18, 0.03f, 0.5f);
+				fall(w, new Rig.Img[]{RigFx.feather(WHITE, 17, 1), RigFx.feather(new int[]{0xFF9A8A6A, 0xFFD8C8A0, 0xFFF2E6C8, 0xFFFFFFFF, GOLD[5]}, 15, 2), RigFx.feather(WHITE, 13, 3)}, 19, 4.5f, 12.5f, -15, 22, 0.006f, 2.6f, 0.7f, 0.04f, RigFx.F);
+				twinkle(w, new Rig.Img[]{RigFx.star(9, 0xFFFFFFFF, 0xFFFFF4C8, 0xFFFFD25A), RigFx.star(5, 0xFFFFFFFF, 0xFFFFF4C8, 0xFFFFE08A)}, 14, 6, 12, -9, 20, 0.03f, 0.35f);
 			}
 			default -> {
 				return false;

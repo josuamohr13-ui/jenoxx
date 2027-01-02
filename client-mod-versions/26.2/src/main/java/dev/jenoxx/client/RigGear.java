@@ -608,17 +608,12 @@ final class RigGear {
 					r.box(o, s * 3 - 0.7f, -0.4f, -2.5f, s * 3 + 0.7f, 0.3f, 2.6f, cloth(BLACK, 0.4f, 6));
 					r.box(o, s * 3 - 0.7f, 0, -2.5f, s * 3 + 0.7f, 8, -2, cloth(BLACK, 0.44f, 6));
 					Rig.Bone f = r.bone(o, c, 11.4f, 3.9f);
-					int[][] col = {{0xFFFF6A1A, 0xFFFF9A2A}, {0xFFFFC84A, 0xFFFFE07A}, {0xFFFFFFFF, 0xFFD8F4FF}};
-					for (int i = 0; i < 3; i++) {
-						int q = i;
-						float d = 1.5f - i * 0.45f, len = 5 - i * 1.3f;
-						Rig.Bone b = r.bone(f, 0, 0, 0);
-						r.box(b, -d, 0, -d, d, len, d, (e, x, y, iw, ih) -> q < 2 && y == ih - 1 && (x + e) % 2 == 0 ? 0 : glow(col[q][(x + y) % 2]) & (q == 0 ? 0xFFFFFFFF : -1));
-						w.moves.add(a -> {
-							b.scale = 0.86f + 0.16f * wave(a.t() * 1.3f + q * 2 + c);
-							b.ry = a.t() * (q % 2 == 0 ? 11 : -9);
-						});
-					}
+					RigFx.jet(w, f, 0, 0, 0, 11, 17, 0.42f, 0xFFD83A12, 0xFFFF7A1A, 0xFFFFC04A, 0xFFFFF6D8);
+					Rig.Bone core = RigFx.jet(w, f, 0, 0, 0, 7, 9, 0.36f, 0xFF7AD0FF, 0xFFD8F4FF, 0xFFFFFFFF);
+					w.moves.add(a -> {
+						f.scale = 0.92f + 0.14f * wave(a.t() * 1.3f + c);
+						core.ry = a.t() * 9;
+					});
 					sparks(w, f, 4, 0.9f, 10, 2, 0.8f, 0.045f, 0xFFFFC84A, 0xFFFF7A2A, 0xFF9AA0AA);
 				}
 			}

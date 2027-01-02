@@ -28,7 +28,7 @@ import net.minecraft.client.model.geom.ModelPart;
 public final class PreviewExport {
 	private static final int FRAMES = 24;
 	private static final float FRAME_TICKS = 2.5f;
-	private static final int MAX_QUADS = 40000;
+	private static final int MAX_QUADS = 60000;
 
 	static boolean exporting;
 	/** Nur die Umrisse einer Form gesucht: Farben sind egal. */
@@ -58,8 +58,13 @@ public final class PreviewExport {
 		String code = Cosmetics.localCode();
 		String uuid = mc.player.getUUID().toString().replace("-", "");
 		if (code.equals(lastCode) && uuid.equals(lastUuid)) {
+			if (job != null && ++wait > 20) {
+				job.step(mc);
+			}
 			return;
 		}
+		job = null;
+		wait = 0;
 		lastCode = code;
 		lastUuid = uuid;
 		String base = System.getenv("LOCALAPPDATA");
@@ -69,29 +74,70 @@ public final class PreviewExport {
 		if (base == null || base.isEmpty()) {
 			return;
 		}
-		ModelPart head = part(0, 0, 0), body = part(0, 0, 0), rightArm = part(-5, 2, 0), leftArm = part(5, 2, 0);
-		ModelPart rightLeg = part(-1.9f, 12, 0), leftLeg = part(1.9f, 12, 0);
-		int id = mc.player.getId();
-		List<float[]> frames = new ArrayList<>();
-		List<boolean[]> heads = new ArrayList<>();
-		exporting = true;
-		try {
-			for (int f = 0; f < FRAMES; f++) {
+		Motion.endExport();
+		job = new Job(Path.of(base, "JenoXxClient", "cosmetics"), uuid);
+	}
+
+	private static Job job;
+	private static int wait;
+
+	/** Eine Aufnahme. Je Tick nur ein Bild, damit das Spiel beim Umziehen nicht stockt; den Rest macht ein eigener Thread. */
+	private static final class Job {
+		private final Path dir;
+		private final String uuid;
+		private final ModelPart head = part(0, 0, 0), body = part(0, 0, 0), rightArm = part(-5, 2, 0), leftArm = part(5, 2, 0);
+		private final ModelPart rightLeg = part(-1.9f, 12, 0), leftLeg = part(1.9f, 12, 0);
+		private final List<Capture> still = new ArrayList<>(), turned = new ArrayList<>();
+
+		Job(Path dir, String uuid) {
+			this.dir = dir;
+			this.uuid = uuid;
+		}
+
+		void step(Minecraft mc) {
+			exporting = true;
+			try {
+				int f = turned.size(), id = mc.player.getId();
 				// render() rechnet t = age + entityId * 7.3 - so beginnt die Animation bei 0
 				float t = f * FRAME_TICKS - id * 7.3f;
 				Motion.exportTime = 40 + f * FRAME_TICKS;
-				Capture cap = new Capture();
-				head.yRot = head.xRot = 0;
-				Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), null, head, body,
-						rightArm, leftArm, rightLeg, leftLeg, t, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
-				// gleiche Zeit, Kopf gedreht (Physik rechnet bei gleicher Zeit nicht weiter)
-				Capture turned = new Capture();
-				head.yRot = 0.7f;
-				head.xRot = 0.4f;
-				Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), turned), null, head, body,
-						rightArm, leftArm, rightLeg, leftLeg, t, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
-				head.yRot = head.xRot = 0;
-				float[] a = cap.toArray(), b = turned.toArray();
+				if (still.size() == f) {
+					still.add(shot(id, t, 0, 0));
+				} else { // gleiche Zeit, Kopf gedreht (Physik rechnet bei gleicher Zeit nicht weiter)
+					turned.add(shot(id, t, 0.7f, 0.4f));
+				}
+			} catch (Throwable t) {
+				JenoXxClient.LOGGER.warn("Cosmetics-Vorschau fuer den Launcher fehlgeschlagen", t);
+				job = null;
+				return;
+			} finally {
+				exporting = false;
+			}
+			if (turned.size() < FRAMES) {
+				return;
+			}
+			job = null;
+			Motion.endExport();
+			Thread t = new Thread(this::save, "JenoXx-Preview");
+			t.setDaemon(true);
+			t.setPriority(Thread.MIN_PRIORITY);
+			t.start();
+		}
+
+		private Capture shot(int id, float t, float yaw, float pitch) {
+			Capture cap = new Capture();
+			head.yRot = yaw;
+			head.xRot = pitch;
+			Cosmetics.render(id, new PoseStack(), (ps, geo) -> geo.draw(ps.last(), cap), null, head, body,
+					rightArm, leftArm, rightLeg, leftLeg, t, 0f, Cosmetics.CapeMotion.NONE, 0xF000F0);
+			return cap;
+		}
+
+		private void save() {
+			List<float[]> frames = new ArrayList<>();
+			List<boolean[]> heads = new ArrayList<>();
+			for (int f = 0; f < FRAMES; f++) {
+				float[] a = still.get(f).toArray(), b = turned.get(f).toArray();
 				boolean[] onHead = new boolean[a.length / 13];
 				if (a.length == b.length) {
 					for (int q = 0; q < onHead.length; q++) {
@@ -103,17 +149,8 @@ public final class PreviewExport {
 				frames.add(a);
 				heads.add(onHead);
 			}
-		} catch (Throwable t) {
-			JenoXxClient.LOGGER.warn("Cosmetics-Vorschau fuer den Launcher fehlgeschlagen", t);
-			return;
-		} finally {
-			exporting = false;
-			Motion.endExport();
+			write(dir, uuid, frames, heads);
 		}
-		Path dir = Path.of(base, "JenoXxClient", "cosmetics");
-		Thread t = new Thread(() -> write(dir, uuid, frames, heads), "JenoXx-Preview");
-		t.setDaemon(true);
-		t.start();
 	}
 
 	/** Alle Ecken eines einzelnen Teils ueber eine ganze Bewegung (x, y, z in Bloecken); leer = Textur fehlt noch. */
@@ -199,7 +236,8 @@ public final class PreviewExport {
 
 	/** Sammelt die Ecken (bereits mit der Matrix verrechnet) und Farben; je 4 Ecken = ein Viereck. */
 	private static final class Capture implements VertexConsumer {
-		private final List<Float> data = new ArrayList<>();
+		private float[] data = new float[1 << 14];
+		private int size;
 		private final java.util.BitSet glow = new java.util.BitSet();
 		private int corner;
 		private int quads;
@@ -208,9 +246,9 @@ public final class PreviewExport {
 		@Override
 		public VertexConsumer addVertex(float x, float y, float z) {
 			if (quads < MAX_QUADS) {
-				data.add(x);
-				data.add(y);
-				data.add(z);
+				add(x);
+				add(y);
+				add(z);
 			}
 			return this;
 		}
@@ -236,8 +274,15 @@ public final class PreviewExport {
 			if (++corner == 4) {
 				corner = 0;
 				quads++;
-				data.add(Float.intBitsToFloat(color));
+				add(Float.intBitsToFloat(color));
 			}
+		}
+
+		private void add(float f) {
+			if (size == data.length) {
+				data = java.util.Arrays.copyOf(data, size * 2);
+			}
+			data[size++] = f;
 		}
 
 		@Override
@@ -269,12 +314,7 @@ public final class PreviewExport {
 		}
 
 		float[] toArray() {
-			int n = (data.size() / 13) * 13;
-			float[] out = new float[n];
-			for (int i = 0; i < n; i++) {
-				out[i] = data.get(i);
-			}
-			return out;
+			return java.util.Arrays.copyOf(data, size / 13 * 13);
 		}
 	}
 }

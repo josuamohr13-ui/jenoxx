@@ -1600,67 +1600,67 @@ public final class Cosmetics {
 			return;
 		}
 		Mesh fx = new Mesh(FULL_BRIGHT);
-		for (int i = 0; i < 7; i++) {
+		for (int i = 0; i < 16; i++) {
 			float life = (t * 0.035f + rnd(i + 3)) % 1f;
 			switch (id) {
 				case "sakura_wings" -> {
 					float x = 3 + rnd(i * 7) * 16;
-					fx.dot(x + wave(t * 0.08f + i, 1f) * 1.5f, -4 + life * 20, 0.6f + (i % 3) * 0.3f, 0.32f,
+					fx.dot(x + wave(t * 0.08f + i, 1f) * 1.5f, -4 + life * 20, 0.6f + (i % 3) * 0.3f, 0.19f,
 							alpha(i % 2 == 0 ? 0xFFFFC2D8 : 0xFFF28AB4, 1 - life * 0.7f), false);
 				}
 				case "dark_wings" -> {
 					float x = 4 + rnd(i * 7) * 16, y = 12 - life * 20;
-					fx.dot(x + wave(t * 0.1f + i, 1f), y, 1.2f, 0.35f + life * 0.5f, alpha(0x90302040, 1 - life), false);
+					fx.dot(x + wave(t * 0.1f + i, 1f), y, 1.2f, 0.21f + life * 0.3f, alpha(0x90302040, 1 - life), false);
 					if (i % 2 == 0) {
-						fx.dot(x, y + 2, 0.5f, 0.2f, alpha(0xFFB87AFF, 1 - life), true);
+						fx.dot(x, y + 2, 0.5f, 0.12f, alpha(0xFFB87AFF, 1 - life), true);
 					}
 				}
 				case "phoenix" -> {
 					float x = 4 + rnd(i * 5) * 18;
-					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 24, 0.4f, 0.22f,
+					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 24, 0.4f, 0.13f,
 							alpha(mix(0xFFFFE070, 0xFFFF5A1A, life), 1 - life), true);
 				}
 				case "soul_wings" -> {
 					float x = 5 + rnd(i * 5) * 16;
-					fx.dot(x + wave(t * 0.1f + i, 1f), 8 - life * 22, 0.5f, 0.24f, alpha(mix(0xFFD8FFFF, 0xFF35D6EE, life), 1 - life), true);
+					fx.dot(x + wave(t * 0.1f + i, 1f), 8 - life * 22, 0.5f, 0.14f, alpha(mix(0xFFD8FFFF, 0xFF35D6EE, life), 1 - life), true);
 				}
 				case "fire_wings" -> {
 					float x = 3 + rnd(i * 5) * 15;
-					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 26, 0.6f, 0.24f, alpha(mix(0xFFFFE89A, 0xFFFF6A1A, life), 1 - life), true);
+					fx.dot(x + wave(t * 0.12f + i, 1f), 10 - life * 26, 0.6f, 0.14f, alpha(mix(0xFFFFE89A, 0xFFFF6A1A, life), 1 - life), true);
 				}
 				case "ice_wings" -> {
 					float x = 3 + rnd(i * 5) * 15;
-					fx.dot(x + wave(t * 0.07f + i, 1f) * 1.4f, -12 + life * 26, 0.7f, 0.22f, alpha(mix(0xFFFFFFFF, 0xFF7AD8F4, life), 1 - life), true);
+					fx.dot(x + wave(t * 0.07f + i, 1f) * 1.4f, -12 + life * 26, 0.7f, 0.13f, alpha(mix(0xFFFFFFFF, 0xFF7AD8F4, life), 1 - life), true);
 				}
 				case "sun_wings" -> {
 					float x = 4 + rnd(i * 9) * 13, k = 0.5f + 0.5f * wave(t * 0.15f + i * 2, 1f);
-					fx.dot(x + wave(t * 0.05f + i, 1f) * 1.5f, -8 + life * 18, 1f, 0.18f, alpha(0xFFFFE08A, k * (1 - life)), true);
+					fx.dot(x + wave(t * 0.05f + i, 1f) * 1.5f, -8 + life * 18, 1f, 0.11f, alpha(0xFFFFE08A, k * (1 - life)), true);
 				}
 				case "forest_wings" -> {
-					if (i < 5) {
+					if (i < 11) {
 						float x = 4 + rnd(i * 9) * 16, k = 0.5f + 0.5f * wave(t * 0.13f + i * 2, 1f);
-						fx.dot(x + wave(t * 0.05f + i, 1f) * 2, -8 + rnd(i + 5) * 18 + wave(t * 0.04f + i * 3, 1f) * 1.5f, 1.3f, 0.22f, alpha(0xFFFFF08A, k), true);
+						fx.dot(x + wave(t * 0.05f + i, 1f) * 2, -8 + rnd(i + 5) * 18 + wave(t * 0.04f + i * 3, 1f) * 1.5f, 1.3f, 0.13f, alpha(0xFFFFF08A, k), true);
 					}
 				}
 				case "angel" -> {
 					float x = 3 + rnd(i * 11) * 16;
-					fx.dot(x, -2 + life * 16, 0.8f, 0.18f, alpha(0xFFFFF6D8, 1 - life), true);
+					fx.dot(x, -2 + life * 16, 0.8f, 0.11f, alpha(0xFFFFF6D8, 1 - life), true);
 				}
 				case "celestial_wings" -> {
 					float x = 4 + rnd(i * 13) * 18, y = 12 - life * 26;
 					float tw = 0.5f + 0.5f * wave(t * 0.3f + i * 2, 1f);
-					fx.dot(x, y, 0.9f, 0.18f + tw * 0.12f, alpha(i % 2 == 0 ? 0xFFFFFFFF : 0xFFB8C6FF, 1 - life), true);
+					fx.dot(x, y, 0.9f, 0.11f + tw * 0.12f, alpha(i % 2 == 0 ? 0xFFFFFFFF : 0xFFB8C6FF, 1 - life), true);
 				}
 				case "fairy_wings" -> {
-					if (i < 5) {
+					if (i < 11) {
 						float x = 2 + rnd(i * 17) * 12, y = 6 + life * 10;
-						fx.dot(x + wave(t * 0.2f + i, 1f), y, 0.5f, 0.15f, alpha(hsv(rnd(i) + t * 0.004f, 0.4f, 1f, 0xFF), 1 - life), true);
+						fx.dot(x + wave(t * 0.2f + i, 1f), y, 0.5f, 0.09f, alpha(hsv(rnd(i) + t * 0.004f, 0.4f, 1f, 0xFF), 1 - life), true);
 					}
 				}
 				case "crystal" -> {
-					if (i < 4) {
-						float x = 7 + i * 3.5f, y = -8 + i * 3 + wave(t * 0.05f + i * 1.7f, 1f) * 1.5f;
-						fx.dot(x, y, 1.6f + wave(t * 0.07f + i, 1f) * 0.5f, 0.35f, 0xD0A8B8FF, true);
+					if (i < 9) {
+						float x = 6 + i * 1.7f, y = -8 + i * 1.5f + wave(t * 0.05f + i * 1.7f, 1f) * 1.5f;
+						fx.dot(x, y, 1.6f + wave(t * 0.07f + i, 1f) * 0.5f, 0.21f, 0xD0A8B8FF, true);
 					}
 				}
 				default -> { }

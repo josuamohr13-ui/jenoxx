@@ -314,6 +314,7 @@ func (s *server) handler() http.Handler {
 		"api/mods/toggle":       s.modsToggle,
 		"api/mods/delete":       s.modsDelete,
 		"api/mods/install":      s.modsInstall,
+		"api/mods/prefetch":     s.modsPrefetch,
 		"api/mods/upload":       s.modsUpload,
 		"api/openfolder":        s.openFolder,
 		"api/clips/delete":      s.clipDelete,
@@ -982,12 +983,29 @@ func (s *server) modsFileOp(w http.ResponseWriter, r *http.Request, op func(dir,
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+// modsPrefetch laedt Mod-Dateien schon einmal im Hintergrund.
+func (s *server) modsPrefetch(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Files []modWish `json:"files"`
+	}
+	if err := decode(r, &b); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if len(b.Files) > 200 {
+		b.Files = b.Files[:200]
+	}
+	go prefetchMods(b.Files)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
 func (s *server) modsInstall(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		ID       string `json:"id"`
 		URL      string `json:"url"`
 		Filename string `json:"filename"`
 		Replace  string `json:"replace"` // beim Update: alte Datei, die ersetzt wird
+		SHA1     string `json:"sha1"`
 	}
 	if err := decode(r, &b); err != nil {
 		fail(w, 400, err)
@@ -998,7 +1016,7 @@ func (s *server) modsInstall(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, err)
 		return
 	}
-	skipped, err := installModReplace(dir, b.URL, b.Filename, b.Replace)
+	skipped, err := installModReplace(dir, b.URL, b.Filename, b.Replace, b.SHA1)
 	if err != nil {
 		fail(w, 502, err)
 		return
@@ -1080,6 +1098,7 @@ func startGUI(noOpen bool) error {
 	auth.load()
 	settings.get()
 	go autoUpdateOnStart()
+	go loadLiveJava()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return err

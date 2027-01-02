@@ -27,7 +27,7 @@ final class HotwireScreen extends PanelScreen {
 	private FlatEditBox find;
 	private String error = "";
 	private boolean loading, more, sure;
-	private int run, waiting = Hotwire.WAITING.size() + Hotwire.STARTED.size();
+	private int run, waiting = count();
 	private long typed;
 
 	private HotwireScreen(Screen parent) {
@@ -58,12 +58,12 @@ final class HotwireScreen extends PanelScreen {
 			button(px + pw - 116, py + 11, 100, "Open folder", 0, () -> net.minecraft.util.Util.getPlatform().openFile(Hotwire.game().resolve("mods").toFile()));
 		}
 		button(px + pw - 76, py + ph - 28, 60, "Done", 0, this::onClose);
-		if (Hotwire.again && Hotwire.WAITING.isEmpty() && minecraft.level != null) {
+		if (minecraft.level != null && (Hotwire.rejoin() > 0 || Hotwire.again && Hotwire.WAITING.isEmpty())) {
 			button(px + pw - 76 - 88, py + ph - 28, 82, "Rejoin", 1, () -> {
 				Hotwire.again = false;
 				AccountSwitch.rejoin(minecraft);
 			});
-		} else if (Hotwire.canRestart()) {
+		} else if (Hotwire.canRestart() && (!Hotwire.WAITING.isEmpty() || !HotwireLive.ready())) {
 			button(px + pw - 76 - 124, py + ph - 28, 118, sure ? "Restart now?" : "Quick restart", !Hotwire.WAITING.isEmpty() ? 1 : 0, () -> {
 				if (sure) {
 					Hotwire.restart();
@@ -124,8 +124,8 @@ final class HotwireScreen extends PanelScreen {
 			typed = 0;
 			load(false);
 		}
-		if (waiting != Hotwire.WAITING.size() + Hotwire.STARTED.size()) { // Knopf unten hervorheben
-			waiting = Hotwire.WAITING.size() + Hotwire.STARTED.size();
+		if (waiting != count()) { // Knopf unten hervorheben
+			waiting = count();
 			minecraft.execute(this::rebuild);
 		}
 		int x = px + 16;
@@ -154,9 +154,9 @@ final class HotwireScreen extends PanelScreen {
 		content = y - from;
 		endList(g);
 		int w = Hotwire.WAITING.size();
-		String foot = w > 0 ? w + (w == 1 ? " mod starts" : " mods start") + " after a restart" : tab == Hotwire.MODS ? "Most mods need one quick restart" : tab == Hotwire.FILES ? "Only add files you trust" : "From Modrinth, on right away";
+		String foot = w > 0 ? w + (w == 1 ? " mod starts" : " mods start") + " after a restart" : Hotwire.rejoin() > 0 ? Hotwire.rejoin() + (Hotwire.rejoin() == 1 ? " mod is" : " mods are") + " ready" : tab == Hotwire.MODS ? HotwireLive.ready() ? "New mods start when you rejoin your world" : "Most mods need one quick restart" : tab == Hotwire.FILES ? "Only add files you trust" : "From Modrinth, on right away";
 		small(g, foot, px + 18, py + ph - 26, w > 0 ? Ui.TEXT : Ui.DIM, pw - 220);
-		small(g, Hotwire.again && w == 0 && minecraft.level != null ? "Rejoin loads your world again with the new mod" : Hotwire.canRestart() ? "Brings you back to the same server or world" : w > 0 ? "Close and start Minecraft once" : "", px + 18, py + ph - 16, Ui.MUTE, pw - 220);
+		small(g, Hotwire.rejoin() > 0 ? "Rejoin your world to start " + (Hotwire.rejoin() == 1 ? "it" : "them") + ", Minecraft stays open" : Hotwire.again && w == 0 && minecraft.level != null ? "Rejoin loads your world again with the new mod" : w == 0 && HotwireLive.ready() ? "Minecraft stays open" : Hotwire.canRestart() ? "Brings you back to the same server or world" : w > 0 ? "Close and start Minecraft once" : "", px + 18, py + ph - 16, Ui.MUTE, pw - 220);
 	}
 
 	private int found(GuiGraphicsExtractor g, int y, int mx, int my) {
@@ -171,7 +171,7 @@ final class HotwireScreen extends PanelScreen {
 			}
 			y += ROW;
 		}
-		if (more && !loading && scroll() + listH > list.size() * ROW - 90) {
+		if (more && !loading && scroll() + listH > list.size() * ROW - 420) {
 			load(true);
 		}
 		return y;
@@ -219,8 +219,8 @@ final class HotwireScreen extends PanelScreen {
 			listHit(bx, y + 8, bw, 18, add);
 			tw -= bw;
 		} else {
-			String s = has && again ? "Installed" : state == Hotwire.LIVE ? "Live" : state == Hotwire.RESTART ? "Ready" : state == Hotwire.WORKING ? "..." : "Saved";
-			int c = state == Hotwire.LIVE ? OK : state == Hotwire.RESTART ? 0xFFFFB340 : Ui.DIM, sw = Math.round(Ui.width(font, s) * 0.85f) + 14;
+			String s = has && again ? "Installed" : state == Hotwire.LIVE ? "Live" : state == Hotwire.RESTART ? "Restart" : state == Hotwire.REJOIN ? "Rejoin" : state == Hotwire.WORKING ? "..." : "Saved";
+			int c = state == Hotwire.LIVE || state == Hotwire.REJOIN ? OK : state == Hotwire.RESTART ? 0xFFFFB340 : Ui.DIM, sw = Math.round(Ui.width(font, s) * 0.85f) + 14;
 			int at = x + w - sw - 7;
 			if (!it.added.isEmpty() && state != Hotwire.WORKING) {
 				at -= 16;
@@ -239,6 +239,10 @@ final class HotwireScreen extends PanelScreen {
 			small(g, sub, x + 41 + Ui.width(font, title), y + 7, Ui.MUTE, left);
 		}
 		small(g, it.text.isEmpty() ? text : it.text, x + 35, y + 20, state == Hotwire.FAILED ? RED : it.text.isEmpty() ? Ui.DIM : Ui.TEXT, tw);
+	}
+
+	private static int count() {
+		return Hotwire.WAITING.size() + Hotwire.STARTED.size() * 1000 + Hotwire.rejoin() * 1000000;
 	}
 
 	private void letter(GuiGraphicsExtractor g, int x, int y, String name, int color) {

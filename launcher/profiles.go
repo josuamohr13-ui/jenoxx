@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -63,6 +62,7 @@ type Profile struct {
 	Created     string   `json:"created,omitempty"`
 	Subs        []string `json:"subs,omitempty"`   // eingehaengte Unterpacks (IDs), siehe subpacks.go
 	Origin      string   `json:"origin,omitempty"` // importiert aus (z. B. "OneClient")
+	NoLive      string   `json:"noLive,omitempty"` // mit dieser Version des Hotwire-Javas startete das Profil nicht
 	world       string   // nur fuer diesen Start: Einzelspieler-Welt direkt oeffnen (restart.go)
 }
 
@@ -391,17 +391,16 @@ func fabricAPIPresent(dir string) bool {
 
 // installModFromURL laedt eine Mod-Datei von cdn.modrinth.com.
 func installModFromURL(dir, rawURL, filename string) (skipped bool, err error) {
-	return installModReplace(dir, rawURL, filename, "")
+	return installModReplace(dir, rawURL, filename, "", "")
 }
 
 // installModReplace wie installModFromURL; mit replace wird die alte Datei beim Update ersetzt.
-func installModReplace(dir, rawURL, filename, replace string) (skipped bool, err error) {
+func installModReplace(dir, rawURL, filename, replace, sum string) (skipped bool, err error) {
 	name, err := safeModFile(filename, false)
 	if err != nil {
 		return false, err
 	}
-	u, err := url.Parse(rawURL)
-	if err != nil || u.Scheme != "https" || u.Hostname() != "cdn.modrinth.com" {
+	if !modrinthFile(rawURL) {
 		return false, errors.New("nur Downloads von cdn.modrinth.com erlaubt")
 	}
 	if replace != "" {
@@ -415,7 +414,7 @@ func installModReplace(dir, rawURL, filename, replace string) (skipped bool, err
 	if replace == "" && strings.HasPrefix(name, "fabric-api-") && fabricAPIPresent(dir) {
 		return true, nil
 	}
-	if err := download(rawURL, filepath.Join(dir, name)); err != nil {
+	if err := fetchMod(rawURL, filepath.Join(dir, name), sum); err != nil {
 		return false, err
 	}
 	return false, finishReplace(dir, name, replace)

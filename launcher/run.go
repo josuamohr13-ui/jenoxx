@@ -231,7 +231,10 @@ func startGame(p Profile, s session) error {
 	if err := validateJavaPath(p.JavaPath); err != nil {
 		return err
 	}
-	javaExe := strings.TrimSpace(p.JavaPath)
+	javaExe, live := strings.TrimSpace(p.JavaPath), false
+	if jx := liveJavaFor(p, v.JavaVersion.MajorVersion); jx != "" {
+		javaExe, live = jx, true
+	}
 	if javaExe == "" {
 		if javaExe, err = ensureRuntime(mcDir, v.JavaVersion.Component); err != nil {
 			return err
@@ -239,6 +242,9 @@ func startGame(p Profile, s session) error {
 	}
 	vars := launchVars(mcDir, gameDir, p.VersionID, vanillaID, v, s, cp)
 	argv := commandFor(javaExe, p, v, vars)
+	if live {
+		argv = append(append([]string{argv[0]}, liveJavaArgs()...), argv[1:]...)
+	}
 
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = gameDir
@@ -247,6 +253,9 @@ func startGame(p Profile, s session) error {
 	shown, ended := make(chan struct{}), make(chan struct{})
 	var once sync.Once
 	w := &prefixWriter{prefix: "[MC] ", secret: s.Token, sink: func(line string) {
+		if strings.Contains(line, "on register of jdk.test.whitebox") { // nur Rauschen vom Hotwire-Java
+			return
+		}
 		ring.add(line)
 		noteServerLine(line, p.ID)
 		g.noteLine(line)
@@ -290,6 +299,27 @@ func startGame(p Profile, s session) error {
 			code = normExit(cmd.ProcessState.ExitCode())
 		}
 		crashed := err != nil && code != 0 && !stopped
+		if crashed && live {
+			early := true
+			select {
+			case <-shown:
+				early = false
+			default:
+			}
+			if early || javaCrashed(gameDir, g.started) { // dieses Profil vertraegt das Hotwire-Java nicht
+				profiles.update(p.ID, func(q *Profile) { q.NoLive = liveJavaVersion })
+				logln("Profil startet ab jetzt mit dem normalen Java.")
+			}
+			if early {
+				if q, ok := profiles.get(p.ID); ok {
+					q.Server, q.world = p.Server, p.world
+					ui.emit(event{Type: "game", State: "stopped", Text: p.ID, OK: true})
+					if err := startGame(q, s); err == nil {
+						return
+					}
+				}
+			}
+		}
 		if crashed {
 			report := findCrashReport(gameDir, g.started)
 			d := analyzeCrash(ring.snapshot(), readHead(report, 96<<10), code)

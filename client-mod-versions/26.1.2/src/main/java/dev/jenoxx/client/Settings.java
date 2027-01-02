@@ -626,7 +626,7 @@ public final class Settings {
 
 	// ===================== Hotwire =====================
 	public static final ClientModule HOTWIRE = new ClientModule(
-			"hotwire", "Hotwire", "Add mods, resource packs and shaders from Modrinth while you play. Packs start right away, most mods after one quick restart.",
+			"hotwire", "Hotwire", "Add mods, resource packs and shaders from Modrinth while you play. Packs start right away, mods as soon as you rejoin your world.",
 			false, ClientModule.none()).withAction(HotwireScreen::open)
 			.withStatus(Hotwire::status);
 	public static final Setting HW_OPEN = HOTWIRE.button("Add mods", "Open", HotwireScreen::open);
