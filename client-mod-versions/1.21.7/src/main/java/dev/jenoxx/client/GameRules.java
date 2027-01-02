@@ -8,7 +8,7 @@ import java.util.Random;
 
 /** Regeln der Mini Games: genauso wie auf dem Server (friend-server/src/games.js). Hier fuer Spiele gegen den Computer und zum Anzeigen erlaubter Zuege. */
 final class GameRules {
-	static final String[] KINDS = {"ttt", "four", "chess", "memory", "rps", "quick"};
+	static final String[] KINDS = {"ships", "chess", "four", "checkers", "reversi", "mill", "five", "dots", "memory", "ttt", "rps", "quick"};
 	static final Random RND = new Random();
 
 	/** Stand eines Spiels. turn 2 = beide gleichzeitig, win -1 = laeuft noch, 2 = unentschieden. */
@@ -25,6 +25,7 @@ final class GameRules {
 			s.kind = kind;
 			s.board = board;
 			s.castle = castle;
+			s.deck = deck;
 			s.turn = turn;
 			s.win = win;
 			s.ep = ep;
@@ -43,7 +44,8 @@ final class GameRules {
 			case "chess" -> "Chess";
 			case "memory" -> "Memory";
 			case "rps" -> "Rock Paper Scissors";
-			default -> "Quick Draw";
+			case "quick" -> "Quick Draw";
+			default -> GameRules2.title(kind);
 		};
 	}
 
@@ -65,6 +67,7 @@ final class GameRules {
 				s.castle = "KQkq";
 				s.white = first;
 			}
+			case "ships", "reversi", "checkers", "mill", "dots", "five" -> GameRules2.start(s, first);
 			default -> {
 				s.turn = 2;
 				s.delay = delay(1200);
@@ -87,6 +90,9 @@ final class GameRules {
 		}
 		if (s.turn != 2 && s.turn != who) {
 			return false;
+		}
+		if (GameRules2.has(s.kind)) {
+			return GameRules2.move(s, who, mv);
 		}
 		char me = (char) ('0' + who);
 		switch (s.kind) {
@@ -361,7 +367,11 @@ final class GameRules {
 	// ---------- Computer ----------
 
 	/** Zug vom Computer (Spieler who). seen = Karten, die er sich gemerkt hat (Memory). */
-	static String think(State s, int who, java.util.Map<Integer, Character> seen) {
+	/** level 0 leicht, 1 normal, 2 schwer. */
+	static String think(State s, int who, java.util.Map<Integer, Character> seen, int level) {
+		if (GameRules2.has(s.kind)) {
+			return GameRules2.think(s, who, level);
+		}
 		return switch (s.kind) {
 			case "ttt", "four" -> {
 				boolean four = s.kind.equals("four");
@@ -372,7 +382,7 @@ final class GameRules {
 					if (c < 0) {
 						continue;
 					}
-					double v = -search(put(s.board, c, (char) ('0' + who)), 1 - who, four ? 5 : 4, -1e9, 1e9, four) + RND.nextDouble() * (four ? 0.4 : 0.9);
+					double v = -search(put(s.board, c, (char) ('0' + who)), 1 - who, four ? 1 + level * 3 : level * 4, -1e9, 1e9, four) + RND.nextDouble() * (level == 0 ? four ? 3 : 150 : four ? 0.4 : 0.9);
 					if (v > top) {
 						top = v;
 						best = i;
@@ -414,7 +424,7 @@ final class GameRules {
 				for (int[] m : moves(s, w)) {
 					State n = s.copy();
 					apply(n, m[0], m[1]);
-					double v = -chess(n, !w, 1, -1e9, 1e9) + RND.nextDouble() * 0.25;
+					double v = -chess(n, !w, level, -1e9, 1e9) + RND.nextDouble() * (level == 0 ? 1.5 : 0.25);
 					if (v > top) {
 						top = v;
 						best = m;
@@ -423,7 +433,7 @@ final class GameRules {
 				yield best == null ? "giveup" : best[0] + "-" + best[1];
 			}
 			case "rps" -> String.valueOf("rps".charAt(RND.nextInt(3)));
-			default -> String.valueOf(230 + RND.nextInt(170));
+			default -> String.valueOf((level == 0 ? 330 : level == 1 ? 230 : 180) + RND.nextInt(170));
 		};
 	}
 

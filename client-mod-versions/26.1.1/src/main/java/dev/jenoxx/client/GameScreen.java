@@ -16,9 +16,10 @@ final class GameScreen extends PanelScreen {
 	private int picked = -1;
 	private boolean over, early;
 	private int earlyRound;
+	private final GameBoards boards = new GameBoards(this);
 
 	GameScreen(Screen parent) {
-		super(parent, "Mini Games", 424, 282);
+		super(parent, "Mini Games", 500, 312);
 	}
 
 	@Override
@@ -53,16 +54,30 @@ final class GameScreen extends PanelScreen {
 			return;
 		}
 		int side = Math.min(ph - 50, pw - 160), bx = px + 18, by = py + 36;
-		Ui.text(g, font, GameRules.title(s.kind), Ui.BOLD, px + pw - 122, py + 15, Ui.DIM);
+		Ui.text(g, font, Ui.fit(font, GameRules.title(s.kind), 104), Ui.BOLD, px + pw - 122, py + 15, Ui.DIM);
+		small(g, GameRules2.help(s.kind), px + 100, py + 18, Ui.DIM, pw - 240);
 		players(g, s, px + pw - 122);
 		switch (s.kind) {
-			case "ttt" -> ttt(g, s, bx, by, side, mx, my);
+			case "ttt" -> ttt(g, s, bx + (pw - 160 - side) / 2, by, side, mx, my);
 			case "four" -> four(g, s, bx, by, pw - 160, side, mx, my);
-			case "chess" -> chess(g, s, bx, by, side / 8 * 8, mx, my);
+			case "chess" -> chess(g, s, bx + (pw - 160 - side) / 2, by, side / 8 * 8, mx, my);
 			case "memory" -> memory(g, s, bx, by, pw - 160, side, mx, my);
 			case "rps" -> rps(g, s, bx, by, pw - 160, side, mx, my);
-			default -> quick(g, s, bx, by, pw - 160, side);
+			case "quick" -> quick(g, s, bx, by, pw - 160, side);
+			case "ships" -> boards.draw(g, s, bx, by, pw - 160, side, mx, my);
+			default -> boards.draw(g, s, bx + (pw - 160 - side) / 2, by, pw - 160, side, mx, my);
 		}
+		if (s.win == Games.me) {
+			GameBoards.confetti(g, px, py, pw, ph);
+		}
+	}
+
+	net.minecraft.client.gui.Font font() {
+		return font;
+	}
+
+	long window() {
+		return org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
 	}
 
 	private void players(GuiGraphicsExtractor g, GameRules.State s, int x) {
@@ -73,11 +88,20 @@ final class GameScreen extends PanelScreen {
 			int c = s.kind.equals("chess") ? i == s.white ? 0xFFF6F7FB : 0xFF2A2F3C : COLOR[i];
 			Ui.fill(g, x + 8, y + 8, 10, 10, 5, c);
 			Ui.text(g, font, Ui.fit(font, i == Games.me ? "You" : Games.names[i], 78), Ui.BOLD, x + 23, y + 9, Ui.TEXT);
-			boolean points = s.kind.matches("memory|rps|quick");
-			small(g, points ? s.score[i] + (s.kind.equals("memory") ? " pairs" : " of 3") + "   Wins " + s.wins[i] : "Wins " + s.wins[i], x + 9, y + 27, Ui.DIM, 92);
+			String n = switch (s.kind) {
+				case "memory" -> s.score[i] + " pairs   ";
+				case "rps", "quick" -> s.score[i] + " of 3   ";
+				case "ships" -> s.score[i] + " sunk   ";
+				case "reversi" -> s.score[i] + " stones   ";
+				case "dots" -> s.score[i] + " boxes   ";
+				case "checkers" -> s.score[i] + " taken   ";
+				case "mill" -> s.castle.charAt(i) != '0' ? s.castle.charAt(i) + " to place   " : s.score[i] + " taken   ";
+				default -> "";
+			};
+			small(g, n + "Wins " + s.wins[i], x + 9, y + 27, Ui.DIM, 92);
 			y += 48;
 		}
-		String t = s.win == 2 ? "Draw!" : s.win == Games.me ? "You won!" : s.win != -1 ? "You lost" : Games.myTurn() ? s.turn == 2 ? "Make your choice" : "Your turn" : "Waiting ...";
+		String t = s.win == 2 ? "Draw!" : s.win == Games.me ? "You won!" : s.win != -1 ? "You lost" : Games.myTurn() ? s.kind.equals("mill") && s.ep == 1 ? "Take a stone" : s.turn == 2 ? s.kind.equals("ships") ? "Place your ships" : "Make your choice" : "Your turn" : "Waiting ...";
 		Ui.text(g, font, t, Ui.BOLD, x + 2, y + 2, s.win == Games.me ? OK : s.win >= 0 && s.win < 2 ? RED : Games.myTurn() ? Ui.TEXT : Ui.DIM);
 		if (s.kind.equals("chess") && s.win == -1 && GameRules.check(s.board, s.turn == s.white)) {
 			small(g, "Check!", x + 2, y + 15, RED, 100);
@@ -118,7 +142,7 @@ final class GameScreen extends PanelScreen {
 	}
 
 	/** Neuer Stein springt kurz auf. */
-	private static int pop(GameRules.State s, int i, int size) {
+	static int pop(GameRules.State s, int i, int size) {
 		float k = (System.currentTimeMillis() - Games.changed) / 180f;
 		return s.last.contains(i) && k < 1 ? Math.max(2, Math.round(size * (0.4f + 0.6f * k + 0.25f * (float) Math.sin(k * Math.PI)))) : size;
 	}
@@ -159,6 +183,7 @@ final class GameScreen extends PanelScreen {
 			picked = -1;
 		}
 		List<int[]> can = turn ? GameRules.moves(s, w) : List.of();
+		float k = s.last.size() == 2 ? Math.min(1, (System.currentTimeMillis() - Games.changed) / 190f) : 1;
 		for (int i = 0; i < 64; i++) {
 			int q = w ? i : 63 - i, cx = x + i % 8 * c, cy = y + i / 8 * c;
 			boolean lit = (i % 8 + i / 8) % 2 == 0;
@@ -173,7 +198,7 @@ final class GameScreen extends PanelScreen {
 			if (Character.toLowerCase(p) == 'k' && GameRules.check(s.board, GameRules.white(p))) {
 				g.fill(cx, cy, cx + c, cy + c, 0x99FF4040);
 			}
-			if (p != '.') {
+			if (p != '.' && (k >= 1 || q != s.last.get(1))) {
 				piece(g, p, cx + c / 2, cy + c / 2, c);
 			}
 			boolean to = picked >= 0 && can.stream().anyMatch(m -> m[0] == picked && m[1] == q);
@@ -191,6 +216,11 @@ final class GameScreen extends PanelScreen {
 			} else if (turn && p != '.' && GameRules.white(p) == w) {
 				hit(cx, cy, c, c, () -> picked = picked == q ? -1 : q);
 			}
+		}
+		if (k < 1) {
+			int f = w ? s.last.get(0) : 63 - s.last.get(0), t = w ? s.last.get(1) : 63 - s.last.get(1);
+			float e = 1 - (1 - k) * (1 - k);
+			piece(g, s.board.charAt(s.last.get(1)), Math.round(x + c / 2f + (f % 8 + (t % 8 - f % 8) * e) * c), Math.round(y + c / 2f + (f / 8 + (t / 8 - f / 8) * e) * c), c);
 		}
 	}
 

@@ -41,7 +41,7 @@ public final class CosmeticsLayer extends RenderLayer<AvatarRenderState, PlayerM
 
 			@Override
 			public void layer(PoseStack ps, ResourceLocation texture, int kind, Cosmetics.Geometry geo) {
-				collector.order(kind).submitCustomGeometry(ps, type(texture, kind), geo::draw);
+				collector.order(kind == Take.SOLID ? 0 : kind + 8).submitCustomGeometry(ps, type(texture, kind), geo::draw);
 			}
 		}, m.root(), m.head, m.body,
 				m.rightArm, m.leftArm, m.rightLeg, m.leftLeg, st.ageInTicks, st.walkAnimationSpeed,

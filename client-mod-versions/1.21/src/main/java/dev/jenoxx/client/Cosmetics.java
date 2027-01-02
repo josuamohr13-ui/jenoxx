@@ -477,13 +477,12 @@ public final class Cosmetics {
 		if (pet != null && Settings.CO_PET_MODE.get() > 0) {
 			code = code.replace("pet:" + pet, "pet:" + pet + "@" + "fws".charAt(petMode(pet)));
 		}
-		// Pixel-Stil: "p" am Ende
+		// "p" am Ende: aeltere Versionen kennen noch zwei Stile und zeigen damit den Pixel-Stil
 		StringBuilder sb = new StringBuilder();
 		for (String part : code.split(",")) {
 			int c = part.indexOf(':'), at = part.indexOf('@');
 			sb.append(sb.length() > 0 ? "," : "").append(part);
-			int look = c > 0 && !part.startsWith("minime:") ? style(part.substring(c + 1, at > 0 ? at : part.length())) : 0;
-			if (look > 0) {
+			if (c > 0 && !part.startsWith("minime:") && !part.startsWith("cape:")) {
 				sb.append(at > 0 ? "" : "@").append("p");
 			}
 		}
@@ -535,30 +534,16 @@ public final class Cosmetics {
 	/** Antwort des Freunde-Servers: "name=code;name2=code2" fuer die Spieler in der Naehe. */
 	public static void setRemote(String data) {
 		REMOTE.clear();
-		REMOTE_BLOCK.clear();
 		for (String entry : data.split(";")) {
 			int e = entry.indexOf('=');
 			if (e > 0) {
 				String name = entry.substring(0, e).toLowerCase(Locale.ROOT);
 				REMOTE.put(name, decode(entry.substring(e + 1)));
-				Map<Slot, Integer> block = new EnumMap<>(Slot.class);
-				for (String part : entry.substring(e + 1).split(",")) {
-					if (part.matches("[a-z]+:[^@]*@[fws]?[bp]") && !part.startsWith("minime:")) {
-						for (Slot s : Slot.values()) {
-							if (part.startsWith(s.name().toLowerCase(Locale.ROOT) + ":")) {
-								block.put(s, 2); // "b" = frueherer Minecraft-Stil
-							}
-						}
-					}
-				}
-				if (!block.isEmpty()) {
-					REMOTE_BLOCK.put(name, block);
-				}
 			}
 		}
 	}
 
-	// ---------- Stil: rund und fein (realistisch) oder aus Quadern (Minecraft) ----------
+	// ---------- Stil: alles ist ein Pixel-Modell, nur Umhaenge sind feiner Stoff ----------
 
 	/** Was gerade gezeichnet wird, soll aus Quadern und groben Pixeln bestehen (nur im Render-Thread). */
 	static boolean blocky;
@@ -580,97 +565,9 @@ public final class Cosmetics {
 		return !blocky ? key : pixel ? key + "#p" : key + "#b";
 	}
 
-	private static final Map<String, Map<Slot, Integer>> REMOTE_BLOCK = new ConcurrentHashMap<>();
-	private static String styleCode;
-	private static final Map<String, Integer> STYLE = new HashMap<>();
-
-	private static Map<String, Integer> styles() {
-		String code = Settings.CO_STYLE_OWN.getText();
-		if (!code.equals(styleCode)) {
-			styleCode = code;
-			STYLE.clear();
-			for (String p : code.split(",")) {
-				int e = p.indexOf('=');
-				if (e > 0) {
-					STYLE.put(p.substring(0, e), p.endsWith("r") ? 0 : 2);
-				}
-			}
-		}
-		return STYLE;
-	}
-
-	/** Stil fuer alles, was nicht einzeln gewaehlt ist. */
-	private static int base() {
-		return Settings.CO_STYLE.get() > 0 ? 2 : 0;
-	}
-
-	/** In welchem Stil traegt man selbst dieses Cosmetic? 0 realistisch, 2 Pixel. */
-	static int style(String id) {
-		return styles().getOrDefault(id, base());
-	}
-
-	static void setStyle(String id, int style) {
-		Map<String, Integer> m = new java.util.TreeMap<>(styles());
-		m.remove(id);
-		if (style != base()) {
-			m.put(id, style);
-		}
-		StringBuilder sb = new StringBuilder();
-		m.forEach((k, v) -> sb.append(sb.length() > 0 ? "," : "").append(k).append(v == 2 ? "=p" : "=r"));
-		Settings.CO_STYLE_OWN.setText(sb.toString());
-		Settings.save();
-	}
-
-	/** Mehrere auf einmal umstellen (ein ganzes Set). */
-	static void setStyles(java.util.Collection<String> ids, int style) {
-		for (String id : ids) {
-			setStyle(id, style);
-		}
-	}
-
-	/** 0 = alle realistisch, 2 = alle Pixel, -1 = gemischt. */
-	static int styleOfAll(java.util.Collection<String> ids) {
-		int is = -2;
-		for (String id : ids) {
-			int s = style(id);
-			is = is == -2 || is == s ? s : -1;
-		}
-		return is == -2 ? 0 : is;
-	}
-
-	/** 0 = alles realistisch, 2 = alles Pixel, -1 = gemischt. */
-	static int allStyle() {
-		return styles().isEmpty() ? base() : -1;
-	}
-
-	static void setAllStyle(int style) {
-		Settings.CO_STYLE.set(style > 0 ? 1 : 0);
-		Settings.CO_STYLE_OWN.setText("");
-		Settings.save();
-	}
-
-	/** Hat dieses Cosmetic ueberhaupt mehrere Stile? Der Mini Me ist immer eine Minecraft-Figur. */
-	static boolean hasStyles(Item it) {
-		return it.slot() != Slot.MINIME;
-	}
-
-	/** Stil fuer das, was ein Spieler an diesem Platz traegt. */
-	static int styleFor(int entityId, Slot slot, String id) {
-		if (PreviewExport.exporting) {
-			return look();
-		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || entityId == mc.player.getId() || CosmeticTiles.of(entityId) != null) {
-			int at = id.indexOf('@');
-			return style(at > 0 ? id.substring(0, at) : id);
-		}
-		int how = Settings.CO_STYLE_OTHERS.get();
-		if (how > 0) {
-			return how == 1 ? 0 : 2;
-		}
-		Entity e = mc.level == null ? null : mc.level.getEntity(entityId);
-		Map<Slot, Integer> s = e == null ? null : REMOTE_BLOCK.get(e.getName().getString().toLowerCase(Locale.ROOT));
-		return s == null ? 0 : s.getOrDefault(slot, 0);
+	/** Stil eines Platzes: 2 Pixel-Modell, 0 feiner Stoff (Umhang) oder eigene Figur (Mini Me). */
+	static int style(Slot slot) {
+		return slot == Slot.CAPE || slot == Slot.MINIME ? 0 : 2;
 	}
 
 	/** Was die Maus im Cosmetics-Menue gerade zeigt: der eigene Spieler probiert es an (nur fuer einen selbst sichtbar). */
@@ -1099,7 +996,7 @@ public final class Cosmetics {
 		boolean export = PreviewExport.exporting;
 		Sink sink = export ? to : Layers.begin(to);
 		if (!export) {
-			look(base()); // Requisiten der Emotes
+			look(2); // Requisiten der Emotes
 		}
 		try {
 			EmoteFx.render(entityId, pose, sink, root, head, body, rightArm, leftArm, light);
@@ -1156,7 +1053,7 @@ public final class Cosmetics {
 			if (hasBack && e.getKey() == Slot.CAPE) {
 				continue; // der Umhang wuerde durch Rucksack/Schwert gehen
 			}
-			look(styleFor(entityId, e.getKey(), e.getValue()));
+			look(style(e.getKey()));
 			if (e.getKey() == Slot.SHOES) {
 				// Schuhe: an jedem Bein einer (linker Schuh gespiegelt)
 				for (int s = 0; s < 2; s++) {
@@ -1371,7 +1268,7 @@ public final class Cosmetics {
 		}
 		pose.pushPose();
 		arm.translateAndRotate(pose);
-		look(style(id));
+		look(2);
 		// Zeit klein halten: als float waere currentTimeMillis()/50 so gross, dass sich die Animation kaum bewegt
 		if (!CosmeticsXmas.armband(id, -1, pose, sink, light)) {
 			armband(id, pose, sink, (System.currentTimeMillis() % 86_400_000L) / 50f, light);
@@ -1461,7 +1358,7 @@ public final class Cosmetics {
 	 * schwingen nach, Haut schlaegt langsam und kraeftig, Schmetterlinge flattern schnell, Kristall/Metall schweben.
 	 */
 	private static void wings(int entityId, String id, PoseStack pose, Sink sink, float t, float walk, boolean hasCape, int light) {
-		if (pixel && Art.textured() && rigWings(entityId, id, pose, sink, t, hasCape, light)) {
+		if (pixel && rigWings(entityId, id, pose, sink, t, hasCape, light)) {
 			return;
 		}
 		WingShapes.Sprite made = pixel ? PixelWings.sprite(id, motion) : null;
@@ -1919,7 +1816,7 @@ public final class Cosmetics {
 
 	/** Pixel-Stil: Modell mit Knochen ({@link RigWear}), falls es eins gibt. */
 	private static boolean rigWear(String id, PoseStack pose, Sink sink, float t, int light) {
-		RigWear.Wear w = pixel && Art.textured() ? RigWear.get(id) : null;
+		RigWear.Wear w = pixel ? RigWear.get(id) : null;
 		if (w == null) {
 			return false;
 		}
@@ -2059,7 +1956,7 @@ public final class Cosmetics {
 	// ---- Schuhe (Bein: x -2..2, y 0..12, z -2..2; side +1 rechts, -1 links) ----
 
 	private static void shoe(String id, PoseStack pose, Sink sink, float t, int light, int side) {
-		if (pixel && Art.textured() && RigWear.get(id) != null) { // der linke Schuh ist gespiegelt
+		if (pixel && RigWear.get(id) != null) { // der linke Schuh ist gespiegelt
 			pose.pushPose();
 			pose.scale(side, 1, 1);
 			rigWear(id, pose, sink, t, light);
@@ -2142,6 +2039,9 @@ public final class Cosmetics {
 	// ---- Auren (um den Koerper; Koerper-Mitte bei y=6) ----
 
 	private static void aura(String id, PoseStack pose, Sink sink, float t) {
+		if (rigWear(id, pose, sink, t, FULL_BRIGHT)) {
+			return;
+		}
 		if (CosmeticsAngel.aura(id, motion, pose, sink, t) || CosmeticsWild.aura(id, motion, pose, sink, t) || CosmeticsMyth.aura(id, motion, pose, sink, t)) {
 			return;
 		}
@@ -2254,6 +2154,12 @@ public final class Cosmetics {
 	}
 
 	static void petModel(String id, PoseStack pose, Sink sink, float t, int light) {
+		RigPets.Pet rig = pixel ? RigPets.get(id) : null;
+		if (rig != null) {
+			RigPets.Act a = new RigPets.Act(t, petStep(t), petMove(), lim(motion.tipX, 40), lim(motion.tipZ, 40));
+			RigDraw.draw("pet/" + id, rig.rig, () -> rig.pose(a), pose, sink, light, 0.5f);
+			return;
+		}
 		if (CosmeticsAngel.pet(id, motion, pose, sink, t, light) || CosmeticsWild.pet(id, motion, pose, sink, t, light) || CosmeticsMyth.pet(id, motion, pose, sink, t, light)) {
 			return;
 		}

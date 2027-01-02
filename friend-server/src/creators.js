@@ -5,6 +5,7 @@
  *   ADMIN CREATOR name code | ADMIN CREATOR name none | ADMIN CREATORS
  *   CODE code ("-" = keinen mehr)          -> PERKS
  *   CWISH b64(text) farbe                  Creator wuenscht sich ein Symbol, "-" = Wunsch zurueck
+ *   ADMIN CREATORICON name nummer|none     welches fertige Symbol ein Creator traegt
  *   ADMIN WISHES | ADMIN WISH name open|work|no
  *
  * Ein Symbol fertig machen: in tools/creator-icons/Draw.java zeichnen und bei SHIP eintragen (die Reihenfolge dort ist die Nummer,
@@ -13,10 +14,13 @@
  */
 /** Fertige Symbole: Name klein geschrieben (= uid) -> [Nummer, Farbe]. */
 export const MADE = {};
+/** So viele fertige Symbole gibt es (wie Creators.TOTAL in der Mod) und ihre Farbe. 0 = Stern mit Sonnenbrille, den traegt der erste Creator. */
+export const ICONS = [0xffffff];
 export const CREATOR_TABLES = `
 	CREATE TABLE IF NOT EXISTS creators (uid TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, icon INTEGER NOT NULL DEFAULT 0, rgb INTEGER NOT NULL DEFAULT 16777215, since INTEGER);
 	CREATE TABLE IF NOT EXISTS creator_fans (uid TEXT PRIMARY KEY, code TEXT NOT NULL, since INTEGER);
 	CREATE TABLE IF NOT EXISTS creator_wishes (uid TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, rgb INTEGER NOT NULL, at INTEGER NOT NULL, state TEXT NOT NULL DEFAULT 'open', had INTEGER NOT NULL DEFAULT 0, told INTEGER NOT NULL DEFAULT 0);
+	CREATE TABLE IF NOT EXISTS creator_icons (uid TEXT PRIMARY KEY, icon INTEGER NOT NULL);
 	CREATE INDEX IF NOT EXISTS creator_fans_code ON creator_fans (code);
 `;
 const CODE_RE = /^[a-z0-9_]{3,16}$/;
@@ -77,7 +81,7 @@ export class Creators {
 	perks(uid) {
 		const own = this.byUid(uid), f = this.hub.one("SELECT c.* FROM creator_fans f JOIN creators c ON c.code = f.code WHERE f.uid = ?", uid), out = {};
 		if (own) {
-			out.creator = { code: own.code, ...this.look(uid), fans: this.fans(own.code), week: this.week(own.code) };
+			out.creator = { code: own.code, ...this.look(uid), fans: this.fans(own.code), week: this.week(own.code), last: this.last(own.code) };
 			const w = this.wishOf(uid);
 			if (w) {
 				out.creator.wish = { text: w.text, rgb: w.rgb, state: w.state };
@@ -91,9 +95,30 @@ export class Creators {
 		return out;
 	}
 
-	/** [Nummer, Farbe] oder null, solange noch keins gezeichnet ist. */
+	/** [Nummer, Farbe] oder null, solange noch keins da ist. Vom Besitzer ausgesucht, sonst fuer ihn gezeichnet, sonst bekommt der erste Creator Symbol 0. */
 	made(uid) {
-		return Object.hasOwn(MADE, uid) ? MADE[uid] : null;
+		const set = this.hub.one("SELECT icon FROM creator_icons WHERE uid = ?", uid);
+		if (set) return ICONS[set.icon] === undefined ? null : [set.icon, ICONS[set.icon]];
+		if (Object.hasOwn(MADE, uid)) return MADE[uid];
+		const first = this.hub.one("SELECT uid FROM creators ORDER BY since, rowid LIMIT 1");
+		return first && first.uid === uid ? [0, ICONS[0]] : null;
+	}
+
+	/** Die letzten 20, die diesen Code benutzt haben: [Name, seit wann]. */
+	last(code) {
+		return this.hub.all("SELECT f.uid, f.since, u.name FROM creator_fans f LEFT JOIN users u ON u.id = f.uid WHERE f.code = ? ORDER BY f.since DESC LIMIT 20", code).map((f) => [f.name || f.uid, f.since || 0]);
+	}
+
+	/** Nur der Besitzer: Symbol aussuchen. */
+	iconSet(ws, rawName, raw, done) {
+		const uid = String(rawName || "").toLowerCase(), c = this.byUid(uid), n = raw === "none" ? -1 : Number(raw);
+		if (!c) return this.hub.error(ws, "This player is not a creator.");
+		if (n !== -1 && ICONS[n] === undefined) return this.hub.error(ws, "This icon does not exist.");
+		this.hub.sql.exec("INSERT OR REPLACE INTO creator_icons (uid, icon) VALUES (?, ?)", uid, n);
+		this.hub.sendPerks(uid);
+		this.hub.all("SELECT uid FROM creator_fans WHERE code = ?", c.code).forEach((f) => this.hub.sendPerks(f.uid));
+		this.list(ws);
+		return done(c.name + (n < 0 ? " has no icon now." : " has a new icon."));
 	}
 
 	look(uid) {
@@ -187,6 +212,7 @@ export class Creators {
 			hub.sql.exec("DELETE FROM creator_fans WHERE code = ?", old.code);
 			hub.sql.exec("DELETE FROM creators WHERE uid = ?", uid);
 			hub.sql.exec("DELETE FROM creator_wishes WHERE uid = ?", uid);
+			hub.sql.exec("DELETE FROM creator_icons WHERE uid = ?", uid);
 			hub.sendPerks(uid);
 			fans.forEach((f) => hub.sendPerks(f.uid));
 			this.list(ws);

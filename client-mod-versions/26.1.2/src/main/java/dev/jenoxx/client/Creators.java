@@ -16,7 +16,15 @@ import java.util.List;
  */
 final class Creators {
 	/** So viele Symbole kennt diese Version (jedes fuer einen Creator gezeichnet). In der Schrift "icons": ab U+E010 der Koerper, der eingefaerbt wird, ab U+E040 die bunten Teile darueber. */
-	static final int TOTAL = 0;
+	static final int TOTAL = 1;
+	/** Symbole ohne eigenen Koerper: sie liegen auf dem Stern, der seine Rollenfarbe behaelt. Zeichen ab U+E070. */
+	private static final java.util.Set<Integer> STAR = java.util.Set.of(0);
+
+	/** Jemand, der den eigenen Code benutzt, und seit wann (Millisekunden). */
+	record Fan(String name, long since) {}
+
+	/** Die letzten 20, neue zuerst; nur beim eigenen Creator-Eintrag bekannt. */
+	static volatile List<Fan> fans = List.of();
 	/** Wunsch fuer ein eigenes Symbol: open, work, no oder done. */
 	record Wish(String name, String text, int rgb, String state) {}
 
@@ -48,6 +56,13 @@ final class Creators {
 	static void onPerks(JsonObject o) {
 		own = o.has("creator") ? read(o.getAsJsonObject("creator"), Minecraft.getInstance().getUser().getName()) : null;
 		JsonObject c = own == null ? new JsonObject() : o.getAsJsonObject("creator");
+		List<Fan> l = new ArrayList<>();
+		if (c.has("last")) {
+			for (var e : c.getAsJsonArray("last")) {
+				l.add(new Fan(e.getAsJsonArray().get(0).getAsString(), e.getAsJsonArray().get(1).getAsLong()));
+			}
+		}
+		fans = l;
 		wish = c.has("wish") ? wish(c.getAsJsonObject("wish")) : null;
 		fan = o.has("fan") ? read(o.getAsJsonObject("fan"), "") : null;
 	}
@@ -114,6 +129,9 @@ final class Creators {
 	/** Zwei Zeichen uebereinander: \ue0ff geht genau eine Zeichenbreite zurueck. */
 	static MutableComponent glyph(int icon, int rgb) {
 		var s = NameStyle.icon(null, false).getStyle();
+		if (STAR.contains(icon)) {
+			return on(NameStyle.icon(null, false), icon);
+		}
 		return Component.empty().append(Component.literal(String.valueOf((char) (0xE010 + icon))).withStyle(s.withColor(rgb)))
 				.append(Component.literal("\ue0ff" + (char) (0xE040 + icon)).withStyle(Gfx.noShadow(s.withColor(0xFFFFFF))));
 	}
@@ -123,13 +141,31 @@ final class Creators {
 		return Component.literal("\ue0fe").withStyle(NameStyle.icon(null, false).getStyle());
 	}
 
-	/** Stern, dahinter das Creator-Symbol (falls es eins gibt), dann ein Leerzeichen. */
+	private static MutableComponent on(MutableComponent star, int icon) {
+		return Component.empty().append(star).append(Component.literal("\ue0ff" + (char) (0xE070 + icon)).withStyle(Gfx.noShadow(NameStyle.icon(null, false).getStyle().withColor(0xFFFFFF))));
+	}
+
+	/**
+	 * Was vor dem Namen steht, wenn man ein Creator-Symbol traegt: auf dem Stern liegt es direkt (die Rolle sieht man an seiner Farbe);
+	 * andere Symbole ersetzen den Stern, dann zeigt ein kleines Plus die Farbe der Rolle oder JenoXx+.
+	 */
+	static MutableComponent sign(int icon, int rgb, MutableComponent star, Roles.Role role, boolean plus) {
+		if (STAR.contains(icon)) {
+			return on(star, icon);
+		}
+		MutableComponent out = glyph(icon, rgb);
+		if (role != null || plus) {
+			out.append(Component.literal("\ue0fc").withStyle(NameStyle.icon(null, false).getStyle().withColor(role != null ? role.rgb() : 0xFFFFFF)));
+		}
+		return out;
+	}
+
+	/** Stern oder Creator-Symbol, dann ein Abstand. */
 	static MutableComponent mark(String who, MutableComponent star) {
-		MutableComponent out = Component.empty().append(star);
 		int[] b = who == null || !Settings.CL_CREATOR_ICON.bool() ? null : badge(who);
 		if (b != null) {
-			return out.append(gap()).append(glyph(b[0], b[1])).append(gap()).append(gap()); // schmaler als ein Leerzeichen
+			return Component.empty().append(sign(b[0], b[1], star, Plus.roleOf(who), Plus.plusUser(who))).append(gap()).append(gap()); // schmaler als ein Leerzeichen
 		}
-		return out.append(Component.literal(" "));
+		return Component.empty().append(star).append(Component.literal(" "));
 	}
 }

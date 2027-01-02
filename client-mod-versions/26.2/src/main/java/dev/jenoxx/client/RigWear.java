@@ -13,7 +13,7 @@ final class RigWear {
 	/** Bewegung: t in Ticks, tx/tz = Spitzen haengen nach (vor/seitlich), hx/hz = Kopfneigung im Fahrtwind, alles in Grad. */
 	record Act(float t, float tx, float tz, float hx, float hz) {}
 
-	private interface Move {
+	interface Move {
 		void to(Act a);
 	}
 
@@ -47,19 +47,19 @@ final class RigWear {
 
 	// ---------- Farben (dunkel nach hell) ----------
 
-	private static final int[] GOLD = {0xFF6B3A10, 0xFF96591A, 0xFFC07F24, 0xFFE0A534, 0xFFF3C552, 0xFFFFE07E, 0xFFFFF2B8};
-	private static final int[] BLACK = {0xFF0A090E, 0xFF131218, 0xFF1D1B24, 0xFF292631, 0xFF373340, 0xFF4B4653, 0xFF656070};
-	private static final int[] WHITE = {0xFF7C8096, 0xFF9EA2B4, 0xFFBDC0CD, 0xFFD5D7DF, 0xFFE8E9ED, 0xFFF5F5F6, 0xFFFFFFFF};
-	private static final int[] RED = {0xFF3E0A12, 0xFF65101A, 0xFF8E1822, 0xFFB5242A, 0xFFD43A36, 0xFFEC5C4E, 0xFFFF8B76};
-	private static final int[] PINK = {0xFF7A2C4C, 0xFFA84469, 0xFFCF6488, 0xFFE889A6, 0xFFF6AEC2, 0xFFFFCFDC, 0xFFFFEAF0};
-	private static final int[] BLUE = {0xFF0E1C40, 0xFF15305F, 0xFF1E4884, 0xFF2B65AC, 0xFF4286CE, 0xFF69A9E6, 0xFFA3D0F8};
-	private static final int[] GREEN = {0xFF16240F, 0xFF223A15, 0xFF32541C, 0xFF477124, 0xFF62902F, 0xFF85B042, 0xFFB0D065};
-	private static final int[] STRAW = {0xFF6E4A1C, 0xFF91682A, 0xFFB3883C, 0xFFCFA652, 0xFFE2BF6E, 0xFFF0D590, 0xFFFBE9B8};
-	private static final int[] PURPLE = {0xFF160C28, 0xFF251443, 0xFF381E62, 0xFF4F2C85, 0xFF6B41AA, 0xFF8F64CC, 0xFFBC98EA};
-	private static final int[] ICE = {0xFF234C8C, 0xFF3374B8, 0xFF4FA3DA, 0xFF84CFF0, 0xFFBCECFB, 0xFFE2F8FE, 0xFFFFFFFF};
-	private static final int[] STEEL = {0xFF1E2128, 0xFF343841, 0xFF4B505B, 0xFF686E7A, 0xFF8D94A0, 0xFFB4BBC6, 0xFFE2E6EC};
-	private static final int[] YELLOW = {0xFF8A5A08, 0xFFB67E0E, 0xFFDBA11C, 0xFFF3C233, 0xFFFCD957, 0xFFFFEA8A, 0xFFFFF6C6};
-	private static final int[] SKY = {0xFF11507A, 0xFF1A77AC, 0xFF289FD8, 0xFF4CC2F2, 0xFF86DDFC, 0xFFBDEFFF, 0xFFE9FBFF};
+	static final int[] GOLD = {0xFF6B3A10, 0xFF96591A, 0xFFC07F24, 0xFFE0A534, 0xFFF3C552, 0xFFFFE07E, 0xFFFFF2B8};
+	static final int[] BLACK = {0xFF0A090E, 0xFF131218, 0xFF1D1B24, 0xFF292631, 0xFF373340, 0xFF4B4653, 0xFF656070};
+	static final int[] WHITE = {0xFF7C8096, 0xFF9EA2B4, 0xFFBDC0CD, 0xFFD5D7DF, 0xFFE8E9ED, 0xFFF5F5F6, 0xFFFFFFFF};
+	static final int[] RED = {0xFF3E0A12, 0xFF65101A, 0xFF8E1822, 0xFFB5242A, 0xFFD43A36, 0xFFEC5C4E, 0xFFFF8B76};
+	static final int[] PINK = {0xFF7A2C4C, 0xFFA84469, 0xFFCF6488, 0xFFE889A6, 0xFFF6AEC2, 0xFFFFCFDC, 0xFFFFEAF0};
+	static final int[] BLUE = {0xFF0E1C40, 0xFF15305F, 0xFF1E4884, 0xFF2B65AC, 0xFF4286CE, 0xFF69A9E6, 0xFFA3D0F8};
+	static final int[] GREEN = {0xFF16240F, 0xFF223A15, 0xFF32541C, 0xFF477124, 0xFF62902F, 0xFF85B042, 0xFFB0D065};
+	static final int[] STRAW = {0xFF6E4A1C, 0xFF91682A, 0xFFB3883C, 0xFFCFA652, 0xFFE2BF6E, 0xFFF0D590, 0xFFFBE9B8};
+	static final int[] PURPLE = {0xFF160C28, 0xFF251443, 0xFF381E62, 0xFF4F2C85, 0xFF6B41AA, 0xFF8F64CC, 0xFFBC98EA};
+	static final int[] ICE = {0xFF234C8C, 0xFF3374B8, 0xFF4FA3DA, 0xFF84CFF0, 0xFFBCECFB, 0xFFE2F8FE, 0xFFFFFFFF};
+	static final int[] STEEL = {0xFF1E2128, 0xFF343841, 0xFF4B505B, 0xFF686E7A, 0xFF8D94A0, 0xFFB4BBC6, 0xFFE2E6EC};
+	static final int[] YELLOW = {0xFF8A5A08, 0xFFB67E0E, 0xFFDBA11C, 0xFFF3C233, 0xFFFCD957, 0xFFFFEA8A, 0xFFFFF6C6};
+	static final int[] SKY = {0xFF11507A, 0xFF1A77AC, 0xFF289FD8, 0xFF4CC2F2, 0xFF86DDFC, 0xFFBDEFFF, 0xFFE9FBFF};
 
 	static int tone(int[] c, float l) {
 		return c[Math.max(0, Math.min(c.length - 1, Math.round(l * (c.length - 1))))];
@@ -97,12 +97,12 @@ final class RigWear {
 	}
 
 	/** Strick: senkrechte Maschen. */
-	private static Rig.Paint knit(int[] c, float base, int seed) {
+	static Rig.Paint knit(int[] c, float base, int seed) {
 		return (s, x, y, w, h) -> tone(c, base + lit(s, x, y, w, h, seed) * 0.8f + (x % 2 == 0 ? 0.1f : -0.1f) + ((x / 2 + y) % 2 == 0 ? 0.04f : -0.04f));
 	}
 
 	/** Ring aus vier Platten um den Kopf, jede mit demselben Bild (vorn = Bild 0, falls mehrere). */
-	private static void ring(Wear w, Rig.Bone b, float rx, float rz, float y0, float thick, float cell, Rig.Img... im) {
+	static void ring(Wear w, Rig.Bone b, float rx, float rz, float y0, float thick, float cell, Rig.Img... im) {
 		for (int i = 0; i < 4; i++) {
 			Rig.Img m = im[Math.min(i, im.length - 1)];
 			Rig.Bone q = w.rig.bone(b, 0, 0, 0, 0, i * 90, 0);
@@ -111,7 +111,7 @@ final class RigWear {
 		}
 	}
 
-	private static Rig.Img band(int w, int h, Rig.Paint p) {
+	static Rig.Img band(int w, int h, Rig.Paint p) {
 		Rig.Img m = new Rig.Img(w, h);
 		for (int y = 0; y < h; y++) {
 			for (int x = 0; x < w; x++) {
@@ -122,7 +122,7 @@ final class RigWear {
 	}
 
 	/** Schwebende Teilchen: kleine Wuerfel, die aufsteigen und dabei kleiner werden. */
-	private static void bits(Wear w, int n, float rx, float rz, float y0, float y1, float size, float speed, int... colors) {
+	static void bits(Wear w, int n, float rx, float rz, float y0, float y1, float size, float speed, int... colors) {
 		for (int i = 0; i < n; i++) {
 			int c = glow(colors[i % colors.length]);
 			Rig.Bone b = w.rig.bone(null, 0, 0, 0);
@@ -144,7 +144,7 @@ final class RigWear {
 	}
 
 	/** Kette aus Knochen: jedes Stueck haengt am vorigen und biegt sich mit (Stoffzipfel, Ohren, Fuehler). */
-	private static Rig.Bone[] chain(Wear w, Rig.Bone up, int n, float x, float y, float z, float dx, float dy, float dz) {
+	static Rig.Bone[] chain(Wear w, Rig.Bone up, int n, float x, float y, float z, float dx, float dy, float dz) {
 		Rig.Bone[] b = new Rig.Bone[n];
 		for (int i = 0; i < n; i++) {
 			b[i] = i == 0 ? w.rig.bone(up, x, y, z) : w.rig.bone(b[i - 1], dx, dy, dz);
@@ -152,7 +152,7 @@ final class RigWear {
 		return b;
 	}
 
-	private static Map<Character, Integer> pal(Object... kv) {
+	static Map<Character, Integer> pal(Object... kv) {
 		Map<Character, Integer> m = new HashMap<>();
 		for (int i = 0; i < kv.length; i += 2) {
 			m.put((Character) kv[i], (Integer) kv[i + 1]);
@@ -161,7 +161,7 @@ final class RigWear {
 	}
 
 	/** Blume, 5x5 oder 4x4. */
-	private static Rig.Img flower(int[] c, int mid, int i) {
+	static Rig.Img flower(int[] c, int mid, int i) {
 		Map<Character, Integer> m = pal('a', tone(c, 0.45f), 'b', tone(c, 0.66f), 'c', tone(c, 0.86f), 'd', tone(c, 0.3f), 'y', mid, 'o', tone(GOLD, 0.35f));
 		return i % 2 == 0 ? Rig.Img.of(m, ".bcb.", "bcbcb", "cbybc", "abcba", ".dad.") : Rig.Img.of(m, ".cb.", "byyc", "aoyb", ".ad.");
 	}
@@ -633,7 +633,7 @@ final class RigWear {
 				}
 			}
 			default -> {
-				return shoes(id, w) || back(id, w);
+				return shoes(id, w) || back(id, w) || RigGear.build(id, w) || RigAura.build(id, w);
 			}
 		}
 		return true;
@@ -642,7 +642,7 @@ final class RigWear {
 	// ---------- Schuhe: Bein x -2..2, y bis 12, z -2..2; aussen = -x (rechtes Bein, das linke ist gespiegelt) ----------
 
 	/** Schaft, Spitze und Sohle; top = Oberkante des Schafts. */
-	private static void boot(Wear w, float top, Rig.Paint shaft, Rig.Paint toe, Rig.Paint sole) {
+	static void boot(Wear w, float top, Rig.Paint shaft, Rig.Paint toe, Rig.Paint sole) {
 		Rig.Bone b = null0(w);
 		w.rig.box(b, -2.35f, top, -2.35f, 2.35f, 11.2f, 2.4f, shaft);
 		w.rig.box(b, -2.3f, 9.3f, -3.7f, 2.3f, 11.2f, -2.2f, toe);
@@ -806,7 +806,7 @@ final class RigWear {
 	}
 
 	/** Fester Knochen im Ursprung (einer je Modell genuegt). */
-	private static Rig.Bone null0(Wear w) {
+	static Rig.Bone null0(Wear w) {
 		for (Rig.Bone b : w.rig.bones) {
 			if (b.up == null && b.i == 77) {
 				return b;

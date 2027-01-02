@@ -32,7 +32,10 @@ const code = "crea" + n;
 o.send("ADMIN", "CREATOR", c.name, code.toUpperCase());
 const list = JSON.parse((await o.wait((p) => p[0] === "CREATORS"))[1]);
 ok(list.some((x) => x.name === c.name && x.code === code && x.fans === 0), "Creator angelegt, Code klein geschrieben");
-let pc = await c.perks(); ok(pc.creator && pc.creator.code === code && pc.creator.icon === -1, "Creator sieht seinen Code");
+let pc = await c.perks(); ok(pc.creator && pc.creator.code === code && pc.creator.icon === 0 && pc.creator.last.length === 0, "Creator sieht seinen Code, der erste traegt den Stern mit Sonnenbrille");
+c.send("ADMIN", "CREATORICON", c.name, "0"); ok(!!(await c.wait((p) => p[0] === "ERROR")), "Symbole verteilt nur der Besitzer");
+o.send("ADMIN", "CREATORICON", c.name, "99"); ok(!!(await o.wait((p) => p[0] === "ERROR")), "unbekanntes Symbol abgelehnt");
+o.send("ADMIN", "CREATORICON", c.name, "none"); await sleep(100); ok((await c.perks()).creator.icon === -1, "Symbol weggenommen");
 // Wunsch fuer ein eigenes Symbol
 f.send("CWISH", b64("Ein Drache"), "1"); ok(!!(await f.wait((p) => p[0] === "ERROR")), "nur Creator wuenschen sich ein Symbol");
 c.send("CWISH", b64(" "), "1"); ok(!!(await c.wait((p) => p[0] === "ERROR")), "leerer Wunsch abgelehnt");
@@ -48,15 +51,18 @@ f.send("CODE", "gibtsnicht"); ok(!!(await f.wait((p) => p[0] === "ERROR")), "unb
 c.send("CODE", code); ok(!!(await c.wait((p) => p[0] === "ERROR")), "eigener Code geht nicht");
 f.send("CODE", " " + code.toUpperCase() + " "); await f.wait((p) => p[0] === "NOTICE"); let pf = await f.perks(); ok(pf.fan && pf.fan.code === code && pf.fan.name === c.name && !pf.creator, "Fan benutzt den Code");
 g.send("WHO", c.name + "," + f.name + "," + o.name); let ex = JSON.parse((await g.wait((p) => p[0] === "JXEXTRA"))[1]);
-ok(![c, f, o].some((p) => (ex[p.name] || {}).c), "ohne gezeichnetes Symbol steht nichts am Namen");
+ok(![c, f, o].some((p) => (ex[p.name] || {}).c), "ohne Symbol steht nichts am Namen");
+o.send("ADMIN", "CREATORICON", c.name, "0"); await sleep(100); g.clear(); g.send("WHO", c.name + "," + f.name + "," + o.name); ex = JSON.parse((await g.wait((p) => p[0] === "JXEXTRA"))[1]);
+ok(ex[c.name].c[0] === 0 && ex[f.name].c[0] === 0 && !(ex[o.name] || {}).c, "Symbol ausgesucht: Creator und Fan tragen es");
+o.send("ADMIN", "CREATORICON", c.name, "none"); await sleep(100);
 { // sobald eins gezeichnet ist (MADE), haben es Creator und Fan, und der Wunsch ist erfuellt
 	const row = { uid: "x", name: "X", code: "x", state: "work", had: -1, told: 0 }, seen = [];
-	const t = new Creators({ one: (q, u) => (/creator_wishes/.test(q) || !/creator_fans/.test(q) && u !== "x" ? /creator_wishes/.test(q) ? { ...row } : null : /COUNT/.test(q) ? { n: 1 } : { ...row }), sql: { exec() {} }, notice: (u, m) => seen.push(m) });
+	const t = new Creators({ all: () => [], one: (q, u) => (/creator_icons|ORDER BY since/.test(q) ? null : /creator_wishes/.test(q) || !/creator_fans/.test(q) && u !== "x" ? /creator_wishes/.test(q) ? { ...row } : null : /COUNT/.test(q) ? { n: 1 } : { ...row }), sql: { exec() {} }, notice: (u, m) => seen.push(m) });
 	ok(t.iconOf("x") === null && t.perks("x").creator.wish.state === "work" && !seen.length, "noch nicht gezeichnet");
 	MADE.x = [3, 0xff8800];
 	const p = t.perks("x"); ok(t.iconOf("x").join() === "3," + 0xff8800 && t.iconOf("fan").join() === "3," + 0xff8800 && p.creator.icon === 3 && p.creator.wish.state === "done" && seen.length === 1, "gezeichnet: Creator und Fan haben es, der Creator erfaehrt es");
 }
-pc = await c.perks(); ok(pc.creator.fans === 1 && pc.creator.week === 1, "Creator sieht die Zahl");
+pc = await c.perks(); ok(pc.creator.fans === 1 && pc.creator.week === 1 && pc.creator.last.length === 1 && pc.creator.last[0][0] === f.name && Date.now() - pc.creator.last[0][1] < 60000, "Creator sieht die Zahl und wer es war");
 ok(c.inbox.some((p) => p[0] === "NOTICE" && un2(p[1]) === "1 person uses your creator code now."), "Creator erfaehrt vom neuen Fan, ohne Namen");
 c.clear(); f.send("CODE", code); await sleep(120); ok(!c.inbox.some((p) => p[0] === "NOTICE" || p[0] === "PERKS") && (await c.perks()).creator.fans === 1, "derselbe Code nochmal zaehlt nicht doppelt");
 c.clear(); g.send("CODE", code); await sleep(120); ok(c.inbox.some((p) => p[0] === "PERKS" && JSON.parse(p[1]).creator.fans === 2) && !c.inbox.some((p) => p[0] === "NOTICE"), "zweiter Fan: Zahl sofort neu, Meldung nicht staendig");

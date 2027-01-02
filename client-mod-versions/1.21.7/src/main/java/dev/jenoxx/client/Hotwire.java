@@ -434,6 +434,7 @@ public final class Hotwire {
 			try {
 				start(mc, all);
 				parts.forEach(p -> STARTED.put(p.id(), p.name()));
+				again = true;
 				it.text = "Running now";
 				it.state = LIVE;
 			} catch (Throwable e) {
@@ -823,6 +824,73 @@ public final class Hotwire {
 		} catch (IOException e) {
 			JenoXxClient.LOGGER.warn("Hotwire restart", e);
 		}
+	}
+
+	// ---------- Mods aus dem Launcher ----------
+
+	private static Set<Path> seen;
+	private static final Map<Path, Long> FRESH = new HashMap<>();
+	private static long folder;
+	private static int ticks;
+	/** Mods, die seit dem letzten Betreten der Welt gestartet wurden. */
+	static boolean again;
+
+	/** Alle drei Sekunden: liegt eine neue Mod im Ordner (zum Beispiel aus dem Launcher)? Dann wird sie gleich gestartet oder vorgemerkt. */
+	public static void tick(Minecraft mc) {
+		if (++ticks % 60 != 0 || !Settings.HOTWIRE.enabled) {
+			return;
+		}
+		Path dir = game().resolve("mods");
+		long at = dir.toFile().lastModified();
+		if (at == folder && FRESH.isEmpty()) {
+			return;
+		}
+		folder = at;
+		Set<Path> now = new java.util.HashSet<>();
+		try (var s = Files.list(dir)) {
+			s.filter(f -> f.getFileName().toString().endsWith(".jar")).forEach(now::add);
+		} catch (IOException e) {
+			return;
+		}
+		if (seen == null) {
+			seen = now;
+			return;
+		}
+		for (Path p : now) {
+			if (!seen.contains(p)) {
+				long size = p.toFile().length();
+				Long old = FRESH.put(p, size);
+				if (old != null && old == size && size > 0) { // fertig geladen
+					FRESH.remove(p);
+					seen.add(p);
+					arrived(mc, p);
+				}
+			}
+		}
+		FRESH.keySet().retainAll(now);
+		seen.retainAll(now);
+	}
+
+	private static void arrived(Minecraft mc, Path p) {
+		if (ITEMS.values().stream().anyMatch(i -> i.added.stream().anyMatch(a -> a.getFileName().equals(p.getFileName())))) {
+			return; // gerade hier im Fenster geholt
+		}
+		String name, id;
+		try {
+			JsonObject j = json(p);
+			name = nameOf(j);
+			id = SharePack.str(j, "id");
+		} catch (Exception e) {
+			return; // keine Fabric-Mod
+		}
+		if (FabricLoader.getInstance().isModLoaded(id) || WAITING.containsKey(id) || STARTED.containsKey(id)) {
+			return;
+		}
+		addFile(p);
+		WORK.execute(() -> mc.execute(() -> mc.execute(() -> {
+			Item it = item(p.toString());
+			FriendToasts.show(name, it.state == LIVE ? "Added and running" : it.state == RESTART ? "Ready after a quick restart in Hotwire" : it.text, "H", it.state == FAILED ? FriendToasts.GREY : FriendToasts.GREEN);
+		})));
 	}
 
 	/** Kopien vom letzten Mal wegraeumen (nur unser eigener Ordner). */

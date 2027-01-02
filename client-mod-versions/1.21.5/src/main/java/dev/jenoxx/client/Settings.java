@@ -651,6 +651,7 @@ public final class Settings {
 			true, ClientModule.none());
 	public static final Setting MG_OPEN = GAMES.button("Play against the computer", "Open", GamePickScreen::open);
 	public static final Setting MG_KEY = GAMES.keyBind("open_key", "Hotkey: open", GamePickScreen::open);
+	public static final Setting MG_LEVEL = GAMES.choice("level", "Computer", 1, "Easy", "Normal", "Hard");
 	public static final Setting MG_INVITES = GAMES.toggle("invites", "Others can invite me to play", true);
 	public static final Setting MG_SOUND = GAMES.toggle("sound", "Sounds", true);
 
@@ -868,6 +869,21 @@ public final class Settings {
 	public static final Setting CPS_FAST = CPS.slider("fast", "Colour from", 0, 20, 1, 0, v -> v == 0 ? "Off" : v + " CPS");
 	public static final Setting CPS_FAST_COLOR = CPS.color("fast_color", "Colour for fast clicking", 0xFFD166).visibleIf(() -> CPS_FAST.get() > 0);
 	public static final HudSettings CPS_HUD = HudSettings.attach(CPS, HudSettings.TOP_LEFT, 4, 58, true);
+
+	// ===================== Mouse Tracker =====================
+	public static final ClientModule MOUSE_TRACKER = new ClientModule(
+			"mouse_tracker", "Mouse Tracker", "Shows how you move your mouse and which buttons you press.", false, ClientModule.none());
+	public static final Setting MT_STYLE = MOUSE_TRACKER.choice("design", "Design", 0, "Pad", "Mouse", "Only the trail", "Joystick").pictures();
+	public static final Setting MT_SIZE = MOUSE_TRACKER.slider("size", "Size", 30, 120, 2, 56, Setting.PX);
+	public static final Setting MT_SENS = MOUSE_TRACKER.slider("strength", "How far it moves", 20, 300, 10, 100, Setting.PCT);
+	public static final Setting MT_BACK = MOUSE_TRACKER.slider("back", "Back to the middle", 10, 200, 10, 80, v -> v < 50 ? "Slow" : v < 120 ? "Normal" : "Fast")
+			.visibleIf(() -> MT_STYLE.get() != 2);
+	public static final Setting MT_TRAIL = MOUSE_TRACKER.slider("trail", "Trail", 0, 1200, 50, 450, v -> v == 0 ? "Off" : v + " ms");
+	public static final Setting MT_COLOR = MOUSE_TRACKER.color("colour", "Colour", 0x4FA8FF).visibleIf(() -> !Settings.MT_RAINBOW.bool());
+	public static final Setting MT_RAINBOW = MOUSE_TRACKER.toggle("rainbow", "Rainbow", false);
+	public static final Setting MT_KEYS = MOUSE_TRACKER.toggle("buttons", "Show mouse buttons", true).visibleIf(() -> MT_STYLE.get() != 1);
+	public static final Setting MT_SPEED = MOUSE_TRACKER.toggle("speed", "Show speed", false);
+	public static final HudSettings MT_HUD = HudSettings.attach(MOUSE_TRACKER, HudSettings.TOP_LEFT, 84, 70, false);
 
 	// ===================== No Fog =====================
 	public static final ClientModule NO_FOG = new ClientModule(
@@ -1307,7 +1323,7 @@ public final class Settings {
 	public static final Setting CL_SHOW_ICON = CLIENT.toggle("show_icon", "Show the JenoXx icon (nametags, tab list, menus)", true);
 	public static final Setting FR_PICK = CLIENT.toggle("chat_pick", "Chat open + click a player or message: small menu (add friend, message, copy)", true);
 	public static final Setting CL_SERVER_PREVIEW = CLIENT.toggle("server_preview", "Show which server it is when adding one", true);
-	public static final Setting CL_FRIEND_GAMES = CLIENT.toggle("friend_games", "Worlds and servers of friends in the title menu and server list", true);
+	public static final Setting CL_FRIEND_GAMES = CLIENT.toggle("friend_games", "Show servers and worlds of friends in the server list", true);
 	public static final Setting CL_SERVERS = CLIENT.toggle("server_button", "Multiplayer button in the pause menu (switch servers right from the game)", true);
 	public static final Setting CL_BUG = CLIENT.button("Something is broken?", "Report a bug", BugScreen::open);
 	public static final Setting CL_CRASH = CLIENT.choice("crash_reports", "Send errors with log and mod list to the JenoXx team", 0, "Ask me", "Always", "Never");
@@ -1341,10 +1357,6 @@ public final class Settings {
 	public static final Setting CO_BENCH_KEY = CLIENT.keyBind("bench_key", "Key to sit down on a bench", Bench::key)
 			.defaultKey(ClientModule.keyboard(GLFW.GLFW_KEY_G));
 	public static final Setting CO_OTHERS = CLIENT.toggle("cosmetics_others", "Show cosmetics of other JenoXx players", true);
-	public static final Setting CO_STYLE = CLIENT.choice("cosmetic_style", "Look of my cosmetics", 0, "Realistic", "Pixel style");
-	/** Einzeln gewaehlt: "id=p" (Pixel) oder "id=r" (realistisch), mit Komma getrennt; "b" war der fruehere Minecraft-Stil und zaehlt als Pixel. */
-	public static final Setting CO_STYLE_OWN = CLIENT.data("cosmetic_style_own", "");
-	public static final Setting CO_STYLE_OTHERS = CLIENT.choice("cosmetic_style_others", "Look of cosmetics on other players", 0, "As they chose", "Realistic", "Pixel style").visibleIf(() -> CO_OTHERS.bool());
 	public static final Setting CO_LIVE_TILES = CLIENT.toggle("live_tiles", "Moving cosmetics in the menu", true);
 	public static final Setting CO_WING = CLIENT.slider("wing_swing", "How far wings swing", 40, 160, 10, 100, Setting.PCT);
 	public static final Setting CO_PET_MODE = CLIENT.choice("pet_mode", "Pet position", 0, "Automatic", "Fly", "Walk", "Shoulder");
@@ -1674,6 +1686,8 @@ public final class Settings {
 	public static final Setting FB_BEHIND = FPS_BOOST.toggle("behind", "Skip animals, monsters and items behind me", true);
 	public static final Setting FB_WALLS = FPS_BOOST.toggle("walls", "Skip animals, monsters and items behind walls", true);
 	public static final Setting FB_TERRAIN = FPS_BOOST.toggle("terrain", "Search visible chunks less often (with Sodium)", true);
+	public static final Setting FB_HOLD = FPS_BOOST.toggle("hold", "Reuse the shapes of animals, monsters and players further away when there are many", true);
+	public static final Setting FB_STEADY = FPS_BOOST.toggle("steady", "Show small things less far away while the FPS stay below 60", true);
 	public static final Setting FB_PRIO = FPS_BOOST.toggle("priority", "Drawing goes first when the processor is busy (fewer stutters)", true);
 	public static final Setting FB_AMBIENT = FPS_BOOST.choice("ambient", "Particles of torches, leaves and water drops", 0, "All", "Half", "Few");
 	public static final Setting FB_H_FAR = FPS_BOOST.header("Do not draw things that are far away");
@@ -1683,6 +1697,7 @@ public final class Settings {
 	public static final Setting FB_FAR_STANDS = FPS_BOOST.slider("far_stands", "Armor stands", 0, 128, 8, 64, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_BLOCKS = FPS_BOOST.slider("far_blocks", "Chests, heads, banners and signs", 0, 64, 4, 48, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_MOBS = FPS_BOOST.slider("far_mobs", "Animals and monsters", 0, 128, 8, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
+	public static final Setting FB_FAR_SHADOWS = FPS_BOOST.slider("far_shadows", "Shader shadows of animals, monsters and items", 0, 128, 8, 40, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	public static final Setting FB_FAR_NAMES = FPS_BOOST.slider("far_names", "Name tags", 0, 64, 4, 0, v -> v == 0 ? "Always draw" : "from " + v + " blocks").visibleIf(() -> FarCull.STATES);
 	public static final Setting FB_FAR_PARTICLES = FPS_BOOST.slider("far_particles", "Particles", 0, 64, 4, 32, v -> v == 0 ? "Always draw" : "from " + v + " blocks");
 	static {

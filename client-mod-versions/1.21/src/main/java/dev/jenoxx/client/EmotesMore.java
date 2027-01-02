@@ -270,26 +270,14 @@ final class EmotesMore {
 		for (int k = 0; k < 2; k++) {
 			org.joml.Vector3f h = k == 0 ? at(rightArm, -1, 10, -2) : at(leftArm, 1, 10, -2);
 			boolean six = k == 0 != back;
-			float[] d = six ? SIX : SEVEN;
-			int n = d.length / 2, c0 = six ? 0xFF7FE0FF : 0xFFFFE27A, c1 = six ? 0xFF3A6BFF : 0xFFFF5A4A;
+			int c0 = six ? 0xFF7FE0FF : 0xFFFFE27A;
 			float up = k == 0 ? -s(t * 0.4) : s(t * 0.4), size = (1.15f + 0.16f * Math.max(0, up)) * grow;
 			pose.pushPose();
 			pose.translate((h.x + (k == 0 ? -0.6f : 0.6f)) * PX, (h.y - 7.4f + 0.5f * s(t * 0.21 + k)) * PX, h.z * PX);
 			pose.mulPose(Axis.YP.rotationDegrees((back ? 180 : 0) + 12 * s(t * 0.13 + k * 2)));
 			pose.mulPose(Axis.ZP.rotationDegrees(9 * s(t * 0.4 + 0.5) * (k == 0 ? 1 : -1)));
 			pose.scale(size, size, size);
-			float[] p = new float[n * 3], r = new float[n];
-			int[] col = new int[n];
-			for (int pass = 0; pass < 2; pass++) { // aussen farbig, vorn ein heller Kern
-				for (int i = 0; i < n; i++) {
-					p[i * 3] = d[i * 2];
-					p[i * 3 + 1] = d[i * 2 + 1];
-					p[i * 3 + 2] = pass == 0 ? 0 : -0.52f;
-					r[i] = pass == 0 ? 0.72f : 0.24f;
-					col[i] = pass == 0 ? Cosmetics.mix(c0, c1, (d[i * 2 + 1] + 3) / 6f) : 0xFFFFFFFF;
-				}
-				new Soft(Cosmetics.FULL_BRIGHT).tube(p, r, col, 10, true).submit(sink, pose);
-			}
+			RigDraw.prop(six ? "six" : "seven", pose, sink, t, Cosmetics.FULL_BRIGHT);
 			pose.popPose();
 			Soft f = new Soft(Cosmetics.FULL_BRIGHT);
 			for (int i = 0; i < 4; i++) { // Funken, wenn die Hand oben ist
@@ -337,21 +325,7 @@ final class EmotesMore {
 		pose.mulPose(Axis.ZP.rotationDegrees(5 * s(t * 0.11) - 24 * leave + 16 * (1 - come)));
 		pose.mulPose(Axis.YP.rotationDegrees(t * 3));
 		pose.scale(k, k, k);
-		int m0 = 0xFF5C6472, m1 = 0xFFC9D0DC, m2 = 0xFF8D96A6, dark = 0xFF353B47;
-		new Soft(light).lathe(0, 0, new float[]{0.1f, 5.2f, 5.6f, 11, 17.4f, 18.6f, 17.4f, 10, 7.4f, 0.1f}, new float[]{6.6f, 6.4f, 5.4f, 4.2f, 1.4f, 0, -1.1f, -3.4f, -4.2f, -4.3f},
-				new int[]{0xFFD8FFE9, 0xFFB8FFD9, dark, m0, m2, 0xFFE8ECF4, m1, m2, dark, dark}, 32, false).submit(sink, pose);
-		Soft g = new Soft(Cosmetics.FULL_BRIGHT);
-		for (int i = 0; i < 10; i++) { // Lichter am Rand laufen herum
-			double a = i * Math.PI / 5;
-			float on = 0.35f + 0.65f * Math.max(0, s(t * 0.35 - i * 1.26));
-			int col = Cosmetics.mix(0xFF2E5A48, i % 2 == 0 ? 0xFF7DFFC0 : 0xFFFFE27A, on);
-			g.ball(c(a) * 16.4f, 1.9f, s(a) * 16.4f, 1.15f, 1.15f, 1.15f, 8, 6, true, (u, q) -> col);
-		}
-		g.submit(sink, pose);
-		// kleiner Pilot unter der Glaskuppel
-		new Soft(light).ball(0, -6.6f, 0, 2.1f, 2.5f, 2.1f, 14, 10, false, (u, q) -> Cosmetics.mix(0xFF9BEF8B, 0xFF4FAF5C, q)).submit(sink, pose);
-		new Cosmetics.Mesh(light).add(-1.5f, -7.4f, -2.3f, -0.4f, -6, -1.8f, 0xFF14181C).add(0.4f, -7.4f, -2.3f, 1.5f, -6, -1.8f, 0xFF14181C).submit(sink, pose);
-		new Soft(Cosmetics.FULL_BRIGHT).dome(0, -4, 0, 7.4f, 7.2f, 7.4f, 26, 9, 1, true, (u, q) -> Cosmetics.alpha(Cosmetics.mix(0xFFFFFFFF, 0xFF9FD8FF, q), 0.3f)).submit(sink, pose);
+		RigDraw.prop("ufo", pose, sink, t, light);
 		pose.popPose();
 	}
 
@@ -451,22 +425,7 @@ final class EmotesMore {
 		turn(pose, 1.15f * in + 0.35f * carve * in + 2 * PI * ramp(tr, 0.05f, 0.95f));
 		pose.mulPose(Axis.XP.rotationDegrees(360 * ramp(tr, 0.15f, 0.8f))); // Kickflip
 		pose.scale(k, k, k);
-		new Soft(light).rounded(new float[]{-12.5f, -0.75f, -3.6f}, new float[]{12.5f, 0.75f, 3.6f}, 3.4f, 1, 10, false, q -> 0xFF22252C).submit(sink, pose);
-		Soft g = new Soft(Cosmetics.FULL_BRIGHT);
-		float pulse = 0.75f + 0.25f * s(t * 0.3);
-		for (int q = -1; q <= 1; q += 2) {
-			g.tube(new float[]{-9.5f, 0.1f, q * 3.65f, 0, 0.1f, q * 3.75f, 9.5f, 0.1f, q * 3.65f}, new float[]{0.18f, 0.34f, 0.18f}, new int[]{0xFF59D7FF, 0xFFD6F6FF, 0xFFB06BFF}, 6, true);
-			ring(g, q * 7.4f, 1.2f, 0, 2.3f, 0.42f, Cosmetics.alpha(q < 0 ? 0xFF59D7FF : 0xFFB06BFF, pulse));
-			float x = q * 7.4f;
-			int col = q < 0 ? 0xFF59D7FF : 0xFFB06BFF;
-			for (int i = 0; i < 12; i++) { // Luftkissen
-				double a = i * Math.PI / 6, e = (i + 1) * Math.PI / 6;
-				int c0 = Cosmetics.alpha(col, 0.55f * pulse), c1 = Cosmetics.alpha(col, 0);
-				g.quad(new float[]{x + c(a) * 2, 1.3f, s(a) * 2}, new float[]{x + c(e) * 2, 1.3f, s(e) * 2}, new float[]{x + c(e) * 4.4f, 6.4f, s(e) * 4.4f}, new float[]{x + c(a) * 4.4f, 6.4f, s(a) * 4.4f}, c0, c0, c1, c1, true);
-			}
-		}
-		g.submit(sink, pose);
-		new Cosmetics.Mesh(light).add(-7, -0.95f, -2.4f, -3.4f, -0.7f, 2.4f, 0xFF4A505C).add(3.4f, -0.95f, -2.4f, 7, -0.7f, 2.4f, 0xFF4A505C).submit(sink, pose);
+		RigDraw.prop("board", pose, sink, t, light);
 		pose.popPose();
 		pose.pushPose();
 		pose.translate(0, -(5.5f + 11 * jump) * in * PX, 0);
@@ -501,69 +460,11 @@ final class EmotesMore {
 		turn(pose, -1.3f * ramp(t, 0, 10) * w);
 		pose.translate(0, base * PX, 0);
 		pose.scale(k, k, k);
-		int blk = 0xFF22242C, hi = 0xFF3A3D49, gold = 0xFFD8A846, white = 0xFFF6F4EE;
-		Cosmetics.Mesh m = new Cosmetics.Mesh(light);
-		m.add(-5.5f, -11.4f, -3.4f, 5.5f, -9.4f, 4.6f, 0xFF7A1F2C); // Hocker
-		m.add(-5.2f, -9.4f, -3, 5.2f, -8.6f, 4.2f, blk);
-		for (int i = 0; i < 4; i++) {
-			float x = i % 2 == 0 ? -4.6f : 3.6f, z = i < 2 ? -2.6f : 2.8f;
-			m.add(x, -8.6f, z, x + 1, 0, z + 1, blk);
-		}
-		m.add(-13, -14.6f, -16.4f, 13, -12.6f, -10.2f, blk); // Klaviatur
-		m.add(-13, -17.4f, -16.8f, -11.4f, -12.6f, -10, hi);
-		m.add(11.4f, -17.4f, -16.8f, 13, -12.6f, -10, hi);
-		for (int i = 0; i < 19; i++) { // weisse Tasten, die gespielten gehen runter
-			float x = -11.3f + i * 1.193f;
-			boolean down = (i == 13 + Math.round(2.6f * s(t * 0.11) * -1) && s(t * 0.75) < 0) || (i == 5 + Math.round(2.4f * s(t * 0.083 + 1) * -1) && s(t * 0.5 + 1.4) < 0);
-			m.add(x, down ? -14.9f : -15.3f, -15.6f, x + 1.1f, -14.5f, -10.4f, down ? 0xFFD9E6FF : white);
-			if (i % 7 != 2 && i % 7 != 6 && i < 18) {
-				m.add(x + 0.8f, -15.8f, -15.6f, x + 1.5f, -15.2f, -12.4f, blk);
-			}
-		}
-		m.add(-13, -19.4f, -18, 13, -12.6f, -16.4f, blk);
-		m.add(-5, -23.4f, -18.4f, 5, -18.2f, -17.8f, hi); // Notenpult
-		m.add(-4, -23, -17.8f, -0.2f, -18.6f, -17.6f, white);
-		m.add(0.2f, -23, -17.8f, 4, -18.6f, -17.6f, white);
-		for (int i = 0; i < 5; i++) {
-			m.add(-3.6f, -22.2f + i * 0.75f, -17.62f, -0.6f, -22f + i * 0.75f, -17.5f, 0xFF6A6D77);
-			m.add(0.6f, -22.2f + i * 0.75f, -17.62f, 3.6f, -22f + i * 0.75f, -17.5f, 0xFF6A6D77);
-		}
-		int parts = 20;
-		float slice = 24f / parts;
-		float[] wide = new float[parts]; // Korpus: links gerade, rechts geschwungen
-		for (int i = 0; i < parts; i++) {
-			float f = (i + 0.5f) / parts;
-			wide[i] = f < 0.86f ? 13 - 12.5f * EmotesNew.ramp(f, 0.12f, 1.02f) : -13 + (float) Math.sqrt(Math.max(0, 1 - (f - 0.86f) * (f - 0.86f) / 0.0225f)) * 15.6f;
-		}
-		for (int i = 0; i < parts; i++) {
-			float z = -18 - i * slice;
-			m.add(-13, -18.6f, z - slice, wide[i], -12.8f, z, blk);
-			m.add(-13, -18.75f, z - slice, -12.4f, -18.5f, z, gold);
-			m.add(wide[i] - 0.6f, -18.75f, z - slice, wide[i] + 0.05f, -18.4f, z, gold);
-			m.add(-12.4f, -18.7f, z - slice, wide[i] - 0.6f, -18.5f, z, 0xFFB9863A); // Saitenraum
-			for (int q = 0; q < 6; q++) {
-				float x = -11.4f + q * 3.8f;
-				if (x < wide[i] - 1) {
-					m.add(x, -19, z - slice, x + 0.18f, -18.8f, z, 0xFFF3DDA6);
-				}
-			}
-		}
-		m.add(-11.6f, -12.8f, -15.6f, -9.8f, 0, -13.8f, blk);
-		m.add(9.8f, -12.8f, -15.6f, 11.6f, 0, -13.8f, blk);
-		m.add(-8, -12.8f, -39, -6.2f, 0, -37.2f, blk);
-		m.add(-1.6f, -12.8f, -19, 1.6f, -1.4f, -18.2f, blk); // Pedale
-		for (int i = -1; i <= 1; i++) {
-			m.add(i * 1.1f - 0.3f, -1.1f, -18.2f, i * 1.1f + 0.3f, -0.7f, -15.6f, gold);
-		}
-		m.submit(sink, pose);
+		RigDraw.prop("piano", pose, sink, t, light);
 		pose.pushPose(); // offener Deckel, haengt links
 		pose.translate(-13 * PX, -18.8f * PX, 0);
 		pose.mulPose(Axis.ZP.rotationDegrees(-42 * ramp(t, 6, 18)));
-		Cosmetics.Mesh lid = new Cosmetics.Mesh(light);
-		for (int i = 0; i < parts; i++) {
-			lid.add(0, -0.7f, -18 - (i + 1) * slice, wide[i] + 13, 0, -18 - i * slice, hi);
-		}
-		lid.submit(sink, pose);
+		RigDraw.prop("lid", pose, sink, t, light);
 		pose.popPose();
 		pose.popPose();
 		pose.pushPose();
@@ -580,25 +481,26 @@ final class EmotesMore {
 
 	private static void bunch(PoseStack pose, Cosmetics.Sink sink, ModelPart rightArm, float t, float w, int light) {
 		org.joml.Vector3f h = at(rightArm, -1, 10.4f, 0);
-		int[] cols = {0xFFFF5F6D, 0xFFFFC23D, 0xFF4FA8FF, 0xFF5BD98A, 0xFFB57BFF, 0xFFFF8FC4, 0xFFF4F6FA, 0xFF59D7E8, 0xFFFF9A4A};
 		float[][] at = {{0, -27, 0}, {-6.6f, -22, 1.5f}, {6.6f, -22, -1.5f}, {-2.6f, -20, -6.6f}, {3, -20, 6.4f}, {-7.6f, -14.6f, -4.6f}, {7.6f, -14.6f, 4.4f}, {5.8f, -15, -6.4f}, {-5.8f, -15, 6.6f}};
 		float grow = ramp(t, 0, 10) * w;
 		if (grow < 0.02f) {
 			return;
 		}
-		Soft b = new Soft(light), l = new Soft(light);
+		Soft l = new Soft(light);
 		for (int i = 0; i < at.length; i++) {
 			float x = h.x + at[i][0] * grow + 1.1f * s(t * 0.07 + i * 1.3), y = h.y + (at[i][1] - 4) * grow + 0.7f * s(t * 0.11 + i * 2), z = h.z + at[i][2] * grow + 1.1f * c(t * 0.06 + i);
-			int cc = cols[i];
-			float r = 4.3f * grow;
-			b.ball(x, y, z, r, r * 1.16f, r, 18, 12, false, (u, q) -> Cosmetics.mix(Cosmetics.mix(cc, 0xFFFFFFFF, 0.42f * Math.max(0, 1 - q * 2.2f)), 0xFF1A1420, 0.22f * q));
-			b.ball(x, y + r * 1.2f, z, 0.6f * grow, 0.45f * grow, 0.6f * grow, 7, 4, false, (u, q) -> cc);
-			b.ball(x - r * 0.36f, y - r * 0.5f, z - r * 0.74f, r * 0.2f, r * 0.28f, r * 0.1f, 7, 5, true, (u, q) -> 0xB0FFFFFF);
+			float r = 4.6f * grow;
+			pose.pushPose();
+			pose.translate(x * PX, y * PX, z * PX);
+			pose.mulPose(Axis.YP.rotationDegrees(i * 40 + 8 * s(t * 0.05 + i)));
+			pose.mulPose(Axis.ZP.rotationDegrees(5 * s(t * 0.08 + i * 1.7)));
+			pose.scale(grow, grow, grow);
+			RigDraw.prop("balloon:" + i, pose, sink, t, light);
+			pose.popPose();
 			l.tube(new float[]{x, y + r * 1.25f, z, (x + h.x) / 2 + 0.7f * s(t * 0.1 + i), (y + r + h.y) / 2 + 1.2f, (z + h.z) / 2, h.x, h.y, h.z, h.x + 0.6f * s(t * 0.12 + i), h.y + 4.5f, h.z + 0.5f * c(t * 0.1 + i)},
 					new float[]{0.09f, 0.09f, 0.1f, 0.05f}, new int[]{0xFFE8E8EE, 0xFFE8E8EE, 0xFFE8E8EE, 0xFFE8E8EE}, 4, false);
 		}
 		l.submit(sink, pose);
-		b.submit(sink, pose);
 	}
 
 	private static void cup(PoseStack pose, Cosmetics.Sink sink, ModelPart rightArm, ModelPart leftArm, float t, float w, int light) {
@@ -622,18 +524,8 @@ final class EmotesMore {
 		pose.translate(x * PX, y * PX, z * PX);
 		pose.mulPose(Axis.YP.rotationDegrees(14 * s(t * 0.1)));
 		pose.scale(k, k, k);
-		int gold = 0xFFF0B93E, light1 = 0xFFFFE9A6, deep = 0xFFB07A1E, wood = 0xFF2B1C16;
-		new Soft(light).lathe(0, 0, new float[]{0.1f, 3.3f, 3.3f, 1.5f, 0.85f, 0.85f, 1.7f, 4.1f, 5.4f, 5.9f, 6.1f, 5.4f, 4.6f, 0.1f}, new float[]{0.6f, 0.6f, -0.5f, -1.2f, -2.2f, -4, -5, -6.8f, -9.4f, -12.4f, -13.4f, -13.4f, -12.4f, -7.6f},
-				new int[]{deep, deep, gold, gold, light1, gold, deep, gold, light1, gold, light1, deep, deep, deep}, 26, false).submit(sink, pose);
-		Soft h = new Soft(light);
-		for (int q = -1; q <= 1; q += 2) {
-			h.tube(new float[]{q * 5.7f, -12, 0, q * 8.4f, -12.2f, 0, q * 9.4f, -10.4f, 0, q * 8.2f, -8, 0, q * 5, -7.4f, 0}, new float[]{0.5f, 0.6f, 0.62f, 0.6f, 0.5f}, new int[]{gold, light1, gold, gold, deep}, 9, false);
-		}
-		h.submit(sink, pose);
-		new Cosmetics.Mesh(light).add(-3.6f, 0.4f, -3.6f, 3.6f, 3.2f, 3.6f, wood).add(-2, 1.1f, -3.75f, 2, 2.5f, -3.55f, gold).submit(sink, pose);
+		RigDraw.prop("cup", pose, sink, t, light);
 		Soft f = new Soft(Cosmetics.FULL_BRIGHT);
-		star5(f, 0, -9.8f, -5.95f, 2.3f, 0xFFFFFFFF);
-		star5(f, 0, -9.8f, 5.95f, 2.3f, 0xFFFFFFFF);
 		for (int i = 0; i < 5; i++) {
 			float pr = t * 0.04f + i / 5f, life = pr % 1f;
 			int g = (int) pr * 11 + i;
@@ -643,15 +535,6 @@ final class EmotesMore {
 		pose.popPose();
 		if (t > 14) {
 			EmoteFx.confetti(pose, sink, (t - 14) % 64, w, 40, 0);
-		}
-	}
-
-	private static void star5(Soft m, float x, float y, float z, float r, int col) {
-		float[] mid = {x, y, z};
-		for (int i = 0; i < 10; i++) {
-			double a = i * Math.PI / 5 - Math.PI / 2, b = (i + 1) * Math.PI / 5 - Math.PI / 2;
-			float ra = i % 2 == 0 ? r : r * 0.45f, rb = i % 2 == 0 ? r * 0.45f : r;
-			m.tri(mid, new float[]{x + c(a) * ra, y + s(a) * ra, z}, new float[]{x + c(b) * rb, y + s(b) * rb, z}, col, true);
 		}
 	}
 
@@ -685,13 +568,8 @@ final class EmotesMore {
 		turn(pose, -0.55f);
 		pose.mulPose(Axis.XP.rotationDegrees(-7));
 		pose.scale(k, k, k);
-		int wood = 0xFFA87443, dark = 0xFF7F5530;
+		RigDraw.prop("easel", pose, sink, t, light);
 		Cosmetics.Mesh m = new Cosmetics.Mesh(light);
-		m.add(-8.6f, -30, -1.6f, -7.4f, 0, -0.5f, wood);
-		m.add(7.4f, -30, -1.6f, 8.6f, 0, -0.5f, wood);
-		m.add(-0.6f, -33, -1.9f, 0.6f, -7, -0.8f, dark);
-		m.add(-9.6f, -10.4f, -1.4f, 9.6f, -9.2f, 1.5f, wood);
-		m.add(-10.4f, -25.8f, -0.5f, 10.4f, -10.4f, 0.4f, 0xFFF7F4EC); // Leinwand
 		float px = 20 / 16f, py = 14.6f / 12f, ox = -10, oy = -25.4f;
 		int cells = Math.round(part * 6 * 16);
 		for (int r = 0; r < 12; r++) {
@@ -705,31 +583,19 @@ final class EmotesMore {
 			}
 		}
 		m.submit(sink, pose);
-		pose.pushPose();
-		pose.translate(0, -30 * PX, -1.5f * PX);
-		pose.mulPose(Axis.XP.rotationDegrees(-24));
-		new Cosmetics.Mesh(light).add(-0.6f, 0, -0.6f, 0.6f, 32, 0.6f, dark).submit(sink, pose);
-		pose.popPose();
 		pose.popPose();
 		pose.pushPose(); // Pinsel
 		rightArm.translateAndRotate(pose);
 		int wet = paint(NIGHT[Math.min(11, (int) (Math.min(0.999f, x / PAINT) * 12))].charAt(((int) (t / 9) * 5) % 16));
-		new Cosmetics.Mesh(light).add(-1.3f, 9.3f, -4.6f * w, -0.7f, 9.9f, 1.8f, 0xFFC98F52).add(-1.35f, 9.25f, -5.6f * w, -0.65f, 9.95f, -4.5f * w, 0xFFC8CDD6)
-				.add(-1.3f, 9.3f, -7 * w, -0.7f, 9.9f, -5.5f * w, wet).submit(sink, pose);
+		RigDraw.prop("brush", pose, sink, t, light, -1, 9.6f, 0, w);
+		new Cosmetics.Mesh(light).add(-1.4f, 9.2f, -7.2f * w, -0.6f, 10, -5.6f * w, wet).submit(sink, pose);
 		pose.popPose();
 		org.joml.Vector3f h = at(leftArm, 1, 10.4f, -1);
 		pose.pushPose(); // Palette
 		pose.translate(h.x * PX, (h.y - 0.6f) * PX, (h.z - 1.5f) * PX);
 		pose.mulPose(Axis.XP.rotationDegrees(14));
-		new Soft(light).ball(0, 0, 0, 4.6f * w, 0.42f, 3.5f * w, 20, 6, false, (u, q) -> 0xFFC79A64).submit(sink, pose);
-		int[] dabs = {0xFF1B2352, 0xFF7A3F8E, 0xFFE0705E, 0xFFFFF0B8, 0xFF3B7A4E, 0xFFF2F5FA};
-		Soft d = new Soft(light);
-		for (int i = 0; i < dabs.length; i++) {
-			double a = 0.6 + i * 0.85;
-			int col = dabs[i];
-			d.ball(c(a) * 2.9f * w, -0.5f, s(a) * 2.1f * w, 0.72f * w, 0.35f, 0.62f * w, 8, 5, false, (u, q) -> col);
-		}
-		d.submit(sink, pose);
+		pose.scale(w, w, w);
+		RigDraw.prop("palette", pose, sink, t, light);
 		pose.popPose();
 	}
 }

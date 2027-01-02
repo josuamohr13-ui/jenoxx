@@ -122,7 +122,7 @@ public final class HitboxRenderer {
 				continue; // unsichtbar bleibt unsichtbar
 			}
 			int cat = category(e);
-			if (!wanted(cat) || FarCull.hideHitbox(e)) {
+			if (!wanted(cat) || FarCull.hideHitbox(e) || FarCull.covered(e.getId())) {
 				continue;
 			}
 			double dx = Mth.lerp(pt, e.xOld, e.getX());

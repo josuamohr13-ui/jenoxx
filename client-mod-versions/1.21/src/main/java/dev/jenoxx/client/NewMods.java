@@ -20,6 +20,7 @@ public final class NewMods {
 			VoiceHud.tick(mc);
 			SkillPractice.tick(mc);
 			Games.tick();
+			Hotwire.tick(net.minecraft.client.Minecraft.getInstance());
 			ConnectedTextures.tick(mc);
 			PartnerMods.tick();
 			UkuHud.tick();

@@ -1295,6 +1295,7 @@ export class FriendHub {
 		};
 		if (op === "ROLES") return this.sendRoles(ws);
 		if (op === "CREATORS") return this.creators.list(ws);
+		if (op === "CREATORICON") return this.creators.iconSet(ws, p[2], p[3], done);
 		if (op === "WISHES" || op === "WISH") {
 			if (op === "WISH" && !this.creators.wishSet(p[2], lc(p[3] || ""))) return this.error(ws, "This wish does not exist anymore.");
 			return this.send(ws, "WISHES", JSON.stringify(this.creators.wishes()));

@@ -44,11 +44,17 @@ export const knows = (info) => {
 	return !!info.game && (!m || Number(m[1]) >= 124 || (Number(m[1]) === 123 && !!m[2]));
 };
 
+/** Kennt dieses Spiel auch die neueren Mini Games (Schiffe versenken usw.)? */
+export const knowsNew = (info) => {
+	const m = /beta\.(\d+)(?:\.(\d+))?/.exec(info.game || "");
+	return !!info.game && (!m || Number(m[1]) >= 126 || (Number(m[1]) === 125 && Number(m[2] || 0) >= 16));
+};
+
 /** Warum kann man diesen Spieler gerade nicht einladen? "" = geht. */
-export function whyNot(all, shown) {
+export function whyNot(all, shown, ok = knows) {
 	if (!all.length) return shown + " is not online right now.";
 	if (!all.some((i) => i.game)) return shown + " only has the launcher open. " + shown + " needs to start the game first.";
-	if (!all.some(knows)) return shown + " has an old JenoXx version. " + shown + " only needs to close the game and restart the launcher.";
+	if (!all.some(ok)) return shown + " has an old JenoXx version. " + shown + " only needs to close the game and restart the launcher.";
 	return "";
 }
 

@@ -196,9 +196,22 @@ public final class AccountSwitch {
 		}
 	}
 
+	/** Dieselbe Welt oder denselben Server noch einmal betreten, zum Beispiel nach einer neuen Mod. */
+	public static void rejoin(Minecraft mc) {
+		if (mc.level == null || mc.getConnection() == null || leaving) {
+			return;
+		}
+		var own = mc.getSingleplayerServer();
+		world = own == null ? "" : own.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString();
+		rejoin = own == null ? mc.getCurrentServer() : null;
+		leaving = true;
+		wait = 0;
+		mc.getConnection().getConnection().disconnect(Component.literal("Rejoining..."));
+	}
+
 	/** Jeden Tick: nach dem Verlassen wieder verbinden bzw. ins Hauptmenue. */
 	public static void tick(Minecraft mc) {
-		if (!leaving || mc.level != null || ++wait < 10) {
+		if (!leaving || mc.level != null || ++wait < 10 || !world.isEmpty() && mc.getSingleplayerServer() != null) {
 			return;
 		}
 		leaving = false;
@@ -206,10 +219,17 @@ public final class AccountSwitch {
 		if (rejoin != null) {
 			ConnectScreen.startConnecting(title, mc, ServerAddress.parseString(rejoin.ip), rejoin, false, null);
 			rejoin = null;
+		} else if (!world.isEmpty()) {
+			String w = world;
+			world = "";
+			mc.gui.setScreen(title);
+			mc.createWorldOpenFlows().openWorld(w, () -> mc.gui.setScreen(title));
 		} else {
 			mc.gui.setScreen(title);
 		}
 	}
+
+	private static String world = ""; // eigene Welt, in die es zurueck geht
 
 	private interface Job<T> {
 		T run() throws Exception;

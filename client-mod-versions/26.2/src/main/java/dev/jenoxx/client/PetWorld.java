@@ -46,8 +46,9 @@ public final class PetWorld {
 		double base, wx, wz, floor;
 		/** Fertig geformte Figur und Schatten, werden hoechstens 60-mal je Sekunde neu gerechnet. */
 		final Take body = new Take(), shade = new Take();
-		String shaped;
-		int style, shapedStyle;
+		/** Teile mit eigener Textur. */
+		final Map<net.minecraft.resources.Identifier, Take> pics = new HashMap<>();
+		String shaped, pictured;
 		long shapedAt;
 		double detailAt = -9;
 
@@ -108,7 +109,6 @@ public final class PetWorld {
 				p.put(spot(owner));
 			}
 			p.id = id;
-			p.style = Cosmetics.styleFor(owner.getId(), Cosmetics.Slot.PET, id);
 			p.low = mode == Cosmetics.PET_WALK;
 			p.flies = !p.low || Cosmetics.FLOATERS.contains(id);
 			keep.add(owner.getId());
@@ -420,6 +420,8 @@ public final class PetWorld {
 		VertexConsumer vc = null;
 		java.util.List<PoseStack.Pose> glowAt = new java.util.ArrayList<>();
 		java.util.List<Take> glow = new java.util.ArrayList<>();
+		Map<net.minecraft.resources.Identifier, java.util.List<Take>> pics = new HashMap<>();
+		Map<net.minecraft.resources.Identifier, java.util.List<PoseStack.Pose>> picAt = new HashMap<>();
 		for (Map.Entry<Integer, Pet> e : ALL.entrySet()) {
 			Pet p = e.getValue();
 			Entity o = mc.level.getEntity(e.getKey());
@@ -440,10 +442,9 @@ public final class PetWorld {
 			if (vc == null) {
 				vc = src.getBuffer(Gfx.meshType());
 			}
-			if (!p.id.equals(p.shaped) || p.style != p.shapedStyle || now - p.shapedAt > (far > 10 ? 33_000_000L : 16_000_000L) * Crowd.wait(e.getKey(), far * far)) {
+			if (!p.id.equals(p.shaped) || now - p.shapedAt > (far > 10 ? 33_000_000L : 16_000_000L) * Crowd.wait(e.getKey(), far * far)) {
 				p.shapedAt = now;
 				p.shaped = p.id;
-				p.shapedStyle = p.style;
 				shape(p, e.getKey(), pt, show, far, Gfx.lightAt(mc.level, BlockPos.containing(x, y + 0.25, z)));
 			}
 			pose.pushPose();
@@ -457,6 +458,15 @@ public final class PetWorld {
 					p.body.play(vc, pose.last(), k);
 				}
 			}
+			if (!p.pics.isEmpty()) {
+				PoseStack.Pose at = pose.last().copy();
+				p.pics.forEach((tex, take) -> {
+					if (!take.empty()) {
+						picAt.computeIfAbsent(tex, k -> new java.util.ArrayList<>()).add(at);
+						pics.computeIfAbsent(tex, k -> new java.util.ArrayList<>()).add(take);
+					}
+				});
+			}
 			if (p.body.has(Take.GLOW, true)) { // Funken zuletzt, sonst stanzen sie Loecher in das, was dahinter ist
 				glowAt.add(pose.last().copy());
 				glow.add(p.body);
@@ -465,6 +475,13 @@ public final class PetWorld {
 		}
 		if (vc != null && src instanceof MultiBufferSource.BufferSource b) {
 			b.endBatch(Gfx.meshType());
+			pics.forEach((tex, list) -> {
+				VertexConsumer to = src.getBuffer(Gfx.meshType(tex));
+				for (int i = 0; i < list.size(); i++) {
+					list.get(i).play(to, picAt.get(tex).get(i));
+				}
+				b.endBatch(Gfx.meshType(tex));
+			});
 			if (!glow.isEmpty()) {
 				VertexConsumer soft = src.getBuffer(Gfx.glowType());
 				for (int i = 0; i < glow.size(); i++) {
@@ -483,6 +500,11 @@ public final class PetWorld {
 		p.shade.clear();
 		shadow(p, pose, (ps, geo) -> geo.draw(ps.last(), p.shade), show, light);
 		p.body.clear();
+		if (!p.id.equals(p.pictured)) {
+			p.pictured = p.id;
+			p.pics.clear();
+		}
+		p.pics.values().forEach(Take::clear);
 		pose.scale(-1, -1, 1);
 		float gait = Mth.lerp(pt, p.ogait, p.gait), move = Mth.lerp(pt, p.omove, p.move), sq = Mth.lerp(pt, p.osquash, p.squash);
 		pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(pt, p.opitch, p.pitch)));
@@ -496,9 +518,19 @@ public final class PetWorld {
 		}
 		Soft.detail = p.detailAt > 12 ? 0.5f : p.detailAt > 5 ? 0.62f : p.detailAt > 2.2 ? 0.8f : 1;
 		Soft.detail = Math.max(0.3f, Soft.detail * Crowd.fine(owner, far * far));
-		Cosmetics.look(p.style);
+		Cosmetics.look(2);
 		try {
-			Cosmetics.worldPet(p.id, pose, (ps, geo) -> geo.draw(ps.last(), p.body), (float) p.mo.time + owner * 7.3f, light, gait, move);
+			Cosmetics.worldPet(p.id, pose, new Cosmetics.Sink() {
+				@Override
+				public void submit(PoseStack ps, Cosmetics.Geometry geo) {
+					geo.draw(ps.last(), p.body);
+				}
+
+				@Override
+				public void submit(PoseStack ps, net.minecraft.resources.Identifier texture, Cosmetics.Geometry geo) {
+					geo.draw(ps.last(), p.pics.computeIfAbsent(texture, k -> new Take()));
+				}
+			}, (float) p.mo.time + owner * 7.3f, light, gait, move);
 		} finally {
 			Cosmetics.look(0);
 			Soft.detail = 1;

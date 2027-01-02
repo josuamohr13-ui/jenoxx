@@ -266,9 +266,6 @@ final class CosmeticsXmas {
 		}
 		Minecraft mc = Minecraft.getInstance();
 		boolean busy = entityId >= 0 && mc.level != null && mc.level.getEntity(entityId) instanceof LivingEntity le && !le.getMainHandItem().isEmpty();
-		if (cane[Soft.style()] == null) {
-			cane[Soft.style()] = cane();
-		}
 		pose.pushPose();
 		if (busy) {
 			pose.translate(-3.75f * PX, 5f * PX, 0.2f * PX);
@@ -278,48 +275,9 @@ final class CosmeticsXmas {
 			pose.translate(-1f * PX, 9.7f * PX, -0.6f * PX);
 			pose.mulPose(Axis.XP.rotationDegrees(62));
 		}
-		cane[Soft.style()].submit(sink, pose, light);
+		RigDraw.prop("cane", pose, sink, 0, light);
 		pose.popPose();
 		return true;
-	}
-
-	/** Stab nach oben (-y) mit Haken nach vorn (-z), rot-weiss gedreht. */
-	private static Soft cane() {
-		Soft m = new Soft(0);
-		int n = 44, sides = 12;
-		float[] py = new float[n + 1], pz = new float[n + 1], ty = new float[n + 1], tz = new float[n + 1];
-		float straight = 12.5f, hook = 2.5f, total = straight + hook * 3.5f;
-		for (int i = 0; i <= n; i++) {
-			float d = total * i / n;
-			if (d < straight) {
-				py[i] = 5 - d;
-				ty[i] = -1;
-			} else {
-				double a = (d - straight) / hook;
-				py[i] = 5 - straight - s(a) * hook;
-				pz[i] = -hook + c(a) * hook;
-				ty[i] = -c(a);
-				tz[i] = -s(a);
-			}
-		}
-		for (int i = 0; i < n; i++) {
-			for (int k = 0; k < sides; k++) {
-				float turn = k / (float) sides + total * i / n * 0.27f;
-				float q = (turn * 2) % 1f;
-				int col = q < 0.44f ? 0xFFD9182E : q > 0.72f && q < 0.8f ? 0xFFE98A94 : 0xFFFDFDFE;
-				for (int e = 0; e < 4; e++) {
-					int ii = i + (e >= 2 ? 1 : 0), kk = k + (e == 1 || e == 2 ? 1 : 0);
-					double a = kk * Math.PI * 2 / sides;
-					float nx = c(a), in = s(a), ny = -tz[ii] * in, nz = ty[ii] * in;
-					float r = 0.82f;
-					m.corner(nx * r, py[ii] + ny * r, pz[ii] + nz * r, nx, ny, nz, col, false);
-				}
-			}
-		}
-		for (int e = 0; e <= n; e += n) { // runde Enden
-			m.ball(0, py[e], pz[e], 0.81f, 0.81f, 0.81f, 10, 6, false, (u, w) -> 0xFFFDFDFE);
-		}
-		return m;
 	}
 
 	// ---------- Stiefel ----------

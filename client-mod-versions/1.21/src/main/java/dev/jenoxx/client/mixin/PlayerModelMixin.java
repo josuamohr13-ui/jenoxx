@@ -27,4 +27,9 @@ public abstract class PlayerModelMixin {
 		}
 		SkinLayers3D.hideFlat(m, state);
 	}
+
+	@Inject(method = "translateToHand(Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V", at = @At("TAIL"), require = 0)
+	private void jenoxx$emptyHands(net.minecraft.world.entity.HumanoidArm arm, com.mojang.blaze3d.vertex.PoseStack pose, CallbackInfo ci) {
+		dev.jenoxx.client.Emotes.holdNothing(pose);
+	}
 }

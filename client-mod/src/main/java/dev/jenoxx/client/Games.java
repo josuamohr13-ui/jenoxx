@@ -144,6 +144,11 @@ final class Games {
 			goAt = System.nanoTime() + s.delay * 1_000_000L;
 		}
 		if (old == null || !old.board.equals(s.board) || old.last.size() != s.last.size() || old.round != s.round) {
+			if (s.kind.equals("ships") && s.win == -1 && s.last.size() == 2) {
+				char p = s.board.charAt((s.last.get(1) == me ? 200 : 100) + s.last.get(0));
+				sound(p == 'o' ? SoundEvents.GENERIC_SPLASH : SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, p == 'o' ? 1.2f : 0.7f);
+				return;
+			}
 			sound(s.win == -1 || s.win == 2 ? SoundEvents.UI_BUTTON_CLICK.value() : s.win == me ? SoundEvents.PLAYER_LEVELUP : SoundEvents.NOTE_BLOCK_BASS.value(), s.win == -1 ? 1.5f : 1);
 		}
 	}
@@ -214,7 +219,7 @@ final class Games {
 		}
 		if (full.kind.equals("memory")) { // er merkt sich nicht alles
 			for (int i : full.last) {
-				if (GameRules.RND.nextFloat() < 0.6f) {
+				if (GameRules.RND.nextFloat() < 0.3f + 0.3f * Settings.MG_LEVEL.get()) {
 					SEEN.put(i, full.deck.charAt(i));
 				}
 			}
@@ -237,8 +242,12 @@ final class Games {
 			d.append(full.board.charAt(i) != '.' || full.last.contains(i) ? full.deck.charAt(i) : '?');
 		}
 		s.deck = d.toString();
+		if (s.kind.equals("ships")) { // nur das, was der Spieler sehen darf
+			s.board = GameRules2.view(full, 0);
+			s.deck = "";
+		}
 		show(s, fresh);
-		thinkAt = System.currentTimeMillis() + (full.kind.equals("memory") ? 1100 : 450);
+		thinkAt = System.currentTimeMillis() + (full.kind.equals("memory") ? 1100 : full.kind.equals("ships") ? 800 : 450);
 	}
 
 	static void tick() {
@@ -252,7 +261,8 @@ final class Games {
 		if (thinking == null) {
 			GameRules.State s = full;
 			Map<Integer, Character> seen = new HashMap<>(SEEN);
-			thinking = CompletableFuture.supplyAsync(() -> GameRules.think(s, 1, seen));
+			int level = Settings.MG_LEVEL.get();
+			thinking = CompletableFuture.supplyAsync(() -> GameRules.think(s, 1, seen, level));
 		} else if (thinking.isDone()) {
 			String mv = thinking.isCompletedExceptionally() ? "giveup" : thinking.join();
 			thinking = null;

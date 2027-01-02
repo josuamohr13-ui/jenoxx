@@ -18,6 +18,7 @@
  */
 import { CATALOG, payMethods } from "./shop.js";
 import { STEPS, analyze, beta, cleanSteps, diagnose, unpack } from "./devfix.js";
+import { advise, clues } from "./devbot.js";
 import { DAY, day, insights, label, newest, priceOf, stats } from "./devstats.js";
 
 export const DEV_TABLES = `
@@ -241,6 +242,7 @@ export class DevDesk {
 		} catch (e) {} // unvollstaendig: dann nur mit dem Text
 		h.sql.exec("UPDATE bugreports SET mods = ? WHERE rid = ?", JSON.stringify(d.mods.map((m) => m[0])), rid);
 		const ana = analyze({ kind: r.kind, text: r.text, v: r.v, mc: r.mc, ...d }, newest(h), this.common(r.sig));
+		ana.clues = clues({ text: r.text, ...d });
 		h.sql.exec("UPDATE bugreports SET ana = ? WHERE rid = ?", JSON.stringify(ana), rid);
 		if (auto && r.kind === "crash" && ana.sure === 3 && ana.steps.length && this.setting("autofix") !== "0" && !h.one("SELECT 1 AS x FROM fixes WHERE uid = ? AND sig = ? AND time > ?", r.uid, r.sig, Date.now() - 14 * DAY)) this.sendFix({ uid: r.uid, sig: r.sig, kind: "fix", why: ana.rule, steps: ana.steps, mc: r.mc, src: "auto" });
 		return ana;
@@ -489,10 +491,11 @@ export class DevDesk {
 		if (!r) return [{ error: "Nicht gefunden" }, 404];
 		const s = JSON.parse(r.sample), { key, ...d } = diagnose(r.kind, s.t), N = newest(h), versions = JSON.parse(r.versions);
 		const reports = h.all("SELECT r.rid, r.uid, r.time, r.v, r.mc, r.text, r.ana, EXISTS (SELECT 1 FROM buglogs l WHERE l.rid = r.rid) AS log FROM bugreports r WHERE r.sig = ? ORDER BY r.time DESC", sig);
-		let ana = null; // die sicherste Analyse aller Berichte
+		let withLog = false, ana = null; // die sicherste Analyse aller Berichte
 		for (const x of reports) {
-			const a = x.ana ? JSON.parse(x.ana) : await this.look(x.rid);
-			if (a && (!ana || a.sure > ana.sure)) ana = a;
+			let a = x.ana ? JSON.parse(x.ana) : null;
+			if (!a || !a.clues) a = await this.look(x.rid); // auch aeltere Berichte bekommen die Spuren
+			if (a && (!ana || a.sure > ana.sure)) [ana, withLog] = [a, !!x.log];
 		}
 		ana = ana || analyze({ kind: r.kind, text: s.t, v: s.v, mc: s.mc }, N);
 		const seen = [...new Set(Object.keys(versions).map((k) => beta(k)).filter(Boolean))].sort((a, b) => a - b), mcs = [...new Set(Object.keys(versions).map((k) => k.split(" / ")[1]))], days = new Map(h.all("SELECT day, SUM(n) AS n FROM bugdays WHERE sig = ? AND day >= ? GROUP BY day", sig, day(Date.now() - 29 * DAY)).map((x) => [x.day, x.n]));
@@ -502,8 +505,9 @@ export class DevDesk {
 			if (N && seen[seen.length - 1] < N) facts.push("In der neuesten Version (beta." + N + ") kam er noch nicht vor. Vielleicht ist er schon behoben.");
 			facts.push(mcs.length === 1 ? "Nur auf Minecraft " + mcs[0] + "." : "Auf " + mcs.length + " Minecraft-Versionen.");
 		}
-		const users = h.all("SELECT uid, time FROM bugusers WHERE sig = ? ORDER BY time DESC", sig);
-		return [{ sig, kind: r.kind, count: r.count, first: r.first, last: r.last, status: r.status, note: r.note, fixedin: r.fixedin, newest: N, sample: s, versions, ...d, title: r.title, cause: ana.cause || d.cause, player: ana.player || d.player, dev: ana.dev || d.dev, ana, facts, record: this.record(ana.rule),
+		const users = h.all("SELECT uid, time FROM bugusers WHERE sig = ? ORDER BY time DESC", sig), record = this.record(ana.rule);
+		const bot = advise({ kind: r.kind, text: s.t, people: users.length, status: r.status, newest: N, last: seen[seen.length - 1] || 0, log: withLog, record, sent: !!h.one("SELECT 1 AS x FROM fixes WHERE sig = ? AND kind = 'fix' AND state IN ('sent', 'seen', 'done')", sig) }, ana);
+		return [{ sig, kind: r.kind, count: r.count, first: r.first, last: r.last, status: r.status, note: r.note, fixedin: r.fixedin, newest: N, sample: s, versions, ...d, title: r.title, cause: ana.cause || d.cause, player: ana.player || d.player, dev: ana.dev || d.dev, ana, facts, record, bot,
 			days: Array.from({ length: 30 }, (_, i) => { const k = day(Date.now() - (29 - i) * DAY); return { d: k, n: days.get(k) || 0 }; }), 
 			reports: reports.map((x) => ({ rid: x.rid, n: h.display(x.uid), time: x.time, v: x.v, mc: x.mc, t: x.text, log: !!x.log })),
 			fixes: h.all("SELECT * FROM fixes WHERE sig = ? ORDER BY id DESC LIMIT 40", sig).map((f) => this.fixRow(f)),

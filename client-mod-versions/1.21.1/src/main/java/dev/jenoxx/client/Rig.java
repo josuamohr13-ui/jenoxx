@@ -135,6 +135,10 @@ final class Rig {
 		return plate(b, im, null, x0, y0, z, thick, 1);
 	}
 
+	Rig plate(Bone b, Img im, Img front, float x0, float y0, float z, float thick) {
+		return plate(b, im, front, x0, y0, z, thick, 1);
+	}
+
 	Rig plate(Bone b, Img im, Img front, float x0, float y0, float z, float thick, float cell) {
 		Img a = keep(im), f = front == null ? a : keep(front);
 		float x1 = x0 + im.w * cell, y1 = y0 + im.h * cell, h = thick / 2;

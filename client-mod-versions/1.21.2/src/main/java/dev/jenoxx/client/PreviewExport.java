@@ -31,6 +31,8 @@ public final class PreviewExport {
 	private static final int MAX_QUADS = 40000;
 
 	static boolean exporting;
+	/** Nur die Umrisse einer Form gesucht: Farben sind egal. */
+	static boolean rough;
 	private static String lastCode;
 	private static String lastUuid;
 
@@ -121,7 +123,7 @@ public final class PreviewExport {
 		Capture cap = new Capture();
 		boolean was = exporting;
 		int before = Cosmetics.look();
-		exporting = true;
+		exporting = rough = true;
 		Cosmetics.look(style);
 		try {
 			for (int f = 0; f < 8; f++) {
@@ -133,6 +135,7 @@ public final class PreviewExport {
 			return new float[0];
 		} finally {
 			exporting = was;
+			rough = false;
 			Cosmetics.look(before);
 			Motion.endExport();
 		}

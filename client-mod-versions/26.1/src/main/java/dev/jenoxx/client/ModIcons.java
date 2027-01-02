@@ -32,7 +32,7 @@ public final class ModIcons {
 			case "coordinates", "durability_alert", "combo", "direction", "clock", "timer", "stopwatch", "potion_status", "keystrokes",
 				 "armor_status", "server_ip", "music_overlay", "item_counter", "day_counter", "afk_timer", "height_limit", "saturation", "scoreboard", "cps", "uptime", "lyrics", "vanilla_potions", "speed", "better_f3",
 				 "shield_status", "streamer", "armor_hud", "player_preview", "item_tracker", "reach", "shader_hud", "pack_hud",
-				 "locator_bar", "horse_stats", "smooth_hotbar", "text_box", "watch_together", "voice_overlay", "action_bar" -> CAT_HUD;
+				 "locator_bar", "horse_stats", "smooth_hotbar", "text_box", "watch_together", "voice_overlay", "action_bar", "mouse_tracker" -> CAT_HUD;
 			case "chat", "nick", "tab_editor", "pings" -> CAT_CHAT;
 			case "zoom", "freelook", "fullbright", "motion_blur", "low_fire", "low_shield", "time_changer",
 				 "weather_changer", "no_hurtcam", "fov_changer" -> CAT_CAMERA;

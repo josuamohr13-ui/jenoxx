@@ -9,7 +9,7 @@ final class GamePickScreen extends PanelScreen {
 	private final String to;
 
 	GamePickScreen(Screen parent, String to) {
-		super(parent, to == null ? "Mini Games" : "Play with " + to, 372, 262);
+		super(parent, to == null ? "Mini Games" : "Play with " + to, 480, 318);
 		this.to = to;
 	}
 
@@ -24,14 +24,27 @@ final class GamePickScreen extends PanelScreen {
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int mx, int my) {
 		small(g, to == null ? "Against the computer. With friends: click on a name in the chat." : "Pick a game. " + to + " gets an invitation.", px + 18, py + 31, Ui.DIM, pw - 36);
-		int w = (pw - 36 - 16) / 3, h = (ph - 62 - 8) / 2;
+		if (to == null) {
+			String[] l = {"Easy", "Normal", "Hard"};
+			int x = px + pw - 16;
+			for (int i = 2; i >= 0; i--) {
+				int n = i, cw = Ui.width(font, l[i]) + 16;
+				x -= cw;
+				boolean sel = Settings.MG_LEVEL.get() == i, h = Ui.in(mx, my, x, py + 12, cw, 18);
+				Ui.box(g, x, py + 12, cw, 18, 9, sel ? Ui.BLUE : h ? Ui.TILE_HOVER : Ui.TILE, sel ? Ui.BLUE : Ui.LINE);
+				Ui.center(g, font, l[i], x + cw / 2, py + 17, sel ? Ui.ON_ACCENT : Ui.TEXT);
+				hit(x, py + 12, cw, 18, () -> Settings.MG_LEVEL.set(n));
+				x -= 4;
+			}
+		}
+		int w = (pw - 36 - 24) / 4, h = (ph - 60 - 16) / 3;
 		for (int i = 0; i < GameRules.KINDS.length; i++) {
 			String k = GameRules.KINDS[i];
-			int x = px + 18 + i % 3 * (w + 8), y = py + 48 + i / 3 * (h + 8);
+			int x = px + 18 + i % 4 * (w + 8), y = py + 46 + i / 4 * (h + 8);
 			boolean on = Ui.in(mx, my, x, y, w, h);
 			Ui.box(g, x, y, w, h, 12, on ? Ui.TILE_HOVER : Ui.TILE, on ? Look.alpha(Ui.TEXT, 0x70) : Ui.LINE);
-			icon(g, k, x + w / 2, y + h / 2 - 8, on ? 1.12f : 1);
-			Ui.center(g, font, GameRules.title(k), x + w / 2, y + h - 17, Ui.TEXT);
+			icon(g, k, x + w / 2, y + h / 2 - 8, on ? 1.1f : 1);
+			Ui.center(g, font, Ui.fit(font, GameRules.title(k), w - 6), x + w / 2, y + h - 17, Ui.TEXT);
 			hit(x, y, w, h, () -> {
 				if (to == null) {
 					Games.solo(k);
@@ -83,10 +96,11 @@ final class GamePickScreen extends PanelScreen {
 				GameScreen.hand(g, "p", 0, 0, 1);
 				GameScreen.hand(g, "s", 21, 0, 1);
 			}
-			default -> {
+			case "quick" -> {
 				Ui.fill(g, -19, -19, 38, 38, 19, OK);
 				Ui.center(g, font, "GO!", 0, -4, 0xFFFFFFFF);
 			}
+			default -> GameBoards.icon(g, kind);
 		}
 		Gfx.pop(g);
 	}

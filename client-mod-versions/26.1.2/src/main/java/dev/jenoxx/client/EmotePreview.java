@@ -32,8 +32,9 @@ public final class EmotePreview {
 	private static final java.util.Set<String> LOW = java.util.Set.of("bench", "throne", "campfire", "fishing", "anvil", "tornado", "ufo", "piano", "balloon_ride", "power_up", "trophy", "painter");
 
 	/** Emotes, die hoch hinausgehen: kleiner, damit oben nichts abgeschnitten wird. */
-	private static final Map<String, Float> SMALLER = Map.of("tornado", 0.72f, "throne", 0.86f, "campfire", 0.92f, "rocket", 0.8f,
-			"ufo", 0.5f, "balloon_ride", 0.58f, "trophy", 0.78f, "power_up", 0.74f, "piano", 0.76f, "painter", 0.82f);
+	private static final Map<String, Float> SMALLER = Map.ofEntries(Map.entry("tornado", 0.72f), Map.entry("throne", 0.86f), Map.entry("campfire", 0.92f), Map.entry("rocket", 0.8f),
+			Map.entry("ufo", 0.5f), Map.entry("balloon_ride", 0.58f), Map.entry("trophy", 0.78f), Map.entry("power_up", 0.74f), Map.entry("piano", 0.76f), Map.entry("painter", 0.82f),
+			Map.entry("disco", 0.8f), Map.entry("superhero", 0.8f));
 
 	/** Ausschnitt verschieben: wie weit nach links (Anteil der Breite) und nach unten (Bloecke), damit die Requisite ganz drauf ist. */
 	private static final Map<String, float[]> MOVE = Map.of("ufo", new float[]{0, 1.75f}, "balloon_ride", new float[]{0, 1.5f},

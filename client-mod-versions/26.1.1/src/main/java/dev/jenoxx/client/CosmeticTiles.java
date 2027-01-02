@@ -95,7 +95,7 @@ final class CosmeticTiles {
 			s.spin = 0;
 			s.wears = new EnumMap<>(Map.of(it.slot(), it.id()));
 		}
-		int style = Cosmetics.style(it.id());
+		int style = Cosmetics.style(it.slot());
 		s.fit = FIT.get(it.id() + style);
 		if (s.fit == null) {
 			s.fit = measure(p.getId(), it, style);

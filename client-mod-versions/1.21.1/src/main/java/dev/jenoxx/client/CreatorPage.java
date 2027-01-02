@@ -13,8 +13,8 @@ import java.util.List;
  */
 final class CreatorPage {
 	private static final int[] COLORS = {0xFFFFFF, 0xFF4D6A, 0xFF8A3D, 0xFFD23D, 0x7CFF6B, 0x2BD9A0, 0x3DD8FF, 0x5C9DFF, 0x7B5CFF, 0xC45CFF, 0xFF5CC8, 0x9AA3AF, 0x5A5A6E};
-	private static final int ICON = 0, USE = 1, TEAM = 2, WISHES = 3;
-	private static final String[] VIEWS = {"My icon", "Use a code", "Creators", "Wishes"};
+	private static final int ICON = 0, USE = 1, TEAM = 2, WISHES = 3, FANS = 4;
+	private static final String[] VIEWS = {"My icon", "Use a code", "Creators", "Wishes", "My fans"};
 	/** Text und Farbe vom Wunsch, bevor er abgeschickt ist. */
 	static String wish = "";
 	private static int wishRgb = -1;
@@ -47,7 +47,7 @@ final class CreatorPage {
 
 	/** Welche Unterseiten es fuer diesen Spieler gibt. */
 	private static int[] ids() {
-		return Plus.owner() ? Creators.own != null ? new int[]{ICON, USE, TEAM, WISHES} : new int[]{TEAM, WISHES, USE} : Creators.own != null ? new int[]{ICON, USE} : new int[]{USE};
+		return Plus.owner() ? Creators.own != null ? new int[]{ICON, FANS, USE, TEAM, WISHES} : new int[]{TEAM, WISHES, USE} : Creators.own != null ? new int[]{ICON, FANS, USE} : new int[]{USE};
 	}
 
 	private static int at() {
@@ -162,7 +162,9 @@ final class CreatorPage {
 	}
 
 	static void wheel(double dy) {
-		if (view == WISHES) {
+		if (view == FANS) {
+			scroll = Math.max(0, Math.min(Math.max(0, (Creators.fans.size() + fanPer() - 1) / fanPer() - fanRows()), scroll - (int) Math.signum(dy)));
+		} else if (view == WISHES) {
 			scroll = Math.max(0, Math.min(Math.max(0, Creators.wishes().size() - wishRows()), scroll - (int) Math.signum(dy)));
 		} else if (view == TEAM) {
 			scroll = Math.max(0, Math.min(Math.max(0, (Creators.all().size() + perRow() - 1) / perRow() - rows()), scroll - (int) Math.signum(dy)));
@@ -180,6 +182,8 @@ final class CreatorPage {
 		int icon = wear == null ? -1 : wear.icon(), rgb = wear == null ? 0xFFFFFF : wear.rgb();
 		if (view == ICON && own != null) {
 			mine(g, font, mx, my, own);
+		} else if (view == FANS && own != null) {
+			last(g, font, mx, my);
 		} else if (view == USE) {
 			use(g, font, mx, my, own);
 		} else if (view == WISHES) {
@@ -209,6 +213,40 @@ final class CreatorPage {
 		wish(g, font, mx, my);
 	}
 
+	private static int fanPer() {
+		return Math.max(1, cw / 125);
+	}
+
+	private static int fanRows() {
+		return Math.max(1, (bottom - y0() - 40) / 36);
+	}
+
+	/** Die letzten 20, die den eigenen Code benutzt haben. */
+	private static void last(GuiGraphics g, Font font, int mx, int my) {
+		List<Creators.Fan> all = Creators.fans;
+		int y = y0();
+		Ui.iosTile(g, cx, y, cw, 34, 14, 0f, 0.1f);
+		Ui.text(g, font, all.isEmpty() ? "Nobody uses your code yet" : "The last " + (all.size() == 1 ? "one" : all.size()) + " with your code", Ui.BOLD, cx + 14, y + 13, Ui.TEXT);
+		for (int i = scroll * fanPer(); i < Math.min(all.size(), (scroll + fanRows()) * fanPer()); i++) {
+			Creators.Fan f = all.get(i);
+			int w = (cw - (fanPer() - 1) * 6) / fanPer(), x = cx + i % fanPer() * (w + 6), ry = y + 40 + (i / fanPer() - scroll) * 36;
+			Ui.iosTile(g, x, ry, w, 32, 12, Ui.in(mx, my, x, ry, w, 32) ? 1f : 0f, 0f);
+			var head = Heads.get(f.name());
+			if (head != null) {
+				Gfx.blit(g, head, x + 7, ry + 6, 20, 20);
+			} else {
+				Ui.icon(g, "user", x + 10, ry + 9, 14, Ui.DIM);
+			}
+			Ui.text(g, font, Ui.fit(font, f.name(), w - 42), Ui.BOLD, x + 35, ry + 7, Ui.TEXT);
+			Ui.textScaled(g, font, ago(f.since()), Ui.REG, x + 35, ry + 19, Ui.MUTE, 0.8f);
+		}
+	}
+
+	private static String ago(long since) {
+		long m = Math.max(0, System.currentTimeMillis() - since) / 60_000;
+		return m < 2 ? "just now" : m < 60 ? m + " minutes ago" : m < 120 ? "1 hour ago" : m < 1440 ? m / 60 + " hours ago" : m < 2880 ? "yesterday" : m / 1440 + " days ago";
+	}
+
 	private static long copied;
 
 	private static int[] copy(Font font, Creators.Creator own) {
@@ -220,7 +258,7 @@ final class CreatorPage {
 		int y = y0(), w = cw - 28;
 		Ui.iosTile(g, cx, y, cw, 72, 14, 0f, 0.1f);
 		Ui.textScaled(g, font, "Support your favourite creator", Ui.BOLD, cx + 14, y + 11, Ui.TEXT, 1.15f);
-		Ui.textScaled(g, font, Ui.fit(font, "Their icon appears next to your name. It is free.", (int) (w / 0.85f)), Ui.REG, cx + 14, y + 25, Ui.DIM, 0.85f);
+		Ui.textScaled(g, font, Ui.fit(font, "Their icon appears next to your name. It is free. They can see that you use it.", (int) (w / 0.85f)), Ui.REG, cx + 14, y + 25, Ui.DIM, 0.85f);
 		y += 80;
 		if (fan != null) {
 			Ui.iosTile(g, cx, y, cw, 44, 14, 0f, 0f);
@@ -365,6 +403,8 @@ final class CreatorPage {
 		List<Creators.Creator> all = Creators.all();
 		Ui.iosTile(g, cx, y, cw, 58, 14, 0f, 0.1f);
 		Ui.text(g, font, all.size() == 1 ? "1 creator" : all.size() + " creators", Ui.BOLD, cx + 12, y + 10, Ui.TEXT);
+		String hint = "Click an icon to change it";
+		Ui.textScaled(g, font, hint, Ui.REG, cx + cw - 12 - Ui.width(font, hint) * 0.8f, y + 11, Ui.MUTE, 0.8f);
 		for (int i = scroll * perRow(); i < Math.min(all.size(), (scroll + rows()) * perRow()); i++) {
 			Creators.Creator c = all.get(i);
 			int[] r = row(i);
@@ -372,6 +412,9 @@ final class CreatorPage {
 			Ui.iosTile(g, r[0], r[1], r[2], r[3], 12, h ? 1f : 0f, 0f);
 			Ui.fill(g, r[0] + 6, r[1] + 5, 24, 24, 8, 0x40000000 | c.rgb());
 			face(g, font, c, r[0] + 18, r[1] + 8);
+			if (h && mx < r[0] + 34) {
+				Ui.ring(g, r[0] + 6, r[1] + 5, 24, 24, 8, Ui.TEXT);
+			}
 			Ui.text(g, font, Ui.fit(font, c.name(), r[2] - 62), Ui.BOLD, r[0] + 37, r[1] + 7, Ui.TEXT);
 			Ui.textScaled(g, font, Ui.fit(font, c.code() + "  ·  " + c.people(), (int) ((r[2] - 62) / 0.8f)), Ui.REG, r[0] + 37, r[1] + 20, Ui.MUTE, 0.8f);
 			Ui.icon(g, "close", r[0] + r[2] - 17, r[1] + 13, 8, x ? Ui.RED : Ui.MUTE);
@@ -414,7 +457,7 @@ final class CreatorPage {
 			}
 		}
 		Component text = Component.empty().append(NameStyle.icon(Plus.role(), Plus.active()));
-		text = (icon < 0 ? Component.empty().append(text) : Component.empty().append(text).append(Creators.gap()).append(Creators.glyph(icon, rgb)).append(Creators.gap()).append(Creators.gap())).append(Component.literal(icon < 0 ? " " + me : me));
+		text = (icon < 0 ? Component.empty().append(text) : Component.empty().append(Creators.sign(icon, rgb, NameStyle.icon(Plus.role(), Plus.active()), Plus.role(), Plus.active())).append(Creators.gap()).append(Creators.gap())).append(Component.literal(icon < 0 ? " " + me : me));
 		float pop = 1 + 0.12f * Math.max(0, 1 - (now - shownAt) / 220f);
 		float k = Math.min(1.6f, (side - 26f) / font.width(text)) * pop;
 		Gfx.push(g);
@@ -538,7 +581,10 @@ final class CreatorPage {
 			for (int i = scroll * perRow(); i < Math.min(all.size(), (scroll + rows()) * perRow()); i++) {
 				int[] r = row(i);
 				if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-					if (mx >= r[0] + r[2] - 24) {
+					if (mx < r[0] + 34) { // auf das Symbol geklickt: das naechste fertige nehmen
+						int next = all.get(i).icon() + 1;
+						Plus.admin("CREATORICON", all.get(i).name(), next < Creators.TOTAL ? String.valueOf(next) : "none");
+					} else if (mx >= r[0] + r[2] - 24) {
 						Plus.admin("CREATOR", all.get(i).name(), "none");
 					} else {
 						player = all.get(i).name();

@@ -8,13 +8,14 @@
  *   PLAY again                noch eine Runde (wenn eine zu Ende ist)
  *   PLAY quit                 aufhoeren               -> GAMEST - beim anderen mit Hinweis
  */
-import { knows, whyNot } from "./together.js";
+import { KINDS2, move2, start2, view2 } from "./games2.js";
+import { knows, knowsNew, whyNot } from "./together.js";
 
 export const GAMES_TABLES = `
 	CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, state TEXT NOT NULL, time INTEGER NOT NULL);
 	CREATE TABLE IF NOT EXISTS game_invites (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, kind TEXT NOT NULL, time INTEGER NOT NULL);
 `;
-export const KINDS = { ttt: "Tic Tac Toe", four: "Connect Four", rps: "Rock Paper Scissors", quick: "Quick Draw", memory: "Memory", chess: "Chess" };
+export const KINDS = { ttt: "Tic Tac Toe", four: "Connect Four", rps: "Rock Paper Scissors", quick: "Quick Draw", memory: "Memory", chess: "Chess", ...KINDS2 };
 const INVITE_MS = 3 * 60 * 1000, GAME_MS = 24 * 60 * 60 * 1000, NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 
 // ---------- Regeln ----------
@@ -40,6 +41,7 @@ export function start(kind, first, rnd = Math.random) {
 	if (kind === "rps") Object.assign(s, { t: 2, pick: ["", ""], prev: ["", ""], n: 1 });
 	if (kind === "quick") Object.assign(s, { t: 2, pick: [-1, -1], prev: [-1, -1], n: 1, d: delay(rnd, 1200) });
 	if (kind === "chess") Object.assign(s, { b: "rnbqkbnrpppppppp" + ".".repeat(32) + "PPPPPPPPRNBQKBNR", c: "KQkq", e: -1, white: first, quiet: 0 });
+	start2(s, first);
 	return s;
 }
 
@@ -136,6 +138,7 @@ export function move(s, who, mv, rnd = Math.random) {
 		return true;
 	}
 	if (s.t !== 2 && s.t !== who) return false;
+	if (Object.hasOwn(KINDS2, s.k)) return move2(s, who, mv);
 	const i = Number(mv), me = String(who);
 	if (s.k === "ttt" || s.k === "four") {
 		let c = i;
@@ -202,6 +205,7 @@ export function view(s, who) {
 	if (s.k === "memory") o.b = [...s.b].map((c, i) => (c === "." && !s.last.includes(i) ? "?" : c === "." ? s.deck[i].toLowerCase() : s.deck[i])).join("") + "|" + s.b;
 	if (s.k === "rps" || s.k === "quick") Object.assign(o, { mine: s.pick[who], other: s.pick[1 - who] === "" || s.pick[1 - who] === -1 ? 0 : 1, prev: s.prev, n: s.n, d: s.d || 0 });
 	if (s.k === "chess") Object.assign(o, { c: s.c, e: s.e, white: s.white });
+	view2(s, who, o);
 	return o;
 }
 
@@ -254,8 +258,8 @@ export class Games {
 			const name = String(p[2] || ""), other = name.toLowerCase(), kind = String(p[3] || "");
 			if (!NAME_RE.test(name) || other === me || !Object.hasOwn(KINDS, kind)) return;
 			if (!this.pace(me + "/inv", 1500)) return hub.error(ws, "Wait a moment.");
-			const shown = hub.user(other) ? hub.display(other) : name, to = hub.sockets(other), games = to.filter((w) => knows(hub.info(w)));
-			const no = whyNot(to.map((w) => hub.info(w)), shown);
+			const can = Object.hasOwn(KINDS2, kind) ? knowsNew : knows, shown = hub.user(other) ? hub.display(other) : name, to = hub.sockets(other), games = to.filter((w) => can(hub.info(w)));
+			const no = whyNot(to.map((w) => hub.info(w)), shown, can);
 			if (no) return hub.error(ws, no);
 			const here = (hub.presence(me) || {}).where || "";
 			if (!hub.areFriends(me, other) && !games.some((w) => { const near = hub.nearby().get(w); return (near && near.has(me)) || (here && hub.info(w).where === here); }))
@@ -275,7 +279,7 @@ export class Games {
 			this.quit(v.a);
 			this.quit(me);
 			const g = { id: v.id, a: v.a, b: me }, s = { ...start(v.kind, Math.random() < 0.5 ? 0 : 1), wins: [0, 0] };
-			s.first = s.t === 2 ? 0 : s.t;
+			s.first = s.f ?? (s.t === 2 ? 0 : s.t);
 			hub.sql.exec("INSERT INTO games (id, a, b, state, time) VALUES (?, ?, ?, ?, ?)", g.id, g.a, g.b, JSON.stringify(s), now);
 			return this.show(g, s);
 		}

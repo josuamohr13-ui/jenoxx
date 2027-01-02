@@ -166,5 +166,6 @@ export async function unpack(s) {
 		out += dec.decode(value, { stream: true });
 	}
 	const j = JSON.parse(out + dec.decode()), str = (x) => (typeof x === "string" ? x : "");
-	return { log: str(j.log), crash: str(j.crash), mods: (Array.isArray(j.mods) ? j.mods : []).slice(0, 600).filter((m) => Array.isArray(m) && typeof m[0] === "string").map((m) => [m[0].toLowerCase().slice(0, 64), String(m[1] || m[0]).slice(0, 80), String(m[2] || "").slice(0, 40)]) };
+	return { log: str(j.log), crash: str(j.crash), mods: (Array.isArray(j.mods) ? j.mods : []).slice(0, 600).filter((m) => Array.isArray(m) && typeof m[0] === "string").map((m) => [m[0].toLowerCase().slice(0, 64), String(m[1] || m[0]).slice(0, 80), String(m[2] || "").slice(0, 40)]),
+		info: Object.fromEntries(Object.entries(j.info && typeof j.info === "object" ? j.info : {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 600)])) };
 }

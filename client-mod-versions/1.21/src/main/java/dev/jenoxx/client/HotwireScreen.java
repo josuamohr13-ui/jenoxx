@@ -27,7 +27,7 @@ final class HotwireScreen extends PanelScreen {
 	private FlatEditBox find;
 	private String error = "";
 	private boolean loading, more, sure;
-	private int run, waiting = Hotwire.WAITING.size();
+	private int run, waiting = Hotwire.WAITING.size() + Hotwire.STARTED.size();
 	private long typed;
 
 	private HotwireScreen(Screen parent) {
@@ -58,7 +58,12 @@ final class HotwireScreen extends PanelScreen {
 			button(px + pw - 116, py + 11, 100, "Open folder", 0, () -> net.minecraft.Util.getPlatform().openFile(Hotwire.game().resolve("mods").toFile()));
 		}
 		button(px + pw - 76, py + ph - 28, 60, "Done", 0, this::onClose);
-		if (Hotwire.canRestart()) {
+		if (Hotwire.again && Hotwire.WAITING.isEmpty() && minecraft.level != null) {
+			button(px + pw - 76 - 88, py + ph - 28, 82, "Rejoin", 1, () -> {
+				Hotwire.again = false;
+				AccountSwitch.rejoin(minecraft);
+			});
+		} else if (Hotwire.canRestart()) {
 			button(px + pw - 76 - 124, py + ph - 28, 118, sure ? "Restart now?" : "Quick restart", !Hotwire.WAITING.isEmpty() ? 1 : 0, () -> {
 				if (sure) {
 					Hotwire.restart();
@@ -119,8 +124,8 @@ final class HotwireScreen extends PanelScreen {
 			typed = 0;
 			load(false);
 		}
-		if (waiting != Hotwire.WAITING.size()) { // Knopf unten hervorheben
-			waiting = Hotwire.WAITING.size();
+		if (waiting != Hotwire.WAITING.size() + Hotwire.STARTED.size()) { // Knopf unten hervorheben
+			waiting = Hotwire.WAITING.size() + Hotwire.STARTED.size();
 			minecraft.execute(this::rebuild);
 		}
 		int x = px + 16;
@@ -151,7 +156,7 @@ final class HotwireScreen extends PanelScreen {
 		int w = Hotwire.WAITING.size();
 		String foot = w > 0 ? w + (w == 1 ? " mod starts" : " mods start") + " after a restart" : tab == Hotwire.MODS ? "Most mods need one quick restart" : tab == Hotwire.FILES ? "Only add files you trust" : "From Modrinth, on right away";
 		small(g, foot, px + 18, py + ph - 26, w > 0 ? Ui.TEXT : Ui.DIM, pw - 220);
-		small(g, Hotwire.canRestart() ? "Brings you back to the same server or world" : w > 0 ? "Close and start Minecraft once" : "", px + 18, py + ph - 16, Ui.MUTE, pw - 220);
+		small(g, Hotwire.again && w == 0 && minecraft.level != null ? "Rejoin loads your world again with the new mod" : Hotwire.canRestart() ? "Brings you back to the same server or world" : w > 0 ? "Close and start Minecraft once" : "", px + 18, py + ph - 16, Ui.MUTE, pw - 220);
 	}
 
 	private int found(GuiGraphics g, int y, int mx, int my) {

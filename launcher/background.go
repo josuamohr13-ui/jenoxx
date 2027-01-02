@@ -169,7 +169,7 @@ func (s *server) backgroundDelete(w http.ResponseWriter, r *http.Request) {
 
 // bgLook: alles, was das Aussehen des Hintergrunds ausmacht. Regler stehen als Abweichung drin: 0 = unveraendert.
 type bgLook struct {
-	BgMode         string `json:"bgMode"`         // "" = Minecraft-Welt, color, gradient, image
+	BgMode         string `json:"bgMode"`         // "" = Minecraft-Welt, live, color, gradient, image
 	BgScene        string `json:"bgScene"`        // Minecraft-Szene im Modus Standard ("" = Kirschblueten, siehe bgScenes)
 	BgShader       string `json:"bgShader"`       // "" = normal, sonst Licht wie mit einem Shader (siehe bgShaders)
 	BgColor        string `json:"bgColor"`        // Farbe bzw. Verlauf-Start
@@ -197,6 +197,10 @@ type bgLook struct {
 	BgFxAmount     int    `json:"bgFxAmount"`     // Menge 0..100 (0 = Standard)
 	BgFxSpeed      int    `json:"bgFxSpeed"`      // Tempo 0..100 (0 = Standard)
 	BgFxColor      string `json:"bgFxColor"`      // eigene Farbe der Animation
+	BgLive         string `json:"bgLive"`         // animierter Hintergrund im Modus live ("" = Blitz, siehe bgLives)
+	BgLiveColor    string `json:"bgLiveColor"`    // eigene Farbe dafuer
+	BgLiveAmount   int    `json:"bgLiveAmount"`   // Staerke 0..100 (0 = Standard)
+	BgLiveSpeed    int    `json:"bgLiveSpeed"`    // Tempo 0..100 (0 = Standard)
 }
 
 type savedLook struct {
@@ -204,7 +208,9 @@ type savedLook struct {
 	bgLook
 }
 
-var bgShaders = map[string]bool{"": true, "day": true, "sunset": true, "night": true, "dream": true}
+var bgShaders = map[string]bool{"": true, "day": true, "sunset": true, "night": true, "dream": true, "mist": true, "cinema": true, "neon": true}
+var bgLives = map[string]bool{"": true, "bolt": true, "storm": true, "glass": true, "nebula": true, "aurora": true, "runes": true, "portal": true, "voxel": true,
+	"lava": true, "code": true, "waves": true, "net": true, "chrome": true, "silk": true, "retro": true, "warp": true}
 var bgEffects = map[string]bool{"": true, "storm": true, "rain": true, "snow": true, "petals": true, "aurora": true, "stars": true,
 	"fireflies": true, "embers": true, "clouds": true, "portal": true, "blobs": true}
 
@@ -213,7 +219,7 @@ const maxLooks = 24
 // cleanBackground: unbekannte Werte auf Standard zuruecksetzen (Einstellungen kommen aus der Oberflaeche).
 func cleanLook(b *bgLook) {
 	switch b.BgMode {
-	case "", "default", "color", "gradient", "image":
+	case "", "default", "live", "color", "gradient", "image":
 	default:
 		b.BgMode = ""
 	}
@@ -251,6 +257,14 @@ func cleanLook(b *bgLook) {
 	clamp(&b.BgDrift, 0, 100)
 	clamp(&b.BgFxAmount, 0, 100)
 	clamp(&b.BgFxSpeed, 0, 100)
+	clamp(&b.BgLiveAmount, 0, 100)
+	clamp(&b.BgLiveSpeed, 0, 100)
+	if !bgLives[b.BgLive] {
+		b.BgLive = ""
+	}
+	if b.BgLiveColor != "" && !reHexColor.MatchString(b.BgLiveColor) {
+		b.BgLiveColor = ""
+	}
 	if !bgShaders[b.BgShader] {
 		b.BgShader = ""
 	}

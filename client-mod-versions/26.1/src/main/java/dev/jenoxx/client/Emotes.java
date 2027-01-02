@@ -1154,8 +1154,18 @@ public final class Emotes {
 	public static boolean apply(int entityId, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm,
 								ModelPart rightLeg, ModelPart leftLeg) {
 		boolean on = pose(entityId, head, body, rightArm, leftArm, rightLeg, leftLeg);
+		handsFree = on;
 		FirstEmote.head(entityId, head);
 		return on;
+	}
+
+	private static boolean handsFree;
+
+	/** Waehrend eines Emotes ist die Hand leer: das Schwert wuerde sonst durch Gitarre, Buch oder Gesicht gehen. */
+	public static void holdNothing(com.mojang.blaze3d.vertex.PoseStack pose) {
+		if (handsFree) {
+			pose.scale(0.0001f, 0.0001f, 0.0001f);
+		}
 	}
 
 	private static boolean pose(int entityId, ModelPart head, ModelPart body, ModelPart rightArm, ModelPart leftArm,
@@ -1292,6 +1302,25 @@ public final class Emotes {
 		parts[2].zRot += drop;
 		parts[3].zRot -= drop;
 		parts[0].xRot += Math.max(-0.12f, Math.min(0.12f, f.v[20] * 0.03f));
+		// Gewicht: kippt oder dreht sich der Koerper schnell, bleiben Arme und Kopf kurz zurueck
+		float tip = swing(f.v[18] + f.v[3], 0.16f, 0.3f), side = swing(f.v[19] + f.v[5], 0.16f, 0.3f), turn = swing(f.v[21] + f.v[4], 0.12f, 0.26f);
+		parts[2].xRot -= tip + turn;
+		parts[3].xRot -= tip - turn;
+		parts[2].zRot -= side;
+		parts[3].zRot -= side;
+		parts[0].xRot -= tip * 0.45f;
+		parts[0].zRot -= side * 0.45f;
+		parts[0].yRot -= turn * 0.5f;
+		// Atmen: auch in ruhigen Posen steht nie etwas ganz still
+		float breath = s((float) (now / 1_000_000 % 3_600_000L) * 0.0019f + entityId);
+		parts[1].xRot += breath * 0.012f;
+		parts[2].zRot += 0.02f + breath * 0.02f;
+		parts[3].zRot -= 0.02f + breath * 0.02f;
+		parts[0].xRot -= breath * 0.014f;
+	}
+
+	private static float swing(float speed, float how, float most) {
+		return Math.max(-most, Math.min(most, speed * how));
 	}
 
 	/** Winkel auf -PI..PI (ganze Drehungen blenden sonst rueckwaerts aus). */

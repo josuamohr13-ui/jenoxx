@@ -14,8 +14,10 @@ import java.util.function.Consumer;
  * 4. Creators.TOTAL = Anzahl in SHIP, 5. in friend-server/src/creators.js bei MADE: name: [Platz in SHIP ab 0, Farbe].
  */
 public class Draw {
+	/** Kein eigener Koerper: liegt auf dem normalen Stern, der seine Rollenfarbe behaelt (eigenes Bild, Zeichen ab U+E070, siehe Creators.STAR). */
+	static final int STAR = -1;
 	/** Diese Symbole sind im Spiel. Nie umsortieren, nur anhaengen. */
-	static final int[] SHIP = {};
+	static final int[] SHIP = {STAR};
 	static final int C = 36, COLS = 8, ROWS = 5;
 	static Graphics2D a, b;
 	static int cell;
@@ -126,11 +128,49 @@ public class Draw {
 		return g;
 	}
 
+	/** Platz 0 in SHIP: schiefe Sonnenbrille, genau auf den Stern (font/logo.png, 144 x 144) gezeichnet. */
+	static void shades(File dir) throws Exception {
+		BufferedImage m = new BufferedImage(576, 576, BufferedImage.TYPE_INT_ARGB), out = new BufferedImage(144, 144, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = open(m)[0];
+		g.scale(4, 4);
+		g.rotate(Math.toRadians(-11), 72, 66);
+		Shape l = path(p -> { p.moveTo(22, 50); p.lineTo(68, 50); p.curveTo(70, 70, 62, 86, 46, 86); p.curveTo(30, 86, 22, 74, 22, 50); p.closePath(); });
+		Shape r = AffineTransform.getTranslateInstance(54, 0).createTransformedShape(l);
+		Area frame = sum(l, r, box(18, 47, 108, 10, 5), box(64, 50, 16, 12, 4));
+		g.setColor(new Color(255, 255, 255, 235));
+		g.fill(line(5, frame));
+		g.setColor(new Color(0x0B0B10));
+		g.fill(frame);
+		for (Shape s : new Shape[]{l, r}) {
+			double x = s.getBounds2D().getX();
+			g.setPaint(new GradientPaint(0, 54, new Color(0x3A3A4C), 0, 84, new Color(0x08080C)));
+			g.fill(both(s, new Rectangle2D.Double(x + 4, 56, 38, 27)));
+			g.setColor(new Color(255, 255, 255, 215));
+			g.fill(both(s, poly(x + 12, 58, x + 22, 58, x + 13, 76, x + 7, 70)));
+		}
+		g.dispose();
+		for (int y = 0; y < 144; y++) for (int x = 0; x < 144; x++) {
+			int a = 0, cr = 0, cg = 0, cb = 0;
+			for (int k = 0; k < 16; k++) { int q = m.getRGB(x * 4 + k % 4, y * 4 + k / 4), al = q >>> 24; a += al; cr += (q >> 16 & 255) * al; cg += (q >> 8 & 255) * al; cb += (q & 255) * al; }
+			if (a > 0) out.setRGB(x, y, a / 16 << 24 | cr / a << 16 | cg / a << 8 | cb / a);
+		}
+		if (out.getRGB(136, 74) >>> 24 == 0) out.setRGB(136, 74, 0x01FFFFFF); // so breit wie der Stern
+		javax.imageio.ImageIO.write(out, "png", new File(dir, "star_shades.png"));
+		System.out.println("{\"type\": \"bitmap\", \"file\": \"jenoxxclient:font/star_shades.png\", \"ascent\": 8, \"height\": 9, \"chars\": [\"\\" + "ue070\"]},");
+	}
+
 	/** Nur die Symbole aus SHIP, dazu die Eintraege fuer die Schrift. */
 	static void ship(File dir, BufferedImage low, BufferedImage top) throws Exception {
-		if (SHIP.length == 0) {
-			System.out.println("SHIP ist leer: kein Symbol im Spiel.");
-			return;
+		shades(dir);
+		BufferedImage plus = new BufferedImage(40, 72, BufferedImage.TYPE_INT_ARGB); // so hoch wie der Stern, oben drin ein kleines Plus: hat eine Rolle oder JenoXx+
+		Graphics2D g = open(plus)[0];
+		g.scale(40 / 48.0, 40 / 48.0);
+		Shape s = sum(box(18, 6, 12, 36, 5), box(6, 18, 36, 12, 5));
+		fill(g, line(8, s), new Color(0x14141A));
+		fill(g, s, Color.WHITE);
+		javax.imageio.ImageIO.write(plus, "png", new File(dir, "role_plus.png"));
+		if (java.util.Arrays.stream(SHIP).allMatch(i -> i == STAR)) {
+			return; // noch kein Symbol mit eigenem Koerper
 		}
 		int rows = (SHIP.length + COLS - 1) / COLS;
 		BufferedImage[] from = {low, top};
@@ -139,8 +179,8 @@ public class Draw {
 			BufferedImage out = new BufferedImage(C * COLS, C * rows, BufferedImage.TYPE_INT_ARGB);
 			StringBuilder chars = new StringBuilder();
 			for (int i = 0; i < rows * COLS; i++) {
-				if (i < SHIP.length) out.setRGB(i % COLS * C, i / COLS * C, C, C, from[k].getRGB(SHIP[i] % COLS * C, SHIP[i] / COLS * C, C, C, null, 0, C), 0, C);
-				chars.append(i % COLS == 0 ? (i == 0 ? "\"" : "\", \"") : "").append(String.format("\\%c%04x", 'u', i < SHIP.length ? (k == 0 ? 0xE010 : 0xE040) + i : 0));
+				if (i < SHIP.length && SHIP[i] >= 0) out.setRGB(i % COLS * C, i / COLS * C, C, C, from[k].getRGB(SHIP[i] % COLS * C, SHIP[i] / COLS * C, C, C, null, 0, C), 0, C);
+				chars.append(i % COLS == 0 ? (i == 0 ? "\"" : "\", \"") : "").append(String.format("\\%c%04x", 'u', i < SHIP.length && SHIP[i] >= 0 ? (k == 0 ? 0xE010 : 0xE040) + i : 0));
 			}
 			javax.imageio.ImageIO.write(out, "png", new File(dir, name[k] + ".png"));
 			System.out.println("{\"type\": \"bitmap\", \"file\": \"jenoxxclient:font/" + name[k] + ".png\", \"ascent\": 8, \"height\": 9, \"chars\": [" + chars + "\"]},");

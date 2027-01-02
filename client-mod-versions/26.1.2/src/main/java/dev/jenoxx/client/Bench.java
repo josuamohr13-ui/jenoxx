@@ -217,50 +217,12 @@ public final class Bench {
 	/** Die Bank selbst (Modell-Raum des Gastgebers). small = Menue-Vorschau, nur ein Platz. */
 	static void draw(PoseStack pose, Cosmetics.Sink sink, float t, float w, int light, boolean small) {
 		float grow = EmotesNew.in01(t / 7f), k = grow * w * (1 + 0.22f * EmotesNew.bell(t, 3, 12));
-		float px = 1 / 16f, half = small ? 9.5f : STEP * 2.5f + 1;
+		float px = 1 / 16f;
 		pose.pushPose();
 		pose.translate(0, 24 * px, 0);
 		pose.scale(0.4f + 0.6f * k, k, 0.4f + 0.6f * k);
 		pose.translate(0, -24 * px, 0);
-		Cosmetics.Mesh m = new Cosmetics.Mesh(light);
-		int wood = 0xFF9A6538, woodD = 0xFF7F5029, woodL = 0xFFB37A47, iron = 0xFF23252B, ironL = 0xFF3B3E48;
-		// Sitzflaeche und Lehne aus Latten
-		for (int i = 0; i < 4; i++) {
-			float z = -8.6f + i * 2.9f;
-			m.add(-half, 16.6f, z, half, 17.7f, z + 2.5f, i % 2 == 0 ? wood : woodL);
-		}
-		for (int i = 0; i < 4; i++) {
-			float y = 6.2f + i * 2.5f, z = 3.6f - (y - 6.2f) * 0.12f;
-			m.add(-half, y, z, half, y + 2f, z + 0.9f, i % 2 == 0 ? woodD : wood);
-		}
-		// Gestelle aus Gusseisen: aussen und (bei der grossen Bank) zwei in der Mitte
-		int frames = small ? 2 : 4;
-		for (int i = 0; i < frames; i++) {
-			float x = -half + 1.6f + i * (2 * half - 3.2f) / (frames - 1);
-			m.add(x - 0.6f, 17.6f, -7.6f, x + 0.6f, 24, -6.4f, iron);
-			m.add(x - 0.6f, 17.6f, 1.8f, x + 0.6f, 24, 3f, iron);
-			m.add(x - 0.9f, 23.4f, -8.4f, x + 0.9f, 24, -5.8f, ironL);
-			m.add(x - 0.9f, 23.4f, 1.2f, x + 0.9f, 24, 3.8f, ironL);
-			m.add(x - 0.55f, 17.5f, -8.2f, x + 0.55f, 18.4f, 3.2f, iron);
-			m.add(x - 0.55f, 5.4f, 3.9f, x + 0.55f, 18, 4.9f, iron);
-			if (i == 0 || i == frames - 1) { // Armlehnen
-				m.add(x - 0.7f, 11.6f, -7.8f, x + 0.7f, 12.6f, 4.4f, woodD);
-				m.add(x - 0.5f, 12.6f, -7.4f, x + 0.5f, 17, -6.4f, iron);
-			}
-		}
-		if (!small) {
-			// Laterne daneben: warmes Licht, das leicht flackert
-			float lx = half + 7;
-			m.add(lx - 1.6f, 22.8f, 1.2f, lx + 1.6f, 24, 4.4f, iron);
-			m.add(lx - 0.6f, -10, 2.2f, lx + 0.6f, 23, 3.4f, iron);
-			m.add(lx - 1.1f, 17.6f, 1.7f, lx + 1.1f, 18.4f, 3.9f, ironL);
-			m.add(lx - 2.2f, -10.8f, 0.6f, lx + 2.2f, -10, 5f, iron);
-			m.add(lx - 2.5f, -17.4f, 0.3f, lx + 2.5f, -16.4f, 5.3f, iron);
-			m.add(lx - 1.3f, -18.4f, 1.5f, lx + 1.3f, -17.4f, 4.1f, ironL);
-			float fl = 0.88f + 0.08f * EmotesNew.s(t * 0.9) + 0.04f * EmotesNew.s(t * 2.3);
-			m.glow(lx - 1.7f, -16.4f, 1.1f, lx + 1.7f, -10.8f, 4.5f, Cosmetics.mix(0xFFE8A23C, 0xFFFFE9B0, fl));
-		}
-		m.submit(sink, pose);
+		RigDraw.prop(small ? "bench:small" : "bench:big", pose, sink, t, light);
 		pose.popPose();
 	}
 }

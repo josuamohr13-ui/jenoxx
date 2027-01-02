@@ -52,10 +52,15 @@ button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visi
 .bg > .img { background: center / cover no-repeat; }
 .bg > .shade { background: #000; opacity: 0; }
 .bg.noglow .orb { display: none; }
-.bg > .tint, .bg > .vig, .bg > .fx { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bg > .tint, .bg > .vig, .bg > .fx, .bg > .live { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bg > .tint { mix-blend-mode: color; opacity: 0; }
 .bg > .vig { opacity: 0; background: radial-gradient(ellipse at center, transparent 42%, #000 118%); }
-.bg > .fx { display: none; }
+.bg > .fx, .bg > .live { display: none; }
+.bg[data-mode="live"] > .live { display: block; filter: var(--bf, none); }
+.bg[data-mode="live"] .orb { display: none; }
+.bg[data-mode="live"] .veil { display: block; z-index: 1; background: rgba(6,7,10,.34); }
+[data-over=""] .bgprev[data-mode="live"] .veil, [data-over=""] body[data-page=home] .bg[data-mode="live"] .veil { background: linear-gradient(90deg, rgba(4,5,8,.62), rgba(4,5,8,.22) 42%, transparent 66%) !important; }
+.bg[data-mode="live"] > .fx { z-index: 2; }
 .bg.hasfx > .fx { display: block; }
 .bg > .img, .bg > .land { transform: scale(var(--bz, 1)); }
 .bg.drift > .img, .bg.drift > .land { animation: bgdrift var(--bd, 60s) ease-in-out infinite alternate; }
@@ -336,6 +341,7 @@ body.noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none 
 .jxmods .jm:hover { background: var(--glass-2); }
 .jxmods .jm.off { opacity: .55; }
 .jxmods .jm .ii { width: 38px; height: 38px; border-radius: 10px; background: var(--glass-3); display: grid; place-items: center; flex: none; overflow: hidden; color: var(--ink-2); }
+.jxmods button.jm { font: inherit; color: inherit; text-align: left; cursor: pointer; } .jxmods button.jm:hover { background: var(--glass-2); } .hotl { margin: 12px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
 .jxmods .jm .ii .ic { width: 18px; height: 18px; }
 .jxmods .jm .ii img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .jxmods .jm .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -1063,7 +1069,7 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
 </style>
 </head>
 <body data-page="home">
-<div class="bg" id="bgMain" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="tint"></div><div class="shade"></div><canvas class="fx"></canvas><div class="grid"></div><div class="pat"></div><div class="vig"></div><div class="orb o1"></div><div class="orb o2"></div></div>
+<div class="bg" id="bgMain" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><canvas class="live"></canvas><div class="tint"></div><div class="shade"></div><canvas class="fx"></canvas><div class="grid"></div><div class="pat"></div><div class="vig"></div><div class="orb o1"></div><div class="orb o2"></div></div>
 
 <div class="winctl" id="winCtl">
   <button data-w="min" title="Minimieren" aria-label="Minimieren"><svg viewBox="0 0 12 12"><path d="M1.5 6h9"/></svg></button>
@@ -1370,15 +1376,18 @@ html:lang(zh) *, html:lang(ru) *, [lang=zh] { letter-spacing: normal !important;
         </div>
         <div class="card" data-s="look" id="bgCard">
           <h3><span class="ic" data-i="image"></span>Hintergrund</h3>
-          <div class="bgpv" id="bgPv"><div class="bgpvin"><div class="bg bgprev" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><div class="tint"></div><div class="shade"></div><canvas class="fx"></canvas><div class="grid"></div><div class="pat"></div><div class="vig"></div><div class="orb o1"></div><div class="orb o2"></div></div><div class="bgmock"><i></i><i></i><i></i><b></b></div></div><button type="button" class="btn" id="bgReset"><span class="ic" data-i="undo" style="width:15px;height:15px"></span><span>Zurücksetzen</span></button></div>
+          <div class="bgpv" id="bgPv"><div class="bgpvin"><div class="bg bgprev" data-mode="default"><div class="land"></div><div class="land soft"></div><div class="veil"></div><div class="base"></div><div class="img"></div><canvas class="live"></canvas><div class="tint"></div><div class="shade"></div><canvas class="fx"></canvas><div class="grid"></div><div class="pat"></div><div class="vig"></div><div class="orb o1"></div><div class="orb o2"></div></div><div class="bgmock"><i></i><i></i><i></i><b></b></div></div><button type="button" class="btn" id="bgReset"><span class="ic" data-i="undo" style="width:15px;height:15px"></span><span>Zurücksetzen</span></button></div>
           <div class="seg" id="bgTabs"><button data-t="base">Bild</button><button data-t="edit">Anpassen</button><button data-t="fx">Animation</button><button data-t="pat">Muster</button><button data-t="looks">Looks</button></div>
           <div data-t="base">
-            <div class="setrow col"><div class="st"><b>Art</b><span>Eine Welt aus Minecraft, eine eigene Farbe, ein Farbverlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="default">Minecraft</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
+            <div class="setrow col"><div class="st"><b>Art</b><span>Bewegte Hintergründe, eine Welt aus Minecraft, eine Farbe, ein Verlauf oder dein eigenes Bild.</span></div><div class="seg" id="bgModeSeg"><button data-m="live">Animiert</button><button data-m="default">Minecraft</button><button data-m="color">Farbe</button><button data-m="gradient">Verlauf</button><button data-m="image">Bild</button></div></div>
+            <div class="setrow col" id="bgLiveRow"><div class="st"><b>Animierte Hintergründe</b><span>Deine Grafikkarte zeichnet sie live. Während du spielst, machen sie Pause.</span></div><div class="scenes" id="bgLives"></div></div>
+            <div class="setrow" id="bgLiveColRow"><div class="st"><b>Farbe vom Hintergrund</b><span>Die normale oder deine eigene.</span></div><div class="bgcols"><button type="button" class="btn sm" id="bgLiveAuto">Normal</button><input type="color" id="bgLiveC" title="Eigene Farbe"></div></div>
+            <div id="bgLiveOpts"></div>
             <div class="setrow col" id="bgSceneRow"><div class="st"><b>Welt</b><span>Alles echte Aufnahmen aus dem Spiel. Auf der Startseite kommst du über das Bild-Symbol neben deinem Skin hierher.</span></div><div class="scenes" id="bgScenes"></div></div>
             <div class="setrow col" id="bgColRow"><div class="st"><b id="bgColTitle">Farbe</b><span id="bgColTxt">Schnellauswahl oder eigene Farbe.</span></div><div class="bgcols"><div class="colors" id="bgSw"></div><input type="color" id="bgC1" title="Farbe 1"><input type="color" id="bgC2" title="Farbe 2"></div></div>
             <div class="setrow" id="bgAngleRow"><div class="st"><b>Richtung</b><span id="bgAngleTxt">135°</span></div><input type="range" class="range" id="bgAngle" min="0" max="360" step="5" style="width:180px"></div>
             <div class="setrow col" id="bgImgRow"><div class="st"><b>Eigene Bilder</b><span>PNG, JPG, GIF (auch animiert) oder WebP, bis 25 MB. Klick wählt ein Bild, das X löscht es.</span></div><div class="bggal" id="bgGal"></div></div>
-            <div class="setrow col" id="bgShaderRow"><div class="st"><b>Shader-Licht</b><span>Sonnenstrahlen, Leuchten und Farben wie mit einem Shader. Der Launcher rechnet das aus dem normalen Bild.</span></div><div class="scenes" id="bgShaders"></div></div>
+            <div class="setrow col" id="bgShaderRow"><div class="st"><b>Shader</b><span>Such dir aus, wie die Welt leuchtet: ohne Shader oder mit Sonnenstrahlen, Nebel und anderen Farben.</span></div><div class="scenes" id="bgShaders"></div></div>
           </div>
           <div data-t="edit" id="bgEdit"></div>
           <div data-t="fx">
@@ -3110,6 +3119,7 @@ function jxModsBox(p, core, subs) {
   return h("div", { class: "jxmods" },
     h("div", { class: "jh" }, h("h3", {}, icon("bolt"), "JenoXx-Mods"), h("span", { class: "small" }, "Kommen automatisch mit dem Profil - du musst nichts tun.")), g);
 }
+const HOTSTEPS = ["Im Spiel: JenoXx-Menü öffnen und auf Hotwire klicken.", "Im Launcher: Installier eine Mod, während du spielst. Hotwire bemerkt sie von selbst.", "Packs und einfache Mods laufen sofort. Ein Klick auf Rejoin lädt deine Welt neu.", "Mods, die Minecraft selbst umbauen, brauchen den Schnell-Neustart. Danach bist du wieder in derselben Welt oder auf demselben Server."];
 // JenoXx Client Mods: fest mitgelieferte Mods (Performance, Armor HUD, ...) - gesperrt, nur per Update geaendert
 function jxClientModsBox(p) {
   const g = h("div", { class: "jgrid" });
@@ -3126,7 +3136,9 @@ function jxClientModsBox(p) {
       h("div", { class: "t" }, h("b", {}, b.title || b.slug), h("span", {}, (b.desc || "") + (b.version ? " · " + b.version : ""))),
       chip));
   }
-  const n = main.filter(b => b.status === "ok").length;
+  if (main.length && p.jenoxxClient !== false) g.append(h("button", { type: "button", class: "jm hot", title: "Mehr über Hotwire", onclick: () => confirmBox("Hotwire", "Hol dir Mods, Resource Packs und Shader, ohne Minecraft selbst neu zu starten.", "Verstanden", h("ul", { class: "hotl" }, HOTSTEPS.map(s => h("li", {}, s))), true) },
+    h("div", { class: "ii" }, icon("flame")), h("div", { class: "t" }, h("b", {}, "Hotwire"), h("span", {}, "Neue Mods holen, während du spielst")), h("span", { class: "chip green" }, "Aktiv")));
+  const n = main.filter(b => b.status === "ok").length + (g.querySelector(".hot") ? 1 : 0);
   return h("div", { class: "jxmods" },
     h("div", { class: "jh" }, h("h3", {}, icon("bolt"), "JenoXx Client Mods"), h("span", { class: "chip blue" }, n + " aktiv"),
       h("span", { class: "small" }, "Gehören fest zum Client und werden automatisch aktuell gehalten - nicht änderbar." + (deps.length ? " Dazu " + deps.length + " Hilfs-Mods (" + deps.map(d => d.title || d.slug).join(", ") + ")." : ""))), g);
@@ -4482,17 +4494,17 @@ const BG_GRADS = [["#0f2027", "#2c5364"], ["#1a0b2e", "#3b0d4f"], ["#0b1a2e", "#
 const BG_SCENES = [["", "Kirschblüten"], ["jungle", "Dschungel"], ["village", "Dorf"], ["cave", "Höhle"], ["snow", "Eis und Schnee"], ["night", "Sternenhimmel"], ["nether", "Nether"], ["end", "Das Ende"]];
 const scenePic = id => id ? "scenes/" + id + ".webp" : "land.webp";
 const bgPatA = () => (CFG.bgPatternAlpha || 50) / 100;
-const BG_SHADERS = [["", "Normal"], ["day", "Heller Tag"], ["sunset", "Sonnenuntergang"], ["night", "Mondnacht"], ["dream", "Traumlicht"]];
+const BG_SHADERS = [["", "Ohne Shader"], ["day", "Heller Tag"], ["sunset", "Sonnenuntergang"], ["night", "Mondnacht"], ["dream", "Traumlicht"], ["mist", "Nebelmorgen"], ["cinema", "Kinofilm"], ["neon", "Neonnacht"]];
 const BG_FX = [["", "Keine"], ["storm", "Gewitter"], ["rain", "Regen"], ["snow", "Schnee"], ["petals", "Blütenblätter"], ["aurora", "Nordlicht"], ["stars", "Sternschnuppen"], ["fireflies", "Glühwürmchen"], ["embers", "Funken"], ["clouds", "Nebel"], ["portal", "Portal"], ["blobs", "Farbnebel"]];
 const BG_SUN = { "": [.48, .3], jungle: [.78, .06], village: [.27, .2], cave: [.62, .04], snow: [.295, .5], night: [.72, .12], nether: [.29, .45], end: [.55, .12] };
 /* Regler: Name, Wert, von, bis, Einheit, wann sichtbar. 0 heisst unveraendert. */
 const BG_EDIT = [["Helligkeit", "bgBright", -60, 60, "%"], ["Kontrast", "bgContrast", -50, 50, "%"], ["Farbkraft", "bgSat", -100, 100, "%"], ["Farbton", "bgHue", -180, 180, "°"], ["Abdunkeln", "bgDim", 0, 90, "%"], ["Weichzeichnen", "bgBlur", 0, 30, "px"],
   ["Näher heran", "bgZoom", 0, 150, "%"], ["Ausschnitt links und rechts", "bgX", -50, 50, ""], ["Ausschnitt oben und unten", "bgY", -50, 50, ""], ["Langsame Kamerafahrt", "bgDrift", 0, 100, "%"], ["Dunkler Rand", "bgVignette", 0, 100, "%"]];
 const BG_FLAT = ["bgBright", "bgContrast", "bgSat", "bgHue", "bgBlur", "bgZoom", "bgX", "bgY", "bgDrift"]; // ohne Bild nicht sinnvoll
-const BG_CLEAR = { bgMode: "", bgScene: "", bgShader: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgImage: "", bgDim: 0, bgBlur: 0, bgNoGlow: false, bgBright: 0, bgContrast: 0, bgSat: 0, bgHue: 0, bgZoom: 0, bgX: 0, bgY: 0, bgVignette: 0, bgTint: "", bgTintAlpha: 0, bgDrift: 0, bgSharp: false, bgFx: "", bgFxAmount: 0, bgFxSpeed: 0, bgFxColor: "" };
-const BG_READY = [["Gewitternacht", { bgScene: "jungle", bgShader: "night", bgFx: "storm" }], ["Goldener Abend", { bgScene: "village", bgShader: "sunset", bgFx: "fireflies" }], ["Nordlicht", { bgScene: "snow", bgShader: "night", bgFx: "aurora", bgDrift: 30 }], ["Blütenregen", { bgShader: "day", bgFx: "petals" }],
+const BG_CLEAR = { bgMode: "", bgScene: "", bgShader: "", bgColor: "", bgColor2: "", bgAngle: 0, bgPattern: "", bgPatternAlpha: 0, bgImage: "", bgDim: 0, bgBlur: 0, bgNoGlow: false, bgBright: 0, bgContrast: 0, bgSat: 0, bgHue: 0, bgZoom: 0, bgX: 0, bgY: 0, bgVignette: 0, bgTint: "", bgTintAlpha: 0, bgDrift: 0, bgSharp: false, bgFx: "", bgFxAmount: 0, bgFxSpeed: 0, bgFxColor: "", bgLive: "", bgLiveColor: "", bgLiveAmount: 0, bgLiveSpeed: 0 };
+const BG_READY = [["Roter Blitz", { bgMode: "live", bgLiveColor: "#ff2f3f" }], ["Goldener Nebel", { bgMode: "live", bgLive: "nebula", bgLiveColor: "#ffae2b" }], ["Eisige Würfel", { bgMode: "live", bgLive: "voxel", bgLiveColor: "#5fd8ff" }], ["Grüne Magie", { bgMode: "live", bgLive: "runes", bgLiveColor: "#3dff8c" }], ["Gewitternacht", { bgScene: "jungle", bgShader: "night", bgFx: "storm" }], ["Goldener Abend", { bgScene: "village", bgShader: "sunset", bgFx: "fireflies" }], ["Nordlicht", { bgScene: "snow", bgShader: "night", bgFx: "aurora", bgDrift: 30 }], ["Blütenregen", { bgShader: "day", bgFx: "petals" }],
   ["Glut", { bgScene: "nether", bgShader: "sunset", bgFx: "embers" }], ["Ender-Portal", { bgScene: "end", bgShader: "dream", bgFx: "portal" }], ["Sternenklar", { bgScene: "night", bgShader: "night", bgFx: "stars" }], ["Nebelwald", { bgScene: "jungle", bgShader: "dream", bgFx: "clouds", bgSat: -25 }], ["Wintertag", { bgScene: "snow", bgShader: "day", bgFx: "snow" }], ["Neon", { bgMode: "gradient", bgColor: "#12002b", bgColor2: "#002a36", bgFx: "blobs" }]];
-const bgModeOf = c => ["color", "gradient", "image"].includes(c.bgMode) ? c.bgMode : "default";
+const bgModeOf = c => ["live", "color", "gradient", "image"].includes(c.bgMode) ? c.bgMode : "default";
 const bgPicOf = c => { const m = bgModeOf(c); return m === "image" ? (c.bgImage ? "api/background/image?id=" + enc(c.bgImage) : "") : m === "default" ? scenePic(BG_SCENES.some(x => x[0] === c.bgScene) ? c.bgScene : "") : ""; };
 const bgCanShade = c => { const m = bgModeOf(c); return m === "default" || m === "image" && !!c.bgImage && !/\.gif$/.test(c.bgImage); };
 
@@ -4512,7 +4524,10 @@ const SHADE = { // Licht, Kontrast, Farbkraft, Schatten-Farbe, Licht-Farbe, Stra
   day: [1.12, 1.12, 1.24, [.93, .98, 1.1], [1.06, 1.02, .94], .62, .42, .6, [1, .93, .76]],
   sunset: [.94, 1.2, 1.22, [.78, .74, 1.14], [1.38, .92, .58], .95, .55, .52, [1, .58, .27]],
   night: [.2, 1.2, .62, [.5, .78, 1.5], [.5, .74, 1.36], .3, .3, .8, [.55, .74, 1]],
-  dream: [1.08, .94, 1.12, [1.04, .92, 1.16], [1.1, 1.0, 1.06], .5, .95, .42, [1, .84, .95]]
+  dream: [1.08, .94, 1.12, [1.04, .92, 1.16], [1.1, 1.0, 1.06], .5, .95, .42, [1, .84, .95]],
+  mist: [1.05, .8, .68, [.92, 1.0, 1.1], [1.06, 1.04, 1.0], 1.1, .8, .36, [.93, .96, 1]],
+  cinema: [.86, 1.34, .94, [.55, .96, 1.18], [1.3, 1.0, .74], .6, .4, .62, [1, .8, .55]],
+  neon: [.4, 1.28, 1.5, [.9, .42, 1.5], [.5, 1.12, 1.5], .55, .9, .58, [.95, .4, 1]]
 };
 async function shadePic(src, style, sun) {
   const im = new Image(); im.src = src; await im.decode();
@@ -4579,14 +4594,17 @@ class BgFx {
     const x = this.x, W = this.cv.width, H = this.cv.height; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, W, H); this["f_" + this.kind](x, W, H, dt, this.t, H / 720 * (this.big || 1));
     x.globalAlpha = 1;
   }
-  f_rain(x, W, H, dt, t, u) {
-    const wind = .16 + Math.sin(t * .3) * .05, c = this.col[0].join(); x.lineCap = "round";
-    for (let l = 0; l < 3; l++) { // drei Tiefen, je ein Strich-Zug
-      x.beginPath(); const len = (16 + l * 15) * u; x.lineWidth = (.7 + l * .5) * u; x.strokeStyle = "rgba(" + c + "," + (.13 + l * .11) + ")";
-      for (const p of this.p) { if ((p.z * 3 | 0) !== l) continue; p.y += dt * (.95 + l * .5) * p.b; p.x += dt * wind * (1 + l * .5); if (p.y > 1.05) { if (l === 2) p.hit = [p.x, .25]; p.y = -.08; p.x = Math.random() * 1.2 - .2; } const X = p.x * W, Y = p.y * H; x.moveTo(X, Y); x.lineTo(X - len * wind, Y - len); }
-      x.stroke();
+  f_rain(x, W, H, dt, t, u) { // weiche Schlieren statt Striche: hinten viele feine, vorne wenige unscharfe
+    const wind = .07 + Math.sin(t * .21) * .025, c = this.col[0].join(), turn = Math.atan(wind * W / H * .9);
+    if (this.dropKey !== c) { this.dropKey = c; const d = this.drop = document.createElement("canvas"); d.width = 12; d.height = 128; const q = d.getContext("2d"); for (let i = 0; i < 12; i++) { const e = Math.pow(Math.max(0, 1 - Math.abs(i - 5.5) / 6), 1.8), g = q.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, "rgba(" + c + ",0)"); g.addColorStop(.7, "rgba(" + c + "," + .55 * e + ")"); g.addColorStop(.95, "rgba(" + c + "," + e + ")"); g.addColorStop(1, "rgba(" + c + ",0)"); q.fillStyle = g; q.fillRect(i, 0, 1, 128); } }
+    const co = Math.cos(turn), si = Math.sin(turn);
+    for (const p of this.p) {
+      const near = p.z > .93, z = near ? 1.5 : .25 + p.z * .6, v = (1.1 + z * 1.15) * p.b; p.y += dt * v; p.x += dt * v * wind;
+      if (p.y > 1.15) { if (!near && p.z > .5) p.hit = [p.x, .3]; p.y = -rnd(.1, .35); p.x = rnd(-.15, 1.05); }
+      const w = (near ? 6.5 : 1.1 + z * 1.7) * u, l = (40 + z * 105) * u; x.globalAlpha = near ? .13 : .1 + z * .34; x.setTransform(co, si, -si, co, p.x * W, p.y * H); x.drawImage(this.drop, -w / 2, -l, w, l);
     }
-    for (const p of this.p) if (p.hit) { p.hit[1] -= dt; if (p.hit[1] <= 0) { p.hit = null; continue; } const k = 1 - p.hit[1] / .25; x.globalAlpha = (1 - k) * .5; x.lineWidth = u; x.strokeStyle = "rgb(" + c + ")"; x.beginPath(); x.ellipse(p.hit[0] * W, H * (.985 - p.z * .03), 9 * k * u, 2.6 * k * u, 0, 0, 7); x.stroke(); }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.strokeStyle = "rgb(" + c + ")"; x.lineWidth = .8 * u;
+    for (const p of this.p) if (p.hit) { p.hit[1] -= dt; if (p.hit[1] <= 0) { p.hit = null; continue; } const k = 1 - p.hit[1] / .3; x.globalAlpha = (1 - k) * .3; x.beginPath(); x.ellipse(p.hit[0] * W, H * (.93 + p.z * .06), (2 + k * 12) * u, (.6 + k * 2.6) * u, 0, 0, 6.29); x.stroke(); }
     x.globalAlpha = 1;
   }
   bolt(W, H) {
@@ -4655,17 +4673,139 @@ class BgFx {
     x.globalCompositeOperation = "source-over";
   }
 }
+/* ---------- Animierte Hintergruende: jeder ist ein kleines Programm fuer die Grafikkarte ---------- */
+const LIVE = [["bolt", "Blitz", "#3f7bff", "#a9d4ff"], ["storm", "Gewitterwolken", "#5d7fd6", "#d5e4ff"], ["glass", "Regen am Fenster", "#ffb35c", "#5aa2ff"], ["nebula", "Nebel im All", "#3a5cff", "#d04bff"],
+  ["aurora", "Polarlicht", "#2bffa8", "#7a5cff"], ["runes", "Zauberzeichen", "#9b5cff", "#e3c8ff"], ["portal", "Endportal", "#19c8a8", "#6a4bff"], ["voxel", "Würfelmeer", "#2f6bff", "#7fe0ff"], ["lava", "Lava", "#ff4a10", "#ffc04a"],
+  ["code", "Code-Regen", "#19e07a", "#d8ffe8"], ["waves", "Lichtwellen", "#3f8bff", "#ff5fc4"], ["net", "Sternennetz", "#4f8dff", "#dbe8ff"], ["chrome", "Flüssiges Metall", "#8a93a8", "#ffffff"], ["silk", "Seide", "#3d4560", "#aeb9d8"],
+  ["retro", "Neon-Gitter", "#ff3fa4", "#37d4ff"], ["warp", "Lichtsprung", "#5f9dff", "#ffffff"]];
+const LIVE_HEAD = `precision highp float;uniform vec2 r;uniform float t,k,o;uniform vec3 a,b;
+float H(float n){return fract(sin(n*91.3458)*47453.5453);}
+float H(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+vec2 H2(vec2 p){float n=H(p);return vec2(n,H(p+n+7.1));}
+float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+1.),f.x),f.y);}
+float F(vec2 p){float s=0.,w=.5;for(int i=0;i<5;i++){s+=w*N(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.7;w*=.5;}return s;}
+float F3(vec2 p){return .55*N(p)+.28*N(p*2.1+5.2)+.17*N(p*4.3+1.7);}
+mat2 R(float q){float s=sin(q),c=cos(q);return mat2(c,-s,s,c);}
+vec3 stars(vec2 p,float d){vec2 g=p*d,i=floor(g),f=fract(g)-.5;vec2 h=H2(i);float s=step(.86,h.x);float q=length(f-(h-.5)*.7);return vec3(s*(.35+.65*h.y)*smoothstep(.11,0.,q)*(.65+.35*sin(t*(1.+h.y*2.)+h.x*40.)));}
+`;
+const LIVE_TAIL = `void main(){vec2 p=(gl_FragCoord.xy*2.-r)/r.y;vec3 c=live(p);float g=H(gl_FragCoord.xy+fract(t)*61.);c=max(c,0.);gl_FragColor=vec4(c+(g-.5)*.018,1.);}`;
+const LIVE_GL = {
+bolt: [1, `float X(float y,float s){return (N(vec2(y*.95-t*.35+s*9.,t*.33+s))-.5)*1.25+(N(vec2(y*2.9-t*1.1+s*5.,t*.9))-.5)*.42+(N(vec2(y*9.+s*3.,t*3.1))-.5)*.1+(N(vec2(y*27.,t*7.+s))-.5)*.035;}
+vec3 live(vec2 p){p.x-=o;float y=p.y,x=X(y,1.),d=abs(p.x-x),w=.75+.25*N(vec2(t*6.,2.)),sm=F(p*1.5+vec2(t*.1,-t*.22)+F3(p*2.-t*.14)*1.4);
+vec3 c=vec3(.006,.008,.016)+a*.05*exp(-abs(p.x)*.9);
+c+=a*(.014/(d+.012))*w*1.05;c+=mix(a,b,.7)*pow(.0065/(d+.0035),1.45)*w;c+=vec3(1.)*smoothstep(.008,0.,d)*w;
+for(int i=0;i<4;i++){float f=float(i),s=floor(t*.45+f*.25),q=fract(t*.45+f*.25),y0=1.1-2.3*H(s*3.1+f*7.),dir=H(s+f*5.)<.5?-1.:1.,l=.35+.75*H(s*1.7+f),u=(y0-y)/l;if(u>0.&&u<1.){float bx=X(y0,1.)+dir*u*l*(.55+.5*H(s+f))+(N(vec2(y*7.+f*9.,t*1.7+s))-.5)*.2*u+(N(vec2(y*24.,t*5.+f))-.5)*.05;float e=abs(p.x-bx),z=sin(q*3.14)*(1.-u);c+=a*.0065/(e+.01)*z+b*pow(.0032/(e+.0028),1.5)*z;}}
+float halo=exp(-d*2.1);c+=a*sm*sm*halo*1.25*w;c+=mix(a,b,.35)*pow(sm,4.)*exp(-d*4.)*3.2*k;
+vec2 g=p*vec2(7.,5.)+vec2(0.,-t*.9),i=floor(g);vec2 h=H2(i);float m=length((fract(g)-h)*vec2(1.,1.4));c+=b*step(.72,h.x)*smoothstep(.06,0.,m)*halo*1.6;
+return 1.-exp(-c*1.25);}`],
+storm: [.8, `vec3 live(vec2 p){vec2 q=p*vec2(.75,1.25);float w=F(q*1.1+vec2(t*.035,0.)),n=F(q*1.5+vec2(t*.05+w*1.9,w*1.3)),n2=F(q*3.1+vec2(t*.09,-w*2.));float d=smoothstep(.22,.82,n*.72+n2*.34);
+vec3 c=mix(vec3(.018,.022,.036),vec3(.15,.175,.245),d*d)*(.55+.55*smoothstep(-1.2,1.,p.y));c+=a*.035*n2;
+for(int i=0;i<3;i++){float f=float(i),T=t*.19*k+f*.37,s=floor(T),u=fract(T)*(5.3/k);if(u<1.3){float x0=(H(s*7.3+f)-.5)*2.6+o*.6,y0=.15+.7*H(s*2.9+f*3.);float e=(u<.06?1.:u<.12?.3:u<.2?.95:exp(-(u-.2)*5.5))*(.55+.45*H(s+f*11.));
+vec2 v=p-vec2(x0,y0);float l=exp(-dot(v,v)*1.05);c+=mix(a,b,.45)*e*l*(.16+1.9*d*d*n2);c+=b*e*exp(-dot(v,v)*7.)*n2*1.1;
+if(H(s*5.7+f)>.35){float yy=p.y-y0,bx=x0+(N(vec2(p.y*2.1+s*9.,s))-.5)*.75*clamp(-yy*1.6,0.,1.)+(N(vec2(p.y*8.,s*3.))-.5)*.16+(N(vec2(p.y*27.,s))-.5)*.05,z=abs(p.x-bx),m=smoothstep(.06,-.1,yy)*smoothstep(-1.55,-.6,yy);c+=e*m*(b*pow(.0042/(z+.003),1.4)+a*.011/(z+.02));
+float j=y0-.25-.3*H(s+2.);if(p.y<j){float dd=H(s+4.)<.5?-1.:1.,bz=x0+(j-p.y)*dd*.75+(N(vec2(p.y*9.,s+5.))-.5)*.2;z=abs(p.x-bz);c+=e*b*pow(.0024/(z+.003),1.35)*smoothstep(.75,.1,j-p.y);}}}}
+for(int i=0;i<2;i++){float f=float(i),sc=26.+f*22.;vec2 g=vec2(p.x+p.y*.075,p.y)*vec2(sc,1.5+f*.5);g.y+=t*(5.2+f*1.6)+H(floor(g.x)*1.7+f)*9.;vec2 i2=floor(g),u=fract(g);float h=H(i2+f*9.);c+=vec3(.5,.6,.8)*step(.8,h)*smoothstep(.5,.06,abs(u.x-.5))*smoothstep(0.,.75,u.y)*smoothstep(1.,.85,u.y)*(.075-.02*f);}
+return 1.-exp(-c*1.35);}`],
+glass: [1, `vec3 B(vec2 p,float s){vec3 c=mix(vec3(.012,.016,.03),vec3(.03,.035,.06),smoothstep(-1.,.8,-p.y));for(int i=0;i<20;i++){float f=float(i)+1.;vec2 h=H2(vec2(f*1.37,f*3.11)),q=vec2((h.x-.5)*4.2+sin(t*.05+f)*.16,-.85+h.y*1.35);float R0=.15+.17*H(f*7.3),d=length(p-q);vec3 l=mix(a,b,step(.5,H(f*5.1)));l=mix(l,vec3(1.,.35,.3),step(.86,H(f*9.7)));c+=l*(.55+.6*H(f*2.3))*smoothstep(R0,R0*(1.-s),d)*(.6+.4*smoothstep(0.,R0,d))*.5;}return c;}
+vec3 D(vec2 p){vec3 m=vec3(0.);for(int i=0;i<3;i++){float f=float(i),s=2.1+f*1.25;vec2 q=p*s+f*13.7;q.y+=t*.05*(1.+f);float cx=floor(q.x*1.4),v=H(cx+f*31.);q.y+=t*(.22+.35*v)*k+v*17.;vec2 g=vec2(q.x*1.4,q.y*.55),id=floor(g),u=fract(g)-.5;float h=H(id+f*3.);if(h<.38)continue;float T=fract(t*.13*(1.+h)+h*9.),y=(smoothstep(0.,.85,T)-.5)*-.55,x=(h-.69)*.9+sin(q.y*3.+h*20.)*.05;vec2 e=(u-vec2(x,y))*vec2(1./1.4,1./.55);float R0=.075+.06*fract(h*17.),d=length(e*vec2(1.,.86));if(d<R0)m=vec3(e/R0,1.);else{float tr=abs(e.x),le=e.y;if(le>0.&&le<.9&&tr<R0*.55*(1.-le)){m=max(m,vec3(0.,0.,.22*(1.-le)));}vec2 z=vec2(e.x,fract((e.y)*5.)/5.-.1);if(le>.1&&le<.85&&length(z-vec2(sin(floor(e.y*5.)*9.)*.012,0.))<R0*.34*(1.-le))m=vec3((z)/(R0*.34),1.);}}
+vec2 g=p*9.,id=floor(g);vec2 h=H2(id);vec2 e=fract(g)-.2-h*.6;float q=.09+.13*h.x,life=fract(t*.05+h.y*5.);if(length(e)<q*smoothstep(1.,.7,life)&&m.z<.9)m=vec3(e/q,1.);return m;}
+vec3 live(vec2 p){vec3 d=D(p),c=B(p,.5)*.75;float fog=F3(p*2.+1.);c+=vec3(.012,.016,.026)*fog;if(d.z>.5){vec2 n=d.xy;float z=sqrt(max(0.,1.-dot(n,n)));vec3 q=B(-p*.35-n*1.35,.25);c=q*2.3*(.35+.65*z)+vec3(.9)*pow(max(0.,dot(normalize(vec3(n,z)),normalize(vec3(-.5,.7,.6)))),26.)*.6;c*=.55+.45*smoothstep(1.,.6,length(n));}else c=mix(c,B(p,.25)*.95,d.z*2.);
+return 1.-exp(-c*1.5);}`],
+nebula: [.8, `vec3 live(vec2 p){vec2 q=p*.62;float s=t*.018;vec2 w=vec2(F(q*1.4+s),F(q*1.4+5.2-s));float n=F(q*1.7+w*2.3+s),m=F(q*2.6-w*1.7+9.1),e=pow(smoothstep(.28,.86,n),1.6);
+vec3 c=vec3(.007,.008,.02);c+=mix(a,b,smoothstep(.3,.72,m+(w.x-.5)*.8))*e*1.55;c+=b*pow(smoothstep(.45,.95,m*n*2.05),2.)*.95;c+=vec3(1.,.86,.8)*pow(smoothstep(.5,1.,n*1.14),4.)*1.3;c*=1.-.8*smoothstep(.42,.8,F(q*3.3+w*2.2+20.));
+vec2 v=p+vec2(t*.008,0.);c+=stars(v,14.)*(1.-e*.6)*vec3(.8,.88,1.);c+=stars(v+3.3,27.)*.7;c+=stars(v*1.1-5.,5.)*1.3*vec3(1.,.93,.85);
+vec2 h=p-vec2(o*.7+.35,.32);float d=length(h);c+=mix(b,vec3(1.),.6)*(.006/(d*d+.004)*.45+.0016/(abs(h.x)+.004)*exp(-abs(h.y)*9.)*.35+.0016/(abs(h.y)+.004)*exp(-abs(h.x)*9.)*.35);
+return 1.-exp(-c*1.35);}`],
+aurora: [.8, `vec3 live(vec2 p){vec3 c=mix(vec3(.012,.02,.05),vec3(.004,.006,.016),smoothstep(-.6,1.,p.y));c+=(stars(p+t*.002,15.)+stars(p+9.,29.)*.6)*smoothstep(-.3,.4,p.y);
+for(int i=0;i<4;i++){float f=float(i),x=p.x*(.9+.16*f)+f*3.1,y=-.32+.2*f+.2*sin(x*1.15+t*.11+f*2.)+.11*sin(x*2.7-t*.17+f)+.12*(N(vec2(x*1.7,t*.07+f*4.))-.5),v=p.y-y,fold=N(vec2(x*2.1+t*.05,f*9.)),ray=.3+.7*N(vec2(x*15.+sin(x*3.+t*.1)*3.,t*.35+f*7.)),ray2=.55+.45*N(vec2(x*46.,t*.6+f));
+float z=v<0.?exp(v*26.):exp(-v*(1.5+1.5*fold));c+=mix(a,b,smoothstep(0.,.85,v+.12*fold))*z*ray*ray2*(.35+.85*fold)*(.62-.07*f)*k;}
+for(int i=0;i<3;i++){float f=float(i),s=7.+f*6.,x=p.x+f*3.7,g=floor(x*s)/s,h=-.52-.16*f+(N(vec2(g*(1.1+f*.5),f*5.))-.4)*(.62-.1*f);h=floor(h*s*1.)/s;if(p.y<h){vec3 m=mix(vec3(.012,.026,.04),vec3(.004,.008,.014),f*.5);float snow=smoothstep(.06,0.,h-p.y);c=m+mix(a,vec3(1.),.35)*snow*(.11-.03*f);}}
+return 1.-exp(-c*1.6);}`],
+runes: [1, `float G(vec2 u,float s){vec2 i=floor(u*7.);if(i.x<1.||i.x>5.||i.y<1.||i.y>5.)return 0.;float x=abs(i.x-3.);float h=H(vec2(x+s*13.1,i.y*1.7+s*5.3));float bar=step(.5,H(s*3.7))*step(x,.5);return max(step(.53,h),bar*step(.2,h));}
+vec3 live(vec2 p){p.x-=o*.8;float l=length(p);vec3 c=vec3(.012,.007,.024)+a*.13*exp(-l*1.5)+a*.16*pow(F(p*1.6+vec2(0.,-t*.07)+F3(p*2.5)),2.5);
+for(int i=0;i<9;i++){float f=float(i),d=fract(f/9.+t*.035*k),s=mix(10.,1.25,d),al=smoothstep(0.,.3,d)*smoothstep(1.,.72,d);vec2 q=R(f*1.7+t*.03)*p*s+f*17.3,id=floor(q);vec2 h=H2(id+f*3.1);if(h.x<.8)continue;vec2 u=fract(q)-.5-(vec2(H(h.x),h.y)-.5)*.3;u=R((h.y-.5)*.9+sin(t*.5+h.x*20.)*.18-f*1.7-t*.03)*u;u=u/.58+.5;float g=G(u,floor(H(id+f)*90.)+floor(t*.12+h.y*4.)),e=exp(-dot(u-.5,u-.5)*5.5);c+=al*(mix(a,b,.35+.65*h.y)*g*(.55+.45*sin(t*1.3+h.y*30.))*1.45+a*e*.2);}
+vec2 g=p*6.-vec2(0.,t*.25);vec2 h=H2(floor(g));c+=b*step(.8,h.x)*smoothstep(.07,0.,length(fract(g)-.2-h*.6))*.9;
+return 1.-exp(-c*1.5);}`],
+portal: [.9, `vec3 live(vec2 p){vec3 c=vec3(.006,.014,.02)+a*.05*(1.-length(p)*.35);vec2 q=p;q.x-=o*.5;
+for(int i=0;i<14;i++){float f=float(i),s=1.5+f*.62;vec2 u=R(f*2.39+f*f*.11)*q*s+vec2(f*4.7,t*(.05+.012*f)*(.8+.4*k));vec2 g=u*9.,id=floor(g);float h=H(id+f*7.7),n=N(u*1.35+f*3.);float on=step(.93,h)*smoothstep(.42,.76,n);vec2 e=abs(fract(g)-.5);float sq=step(max(e.x,e.y),.5);vec3 col=mix(mix(a,b,H(f*3.3)),vec3(.75,1.,.95),H(id.yx+f)*.35);float w=.9-f*.048;c+=col*on*sq*w*(.55+.45*sin(t*1.1+h*300.));c+=col*pow(n,4.)*.05*w;}
+return 1.-exp(-c*1.45);}`],
+voxel: [.62, `float E(vec2 g){return 1.15*N(g*.17+vec2(t*.11,t*.05))+1.5*N(g*.075-vec2(t*.05,0.))+.32*sin(g.x*.35+t*.5)*sin(g.y*.3-t*.4);}
+vec3 live(vec2 p){vec3 ro=vec3(t*.35,7.2,t*.22),f=normalize(vec3(.62,-.62,.62)),x=normalize(cross(vec3(0.,1.,0.),f)),y=cross(f,x),d=normalize(f*1.75+x*p.x+y*p.y);
+vec2 id=floor(ro.xz),s=sign(d.xz),dd=abs(1./d.xz),sd=(s*(id-ro.xz)+s*.5+.5)*dd;float T=0.,H0=0.;vec3 n=vec3(0.);float hit=0.;
+for(int i=0;i<74;i++){H0=E(id)*5.;H0=(floor(H0)+smoothstep(.55,1.,fract(H0)))*.34;float nx=min(sd.x,sd.y),yin=ro.y+d.y*T;if(yin<H0&&T>0.){hit=1.;break;}float ty=(H0-ro.y)/d.y;if(ty>=T&&ty<nx){T=ty;n=vec3(0.,1.,0.);hit=1.;break;}if(sd.x<sd.y){T=sd.x;sd.x+=dd.x;id.x+=s.x;n=vec3(-s.x,0.,0.);}else{T=sd.y;sd.y+=dd.y;id.y+=s.y;n=vec3(0.,0.,-s.y);}}
+vec3 c=vec3(.008,.012,.025);if(hit>.5){vec3 q=ro+d*T;float z=clamp(H0/4.6,0.,1.);vec3 m=mix(a*.14,mix(a,b,.45),z*z*z*1.15);float li=n.y>.5?1.:n.x!=0.?.4:.22;vec2 u=n.y>.5?fract(q.xz):vec2(fract(n.x!=0.?q.z:q.x),clamp(H0-q.y,0.,1.));vec2 e=min(u,1.-u);float ed=n.y>.5?smoothstep(.055,.015,min(e.x,e.y)):smoothstep(.09,.0,u.y)+.35*smoothstep(.05,.01,e.x);
+float ao=n.y>.5?1.:exp(-(H0-q.y)*.75);c=m*li*ao+mix(a,b,.6)*ed*(.1+.6*z*z)*ao;float pu=H(id);c+=b*step(.965,pu)*(.5+.5*sin(t*1.6+pu*900.))*(n.y>.5?.85:.25*ao)*k;c=mix(c,vec3(.01,.014,.03)+a*.035,1.-exp(-pow(T*.052,2.6)));}
+return 1.-exp(-c*1.75);}`],
+lava: [.75, `vec3 live(vec2 p){vec2 q=p*1.55+vec2(t*.03,t*.055);vec2 w=vec2(F3(q*.9+t*.05),F3(q*.9+4.-t*.04))-.5;q+=w*.75;vec2 i=floor(q),f=fract(q);float m1=9.,m2=9.;vec2 id=i;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),h=H2(i+g);h=.5+.38*sin(t*.16+6.28*h);float d=length(g+h-f);if(d<m1){m2=m1;m1=d;id=i+g;}else if(d<m2)m2=d;}
+float e=m2-m1,n=F(q*3.2+H(id)*9.),cr=smoothstep(.27,0.,e+(n-.5)*.2),hot=.6+.4*N(q*.8-t*.12);vec3 rock=mix(vec3(.028,.02,.024),vec3(.1,.07,.072),n*n)*(.55+.6*smoothstep(0.,.4,e));
+vec3 c=rock;c+=a*pow(cr,2.)*1.25*hot*k;c+=b*pow(cr,7.)*2.3*hot;c+=a*.14*smoothstep(.75,0.,e)*hot;c+=a*pow(smoothstep(.62,.9,n),2.)*.5*smoothstep(.28,.05,e);
+vec2 g=p*vec2(5.5,4.)+vec2(sin(p.y*4.+t)*.3,-t*.75);vec2 h=H2(floor(g));float s=length((fract(g)-.15-h*.7));c+=mix(a,b,.6)*step(.74,h.x)*(smoothstep(.055,0.,s)*2.2+exp(-s*13.)*.3);
+return 1.-exp(-c*1.5);}`],
+code: [1, `float G(vec2 u,float s){vec2 i=floor(u*vec2(6.,8.));if(i.x<1.||i.x>4.||i.y<1.||i.y>6.)return 0.;vec2 f=fract(u*vec2(6.,8.))-.5;return step(.5,H(vec2(i.x+s*11.3,i.y+s*3.9)))*smoothstep(.62,.4,max(abs(f.x),abs(f.y)));}
+vec3 live(vec2 p){vec3 c=vec3(.004,.014,.011)+a*.05*F(p*1.2+vec2(0.,t*.05));for(int l=0;l<3;l++){float f=float(l),s=7.5+f*5.5;vec2 q=vec2(p.x+f*1.37,p.y)*s*vec2(1.25,1.);float cx=floor(q.x);for(int j=0;j<2;j++){float h=H(cx*1.31+f*17.+float(j)*41.),sp=(1.6+2.9*h)*(1.-.17*f),len=9.+15.*H(cx+f*5.),y=q.y/s*.5+.5,rows=s*2.,pos=fract(t*sp/(rows+len)*k+h*7.)*(rows+len),row=floor((1.-y)*rows),di=pos-row;if(di>0.&&di<len&&h>.22){vec2 id=vec2(cx,row);float g=G(vec2(fract(q.x),fract(-(1.-y)*rows)),floor(H(id+f)*60.)+floor(t*(.6+2.5*H(id.yx))+h*9.)*step(.55,H(id*1.3))),tail=pow(1.-di/len,1.7),hd=smoothstep(1.6,0.,di);c+=(mix(a*.95,b,hd)*g*(tail*.85+hd)+a*.05*tail)*(1.-.3*f);}}}
+return 1.-exp(-c*1.6);}`],
+waves: [1, `vec3 live(vec2 p){vec3 c=mix(vec3(.008,.011,.026),vec3(.02,.012,.036),p.y*.5+.5);for(int i=0;i<22;i++){float f=float(i)/22.,x=p.x*.85,w=sin(x*1.25+t*.24+f*2.1)*.34+sin(x*2.35-t*.17+f*3.7)*.15+sin(x*.6+t*.09)*.22,y=w*(.5+f*.9)+(f-.5)*.36*sin(x*.9+t*.13+1.),d=abs(p.y-y),blur=mix(.0016,.011,pow(abs(sin(x*.8+f*2.+t*.1)),2.));vec3 m=mix(a,b,smoothstep(-1.5,1.6,p.x+f*1.4-.7+.5*sin(t*.1)));float fl=.35+.65*pow(.5+.5*sin(x*1.9-t*.55+f*7.),2.);c+=m*(blur*.62/(d+blur))*fl*.52*k;c+=m*.0011/(d*d+.006)*.06;}
+vec2 g=p*5.+vec2(t*.06,0.);vec2 h=H2(floor(g));c+=mix(a,b,h.y)*step(.8,h.x)*smoothstep(.05,0.,length(fract(g)-.2-h*.6))*(.5+.5*sin(t+h.y*30.));return 1.-exp(-c*1.5);}`],
+net: [1, `vec2 P(vec2 i,float f){vec2 h=H2(i+f*19.);return .5+.4*sin(t*(.25+.35*h)+h*6.28);}
+float L(vec2 p,vec2 q,vec2 w){vec2 u=p-q,v=w-q;float h=clamp(dot(u,v)/dot(v,v),0.,1.);return length(u-v*h);}
+vec3 live(vec2 p){vec3 c=vec3(.008,.011,.022)+a*.07*F(p*.8+t*.02);for(int l=0;l<2;l++){float f=float(l),s=2.1+f*1.5,w=1.-.5*f;vec2 q=(p+vec2(t*.02*(1.+f),sin(t*.05)*.1))*s+f*7.3,i=floor(q),u=fract(q),z=P(i,f);float px=2.*s/r.y;
+for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(float(x),float(y)),n=g+P(i+g,f);float d=length(u-n),h=H(i+g+f);c+=b*(smoothstep(px*2.6+.012,px*.6,d)*1.2+.0016/(d*d+.0035)*(.35+.5*sin(t*1.3+h*40.)*.5))*w;
+if(x!=0||y!=0){float e=length(z-n),q2=L(u,z,n);c+=mix(a,b,.25)*smoothstep(px*1.6,0.,q2)*smoothstep(1.35,.45,e)*w*.9*k;}}
+for(int j=0;j<4;j++){vec2 g1=j<2?vec2(-1.,0.):vec2(1.,0.),g2=j==0||j==2?vec2(0.,1.):vec2(0.,-1.);vec2 n1=g1+P(i+g1,f),n2=g2+P(i+g2,f);c+=mix(a,b,.25)*smoothstep(px*1.6,0.,L(u,n1,n2))*smoothstep(1.35,.45,length(n1-n2))*w*.9*k;}}
+return 1.-exp(-c*1.5);}`],
+chrome: [.8, `float E(vec2 p){p*=.72;for(int i=1;i<5;i++){float f=float(i);p+=vec2(.62/f*sin(f*1.55*p.y+t*.17+f),.55/f*cos(f*1.7*p.x+t*.14+f*2.));}return sin(p.x*1.25+p.y)*.5+.5;}
+vec3 live(vec2 p){vec2 e=vec2(.006,0.);float h=E(p);vec3 n=normalize(vec3(h-E(p+e.xy),h-E(p+e.yx),.0105));vec3 v=reflect(vec3(p*.22,-1.),n);float y=v.y*.5+.5,x=v.x*.5+.5;float s=smoothstep(.48,.56,y)*.85+.75*smoothstep(.2,.1,abs(y-.3)-.02)*.3+smoothstep(.03,0.,abs(x-.7+y*.2)-.05)*.9+.5*pow(max(0.,n.z),6.)*.14;
+vec3 c=mix(vec3(.012,.014,.02),a*.62,s);c+=b*pow(smoothstep(.62,1.,y*.72+x*.42),3.)*.85*k;c+=mix(vec3(.25,.5,1.),vec3(1.,.5,.75),x)*pow(1.-n.z,2.)*.16;c*=.35+.75*smoothstep(0.,.5,h)*1.;return 1.-exp(-c*1.5);}`],
+silk: [.8, `vec3 live(vec2 p){vec2 q=R(-.42)*p;float y=q.y,x=q.x;float w=.34*sin(x*1.05+t*.14)+.17*sin(x*2.2-t*.11+y*1.3)+.1*F3(vec2(x*1.3,y*.5+t*.04));float f=(y+w)*6.2+1.5*sin(y*1.9+x*.7+t*.07);float d=3.1+2.*cos(f*.5+x);float s=sin(f),g=cos(f);float li=pow(.5+.5*g,1.5),sh=pow(.5+.5*sin(f+.9),9.);
+vec3 c=a*.07+a*.8*li*(.35+.65*F3(q*vec2(1.1,.4)+3.));c+=b*sh*.5*(.45+.55*sin(x*.8+t*.12+y))*k;c+=b*pow(.5+.5*sin(f+1.05),60.)*.4;c*=.5+.5*smoothstep(-1.6,1.3,p.x+p.y*.4);c*=.97+.03*sin(q.y*420.);return 1.-exp(-c*1.55);}`],
+retro: [1, `vec3 live(vec2 p){p.x-=o*.55;float hz=-.12;vec3 c=mix(vec3(.035,.008,.06),vec3(.006,.005,.022),smoothstep(hz,1.1,p.y));c+=stars(p+2.,17.)*smoothstep(0.,.6,p.y)*.9;c+=a*.26*exp(-abs(p.y-hz)*3.6);
+vec2 s=p-vec2(0.,.3);float d=length(s);if(p.y>hz){float cut=s.y<.1?step(.28+.9*(-(s.y-.1)),fract((s.y)*11.+t*.12)):1.;float m=smoothstep(.505,.495,d)*cut;c=mix(c,mix(a*1.1,vec3(1.,.82,.35),smoothstep(-.3,.5,s.y)),m);c+=a*.3*exp(-max(0.,d-.5)*4.2);
+for(int i=0;i<2;i++){float f=float(i),x=p.x*(1.9+f*1.1)+f*5.,g=x-floor(x),h0=H(floor(x)+f*9.),h1=H(floor(x)+1.+f*9.),h=hz+(.07+.26*mix(h0,h1,g)*smoothstep(.25,1.5,abs(p.x)))*(1.-.35*f);if(p.y<h){c=mix(vec3(.022,.008,.05),vec3(.01,.004,.03),f);c+=mix(a,b,f)*smoothstep(.012,0.,h-p.y)*.9;}}}
+else{float z=.34/(hz-p.y+.004),x=p.x*z*1.9,v=z*1.5+t*.85*k;vec2 g=abs(fract(vec2(x,v))-.5);float w=.02+z*.012;vec2 l=smoothstep(.5-w*2.3,.5-w*.3,g);float li=max(l.x,l.y),f=exp(-z*.12);c=vec3(.016,.005,.035)+mix(b,a,clamp(z*.16,0.,1.))*li*f*1.25;c+=mix(b,a,.5)*.055/(.02+(hz-p.y)*5.);vec2 gl=pow(g*2.,vec2(6.));c+=b*(gl.x+gl.y)*.13*f;c+=a*.3*exp(-abs(p.x)*2.2)*exp(-(hz-p.y)*2.6);}
+return 1.-exp(-c*1.45);}`],
+warp: [1, `vec3 live(vec2 p){p.x-=o*.7;float l=length(p),q=atan(p.y,p.x);vec3 c=vec3(.005,.007,.018)+a*.3*exp(-l*3.4)+a*.07*F(vec2(q*2.,l*1.2-t*.25));
+for(int i=0;i<6;i++){float f=float(i),n=46.+f*19.,g=(q/6.2832+.5)*n,id=floor(g),h=H(id+f*71.),h2=H(id*1.7+f*13.);if(h<.45)continue;float z=fract(h2-t*(.12+.2*h)*k),d=.035+1.9*pow(1.-z,3.2),len=.05+.55*pow(1.-z,2.),u=(l-d)/len;float wi=(fract(g)-.5)*6.2832/n*l,s=smoothstep(.0065*(.35+d),.0012,abs(wi));if(u>-1.&&u<0.)c+=mix(a,b,h2)*s*(1.+u)*(1.+u)*smoothstep(0.,.25,1.-z)*1.9;}
+c+=b*.0045/(l*l+.006);return 1.-exp(-c*1.5);}`]
+};
+/** Ein Zeichenbrett fuer alle: grosse Flaeche direkt, kleine Vorschaubilder werden kopiert. */
+class LiveGl {
+  constructor(cv) { this.cv = cv; this.pr = {}; this.gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" }); cv.addEventListener("webglcontextlost", e => { e.preventDefault(); this.pr = {}; this.lost = true; }); cv.addEventListener("webglcontextrestored", () => { this.lost = false; this.up(); }); if (this.gl) this.up(); }
+  up() { const g = this.gl; g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); }
+  prog(id) {
+    if (this.pr[id] !== undefined) return this.pr[id]; const g = this.gl, p = g.createProgram();
+    for (const [ty, src] of [[g.VERTEX_SHADER, "attribute vec2 v;void main(){gl_Position=vec4(v,0.,1.);}"], [g.FRAGMENT_SHADER, LIVE_HEAD + LIVE_GL[id][1] + LIVE_TAIL]]) { const s = g.createShader(ty); g.shaderSource(s, src); g.compileShader(s); g.attachShader(p, s); if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.warn(id, g.getShaderInfoLog(s)); }
+    g.bindAttribLocation(p, 0, "v"); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return this.pr[id] = null;
+    const u = {}; for (const n of ["r", "t", "k", "o", "a", "b"]) u[n] = g.getUniformLocation(p, n); return this.pr[id] = { p, u };
+  }
+  draw(id, w, h, t, amount, a, b, off) {
+    const g = this.gl; if (!g || this.lost || !LIVE_GL[id]) return false; const q = this.prog(id); if (!q) return false;
+    if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; } g.viewport(0, 0, w, h); g.useProgram(q.p); const c = v => hexRgb(v).map(x => Math.pow(x / 255, 1.25));
+    g.uniform2f(q.u.r, w, h); g.uniform1f(q.u.t, t + 40); g.uniform1f(q.u.k, .45 + .55 * amount); g.uniform1f(q.u.o, off); g.uniform3fv(q.u.a, c(a)); g.uniform3fv(q.u.b, c(b)); g.drawArrays(g.TRIANGLES, 0, 3); return true;
+  }
+}
+const liveCols = (id, own) => { const l = LIVE.find(x => x[0] === id) || LIVE[0]; if (!own) return [l[2], l[3]]; const v = hexRgb(own); return [own, "#" + v.map(x => Math.round(x + (255 - x) * .55).toString(16).padStart(2, "0")).join("")]; };
+let bgTiles = null, bgTileAt = 0;
+function liveDraw(el, v, dt) {
+  const c = CFG, id = v.live, m = el.id === "bgMain", soft = m && page !== "home" && !c.bgSharp, cw = v.lg.cv.clientWidth, ch = v.lg.cv.clientHeight; if (!cw) return;
+  v.lt = (v.lt || 0) + Math.min(.12, dt) * Math.pow(2.6, ((c.bgLiveSpeed || 50) - 50) / 50); v.lg.cv.style.filter = soft ? "blur(18px) brightness(.8)" : "";
+  const w = soft ? 160 : Math.round(Math.min(m ? 1440 : 640, cw) * LIVE_GL[id][0]), cols = liveCols(id, c.bgLiveColor); v.lg.draw(id, w, Math.max(1, Math.round(w * ch / cw)), v.lt, (c.bgLiveAmount || 50) / 50, cols[0], cols[1], soft ? 0 : .32 * cw / ch);
+}
+function liveTiles(now) { // kleine Vorschaubilder: reihum, damit es nie viel auf einmal ist
+  if (!bgTiles || !bgTiles.list.length || now - bgTileAt < 30) return; bgTileAt = now; const q = bgTiles.list[bgTiles.i++ % bgTiles.list.length], r = q.cv.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+  const cols = liveCols(q.id, CFG.bgLive === q.id || !CFG.bgLive && q.id === "bolt" ? CFG.bgLiveColor : ""); if (bgTiles.gl.draw(q.id, 288, 172, now / 1000, 1, cols[0], cols[1], 0)) q.cv.getContext("2d").drawImage(bgTiles.gl.cv, 0, 0);
+}
 const bgViews = new Map(); let bgFxAt = 0, bgFxOn = false;
 const bgPlaying = () => S.profiles.some(p => p.running);
 function bgFxLoop(now) {
   let any = false; const dt = (now - bgFxAt) / 1000, set = page === "settings" && setSec === "look";
   for (const [el, v] of bgViews) {
-    if (!v.fx.kind || !el.isConnected) continue; any = true; const main = el.id === "bgMain";
+    if (!v.fx.kind && !v.live || !el.isConnected) continue; any = true; const main = el.id === "bgMain";
     if (!main && !set || document.hidden || bgPlaying() && !document.hasFocus()) continue;
     const gap = main ? page === "home" && document.hasFocus() ? 1000 / 40 : 90 : 1000 / 40; v.sum = (v.sum || 0) + dt * 1000; if (v.sum + 3 < gap) continue;
-    if (CFG && !CFG.animations) { if (v.still !== v.fx.key + innerWidth) { v.still = v.fx.key + innerWidth; v.fx.draw(.1); } v.sum = 0; continue; }
-    v.still = ""; v.fx.draw(v.sum / 1000); v.sum = 0;
+    if (CFG && !CFG.animations) { if (v.still !== v.fx.key + innerWidth || v.live && v.was !== v.live + CFG.bgLiveColor + page) { v.still = v.fx.key + innerWidth; v.was = v.live + CFG.bgLiveColor + page; v.fx.draw(.1); if (v.live) liveDraw(el, v, 0); } v.sum = 0; continue; }
+    v.still = ""; v.fx.draw(v.sum / 1000); if (v.live) liveDraw(el, v, v.sum / 1000); v.sum = 0;
   }
+  if (set && bgTab === "base" && !document.hidden && (!bgPlaying() || document.hasFocus())) liveTiles(now);
   bgFxAt = now; bgFxOn = any; if (any) requestAnimationFrame(bgFxLoop);
 }
 
@@ -4675,7 +4815,7 @@ function paintBg(bg, c) {
   bg.dataset.mode = m;
   const src = litPic(c) || bgPicOf(c), url = src ? 'url("' + src + '")' : "none", pos = (50 + (c.bgX || 0)) + "% " + (m === "default" ? Math.max(0, Math.min(100, 40 + (c.bgY || 0) * (c.bgY > 0 ? 1.2 : .8))) : 50 + (c.bgY || 0)) + "%";
   if (m === "default") bg.querySelectorAll(".land").forEach(l => { if (l.style.backgroundImage !== url) l.style.backgroundImage = url; l.style.backgroundPosition = pos; });
-  const adj = (c.bgBright ? " brightness(" + (1 + c.bgBright / 100) + ")" : "") + (c.bgContrast ? " contrast(" + (1 + c.bgContrast / 100) + ")" : "") + (c.bgSat ? " saturate(" + (1 + c.bgSat / 100) + ")" : "") + (c.bgHue ? " hue-rotate(" + c.bgHue + "deg)" : ""), blur = pic ? c.bgBlur || 0 : 0, all = adj + (blur ? " blur(" + blur + "px)" : "");
+  const adj = (c.bgBright ? " brightness(" + (1 + c.bgBright / 100) + ")" : "") + (c.bgContrast ? " contrast(" + (1 + c.bgContrast / 100) + ")" : "") + (c.bgSat ? " saturate(" + (1 + c.bgSat / 100) + ")" : "") + (c.bgHue ? " hue-rotate(" + c.bgHue + "deg)" : ""), blur = pic || m === "live" ? c.bgBlur || 0 : 0, all = adj + (blur ? " blur(" + blur + "px)" : "");
   bg.style.setProperty("--bf", all || "none"); bg.style.setProperty("--bfs", adj || " ");
   bg.style.setProperty("--bz", (1 + (c.bgZoom || 0) / 100) * (1 + blur / 300)); bg.style.transformOrigin = "";
   bg.classList.toggle("drift", !!(pic && c.bgDrift)); bg.style.setProperty("--bd", (80 - (c.bgDrift || 0) * .65) + "s"); bg.classList.toggle("sharp", !!c.bgSharp);
@@ -4688,7 +4828,8 @@ function paintBg(bg, c) {
   bg.classList.toggle("noglow", !!c.bgNoGlow); bg.classList.toggle("hasfx", !!c.bgFx);
   let v = bgViews.get(bg); if (!v) bgViews.set(bg, v = { fx: new BgFx(bg.querySelector(".fx")) });
   v.fx.set(c.bgFx || "", c.bgFxAmount, c.bgFxSpeed, c.bgFxColor, light && (m === "default" || document.documentElement.dataset.over === "dark"));
-  if (c.bgFx && !bgFxOn) { bgFxOn = true; bgFxAt = performance.now(); requestAnimationFrame(bgFxLoop); }
+  v.live = m === "live" ? (LIVE_GL[c.bgLive] ? c.bgLive : "bolt") : ""; if (v.live && !v.lg) v.lg = new LiveGl(bg.querySelector(".live"));
+  if ((c.bgFx || v.live) && !bgFxOn) { bgFxOn = true; bgFxAt = performance.now(); requestAnimationFrame(bgFxLoop); }
 }
 function applyBg() { if (!CFG) return; bgOver(); paintBg($("bgMain"), CFG); paintBg(document.querySelector(".bgprev"), CFG); }
 /* Helles Design auf dunklem Hintergrund (oder umgekehrt): ein Schleier wie bei den Minecraft-Bildern, damit man alles lesen kann */
@@ -4696,7 +4837,8 @@ const bgLum = {};
 function bgOver() {
   const m = bgModeOf(CFG), root = document.documentElement, hex = c => { const n = parseInt(c.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
   const set = l => { const k = (1 + (CFG.bgBright || 0) / 100) * (1 - (CFG.bgDim || 0) / 100), d = l * k < .5; root.dataset.over = d === (root.dataset.mode !== "light") ? "" : d ? "dark" : "light"; };
-  if (m === "color") set(hex(CFG.bgColor || "#0d1117"));
+  if (m === "live") set(.05);
+  else if (m === "color") set(hex(CFG.bgColor || "#0d1117"));
   else if (m === "gradient") set((hex(CFG.bgColor || "#0d1117") * 2 + hex(CFG.bgColor2 || "#1a0b2e")) / 3);
   else if (m === "image" && CFG.bgImage) {
     const id = CFG.bgImage;
@@ -4720,10 +4862,12 @@ function bgSlider(box, [name, key, lo, hi, unit], def) {
   r.oninput = () => { let v = +r.value; if (lo < 0 && Math.abs(v) < (hi - lo) / 70) v = 0; CFG[key] = v; show(); applyBg(); }; r.onchange = () => saveCfg({ [key]: CFG[key] }); r.ondblclick = () => { saveCfg({ [key]: 0 }); r.value = val(); show(); };
   box.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, name), txt), r));
 }
+const liveTileGl = () => (bgTiles = bgTiles || { gl: new LiveGl(h("canvas")), list: [], i: 0 }).gl;
 function bgThumb(c, name, on, click, del) {
-  const m = bgModeOf(c), f = { day: "saturate(1.3) brightness(1.1)", sunset: "sepia(.35) saturate(1.6) hue-rotate(-12deg)", night: "brightness(.5) saturate(.8) hue-rotate(12deg)", dream: "saturate(1.15) brightness(1.1) hue-rotate(-8deg)" }[c.bgShader] || "";
-  const back = m === "default" ? 'url("scenes/' + (c.bgScene || "cherry") + '_s.webp") center/cover' : m === "image" ? 'url("api/background/image?id=' + enc(c.bgImage) + '") center/cover #0a0d15' : m === "color" ? c.bgColor || "#0d1117" : "linear-gradient(135deg," + (c.bgColor || "#0d1117") + "," + (c.bgColor2 || "#1a0b2e") + ")";
+  const m = bgModeOf(c), f = { day: "saturate(1.3) brightness(1.1)", sunset: "sepia(.35) saturate(1.6) hue-rotate(-12deg)", night: "brightness(.5) saturate(.8) hue-rotate(12deg)", dream: "saturate(1.15) brightness(1.1) hue-rotate(-8deg)", mist: "saturate(.6) brightness(1.12) contrast(.8)", cinema: "contrast(1.25) saturate(.95) sepia(.18)", neon: "brightness(.75) saturate(1.6) hue-rotate(50deg)" }[c.bgShader] || "";
+  const back = m === "default" ? 'url("scenes/' + (c.bgScene || "cherry") + '_s.webp") center/cover' : m === "image" ? 'url("api/background/image?id=' + enc(c.bgImage) + '") center/cover #0a0d15' : m === "color" ? c.bgColor || "#0d1117" : m === "live" ? "#05060b" : "linear-gradient(135deg," + (c.bgColor || "#0d1117") + "," + (c.bgColor2 || "#1a0b2e") + ")";
   const b = h("button", { type: "button", class: on ? "on" : "", "aria-pressed": String(!!on), onclick: click }, h("i", { style: "position:absolute;inset:0;background:" + back + (f ? ";filter:" + f : "") }));
+  if (m === "live") { const cv = h("canvas", { width: 288, height: 172, style: "position:absolute;inset:0;width:100%;height:100%" }); b.append(cv); b.live = cv; requestAnimationFrame(() => { const g = liveTileGl(), id = c.bgLive || "bolt", q = liveCols(id, c.bgLiveColor); if (g.draw(id, 288, 172, 7.42, 1, q[0], q[1], 0)) cv.getContext("2d").drawImage(g.cv, 0, 0); }); }
   if (c.bgFx) { const cv = h("canvas", { style: "position:absolute;inset:0;width:100%;height:100%" }); b.append(cv); bgStill(cv, c); }
   b.append(h("span", {}, name)); if (del) b.append(del); return b;
 }
@@ -4736,6 +4880,13 @@ function renderBg() {
   document.querySelectorAll("#bgTabs button").forEach(b => b.classList.toggle("on", b.dataset.t === bgTab)); document.querySelectorAll("#bgCard > div[data-t]").forEach(d => d.classList.toggle("on", d.dataset.t === bgTab));
   document.querySelectorAll("#bgModeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
   $("bgReset").classList.toggle("hide", bgSame(CFG, {})); fitPv();
+  for (const k of ["bgLiveRow", "bgLiveColRow", "bgLiveOpts"]) $(k).classList.toggle("hide", m !== "live");
+  const lv = $("bgLives"); liveTileGl(); if (m !== "live") { lv.textContent = ""; bgTiles.list = []; }
+  else {
+    const cur = CFG.bgLive || "bolt"; if (!lv.children.length) for (const [id, name] of LIVE) { const b = bgThumb({ bgMode: "live", bgLive: id }, name, false, () => { saveCfg({ bgLive: id, bgLiveColor: "" }); renderBg(); }); b.dataset.id = id; lv.append(b); bgTiles.list.push({ id, cv: b.live }); }
+    for (const b of lv.children) { b.classList.toggle("on", b.dataset.id === cur); b.setAttribute("aria-pressed", String(b.dataset.id === cur)); }
+    $("bgLiveC").value = liveCols(cur, CFG.bgLiveColor)[0]; $("bgLiveAuto").disabled = !CFG.bgLiveColor; const lo = $("bgLiveOpts"); lo.textContent = ""; bgSlider(lo, ["Tempo", "bgLiveSpeed", 5, 100, "%"], 50); bgSlider(lo, ["Stärke", "bgLiveAmount", 5, 100, "%"], 50);
+  }
   $("bgSceneRow").classList.toggle("hide", m !== "default");
   const sg = $("bgScenes"); sg.textContent = "";
   for (const [id, name] of BG_SCENES) sg.append(bgThumb({ bgScene: id }, name, (CFG.bgScene || "") === id, () => { saveCfg({ bgScene: id }); renderBg(); }));
@@ -4746,18 +4897,18 @@ function renderBg() {
   $("bgC1").value = CFG.bgColor || "#0d1117"; $("bgC2").value = CFG.bgColor2 || "#1a0b2e"; $("bgC2").classList.toggle("hide", m !== "gradient");
   $("bgAngle").value = CFG.bgAngle || 135; $("bgAngleTxt").textContent = (CFG.bgAngle || 135) + "°";
   $("bgPatA").value = CFG.bgPatternAlpha || 50; $("bgPatATxt").textContent = (CFG.bgPatternAlpha || 50) + " %";
-  $("bgGlow").checked = !CFG.bgNoGlow; $("bgGlowRow").classList.toggle("hide", m === "default");
+  $("bgGlow").checked = !CFG.bgNoGlow; $("bgGlowRow").classList.toggle("hide", m === "default" || m === "live");
   const sw = $("bgSw"); sw.textContent = "";
   if (m === "gradient") for (const [a, b] of BG_GRADS) sw.append(h("button", { class: "grad" + (CFG.bgColor === a && CFG.bgColor2 === b ? " on" : ""), style: "background:linear-gradient(135deg," + a + "," + b + ")", title: a + " → " + b, onclick: () => { saveCfg({ bgColor: a, bgColor2: b }); renderBg(); } }));
   else for (const c of BG_SOLID) sw.append(h("button", { class: CFG.bgColor === c ? "on" : "", style: "background:" + c, title: c, onclick: () => { saveCfg({ bgColor: c }); renderBg(); } }));
   /* Anpassen */
-  const ed = $("bgEdit"); ed.textContent = ""; for (const r of BG_EDIT) if (pic || !BG_FLAT.includes(r[1])) bgSlider(ed, r);
+  const ed = $("bgEdit"); ed.textContent = ""; for (const r of BG_EDIT) if (pic || !BG_FLAT.includes(r[1]) || m === "live" && !["bgZoom", "bgX", "bgY", "bgDrift"].includes(r[1])) bgSlider(ed, r);
   if (pic) {
     const col = h("input", { type: "color", title: "Farbfilter" }); col.value = CFG.bgTint || "#3d8bff"; col.oninput = () => { CFG.bgTint = col.value; applyBg(); }; col.onchange = () => { saveCfg({ bgTint: col.value }); renderBg(); };
     ed.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, "Farbfilter"), h("span", {}, "Färbt das ganze Bild in deiner Farbe.")), h("div", { class: "bgcols" }, h("button", { type: "button", class: "btn sm", onclick: () => { saveCfg({ bgTint: CFG.bgTint ? "" : "#3d8bff" }); renderBg(); } }, CFG.bgTint ? "Aus" : "An"), CFG.bgTint ? col : null)));
     if (CFG.bgTint) bgSlider(ed, ["Stärke vom Farbfilter", "bgTintAlpha", 1, 100, "%"], 40);
   }
-  if (m === "default") { const i = h("input", { type: "checkbox" }); i.checked = !!CFG.bgSharp; i.onchange = () => saveCfg({ bgSharp: i.checked }); ed.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, "Überall scharf"), h("span", {}, "Sonst ist das Bild nur auf der Startseite scharf und auf den anderen Seiten weich.")), h("label", { class: "sw" }, i, h("span", {})))); }
+  if (m === "default" || m === "live") { const i = h("input", { type: "checkbox" }); i.checked = !!CFG.bgSharp; i.onchange = () => saveCfg({ bgSharp: i.checked }); ed.append(h("div", { class: "setrow" }, h("div", { class: "st" }, h("b", {}, "Überall scharf"), h("span", {}, "Sonst ist das Bild nur auf der Startseite scharf und auf den anderen Seiten weich.")), h("label", { class: "sw" }, i, h("span", {})))); }
   /* Animation */
   const fx = $("bgFxs"); fx.textContent = "";
   for (const [id, name] of BG_FX) { const cv = h("canvas"); fx.append(h("button", { type: "button", class: (CFG.bgFx || "") === id ? "on" : "", "aria-pressed": String((CFG.bgFx || "") === id), onclick: () => { saveCfg({ bgFx: id, bgFxColor: "" }); renderBg(); } }, id ? cv : null, h("span", {}, name))); if (id) bgStill(cv, { bgFx: id }); }
@@ -4795,7 +4946,9 @@ $("bgFile").onchange = async () => {
 };
 new ResizeObserver(fitPv).observe($("bgPv"));
 document.querySelectorAll("#bgTabs button").forEach(b => b.onclick = () => { bgTab = b.dataset.t; renderBg(); });
-document.querySelectorAll("#bgModeSeg button").forEach(b => b.onclick = () => { saveCfg({ bgMode: b.dataset.m === "default" ? "" : b.dataset.m }); renderBg(); });
+document.querySelectorAll("#bgModeSeg button").forEach(b => b.onclick = () => { const o = { bgMode: b.dataset.m === "default" ? "" : b.dataset.m }; if (o.bgMode === "live") { o.bgFx = ""; o.bgPattern = ""; } saveCfg(o); renderBg(); });
+$("bgLiveC").oninput = () => { CFG.bgLiveColor = $("bgLiveC").value; applyBg(); }; $("bgLiveC").onchange = () => { saveCfg({ bgLiveColor: $("bgLiveC").value }); renderBg(); };
+$("bgLiveAuto").onclick = () => { saveCfg({ bgLiveColor: "" }); renderBg(); };
 $("bgC1").oninput = () => { CFG.bgColor = $("bgC1").value; applyBg(); }; $("bgC1").onchange = () => { saveCfg({ bgColor: $("bgC1").value }); renderBg(); };
 $("bgC2").oninput = () => { CFG.bgColor2 = $("bgC2").value; applyBg(); }; $("bgC2").onchange = () => { saveCfg({ bgColor2: $("bgC2").value }); renderBg(); };
 for (const [id, key, txt] of [["bgAngle", "bgAngle", v => v + "°"], ["bgPatA", "bgPatternAlpha", v => v + " %"]]) {

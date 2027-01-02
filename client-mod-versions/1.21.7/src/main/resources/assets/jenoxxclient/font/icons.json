@@ -73,6 +73,24 @@
    ]
   },
   {
+   "type": "bitmap",
+   "file": "jenoxxclient:font/star_shades.png",
+   "ascent": 8,
+   "height": 9,
+   "chars": [
+    "\ue070"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "jenoxxclient:font/role_plus.png",
+   "ascent": 9,
+   "height": 9,
+   "chars": [
+    "\ue0fc"
+   ]
+  },
+  {
    "type": "space",
    "advances": {
     " ": 3,

@@ -137,6 +137,11 @@ public final class Gfx {
 		return MESH;
 	}
 
+	/** Wie {@link #meshType}, mit eigenem Bild. */
+	public static net.minecraft.client.renderer.rendertype.RenderType meshType(Identifier tex) {
+		return net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(tex);
+	}
+
 	private static final net.minecraft.client.renderer.rendertype.RenderType GLOW = net.minecraft.client.renderer.rendertype.RenderTypes.bannerPattern(
 			Identifier.fromNamespaceAndPath("jenoxxclient", "textures/cosmetics/atlas.png"));
 

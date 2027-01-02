@@ -220,7 +220,7 @@ public final class CosmeticsScreen extends Screen {
 		return (float) v[0];
 	}
 
-	private static final int COS_W = 82, COS_H = 122, EMO_W = 82, EMO_H = 100, SET_H = 98, SET_MIN_W = 210;
+	private static final int COS_W = 82, COS_H = 104, EMO_W = 82, EMO_H = 100, SET_H = 78, SET_MIN_W = 210;
 
 	private int contentHeight() {
 		if (tab == 0) {
@@ -259,18 +259,12 @@ public final class CosmeticsScreen extends Screen {
 				break;
 			}
 			int px = x + i * step;
-			Ui.fill(g, px, y, size, size, 6, id.equals(overPiece) ? Ui.TILE_HOVER : Ui.TILE);
+			Ui.fill(g, px, y, size, size, 6, Ui.TILE);
 			CosmeticThumbs.draw(g, id, px + 1, y + 1, size - 2);
 			if (!CosmeticThumbs.has(id)) {
 				Cosmetics.Item it = Cosmetics.item(id);
 				String t = it != null && !it.name().isEmpty() ? it.name().substring(0, 1) : "?";
 				Ui.center(g, f, t, px + size / 2, y + 10, Ui.DIM);
-			}
-			if (Cosmetics.item(id) != null && Cosmetics.hasStyles(Cosmetics.item(id))) { // kleines Schild: in welchem Look
-				boolean pix = Cosmetics.style(id) == 2;
-				Ui.fill(g, px + size - 10, y + size - 10, 10, 10, 4, pix ? Ui.BLUE : Ui.FIELD);
-				String t = pix ? "P" : "R";
-				Ui.textScaled(g, f, t, Ui.BOLD, px + size - 5 - Ui.width(f, t, Ui.BOLD) * 0.35f, y + size - 8, pix ? Ui.ON_ACCENT : Ui.DIM, 0.7f);
 			}
 			i++;
 		}
@@ -279,40 +273,6 @@ public final class CosmeticsScreen extends Screen {
 			Ui.fill(g, px, y, size, size, 6, Ui.TILE);
 			Ui.center(g, f, "+" + (n - shown), px + size / 2, y + 10, Ui.DIM);
 		}
-	}
-
-	/** Teil, auf das die Maus in einer Set-Karte zeigt. */
-	private static String overPiece;
-
-	/** Welches Teil einer Set-Karte liegt unter der Maus? */
-	private String pieceAt(java.util.Map<Cosmetics.Slot, String> pieces, int[] r, int cy, double mx, double my) {
-		int fit = Math.max(1, (r[2] - 18 + 3) / 31), n = pieces.size(), i = 0;
-		for (String id : pieces.values()) {
-			if (i >= (n > fit ? fit - 1 : n)) {
-				break;
-			}
-			if (Ui.in(mx, my, r[0] + 11 + i * 31, cy + 30, 28, 28)) {
-				return Cosmetics.item(id) != null && Cosmetics.hasStyles(Cosmetics.item(id)) ? id : null;
-			}
-			i++;
-		}
-		return null;
-	}
-
-	/** Klick auf den Look: unten fuers ganze Set, auf einem Teil nur fuer dieses. */
-	private boolean setLook(java.util.Map<Cosmetics.Slot, String> pieces, int[] r, int cy, double mx, double my) {
-		int all = styleAt(r, cy, mx, my);
-		String one = pieceAt(pieces, r, cy, mx, my);
-		if (all < 0 && one == null) {
-			return false;
-		}
-		if (all >= 0) {
-			Cosmetics.setStyles(pieces.values(), all);
-		} else {
-			Cosmetics.setStyle(one, 2 - Cosmetics.style(one));
-		}
-		MenuFrame.click();
-		return true;
 	}
 
 	/** Kurzliste der Teile eines Outfits ("Angel Wings, Galaxy, Crown ..."). */
@@ -582,7 +542,6 @@ public final class CosmeticsScreen extends Screen {
 		int vx = previewX(), vw = previewW(), pcx = vx + vw / 2;
 		Cosmetics.tryOn = null;
 		hoverItem = null;
-		overStyle = false;
 		hoverEmote = null;
 		// Ueberschrift bzw. Reiter links oben
 		if (emotes) {
@@ -621,7 +580,6 @@ public final class CosmeticsScreen extends Screen {
 	}
 
 	private Cosmetics.Item hoverItem;
-	private boolean overStyle;
 	private static Emotes.Emote lastEmote;
 
 	/** Unter der Figur: Name, Beschreibung und Preis von dem, was gezeigt wird; bei Haustieren die Position. */
@@ -662,13 +620,6 @@ public final class CosmeticsScreen extends Screen {
 			if (price != null) {
 				line(g, price, cx, y + 13, w, price.contains("€") ? GOLD() : Ui.DIM);
 			}
-			return;
-		}
-		if (styleControl()) {
-			Ui.center(g, f, "Look of all cosmetics", cx, y, Ui.DIM);
-			Ui.segmented(g, f, cx - styleW() / 2, y + 13, styleW(), 18, STYLES, Cosmetics.allStyle() == 2 ? 1 : Cosmetics.allStyle(), mx, my);
-			line(g, sub, cx, y + 40, w, Ui.DIM);
-			line(g, "Or one by one on the tiles.", cx, y + 51, w, Ui.MUTE);
 			return;
 		}
 		String t = Ui.fit(f, title, w - 14);
@@ -754,7 +705,6 @@ public final class CosmeticsScreen extends Screen {
 		scroll = GLIDE.step(scroll, maxScroll());
 		g.enableScissor(contentX() - 2, listY(), contentX() + contentW() + 2, listBottom());
 		if (sets()) {
-			String over = null;
 			// Sets: Karte mit Akzentfarbe, ein Klick legt alle Teile an
 			for (int i = 0; i < Cosmetics.SETS.size(); i++) {
 				Cosmetics.Set set = Cosmetics.SETS.get(i);
@@ -767,10 +717,7 @@ public final class CosmeticsScreen extends Screen {
 				Ui.fill(g, r[0] + r[2] - 14, cy + 8, 6, 6, 3, 0xFF000000 | accent);
 				Ui.text(g, f, Ui.fit(f, set.name(), r[2] - 28), Ui.BOLD, r[0] + 11, cy + 6, Ui.TEXT);
 				Ui.textScaled(g, f, Ui.fit(f, set.desc(), (int) ((r[2] - 22) / 0.8f)), Ui.REG, r[0] + 11, cy + 18, Ui.DIM, 0.8f);
-				String op = hov ? pieceAt(set.pieces(), r, cy, mx, my) : null;
-				over = op != null ? op : over;
 				pieceStrip(g, f, set.pieces(), r[0] + 11, cy + 30, r[2] - 18);
-				styleSwitch(g, r, cy, Cosmetics.styleOfAll(set.pieces().values()), hov ? styleAt(r, cy, mx, my) : -1, ALL_STYLES);
 				boolean locked = !Cosmetics.owns(set);
 				String state = locked ? "★ " + Plus.euro(Plus.myPrice("set:" + set.id())) + " - click to buy"
 						: on ? "Wearing all - click to remove" : set.pieces().size() + " pieces - click to wear";
@@ -788,10 +735,7 @@ public final class CosmeticsScreen extends Screen {
 				Ui.iosTile(g, r[0], cy, r[2], r[3], 14, hoverAnim("out:" + i, hov), on ? 1f : 0f);
 				Ui.text(g, f, Ui.fit(f, o.name(), r[2] - 34), Ui.BOLD, r[0] + 11, cy + 6, Ui.TEXT);
 				Ui.textScaled(g, f, Ui.fit(f, pieceNames(o.pieces()), (int) ((r[2] - 22) / 0.8f)), Ui.REG, r[0] + 11, cy + 18, Ui.DIM, 0.8f);
-				String op = hov ? pieceAt(o.pieces(), r, cy, mx, my) : null;
-				over = op != null ? op : over;
 				pieceStrip(g, f, o.pieces(), r[0] + 11, cy + 30, r[2] - 18);
-				styleSwitch(g, r, cy, Cosmetics.styleOfAll(o.pieces().values()), hov ? styleAt(r, cy, mx, my) : -1, ALL_STYLES);
 				String state = on ? "Wearing - click to take off" : hov ? "Click: wear - right-click: save current" : o.pieces().size() + " pieces - click to wear";
 				Ui.textScaled(g, f, Ui.fit(f, state, (int) ((r[2] - 22) / 0.85f)), Ui.REG, r[0] + 11, cy + 62, on ? Ui.BLUE_TEXT : Ui.MUTE, 0.85f);
 				// Loeschen (x oben rechts)
@@ -810,8 +754,7 @@ public final class CosmeticsScreen extends Screen {
 			}
 			g.disableScissor();
 			scrollbar(g);
-			overPiece = over;
-			foot(g, over == null ? "Click a card to wear it. Click a small picture to change only its look." : Cosmetics.item(over).name() + ": " + (Cosmetics.style(over) == 2 ? "Pixel - click for Real" : "Real - click for Pixel"), over == null ? Ui.MUTE : Ui.TEXT);
+			foot(g, "Click a card to wear it.", Ui.MUTE);
 			return;
 		}
 		List<Cosmetics.Item> items = items();
@@ -830,10 +773,10 @@ public final class CosmeticsScreen extends Screen {
 			float grow = hoverAnim(it.id(), hov);
 			Ui.iosTile(g, r[0], cy, r[2], r[3], 16, grow, on ? 1f : 0f);
 			// das Teil selbst, in Bewegung; darunter Name, Zustand und der Look
-			int pic = Math.min(r[2] - 12, COS_H - 52);
+			int pic = Math.min(r[2] - 12, COS_H - 34);
 			int picX = r[0] + (r[2] - pic) / 2;
 			Ui.glow(g, r[0] + r[2] / 2, cy + 6 + pic / 2, pic / 2, Look.dark() ? 0x14FFFFFF : 0x60FFFFFF);
-			if (!CosmeticTiles.draw(g, i % 40, it, r[0] + 3, cy + 3, r[0] + r[2] - 3, cy + r[3] - 46, grow)) {
+			if (!CosmeticTiles.draw(g, i % 40, it, r[0] + 3, cy + 3, r[0] + r[2] - 3, cy + r[3] - 27, grow)) {
 				int g2 = Math.round(grow * 8f) & ~1;
 				CosmeticThumbs.draw(g, it.id(), picX - g2 / 2, cy + 6 - g2 / 2, pic + g2);
 			}
@@ -843,14 +786,9 @@ public final class CosmeticsScreen extends Screen {
 				Ui.icon(g, "check", r[0] + r[2] - 16, cy + 9, 7, Ui.ON_ACCENT);
 			}
 			String nm = Ui.fit(f, it.name(), (int) ((r[2] - 14) / 0.88f));
-			Ui.textScaled(g, f, nm, Ui.BOLD, r[0] + 9, cy + r[3] - 44, Ui.TEXT, 0.88f);
+			Ui.textScaled(g, f, nm, Ui.BOLD, r[0] + 9, cy + r[3] - 25, Ui.TEXT, 0.88f);
 			String st = locked ? Plus.euro(Plus.myPrice("item:" + it.id())) : on ? "Equipped" : it.slot() == Cosmetics.Slot.MINIME ? "Right-click: skin" : "Owned";
-			Ui.textScaled(g, f, st, Ui.REG, r[0] + 9, cy + r[3] - 33, locked ? GOLD() : on ? Ui.TEXT : Ui.MUTE, 0.78f);
-			if (Cosmetics.hasStyles(it)) {
-				int over = hov ? styleAt(r, cy, mx, my) : -1;
-				overStyle |= over >= 0;
-				styleSwitch(g, r, cy, Cosmetics.style(it.id()), over, STYLES);
-			}
+			Ui.textScaled(g, f, st, Ui.REG, r[0] + 9, cy + r[3] - 14, locked ? GOLD() : on ? Ui.TEXT : Ui.MUTE, 0.78f);
 		}
 		g.disableScissor();
 		scrollbar(g);
@@ -858,45 +796,7 @@ public final class CosmeticsScreen extends Screen {
 			Ui.center(g, f, "Nothing found.", contentX() + contentW() / 2, listY() + 30, Ui.MUTE);
 		}
 		foot(g, slot == Cosmetics.Slot.MINIME ? "Right-click a Mini Me to pick whose skin it has."
-				: overStyle ? "Look of " + hoverItem.name() + " - other JenoXx players see it like this too."
-				: "Pick the look of every cosmetic on its tile: Real or Pixel.", overStyle ? Ui.TEXT : Ui.MUTE);
-	}
-
-	private static final String[] STYLES = {"Real", "Pixel"}, ALL_STYLES = {"All Real", "All Pixel"};
-	/** Rechter Rand eines Teils im Schalter der Kachel. */
-	private static int styleEdge(int[] r, int i) {
-		return r[0] + 6 + (i < 0 ? 2 : i == 1 ? r[2] - 14 : (r[2] - 12) / 2);
-	}
-
-	/** Look-Schalter unten in einer Kachel: 0 = Real, 2 = Pixel, -1 = Maus woanders. */
-	private static int styleAt(int[] r, int cy, double mx, double my) {
-		return !Ui.in(mx, my, r[0] + 5, cy + r[3] - 21, r[2] - 10, 17) ? -1 : mx < styleEdge(r, 0) ? 0 : 2;
-	}
-
-	private void styleSwitch(GuiGraphics g, int[] r, int cy, int now, int over, String[] names) {
-		int x = r[0] + 6, y = cy + r[3] - 20, w = r[2] - 12;
-		Ui.fill(g, x, y, w, 15, 7, Ui.FIELD);
-		Ui.ring(g, x, y, w, 15, 7, Ui.LINE);
-		for (int i = 0; i < 2; i++) {
-			int sx = styleEdge(r, i - 1), sw = styleEdge(r, i) - sx;
-			if (i * 2 == now) {
-				Ui.fill(g, sx, y + 2, sw, 11, 5, Ui.BLUE);
-			} else if (i * 2 == over) {
-				Ui.fill(g, sx, y + 2, sw, 11, 5, Ui.TILE_HOVER);
-			}
-			String s = names[i];
-			float k = Math.min(0.8f, (sw - 3f) / Ui.width(font, names[1]));
-			Ui.textScaled(g, font, s, Ui.REG, sx + sw / 2f - Ui.width(font, s) * k / 2, y + 7.5f - 4.2f * k, i * 2 == now ? Ui.ON_ACCENT : i * 2 == over ? Ui.TEXT : Ui.DIM, k);
-		}
-	}
-
-	/** Alle Cosmetics auf einmal umstellen (unter der Figur, solange nichts anderes gezeigt wird). */
-	private boolean styleControl() {
-		return tab == 0 && hoverItem == null && !petControl();
-	}
-
-	private int styleW() {
-		return Math.min(previewW() - 10, Ui.segmentedWidth(font, STYLES));
+				: "Click a tile to wear it. Other JenoXx players see it too.", Ui.MUTE);
 	}
 
 	private void foot(GuiGraphics g, String s, int color) {
@@ -1116,14 +1016,6 @@ public final class CosmeticsScreen extends Screen {
 				return true;
 			}
 		}
-		if (styleControl()) {
-			int m = Ui.segmentAt(font, previewX() + previewW() / 2 - styleW() / 2, figureBottom() + 21, styleW(), 18, STYLES, mx, my);
-			if (m >= 0) {
-				Cosmetics.setAllStyle(m * 2);
-				MenuFrame.click();
-				return true;
-			}
-		}
 		if (tab == 2) {
 			if (my >= galleryY() && my < galleryBottom()) {
 				java.util.List<String> names = galleryNames();
@@ -1155,9 +1047,6 @@ public final class CosmeticsScreen extends Screen {
 					int[] r = card(setBase() + i, SET_MIN_W, SET_H);
 					if (Ui.in(mx, my, r[0], r[1] - scroll, r[2], r[3])) {
 						Cosmetics.Set set = Cosmetics.SETS.get(i);
-						if (setLook(set.pieces(), r, r[1] - scroll, mx, my)) {
-							return true;
-						}
 						if (!Cosmetics.owns(set)) {
 							minecraft.setScreen(new BuyScreen(this, "set:" + set.id(), set.name(), set.desc()));
 						} else {
@@ -1177,9 +1066,6 @@ public final class CosmeticsScreen extends Screen {
 						return true;
 					}
 					if (Ui.in(mx, my, r[0], cy, r[2], r[3])) {
-						if (button == 0 && setLook(outfits.get(i).pieces(), r, cy, mx, my)) {
-							return true;
-						}
 						if (button == 1) {
 							Cosmetics.updateOutfit(i);
 						} else {
@@ -1212,12 +1098,6 @@ public final class CosmeticsScreen extends Screen {
 										Cosmetics.toggle(it);
 									}
 								}));
-						return true;
-					}
-					int look = styleAt(r, r[1] - scroll, mx, my);
-					if (Cosmetics.hasStyles(it) && (button == 1 || look >= 0)) {
-						Cosmetics.setStyle(it.id(), look >= 0 ? look : 2 - Cosmetics.style(it.id()));
-						MenuFrame.click();
 						return true;
 					}
 					if (!Plus.owns(it.id())) {

@@ -339,6 +339,9 @@ public final class HudOverlay {
 		if (Settings.CPS.enabled) {
 			Clicks.render(g, mc);
 		}
+		if (Settings.MOUSE_TRACKER.enabled) {
+			MouseTracker.render(g, mc);
+		}
 		if (Settings.SCOREBOARD.enabled && !Settings.SB_HIDE.bool()) {
 			ScoreboardHud.render(g, mc);
 		}

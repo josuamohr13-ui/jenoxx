@@ -125,6 +125,7 @@ public final class FarCull {
 	public static void newFrame() {
 		stale = true;
 		Crowd.frame();
+		MeshHold.frame();
 	}
 
 	/** Wie oft in jedem Tick nach Bloecken mit Partikeln gesucht wird (Minecraft: 667). */
@@ -132,7 +133,7 @@ public final class FarCull {
 		if (!Settings.FPS_BOOST.enabled) {
 			return tries;
 		}
-		int how = Settings.FB_AMBIENT.get();
+		int how = Math.max(Settings.FB_AMBIENT.get(), Math.min(2, SteadyFps.level()));
 		return how == 0 ? tries : how == 1 ? tries / 2 : tries / 5;
 	}
 
@@ -143,6 +144,7 @@ public final class FarCull {
 
 	static void tick(net.minecraft.client.Minecraft mc) {
 		TerrainPace.tick();
+		SteadyFps.tick(mc);
 		on = Settings.FPS_BOOST.enabled;
 		// Der Zeichen-Thread kommt vor den Chunk-Threads dran: weniger Ruckler, wenn viel geladen wird
 		int prio = on && Settings.FB_PRIO.bool() ? Thread.NORM_PRIORITY + 3 : Thread.NORM_PRIORITY;
@@ -151,9 +153,9 @@ public final class FarCull {
 		}
 		behind = on && Settings.FB_BEHIND.bool();
 		walls = on && Settings.FB_WALLS.bool();
-		Setting[] s = {null, Settings.FB_FAR_ITEMS, Settings.FB_FAR_ORBS, Settings.FB_FAR_FRAMES, Settings.FB_FAR_STANDS, Settings.FB_FAR_MOBS, Settings.FB_FAR_MOBS};
-		for (int i = 1; i < s.length; i++) {
-			double m = s[i].get();
+		Setting[] s = {Settings.FB_FAR_SHADOWS, Settings.FB_FAR_ITEMS, Settings.FB_FAR_ORBS, Settings.FB_FAR_FRAMES, Settings.FB_FAR_STANDS, Settings.FB_FAR_MOBS, Settings.FB_FAR_MOBS};
+		for (int i = 0; i < s.length; i++) {
+			double m = SteadyFps.far(s[i]);
 			FAR[i] = m * m;
 		}
 		ticks++;
@@ -268,7 +270,8 @@ public final class FarCull {
 			return false;
 		}
 		// Schattenbilder von Shadern schauen aus einer anderen Richtung: dort nur nach der Entfernung gehen
-		if (frustum != null && frustum.getClass() == net.minecraft.client.renderer.culling.Frustum.class) {
+		boolean shadow = frustum != null && frustum.getClass() != net.minecraft.client.renderer.culling.Frustum.class;
+		if (frustum != null && !shadow) {
 			if (stale) {
 				stale = false;
 				cx = camX;
@@ -287,6 +290,9 @@ public final class FarCull {
 			}
 		}
 		double max = FAR[kind];
+		if (shadow && (kind == MOB || kind == ITEM || kind == ORB || kind == STAND || kind == HANGING) && FAR[0] > 0 && d2 > FAR[0]) {
+			return true; // nur sein Schatten fehlt
+		}
 		if (max <= 0 || d2 <= max) {
 			return false;
 		}
